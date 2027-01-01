@@ -4,97 +4,158 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 //! C integer conversion on Linux x86_64 LP64.
 use core::ffi::{c_char, c_int, c_long, c_longlong, c_ulong, c_ulonglong};
-use errno::set_errno;
+use errno::{Frame, set_framed};
 use velc_base::caller;
 use velc_base::errno;
-use vstd::prelude::*;
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_write},
+};
 mod scanner;
-use caller::{Cells, Room, string};
+use caller::Cells;
 #[cfg(verus_keep_ghost)]
-use caller::{lendable, place, pointing};
+use caller::{place, pointing};
 type CodeUnit = u8;
 
 verus! {
 spec fn byte_value(c: CodeUnit) -> int { c as int }
 #[inline(always)]
-fn to_byte(c: CodeUnit) -> (r: u8) ensures r == byte_value(c) { c }
+fn to_byte(c: CodeUnit) -> (r: u8)
+    ensures r == byte_value(c),
+    opens_invariants none
+{ c }
 
-/// What the C caller promises about the string and the place for its end, as far as it
-/// can be said about the pointers.
+/// The existing C input and optional separate end slot, with their erased rights.
 #[inline(always)]
-pub closed spec fn given(s: *const c_char, end: *mut *mut c_char) -> bool {
-    pointing(s as *mut u8) && (end@.addr != 0 ==> lendable(end, 1))
+pub closed spec fn given(s: *const c_char, end: *mut *mut c_char, base: i32,
+    view: Seq<u8>, bytes: Cells<u8>, slot: Option<PointsTo<*mut c_char>>) -> bool {
+    &&& pointing(s as *mut u8)
+    &&& (scanner::base_ok(base) ==> decimal_input(s, view, bytes))
+    &&& (end@.addr != 0 ==> slot is Some && slot->0.ptr() == end)
+}
+
+spec fn end_at(s: *const c_char, offset: usize) -> *mut c_char {
+    (s as *mut c_char).with_addr((s@.addr as usize).wrapping_add(offset))
+}
+
+spec fn end_effect(s: *const c_char, end: *mut *mut c_char, offset: usize,
+    before: Option<PointsTo<*mut c_char>>, after: Option<PointsTo<*mut c_char>>) -> bool {
+    if end@.addr == 0 { after == before }
+    else { after is Some && after->0.ptr() == end && after->0.is_init() && after->0.value() == end_at(s, offset) }
+}
+
+#[inline(always)]
+pub closed spec fn converted(s: *const c_char, end: *mut *mut c_char, view: Seq<u8>, base: i32,
+    signed: bool, value: u64, before: Option<PointsTo<*mut c_char>>, after: Option<PointsTo<*mut c_char>>,
+    prior: Frame, next: Frame) -> bool {
+    exists |r: scanner::Scan| #[trigger] scanner::scan_result(view, base, signed, false, r) &&
+        r.value == value && end_effect(s, end, r.end, before, after) &&
+        (if r.err == 0 { prior == next } else { Frame::wrote(prior, next, r.err) })
 }
 
 // Distinct link sections prevent LLVM from merging C entry addresses.
 // The actual scanner stays shared through the signed/unsigned helper.
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.strtol")]
-/// Parse a valid NUL-terminated C string with an optional writable nonaliasing end pointer.
-///
 /// # Safety
-/// See the C `strtol` contract.
-pub unsafe extern "C" fn strtol(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_long
-    requires given(s,end),
+/// For a valid base, `s` is a stable NUL-terminated input. A non-null `end`
+/// is a separate writable pointer slot, which need not be initialized.
+pub unsafe extern "C" fn strtol(s: *const c_char, end: *mut *mut c_char, base: c_int,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>,
+    Tracked(slot): Tracked<&mut Option<PointsTo<*mut c_char>>>, Tracked(frame): Tracked<&mut Frame>) -> (r: c_long)
+    requires given(s, end, base, view, *bytes, *old(slot)),
+    ensures converted(s, end, view, base, true, r as u64, *old(slot), *final(slot), *old(frame), *final(frame)),
+    opens_invariants none
 {
-    // SAFETY: C caller supplies the valid input string and optional output.
-    unsafe { convert::<true>(s,end,base) as c_long }
+    let word = convert::<true>(s, end, base, Ghost(view), Tracked(bytes), Tracked(slot), Tracked(frame));
+    assert(word as i64 as u64 == word) by(bit_vector);
+    word as c_long
 }
 
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.strtoll")]
 /// # Safety
-/// See the C `strtoll` contract.
-pub unsafe extern "C" fn strtoll(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_longlong
-    requires given(s,end),
+/// See the C `strtol` contract.
+pub unsafe extern "C" fn strtoll(s: *const c_char, end: *mut *mut c_char, base: c_int,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>,
+    Tracked(slot): Tracked<&mut Option<PointsTo<*mut c_char>>>, Tracked(frame): Tracked<&mut Frame>) -> (r: c_longlong)
+    requires given(s, end, base, view, *bytes, *old(slot)),
+    ensures converted(s, end, view, base, true, r as u64, *old(slot), *final(slot), *old(frame), *final(frame)),
+    opens_invariants none
 {
-    unsafe { convert::<true>(s,end,base) as c_longlong }
+    let word = convert::<true>(s, end, base, Ghost(view), Tracked(bytes), Tracked(slot), Tracked(frame));
+    assert(word as i64 as u64 == word) by(bit_vector);
+    word as c_longlong
 }
 
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.strtoimax")]
 /// # Safety
-/// See the C `strtoimax` contract.
-pub unsafe extern "C" fn strtoimax(s: *const c_char,end: *mut *mut c_char,base: c_int)->i64
-    requires given(s,end),
+/// See the C `strtol` contract.
+pub unsafe extern "C" fn strtoimax(s: *const c_char, end: *mut *mut c_char, base: c_int,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>,
+    Tracked(slot): Tracked<&mut Option<PointsTo<*mut c_char>>>, Tracked(frame): Tracked<&mut Frame>) -> (r: i64)
+    requires given(s, end, base, view, *bytes, *old(slot)),
+    ensures converted(s, end, view, base, true, r as u64, *old(slot), *final(slot), *old(frame), *final(frame)),
+    opens_invariants none
 {
-    unsafe { convert::<true>(s,end,base) as i64 }
+    let word = convert::<true>(s, end, base, Ghost(view), Tracked(bytes), Tracked(slot), Tracked(frame));
+    assert(word as i64 as u64 == word) by(bit_vector);
+    word as i64
 }
 
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.strtoul")]
 /// # Safety
-/// See the C `strtoul` contract.
-pub unsafe extern "C" fn strtoul(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_ulong
-    requires given(s,end),
+/// See the C `strtol` contract.
+pub unsafe extern "C" fn strtoul(s: *const c_char, end: *mut *mut c_char, base: c_int,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>,
+    Tracked(slot): Tracked<&mut Option<PointsTo<*mut c_char>>>, Tracked(frame): Tracked<&mut Frame>) -> (r: c_ulong)
+    requires given(s, end, base, view, *bytes, *old(slot)),
+    ensures converted(s, end, view, base, false, r, *old(slot), *final(slot), *old(frame), *final(frame)),
+    opens_invariants none
 {
-    unsafe { convert::<false>(s,end,base) }
+    convert::<false>(s, end, base, Ghost(view), Tracked(bytes), Tracked(slot), Tracked(frame))
 }
 
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.strtoull")]
 /// # Safety
-/// See the C `strtoull` contract.
-pub unsafe extern "C" fn strtoull(s: *const c_char,end: *mut *mut c_char,base: c_int)->c_ulonglong
-    requires given(s,end),
+/// See the C `strtol` contract.
+pub unsafe extern "C" fn strtoull(s: *const c_char, end: *mut *mut c_char, base: c_int,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>,
+    Tracked(slot): Tracked<&mut Option<PointsTo<*mut c_char>>>, Tracked(frame): Tracked<&mut Frame>) -> (r: c_ulonglong)
+    requires given(s, end, base, view, *bytes, *old(slot)),
+    ensures converted(s, end, view, base, false, r, *old(slot), *final(slot), *old(frame), *final(frame)),
+    opens_invariants none
 {
-    unsafe { convert::<false>(s,end,base) }
+    convert::<false>(s, end, base, Ghost(view), Tracked(bytes), Tracked(slot), Tracked(frame))
 }
 
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.strtoumax")]
 /// # Safety
-/// See the C `strtoumax` contract.
-pub unsafe extern "C" fn strtoumax(s: *const c_char,end: *mut *mut c_char,base: c_int)->u64
-    requires given(s,end),
+/// See the C `strtol` contract.
+pub unsafe extern "C" fn strtoumax(s: *const c_char, end: *mut *mut c_char, base: c_int,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>,
+    Tracked(slot): Tracked<&mut Option<PointsTo<*mut c_char>>>, Tracked(frame): Tracked<&mut Frame>) -> (r: u64)
+    requires given(s, end, base, view, *bytes, *old(slot)),
+    ensures converted(s, end, view, base, false, r, *old(slot), *final(slot), *old(frame), *final(frame)),
+    opens_invariants none
 {
-    unsafe { convert::<false>(s,end,base) }
+    convert::<false>(s, end, base, Ghost(view), Tracked(bytes), Tracked(slot), Tracked(frame))
 }
 
 /// Initialized bytes through the terminating zero, lent by the caller.
@@ -218,64 +279,60 @@ pub unsafe extern "C" fn atoll(s: *const c_char, Ghost(view): Ghost<Seq<u8>>, Tr
     word as c_longlong
 }
 
-/// The string of the C caller, and the right to read it.
-///
-/// # Safety
-/// As for `string`.
 #[inline(always)]
-unsafe fn associate<'a>(s:*const u8) -> (r:(Ghost<Seq<u8>>,Tracked<scanner::Units<'a>>))
-    requires pointing(s as *mut u8),
-    ensures r.1@.give(s,r.0@), scanner::z(r.0@), r.1@.from == 0,
+fn store_end(s: *const c_char, end: *mut *mut c_char, offset: usize, Tracked(slot): Tracked<&mut PointsTo<*mut c_char>>)
+    requires old(slot).ptr() == end,
+    ensures final(slot).ptr() == end, final(slot).is_init(), final(slot).value() == end_at(s, offset),
+    opens_invariants none
 {
-    // SAFETY: the contract.
-    let (Ghost(n),Tracked(cells)) = unsafe { string(s) };
-    let ghost view = Seq::new((n + 1) as nat,|i:int| cells.map[i].value());
-    let ghost data = s as *mut u8;
-    assert(place(data,0) == data);
-    (Ghost(view),Tracked(scanner::Units { cells, data, n: n + 1, from: 0 }))
-}
-
-/// Stores where a number ends.
-///
-/// # Safety
-/// `end` is a pointer that may be written, and `s` has more than `offset` characters.
-#[inline(always)]
-unsafe fn store_end(s: *const c_char, end: *mut *mut c_char, offset: usize,
-    Ghost(view): Ghost<Seq<u8>>, Tracked(units): Tracked<&scanner::Units<'_>>)
-    requires lendable(end, 1), units.give(s as *const u8, view), units.from == 0,
-        offset < view.len(),
-{
-    let at = (s as *mut c_char).with_addr(s.addr().wrapping_add(offset));
-    proof {
-        caller::layouts();
-        assert(at as *mut u8 == place(units.data, offset as int));
-        assert(units.cells.map.dom().contains(offset as int));
-        assert(units.cells.map[offset as int].ptr() == at as *mut u8);
-    }
-    // SAFETY: the contract lends the output slot; `at` identifies a cell of the borrowed input.
-    unsafe { Room::new(end, 1) }.set(0, at);
+    ptr_mut_write(end, Tracked(slot), (s as *mut c_char).with_addr(s.addr().wrapping_add(offset)));
 }
 
 #[inline(never)]
-#[allow(clippy::cmp_null)] // Verus supports raw equality, not is_null here.
-unsafe fn convert<const SIGNED:bool>(s: *const c_char,end: *mut *mut c_char,base: c_int)->u64
-    requires given(s,end),
+fn convert<const SIGNED: bool>(s: *const c_char, end: *mut *mut c_char, base: c_int,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>,
+    Tracked(slot): Tracked<&mut Option<PointsTo<*mut c_char>>>, Tracked(frame): Tracked<&mut Frame>) -> (value: u64)
+    requires given(s, end, base, view, *bytes, *old(slot)),
+    ensures converted(s, end, view, base, SIGNED, value, *old(slot), *final(slot), *old(frame), *final(frame)),
+    opens_invariants none
 {
-    let (Ghost(view),Tracked(units)) = unsafe { associate(s as *const u8) };
-    let r = scanner::scan(s as *const u8,base,SIGNED,false,Ghost(view),Tracked(&units));
-    if end != core::ptr::null_mut() {
-        unsafe { store_end(s, end, r.end, Ghost(view), Tracked(&units)) };
+    let ghost data = s as *mut u8;
+    assert(place(data, 0) == data);
+    let tracked units = scanner::Units { cells: bytes, data, n: view.len() as int, from: 0 };
+    let r = scanner::scan(s as *const u8, base, SIGNED, false, Ghost(view), Tracked(&units));
+    if end.addr() != 0 {
+        proof {
+            // On supported bases the stored address names the actual borrowed cell.
+            if scanner::base_ok(base) {
+                broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+                caller::layouts();
+                caller::inside::<u8>(data@.addr as int, r.end as int, view.len() as int);
+                assert(bytes.map.dom().contains(r.end as int));
+                assert(bytes.map[r.end as int].is_init());
+                assert(bytes.map[r.end as int].ptr() == end_at(s, r.end) as *mut u8);
+            }
+        }
+        store_end(s, end, r.end, Tracked(slot.tracked_borrow_mut()));
     }
+    assert(end_effect(s, end, r.end, *old(slot), *slot));
     if r.err != 0 {
-        return report(r.err,r.value);
+        let value = report(r.err, r.value, Tracked(frame));
+        assert(Frame::wrote(*old(frame), *frame, r.err));
+        assert(converted(s, end, view, base, SIGNED, value, *old(slot), *slot, *old(frame), *frame));
+        return value;
     }
+    assert(*frame == *old(frame));
+    assert(converted(s, end, view, base, SIGNED, r.value, *old(slot), *slot, *old(frame), *frame));
     r.value
 }
 /// Out of line, so that a conversion without an error needs no stack frame.
 #[cold]
 #[inline(never)]
-fn report(err:i32,value:u64)->(r:u64) ensures r==value {
-    set_errno(err);
+fn report(err: i32, value: u64, Tracked(frame): Tracked<&mut Frame>) -> (r: u64)
+    ensures r == value, Frame::wrote(*old(frame), *final(frame), err),
+    opens_invariants none
+{
+    set_framed(err, Tracked(frame));
     value
 }
 

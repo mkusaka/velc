@@ -756,14 +756,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "intparse::scanner::prefix",
-      "intparse::scanner::scan",
-      "intparse::convert",
-      "intparse::store_end"
+      "intparse::strtol", "intparse::strtoll", "intparse::strtoimax", "intparse::strtoul", "intparse::strtoull", "intparse::strtoumax",
+      "intparse::scanner::prefix", "intparse::scanner::scan", "intparse::convert", "intparse::store_end", "intparse::report", "base::errno::set_framed"
     ],
-    "property": "Sign and base, maximal consumed digit span, exact magnitude when representable, first mathematical overflow digit (every preceding prefix fits), saturated result and selected end offset/errno. The actual stored end pointer names the scanner-selected initialized byte of the original input, including its terminator when selected.",
-    "trust": "I1 for caller C string and optional writable output slot; A9 and native TLS boundaries for errno; linker aliases.",
-    "remaining": "Prove the public result and errno state transition; this change checks the end-pointer safety composition only."
+    "property": "Pinned base/sign selection, exact value or saturated endpoint, and maximal digit span. With a valid base the stored pointer names the selected initialized byte of the original input, including its terminator when selected; on an invalid base it is the unexamined start. A successful conversion leaves errno unchanged; the error branch stores the selected EINVAL or ERANGE once.",
+    "trust": "I1 for the initialized stable prefix on valid bases and separate writable non-null end slot, U3 for erased rights, A9 for the current-thread write frame and operand, E14 and E16 (AArch64) or E15 (x86-64) for slot identity. The archive and DSO identify six weak names with their checked owners.",
+    "remaining": "No concurrent signal-handler errno claim."
   },
   {
     "symbols": ["atoi"],
@@ -8185,17 +8183,17 @@
     "symbols": ["pathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
-    "property": "Proves the pinned selector result and the EINVAL operand on the unsupported branch. The executing source and native checks show that supported selectors do not store errno, including valid minus-one results. The pathname is unused.",
-    "trust": "Pinned musl selector values, A9 for the store operand, and E14 and E16 (AArch64) or E15 (x86-64) for slot identity.",
-    "remaining": "No proof of errno preservation for supported selectors. Pathname-specific limits are not queried."
+    "property": "Returns the pinned table value without a store on supported selectors, including valid minus-one results. Otherwise returns minus one and stores EINVAL once. The pathname is unused.",
+    "trust": "A9 for the framed current-thread word and real store operand, E14 and E16 (AArch64) or E15 (x86-64) for slot identity, U3 for erased history loan. Unframed writers are outside the checked invariant mask.",
+    "remaining": "No pathname-specific query or concurrent signal-handler errno claim."
   },
   {
     "symbols": ["fpathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
-    "property": "Proves the pinned selector result and the EINVAL operand on the unsupported branch. The executing source and native checks show that supported selectors do not store errno, including valid minus-one results. The descriptor is unused.",
-    "trust": "Pinned musl selector values, A9 for the store operand, and E14 and E16 (AArch64) or E15 (x86-64) for slot identity.",
-    "remaining": "No proof of errno preservation for supported selectors. Descriptor-specific limits are not queried."
+    "property": "Returns the pinned table value without a store on supported selectors, including valid minus-one results. Otherwise returns minus one and stores EINVAL once. The descriptor is unused.",
+    "trust": "A9 for the framed current-thread word and real store operand, E14 and E16 (AArch64) or E15 (x86-64) for slot identity, U3 for erased history loan. Unframed writers are outside the checked invariant mask.",
+    "remaining": "No descriptor-specific query or concurrent signal-handler errno claim."
   },
   {
     "symbols": [

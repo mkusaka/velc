@@ -6,14 +6,16 @@ The refreshed step-124 ranking gives `convert` twelve names and twenty-four
 safety rows for seven executable lines. The higher-density shared pause
 also reaches the reserved allocator; `sem::live` hands in a shared
 invariant from C that the current proof cannot construct. This group takes
-`convert` and changes no public result proof or scanf path.
+`convert`. Its initial version changes no public result proof or scanf path.
 
-Carry the scanner's input loan and bounded offset into the actual end-slot
-store. The pointer calculated by `with_addr` must equal the pointer of the
-selected initialized byte in the original loan; invalid bases select byte
-zero. The optional output is still a single C-provided writable slot (I1),
-and errno still goes through the existing A9 boundary. The error adapter
-calls that interface safely without an extra unsafe call in `convert`.
+The step-125 merge retains the framed `convert`. For a valid base it
+proves that the actual pointer passed to `ptr_mut_write` names the
+scanner-selected initialized cell in the original loan, including the
+terminator if selected. An invalid base selects the original pointer
+without reading it. The non-null output is exactly one separate writable
+`PointsTo` slot (I1); a null output takes no write permission. The framed
+error path records the actual TLS store under A9; the successful path
+leaves the write history unchanged.
 
 The x86-64 trial on the earlier step-124 tip accepted the clean body and
 rejected both a larger output loan and an advanced pointer at the actual
@@ -29,5 +31,10 @@ records per CPU (10,174,704 bytes including the trailer). The Arm run
 used the same test cases with portable guard-page setup. Plain Cargo and
 negative controls passed (53200121577, 53200126103).
 
-Only the 24 safety rows move to `proven by Verus`; result and termination
-verdicts are unchanged.
+All 24 safety rows still say `proven by Verus`. The framed result proof
+also covers the numerical result, exact slot value and conditional errno
+write. The old larger `Room` loan control now changes the destination
+address passed to the one-slot `ptr_mut_write` without changing its
+permission. The advanced-pointer control changes the computed value
+passed to that same write while leaving the destination alone. Termination
+credit is unchanged.

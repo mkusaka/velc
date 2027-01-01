@@ -80,8 +80,13 @@ L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", ".take(n + 1)", ".take(n
 L64A_STORE = ("intparse", "standalone.rs", "l64a", "store_digit(slot, byte)", "store_digit(slot, 0)")
 CPU_COUNT_BYTE = ("thread_meta", "standalone.rs", "count_step", "count_byte(byte)", "count_byte(byte ^ 1)")
 A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q[3], q[4], q[5])", "a64_join(q[0], q[1], q[2], q[3], q[4], 0)")
+FRAME_BYPASS = ("confquery", "standalone.rs", "path_query", "Some(r) => r,",
+                "Some(r) => { set_errno(22); r },")
 ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH,
-               ("confquery", "standalone.rs", "path_query", "set_errno_with_receipt(22)", "set_errno_with_receipt(95)"),
+               ("intparse", "standalone.rs", "convert", "store_end(s, end, r.end,", "store_end(s, end, r.end ^ 1,"),
+               ("intparse", "standalone.rs", "convert", "report(r.err, r.value,", "report(r.err ^ 1, r.value,"),
+               ("intparse", "standalone.rs", "convert", "    assert(*frame == *old(frame));",
+                "    set_framed(22, Tracked(frame));\n    assert(*frame == *old(frame));"),
                ("accounts", "utmp.rs", "__velc_utmpxname", "set_errno_with_receipt(95)", "set_errno_with_receipt(22)")]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
@@ -127,6 +132,15 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
 POST_ONLY = [
     ("core", "velc-path/src/lib.rs", "literal", "if slash { &[b'/', 0] } else { &[b'.', 0] }",
      "if slash { &[b'.', 0] } else { &[b'/', 0] }"),
+    ("intparse", "standalone.rs", "store_end", "with_addr(s.addr().wrapping_add(offset))",
+     "with_addr(s.addr().wrapping_add(offset.wrapping_add(1)))"),
+    *(("intparse", "standalone.rs", name, f"convert::<{signed}>", f"convert::<{wrong}>")
+      for signed, wrong, names in (("true", "false", "strtol strtoll strtoimax"), ("false", "true", "strtoul strtoull strtoumax"))
+      for name in names.split()),
+    ("confquery", "standalone.rs", "path_query", "set_framed(22, Tracked(frame))", "set_framed(95, Tracked(frame))"),
+    ("confquery", "standalone.rs", "path_query", "Some(r) => r,", "Some(r) => { set_framed(22, Tracked(frame)); r },"),
+    *(("confquery", "standalone.rs", name, "path_query(k, Tracked(frame))", "path_query(k, Tracked(frame)) ^ 1")
+      for name in ("fpathconf", "pathconf")),
     ("velc-c", "stdlib.rs", "rand_r", "rng::rand_r(seed)", "rng::rand_r(seed) ^ 1"),
     ("velc-os", "rng.rs", "rand_r", "*seed = next;", "*seed = next ^ 1;"),
     ("velc-misc", "subopt.rs", "getsubopt", "return i as i32;", "return (i as i32) ^ 1;"),
@@ -173,7 +187,6 @@ POST_ONLY = [
     ("net_unit", "legacy.rs", "inet_lnaof", "class_pair(h).1", "class_pair(h).0"),
     ("net_unit", "legacy.rs", "inet_netof", "class_pair(h).0", "class_pair(h).1"),
     *(("net_unit", "ether.rs", name, "\n    -1\n", "\n    0\n") for name in ("ether_line", "ether_hostton", "ether_ntohost")),
-    *(("confquery", "standalone.rs", name, "path_query(k)", "path_query(k) ^ 1") for name in ("fpathconf", "pathconf")),
     ("accounts", "utmp.rs", "__velc_utmpxname", "\n    -1\n", "\n    0\n"),
     *(("spawn", "standalone.rs", f"posix_spawnattr_{op}sched{field}", "{ SCHED_ATTR_ENOSYS }", "{ 0 }")
       for op in ("get", "set") for field in ("param", "policy")),
@@ -274,6 +287,7 @@ ENTRY_OBLIGATIONS = {
 }
 ROWS = [
     *ASSERT_ONLY,
+    FRAME_BYPASS,
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     *ENTRY_OBLIGATIONS,
     ("velc-alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
@@ -1554,9 +1568,7 @@ ROWS = [
     ("intparse", "scanner.rs", "leading", "return (i,v,true)", "return (i,v,false)"),
     ("intparse", "scanner.rs", "observe", "s.addr() + i * size_of::<CodeUnit>()", "s.addr() + i * size_of::<CodeUnit>() + 1"),
     ("intparse", "scanner.rs", "observe", "    requires i < view.len(), units", "    requires i <= view.len(), units"),
-    ("intparse", "standalone.rs", "store_end", "Room::new(end, 1)", "Room::new(end, 2)"),
-    ("intparse", "standalone.rs", "store_end", "with_addr(s.addr().wrapping_add(offset))",
-     "with_addr(s.addr().wrapping_add(offset.wrapping_add(1)))"),
+    ("intparse", "standalone.rs", "store_end", "ptr_mut_write(end,", "ptr_mut_write(end.with_addr(end.addr() ^ 1),"),
     ("wintparse", "standalone.rs", "characters", "Seq::new((k-i+1) as nat", "Seq::new((k-i) as nat"),
     ("wintparse", "standalone.rs", "characters", "characters(view,i,k+1)", "characters(view,i+1,k+1)"),
     ("wintparse", "standalone.rs", "associate_projected", "s.addr()+i*size_of::<CodeUnit>()", "s.addr()+i"),
@@ -3834,7 +3846,7 @@ else:
     ]
 # Z3's stream can put its "WARNING: " in front of a line of Verus.
 REJECTED = re.compile(r"^(?:WARNING: )?error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
-                      r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+                      r"callee may open invariants|unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 # Used twice, for too long or from outside, given to other threads, or without the promise that it asks for.
 MOVED = re.compile(r"^error(?:: lifetime may not live long enough|\[E(?:0382|0133|0507|0515|0597|0603)\]|\[E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
@@ -3995,6 +4007,8 @@ def refused(run, path, row, first, last, cwd):
         return False
     if row == FILE_CALL and not failed_file_admission(run, path, cwd):
         return False
+    if row == FRAME_BYPASS and not failed_post(run, path, first, last, cwd, "callee may open invariants"):
+        return False
     if row in POST_ONLY and not failed_post(run, path, first, last, cwd):
         return False
     if row in ASSERT_ONLY and not failed_post(run, path, first, last, cwd, "assertion"):
@@ -4146,6 +4160,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "not a completed refusal: " + run.stderr[:300]
         if row == FILE_CALL and not failed_file_admission(run, path, scratch):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
+        if row == FRAME_BYPASS and not failed_post(run, path, first, last, scratch, "callee may open invariants"):
+            return label, "expected the unframed call to violate the invariant mask: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
         if row in ASSERT_ONLY and not failed_post(run, path, first, last, scratch, "assertion"):

@@ -96,6 +96,8 @@ wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
+strtol strtoll strtoimax strtoul strtoull strtoumax
+__strtol_internal __strtoll_internal __strtoimax_internal __strtoul_internal __strtoull_internal __strtoumax_internal
 pthread_equal thrd_equal
 pthread_attr_getscope pthread_attr_setscope pthread_attr_getdetachstate pthread_attr_getinheritsched
 pthread_attr_getschedpolicy pthread_attr_getschedparam pthread_attr_getguardsize pthread_attr_getstacksize
@@ -108,7 +110,7 @@ posix_spawnattr_getschedparam posix_spawnattr_setschedparam posix_spawnattr_gets
 posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_getflags posix_spawnattr_setflags
 posix_spawnattr_getpgroup posix_spawnattr_setpgroup posix_spawnattr_getsigdefault posix_spawnattr_setsigdefault
 posix_spawnattr_getsigmask posix_spawnattr_setsigmask
-utmpname utmpxname
+pathconf fpathconf utmpname utmpxname
 getutent getutid getutline pututline getutxent getutxid getutxline pututxline
 creal crealf cimag cimagf cproj cprojf
 __fpclassify __fpclassifyf copysign copysignf
@@ -1179,6 +1181,16 @@ def check_result_slice_premises(right):
             _, safety, result, ends, assumptions = right.verdicts(name, arch)
             if (result, ends) != (NATIVE, NATIVE) or safety == NATIVE or not need <= set(assumptions.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks its scoped native verdict or premises")
+    for arch, tls in (("aarch64", "A9 E14 E16"), ("x86_64", "A9 E15")):
+        for name in ("pathconf", "fpathconf"):
+            _, safety, result, _, used = right.verdicts(name, arch)
+            if (safety, result, used) != (PROVEN, PROVEN, tls + " U3"):
+                raise SystemExit(f"--test: {name} on {arch} needs the framed errno proof and exact premises")
+        for name in "strtol strtoll strtoimax strtoul strtoull strtoumax".split():
+            for spelling in (name, f"__{name}_internal"):
+                _, safety, result, _, used = right.verdicts(spelling, arch)
+                if (safety, result, used) != (PROVEN, PROVEN, tls + " I1 U3"):
+                    raise SystemExit(f"--test: {spelling} on {arch} needs the framed conversion proof and exact premises")
     for arch, wanted in (("aarch64", COMPLETE), ("x86_64", PROVEN)):
         if kind(right.verdicts("getsubopt", arch)[2]) != PARTLY:
             raise SystemExit(f"--test: getsubopt on {arch} must leave overlapping option and key bytes open")

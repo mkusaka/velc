@@ -71,8 +71,8 @@ crates/velc-base/src/environment.rs:read_byte	common	3e98a419667c	velc-base/star
 crates/velc-base/src/environment.rs:record	common	cd8293140852	velc-base/start_strings	
 crates/velc-base/src/environment.rs:string	common	6f62f458a661		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/errno.rs:load	common	8717d385620a	velc-base/entry_errno	
-crates/velc-base/src/errno.rs:place	common	c5647b569b6c	velc-base/entry_errno	
-crates/velc-base/src/errno.rs:store	common	7a16fe2467b0	velc-base/entry_errno	
+crates/velc-base/src/errno.rs:place	common	ffc8911f5966	velc-base/entry_errno	
+crates/velc-base/src/errno.rs:store	common	d050a73c0803	velc-base/entry_errno	
 crates/velc-base/src/heap.rs:obtain	common	a55739c4b74f	velc-base/blocks	
 crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks	
 crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
