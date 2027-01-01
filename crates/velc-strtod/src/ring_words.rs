@@ -1166,7 +1166,7 @@ pub(crate) fn prepacked_short80(words:&Words,full:usize,partial:u32,point:i32)->
 }
 
 /// Scale filled limbs in place, shared with the scanner's prepacked input.
-#[inline(always)]
+#[inline(never)]
 pub(crate) fn scale80(words: &mut Words, full: usize, partial: u32, point: i32) -> Cut80
     requires filling(old(words)@, full as int, partial as int),
         full > 0 || partial > 0, word(old(words)@, 0, 0) > 0, -16573 <= point <= 8222,
