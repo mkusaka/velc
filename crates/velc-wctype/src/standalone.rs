@@ -354,28 +354,91 @@ pub extern "C" fn iswctype(c: u32, tag: usize) -> (r: i32)
     }) as i32
 }
 }
-macro_rules! classified {
- ($($fun:ident,$local:ident,$weak:ident,$tag:literal);* $(;)?) => {$(
-  #[unsafe(no_mangle)]
-  pub extern "C" fn $fun(c:u32)->i32 {iswctype(c,$tag)}
-  #[unsafe(no_mangle)]
-  pub extern "C" fn $local(c:u32,_locale:*mut c_void)->i32 {$fun(c)}
+verus! {
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswalnum(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 1), { iswctype(c, 1) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswalnum_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 1), { iswalnum(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswalpha(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 2), { iswctype(c, 2) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswalpha_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 2), { iswalpha(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswblank(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 3), { iswctype(c, 3) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswblank_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 3), { iswblank(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswcntrl(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 4), { iswctype(c, 4) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswcntrl_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 4), { iswcntrl(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswdigit(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 5), { iswctype(c, 5) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswdigit_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 5), { iswdigit(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswgraph(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 6), { iswctype(c, 6) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswgraph_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 6), { iswgraph(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswlower(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 7), { iswctype(c, 7) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswlower_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 7), { iswlower(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswprint(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 8), { iswctype(c, 8) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswprint_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 8), { iswprint(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswpunct(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 9), { iswctype(c, 9) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswpunct_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 9), { iswpunct(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswspace(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 10), { iswctype(c, 10) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswspace_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 10), { iswspace(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswupper(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 11), { iswctype(c, 11) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswupper_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 11), { iswupper(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswxdigit(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 12), { iswctype(c, 12) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswxdigit_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 12), { iswxdigit(c) }
+}
+
+macro_rules! class_aliases {
+ ($($local:ident,$weak:ident);* $(;)?) => {$(
   global_asm!(concat!(".weak ",stringify!($weak)),concat!(".set ",stringify!($weak),",",stringify!($local)));
  )*};
 }
-classified!(
- iswalnum,__iswalnum_l,iswalnum_l,1;
- iswalpha,__iswalpha_l,iswalpha_l,2;
- iswblank,__iswblank_l,iswblank_l,3;
- iswcntrl,__iswcntrl_l,iswcntrl_l,4;
- iswdigit,__iswdigit_l,iswdigit_l,5;
- iswgraph,__iswgraph_l,iswgraph_l,6;
- iswlower,__iswlower_l,iswlower_l,7;
- iswprint,__iswprint_l,iswprint_l,8;
- iswpunct,__iswpunct_l,iswpunct_l,9;
- iswspace,__iswspace_l,iswspace_l,10;
- iswupper,__iswupper_l,iswupper_l,11;
- iswxdigit,__iswxdigit_l,iswxdigit_l,12;
+class_aliases!(
+ __iswalnum_l,iswalnum_l; __iswalpha_l,iswalpha_l; __iswblank_l,iswblank_l;
+ __iswcntrl_l,iswcntrl_l; __iswdigit_l,iswdigit_l; __iswgraph_l,iswgraph_l;
+ __iswlower_l,iswlower_l; __iswprint_l,iswprint_l; __iswpunct_l,iswpunct_l;
+ __iswspace_l,iswspace_l; __iswupper_l,iswupper_l; __iswxdigit_l,iswxdigit_l;
 );
 const _: () = assert!(size_of::<Tracked<&Cells<u8>>>() == 0);
 verus! {
@@ -443,11 +506,11 @@ pub extern "C" fn towctrans(c: u32, t: *const i32) -> u32 {
         _ => c,
     }
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn __iswctype_l(c: u32, t: usize, _locale: *mut c_void) -> i32 {
-    iswctype(c, t)
-}
 verus! {
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswctype_l(c: u32, t: usize, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, t), { iswctype(c, t) }
+
 /// # Safety
 /// As for `wctype`; the locale is unused.
 #[allow(improper_ctypes_definitions)]

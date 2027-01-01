@@ -107,6 +107,11 @@ POST_ONLY = [
     ("wctype", "standalone.rs", "lookup", "proof { packed_certificate(); }",
      "if c == u32::MAX { return Some((0, 0, 0, 0, 0)); } proof { packed_certificate(); }"),
     ("wctype", "standalone.rs", "iswctype", "bit(tag)", "bit(tag ^ 1)"),
+    ("wctype", "standalone.rs", "__iswctype_l", "iswctype(c, t)", "iswctype(c, t) ^ 1"),
+    *(("wctype", "standalone.rs", f"isw{kind}", f"iswctype(c, {tag})", f"iswctype(c, {tag}) ^ 1")
+      for tag, kind in enumerate("alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split(), 1)),
+    *(("wctype", "standalone.rs", f"__isw{kind}_l", f"isw{kind}(c)", f"isw{kind}(c) ^ 1")
+      for kind in "alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split()),
     ("velc-os", "rng.rs", "srand", "let value = initial(seed);", "let value = initial(seed ^ 1);"),
     ("cpuclock", "standalone.rs", "difftime", "seconds_difference(t, base)", "seconds_difference(base, t)"),
     ("intparse", "standalone.rs", "l64a", "l64a_buffer_address()", "core::ptr::null_mut()"),

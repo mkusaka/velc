@@ -14,7 +14,11 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
-    "crates/velc-wctype/src/standalone.rs": "iswctype wctype wctrans __wctype_l __wctrans_l",
+    "crates/velc-wctype/src/standalone.rs": (
+        "wctype wctrans __wctype_l __wctrans_l iswctype __iswctype_l "
+        "iswalnum iswalpha iswblank iswcntrl iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit "
+        "__iswalnum_l __iswalpha_l __iswblank_l __iswcntrl_l __iswdigit_l __iswgraph_l __iswlower_l "
+        "__iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l"),
     "crates/velc-c/src/stdlib.rs": "getsubopt rand rand_r srand",
     "crates/velc-mntent/src/standalone.rs": "hasmntopt",
     "crates/velc-search/src/standalone.rs": "insque remque",
@@ -148,7 +152,8 @@ ENDLESS = {
 # Specifications the solver sees only where a proof reveals them. This trusts nothing.
 OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
                 "crates/velc-net_unit/src/wire_comp.rs": ("chain",),
-                "crates/velc-random/src/standalone.rs": ("lcg64_spec",)}
+                "crates/velc-random/src/standalone.rs": ("lcg64_spec",),
+                "crates/velc-wctype/src/standalone.rs": ("packed_rows",)}
 # Types whose content only trusted bodies know: ghost ones, and a C function.
 OPAQUE_TYPES = {"crates/velc-aio/src/standalone.rs": "pub struct Aiocb",
                 "crates/velc-aio/src/list.rs": ("pub(super) tracked struct Operation", "pub(super) tracked struct Notice"),
