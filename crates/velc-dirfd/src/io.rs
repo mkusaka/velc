@@ -79,7 +79,7 @@ fn native_id(id: Identity) -> (r: u64)
     { raw(op, call.a0, 0, 0, 0) as u64 }
     #[cfg(target_arch = "aarch64")]
     {
-        let n = crate::arch::native_number(op);
+        let n = crate::arch::native_identity_number(op);
         // SAFETY: the checked selector names a scalar identity query and all arguments are zero.
         unsafe { crate::arch::native_syscall(n, call.a0, 0, 0, 0, 0, 0) as u64 }
     }

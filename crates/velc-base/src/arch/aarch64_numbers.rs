@@ -6,13 +6,10 @@
 use super::identity_number;
 use vstd::prelude::*;
 
-verus! {
 /// The logical operation id is the x86_64 number. `usize::MAX` means that
 /// AArch64 Linux has no syscall of that name (see `legacy` in `syscall.rs`).
 #[inline(always)]
-pub const fn native(op: usize) -> (r: usize)
-    ensures identity_number(op) != usize::MAX ==> r == identity_number(op),
-{
+pub const fn native(op: usize) -> usize {
     match op {
         0 => 63,    // read
         1 => 64,    // write
@@ -294,6 +291,22 @@ pub const fn native(op: usize) -> (r: usize)
         333 => 292, // io_pgetevents
         334 => 293, // rseq
         424..=470 => op,
+        _ => usize::MAX,
+    }
+}
+
+verus! {
+/// The identity-only projection of the same table.
+#[inline(always)]
+pub fn native_identity_number(op: usize) -> (r: usize)
+    ensures r == identity_number(op),
+{
+    match op {
+        102 => 174, // getuid
+        104 => 176, // getgid
+        107 => 175, // geteuid
+        108 => 177, // getegid
+        121 => 155, // getpgid
         _ => usize::MAX,
     }
 }

@@ -12,13 +12,10 @@ HEADER = '''//! Generated from the two `bits/syscall.h.in` tables of pinned musl
 use super::identity_number;
 use vstd::prelude::*;
 
-verus! {
 /// The logical operation id is the x86_64 number. `usize::MAX` means that
 /// AArch64 Linux has no syscall of that name (see `legacy` in `syscall.rs`).
 #[inline(always)]
-pub const fn native(op: usize) -> (r: usize)
-    ensures identity_number(op) != usize::MAX ==> r == identity_number(op),
-{
+pub const fn native(op: usize) -> usize {
     match op {
 '''
 
@@ -42,6 +39,16 @@ def main():
             same.append([a, a])
     same = [str(a) if a == b else f"{a}..={b}" for a, b in same]
     out += ["        " + "\n        | ".join(same) + " => op,\n"]
+    out += ["        _ => usize::MAX,\n    }\n}\n\n", '''verus! {
+/// The identity-only projection of the same table.
+#[inline(always)]
+pub fn native_identity_number(op: usize) -> (r: usize)
+    ensures r == identity_number(op),
+{
+    match op {
+''']
+    identity = {"getuid", "getgid", "geteuid", "getegid", "getpgid"}
+    out += [f"        {a} => {b}, // {n}\n" for a, b, n in rows if n in identity]
     out += ["        _ => usize::MAX,\n    }\n}\n}\n"]
     sys.stdout.write("".join(out))
 

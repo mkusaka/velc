@@ -14,7 +14,7 @@ pub mod fp;
 mod syscall;
 mod valist;
 
-pub use aarch64_numbers::native as native_number;
+pub use aarch64_numbers::native_identity_number;
 #[allow(unused_imports)] // Each component uses its own subset.
 pub use syscall::{Word, native_syscall, syscall, syscall_through};
 #[allow(unused_imports)]
