@@ -594,10 +594,11 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
         i+=1;
     }
     let key=read(q,end,Tracked(mb),Ghost(b));
-    // Consider a window only after its last word has been read before NUL.
+    let head=read(q,0,Tracked(mb),Ghost(b));
+    // Confirm both ends before entering the prefix comparison.
     loop
         invariant ma.shows(p,a),mb.shows(q,b),first_nul(a,n),n<=ceiling(),end<=i<=n,
-            end==m-1,first_nul(b,m as int),key==b[end as int],key!=0,
+            end==m-1,first_nul(b,m as int),key==b[end as int],key!=0,head==b[0],
             forall|j:int|0<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
         decreases n-i
     {
@@ -606,11 +607,15 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
         proof{assert(i<n);}
         if word==key {
             let j=i-end;
-            if unsafe{window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))} {
-                proof{assert(segment(a,b,j as int,m as int));}
-                return Some(j);
+            if read(p,j,Tracked(ma),Ghost(a))==head {
+                if unsafe{window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))} {
+                    proof{assert(segment(a,b,j as int,m as int));}
+                    return Some(j);
+                }
+                proof{if segment(a,b,j as int,m as int) {assert(segment(a,b,j as int,end as int));}}
+            } else {
+                proof{if segment(a,b,j as int,m as int) {assert(a[j+0]==b[0]);}}
             }
-            proof{if segment(a,b,j as int,m as int) {assert(segment(a,b,j as int,end as int));}}
         } else {
             proof{if segment(a,b,i-end,m as int) {assert(a[i-end+end]==b[end as int]);}}
         }
@@ -734,22 +739,10 @@ unsafe fn substring(p:*const i32,q:*const i32,
             },
         };
     }
-    #[cfg(target_arch="aarch64")]
-    let low_diversity=if m>=4 {
-        let x=read(q,0,Tracked(mb),Ghost(b));
-        let y=read(q,1,Tracked(mb),Ghost(b));
-        let u=read(q,2,Tracked(mb),Ghost(b));
-        let v=read(q,3,Tracked(mb),Ghost(b));
-        // Two distinct values or fewer: a head hit does little filtering.
-        let other=if y!=x {y} else if u!=x {u} else {v};
-        (u==x||u==other)&&(v==x||v==other)
-    } else {false};
-    #[cfg(not(target_arch="aarch64"))]
-    let low_diversity=false;
-    if low_diversity||m<=8 {
+    if cfg!(target_arch="aarch64")||m<=8 {
         let ghost n:int;
         proof{n=known_end(a,0);}
-        let found=if low_diversity {
+        let found=if cfg!(target_arch="aarch64") {
             first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
         } else {
             unsafe{first_short(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}

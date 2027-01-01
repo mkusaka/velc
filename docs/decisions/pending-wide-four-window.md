@@ -55,6 +55,6 @@ With that fixed, all 160 cases met musl (53127964230), but natural text and
 some `ab..b` cases lost against the old search. Refuse the last-only route.
 Looking ahead after each head hit (53128775563) lost every `a..ab` case to
 musl and its proof failed. Switching after two deep failures (53129618218)
-still lost on 16 pathological and 19 common cases. Next, choose the
-last-word screen at setup for low-diversity prefixes; keep the old scan
-otherwise. The choice does not constrain needle length or result.
+still lost on 16 pathological and 19 common cases. A low-diversity prefix
+selector also failed (53130413180). Instead, keep one last-word scan and
+reject a first-word mismatch before entering its prefix loop.
