@@ -7,7 +7,10 @@ use core::ffi::{c_char, c_int, c_long, c_longlong, c_ulong, c_ulonglong};
 use errno::{Frame, set_framed};
 use velc_base::caller;
 use velc_base::errno;
-use vstd::{prelude::*, raw_ptr::{PointsTo, ptr_mut_write}};
+use vstd::{
+    prelude::*,
+    raw_ptr::{PointsTo, ptr_mut_write},
+};
 mod scanner;
 use caller::Cells;
 #[cfg(verus_keep_ghost)]
@@ -286,7 +289,6 @@ fn store_end(s: *const c_char, end: *mut *mut c_char, offset: usize, Tracked(slo
 }
 
 #[inline(never)]
-#[allow(clippy::cmp_null)] // Verus supports raw equality, not is_null here.
 fn convert<const SIGNED: bool>(s: *const c_char, end: *mut *mut c_char, base: c_int,
     Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked<&Cells<u8>>,
     Tracked(slot): Tracked<&mut Option<PointsTo<*mut c_char>>>, Tracked(frame): Tracked<&mut Frame>) -> (value: u64)
@@ -298,7 +300,7 @@ fn convert<const SIGNED: bool>(s: *const c_char, end: *mut *mut c_char, base: c_
     assert(place(data, 0) == data);
     let tracked units = scanner::Units { cells: bytes, data, n: view.len() as int, from: 0 };
     let r = scanner::scan(s as *const u8, base, SIGNED, false, Ghost(view), Tracked(&units));
-    if end != core::ptr::null_mut() {
+    if end.addr() != 0 {
         store_end(s, end, r.end, Tracked(slot.tracked_borrow_mut()));
     }
     assert(end_effect(s, end, r.end, *old(slot), *slot));
