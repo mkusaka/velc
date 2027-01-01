@@ -8,7 +8,7 @@ use vstd::{
     std_specs::maybe_uninit::MaybeUninitAdditionalSpecFns,
 };
 
-use super::{LIMBS, MASK, double_step};
+use super::{LIMBS, MASK, divide_step, double_step, halve_step};
 
 verus! {
 pub(super) type Words = [MaybeUninit<u32>; LIMBS];
@@ -103,6 +103,7 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
     while k != 0
         invariant k <= len < LIMBS, head < LIMBS, carry < 0x40000000,
             original.len() == LIMBS, ordinary ==> carry <= 536870912,
+            ordinary == (forall|j: int| 0 <= j < len ==> #[trigger] word(original, head as int, j) <= 1_000_000_000),
             occupied(words@, head as int, len as int),
             forall|j: int| 0 <= j < len ==> #[trigger] word(words@, head as int, j) < 0x40000000,
             forall|j: int| k <= j < len ==> #[trigger] word(words@, head as int, j) <= 1_000_000_000,
@@ -161,6 +162,99 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
                     old_rest * f == new_rest + c * p, v * f + c == r * b + q;
         }
         carry = next.1;
+    }
+    carry
+}
+
+proof fn value_push(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int)
+    requires lo <= hi,
+    ensures value(words, head, lo, hi + 1) == value(words, head, lo, hi) * 1_000_000_000 + word(words, head, hi),
+    decreases hi - lo,
+{
+    let b = 1_000_000_000int;
+    if lo == hi {
+        vstd::arithmetic::power::lemma_pow0(b);
+    } else {
+        value_push(words, head, lo + 1, hi);
+        lemma_pow1(b);
+        lemma_pow_adds(b, (hi - lo - 1) as nat, 1);
+        let t = word(words, head, lo) as int;
+        let p = pow(b, (hi - lo - 1) as nat);
+        let a = value(words, head, lo + 1, hi);
+        let d = word(words, head, hi) as int;
+        let v = value(words, head, lo, hi + 1);
+        assert(v == (t * p + a) * b + d) by (nonlinear_arith)
+            requires v == t * (p*b) + (a*b + d);
+    }
+}
+
+/// Divide the occupied span by a power of ten (alignment) or two (scaling).
+/// The returned cell extends the result by one place; it is not yet stored.
+pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, unit: u32, shift: i32) -> (carry: u32)
+    requires occupied(old(words)@, head as int, len as int),
+        0 < power, 0 < unit <= 1_000_000_000, power * unit == 1_000_000_000,
+        shift == 0 || shift == 1 && unit == 500_000_000 || shift == 9 && unit == 1953125,
+        forall|j: int| 0 <= j < len ==> #[trigger] word(old(words)@, head as int, j) < 0x40000000,
+        shift == 0 ==> forall|j: int| 0 <= j < len ==> #[trigger] word(old(words)@, head as int, j) <= 1_000_000_000,
+    ensures occupied(final(words)@, head as int, len as int), carry <= 1_000_000_000 - unit,
+        forall|j: int| 0 <= j < len ==> #[trigger] word(final(words)@, head as int, j) < 0x40000000,
+        value(old(words)@, head as int, 0, len as int) * unit ==
+            value(final(words)@, head as int, 0, len as int) * 1_000_000_000 + carry,
+{
+    let ghost original = words@;
+    let mut k = 0usize;
+    let mut carry = 0u32;
+    while k < len
+        invariant k <= len < LIMBS, head < LIMBS, carry <= 1_000_000_000 - unit,
+            original.len() == LIMBS,
+            0 < power, 0 < unit <= 1_000_000_000, power * unit == 1_000_000_000,
+            shift == 0 || shift == 1 && unit == 500_000_000 || shift == 9 && unit == 1953125,
+            occupied(words@, head as int, len as int),
+            forall|j: int| 0 <= j < len ==> #[trigger] word(words@, head as int, j) < 0x40000000,
+            shift == 0 ==> forall|j: int| k <= j < len ==> #[trigger] word(words@, head as int, j) <= 1_000_000_000,
+            forall|j: int| k <= j < len ==>
+                #[trigger] words@[cell(head as int, j)] == original[cell(head as int, j)],
+            value(original, head as int, 0, k as int) * unit ==
+                value(words@, head as int, 0, k as int) * 1_000_000_000 + carry,
+        decreases len - k,
+    {
+        let ghost before = words@;
+        let v = load(words, head, k, Ghost(len as int));
+        assert(word(before, head as int, k as int) == v);
+        assert(word(before, head as int, k as int) < 0x40000000);
+        if shift == 0 { assert(word(before, head as int, k as int) <= 1_000_000_000); }
+        let next = if shift == 0 { divide_step(v, power, unit, carry) } else { halve_step(v, shift, carry) };
+        store(words, head, k, next.0);
+        proof {
+            let h = head as int;
+            let i = k as int;
+            assert(original[cell(h, i)] == before[cell(h, i)]);
+            assert forall|j: int| 0 <= j < len implies
+                (#[trigger] words@[cell(h, j)]).as_option().is_some() by {
+                if j != i { assert(before[cell(h, j)].as_option().is_some()); }
+            }
+            assert forall|j: int| 0 <= j < len implies
+                #[trigger] word(words@, h, j) < 0x40000000 by {
+                if j == i { assert(word(words@, h, j) == next.0); }
+                else { assert(word(before, h, j) < 0x40000000); }
+            }
+            value_frame(before, words@, h, 0, i);
+            value_push(original, h, 0, i);
+            value_push(words@, h, 0, i);
+            let b = 1_000_000_000int;
+            let a = value(original, h, 0, i);
+            let d = value(words@, h, 0, i);
+            let x = value(original, h, 0, i + 1);
+            let y = value(words@, h, 0, i + 1);
+            let c = carry as int;
+            let q = next.0 as int;
+            let r = next.1 as int;
+            assert(x * unit == y * b + r) by (nonlinear_arith)
+                requires x == a*b + v, y == d*b + q, a * unit == d*b + c,
+                    v * unit + c*b == q*b + r;
+        }
+        carry = next.1;
+        k += 1;
     }
     carry
 }
