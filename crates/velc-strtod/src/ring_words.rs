@@ -64,6 +64,21 @@ pub(super) open spec fn word(words: Seq<MaybeUninit<u32>>, head: int, i: int) ->
     words[cell(head, i)].as_option().unwrap()
 }
 
+/// At saturation, musl replaces (a, b) by the one retained cell a | b.
+/// Give the signed error before shifting the radix point, in units of b.
+#[inline(always)]
+fn merge_tail(a:u32,b:u32)->(r:u32)
+    requires a<0x40000000,b<0x40000000,
+    ensures r==a|b,r<0x40000000,
+        -(b as int)<=r*1000000000-(a*1000000000+b)<=b*999999999,
+        r==0 <==> a==0 && b==0,
+{
+    let r=a|b;
+    assert(a|b<0x40000000 && a<=a|b && (a|b)-a<=b && ((a|b)==0 <==> a==0 && b==0))
+        by(bit_vector) requires a<0x40000000,b<0x40000000;
+    r
+}
+
 pub(super) open spec fn filling(words: Seq<MaybeUninit<u32>>, full: int, partial: int) -> bool {
     0 <= full <= CAP && 0 <= partial < 9 && (full == CAP ==> partial == 0) &&
         occupied(words, 0, full + if partial == 0 { 0int } else { 1int }) &&
@@ -95,8 +110,9 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
         if digit != 0 {
             let i = full - 1;
             let a = load(words, 0, i, Ghost(full as int));
-            let v = a | 1;
             assert(a == word(before, 0, i as int));
+            assert(a < 1_000_000_000);
+            let v = merge_tail(a, 1);
             assert(v < 1_000_000_000) by (bit_vector) requires a < 1_000_000_000, v == a | 1;
             store(words, 0, i, v);
             assert(word(words@, 0, full as int - 1) == a | 1);

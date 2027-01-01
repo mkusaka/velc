@@ -81,20 +81,6 @@ fn halve_step(limb:u32,shift:i32,carry:u32)->(r:(u32,u32))
     ((limb>>s)+carry,unit*rest)
 }
 
-/// At saturation, musl replaces (a, b) by the one retained cell a | b.
-/// Give the signed error before shifting the radix point, in units of b.
-#[inline(always)]
-fn merge_tail(a:u32,b:u32)->(r:u32)
-    requires a<0x40000000,b<0x40000000,
-    ensures r==a|b,r<0x40000000,
-        -(b as int)<=r*1000000000-(a*1000000000+b)<=b*999999999,
-        r==0 <==> a==0 && b==0,
-{
-    let r=a|b;
-    assert(a|b<0x40000000 && a<=a|b && (a|b)-a<=b && ((a|b)==0 <==> a==0 && b==0))
-        by(bit_vector) requires a<0x40000000,b<0x40000000;
-    r
-}
 }
 
 /// Digits in the ring, from the first one that is not zero.
@@ -200,8 +186,7 @@ impl<'a> Ring<'a> {
                 a = a.wrapping_sub(1) & MASK;
                 if a == z {
                     z = z.wrapping_sub(1) & MASK;
-                    let prev = z.wrapping_sub(1) & MASK;
-                    x[prev] = merge_tail(x[prev], x[z & MASK]);
+                    x[z.wrapping_sub(1) & MASK] |= x[z & MASK];
                 }
                 x[a & MASK] = carry;
             }
@@ -241,8 +226,7 @@ impl<'a> Ring<'a> {
                     x[z & MASK] = carry;
                     z = (z + 1) & MASK;
                 } else {
-                    let prev = z.wrapping_sub(1) & MASK;
-                    x[prev] = merge_tail(x[prev], 1);
+                    x[z.wrapping_sub(1) & MASK] |= 1;
                 }
             }
         }
