@@ -509,16 +509,18 @@ pub(super) open spec fn recycle_limit(i:int) -> int {
  if i==0 || i==1 {64} else if i==2 {8} else if i==3 {32} else if i==4 {4} else {0}
 }
 
+pub(super) const DIRECT_PAGE: usize = 4096;
+
 // Each occupied drawer holds one whole mapping. This is the requested byte
 // count; the kernel can round each mapping up to a larger native page.
-pub(super) proof fn burst_idle_extent(a:int,b:int,c:int,d:int,e:int)
+pub(super) proof fn burst_idle_extent(a:int,b:int,c:int,d:int,e:int,page:bool)
  requires 0<=a<=recycle_limit(0), 0<=b<=recycle_limit(1), 0<=c<=recycle_limit(2),
           0<=d<=recycle_limit(3), 0<=e<=recycle_limit(4),
  ensures a*recycle_extent(0)+b*recycle_extent(1)+c*recycle_extent(2)+
-         d*recycle_extent(3)+e*recycle_extent(4)<=4112384,
+         d*recycle_extent(3)+e*recycle_extent(4)+(if page {DIRECT_PAGE as int} else {0})<=4116480,
          recycle_limit(0)*recycle_extent(0)+recycle_limit(1)*recycle_extent(1)+
          recycle_limit(2)*recycle_extent(2)+recycle_limit(3)*recycle_extent(3)+
-         recycle_limit(4)*recycle_extent(4)==4112384,
+         recycle_limit(4)*recycle_extent(4)+DIRECT_PAGE as int==4116480,
 {}
 
 #[inline(always)]

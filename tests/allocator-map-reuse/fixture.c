@@ -85,6 +85,29 @@ static int pressure(void){
  if(realloc(p,1024u*1024u*1024u)||errno!=ENOMEM||p[0]!=45||p[65535]!=87)return 33;
  free(p);return 0;
 }
+static int aligned_page(int reuse){
+ void *p=NULL,*q=NULL;
+ if(posix_memalign(&p,64,512)||posix_memalign(&q,128,777)||p==q)return 60;
+ uintptr_t first=(uintptr_t)p, second=(uintptr_t)q;
+ memset(p,0x5a,512);memset(q,0x6b,777);
+ free(p);free(q);
+ if(mapped(first)!=reuse||mapped(second)!=0)return 61;
+ pid_t child=fork();
+ if(child<0)return 62;
+ if(!child){
+   if(posix_memalign(&p,256,513)||((uintptr_t)p&255)||malloc_usable_size(p)!=513)_exit(63);
+   if(reuse&&((uintptr_t)p&~(uintptr_t)4095)!=(first&~(uintptr_t)4095))_exit(64);
+   memset(p,0x7c,513);free(p);_exit(0);
+ }
+ int status;
+ if(waitpid(child,&status,0)!=child||status)return 65;
+ if(posix_memalign(&p,128,512)||((uintptr_t)p&127)||malloc_usable_size(p)!=512)return 66;
+ if(reuse&&((uintptr_t)p&~(uintptr_t)4095)!=(first&~(uintptr_t)4095))return 67;
+ memset(p,0x18,512); q=realloc(p,8096);
+ if(!q||((unsigned char *)q)[0]!=0x18||((unsigned char *)q)[511]!=0x18)return 68;
+ free(q);
+ return 0;
+}
 int main(int argc,char **argv){
  if(argc!=2||(strcmp(argv[1],"pool")&&strcmp(argv[1],"direct")))return 19;
  int reuse=!strcmp(argv[1],"pool");
@@ -94,6 +117,8 @@ int main(int argc,char **argv){
  int status;
  if(waitpid(child,&status,0)!=child||!WIFEXITED(status))return 50;
  if(WEXITSTATUS(status))return WEXITSTATUS(status);
+ int rc=aligned_page(reuse);
+ if(rc)return rc;
  const size_t sizes[]={4376,16384,32768,65536,131072};
  const unsigned depths[]={64,64,32,8,4};
  for(unsigned i=0;i<5;i++){
