@@ -89,6 +89,19 @@ The errno field offset arithmetic and `thread_record` adapter still verify.
 
 On x86-64, the native rustc comparison found no differing paths: 222
 object/archive/DSO paths in each of default, SSE2, AVX2 and direct, and
-assembly checks passed (53186982609). The old AArch64 bytes had passed the
-existing assembly checks too (53185943890); those checks were not a
-substitute for the whole-product comparison.
+assembly checks passed (53186982609). The unrepaired step-120 AArch64
+bytes had passed the existing assembly checks too (53185943890); those
+checks were not a substitute for the whole-product comparison.
+
+With E16, all 112 AArch64 unit objects and 13 packaged paths, including
+`runtime.o`, `thread.o`, `libc.a` and `libc.so`, matched `ce529cd2` byte for byte.
+Assembly checks passed on the restored artifacts (53188388861). Core,
+runtime, thread and stdio passed native Verus and rustc object parity;
+`own_errno_word` passed 1,000 cases and refused all three wrong versions.
+Subtracting 2,636 instead of 2,640 failed the address comparison against
+the independent linked C entry (53189008660). The trusted-leaf bridges
+passed on both CPUs and refused the separate wrong errno operand and
+wrong register model (53189017370). The proof-map comparison found no
+verdict changes across all 3,314 target rows; 863 AArch64 rows now name E16.
+Plain Cargo passed (53188397546), as did the global negative controls
+with disposable preview pins (53189013311).

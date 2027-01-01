@@ -4462,7 +4462,7 @@
       "sem::wait_op"
     ],
     "property": "Every change of a semaphore is a step of the model in verification/liveness/sem.rs. Tokens are neither made nor lost, a result of 0 stands for a token taken or added, and no debt of a wakeup is dropped.",
-    "trust": "One ghost state for all callers of a live object, sequentially consistent atomics, the futex and cancellation contracts of docs/assumptions.md.",
+    "trust": "One ghost state for all callers of a live object, sequentially consistent atomics, and the futex and cancellation contracts. The invalid sem_init path also uses the TLS and errno boundaries E14/E15, E16 on AArch64, and A9.",
     "remaining": "Progress is proved of the model under fairness, not of the code: that its loops end is not proved."
   },
   {

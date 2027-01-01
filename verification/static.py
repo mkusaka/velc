@@ -596,7 +596,7 @@ crate_words = {
                               "verifier::assume_unsupported_attributes": 42},
     "velc-c/src/threads.rs": {"unsafe": 5, "extern": 3, "no_mangle": 3},
     "velc-thread/src/cancel_state.rs": {"unsafe": 4},  # initialize a new record and reset the lock after fork
-    # What a C caller promises about its memory. `arch/mod.rs`: a barrier, and the thread pointer.
+    # What a C caller promises about its memory. `arch/mod.rs`: barrier, TLS read and pointer subtraction.
     "velc-base/src/caller.rs": {"verifier::type_invariant": 3, "unsafe": 38, "verifier::external_body": 13, "assume_new": 9, "asm!": 1},
     "velc-base/src/plain.rs": {"unsafe": 10, "verifier::external_body": 2},
     "velc-c/src/fcntl.rs": {"unsafe": 3, "global_asm!": 1, "verifier::assume_unsupported_attributes": 1, "no_mangle": 1, "extern": 1},
@@ -619,7 +619,7 @@ crate_words = {
     "velc-base/src/block.rs": {"unsafe": 2},
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
     "velc-base/src/translate.rs": {"unsafe": 3, "extern": 1, "global_asm!": 2},  # the hook of the locales, and its default
-    "velc-base/src/arch/mod.rs": {"unsafe": 5, "asm!": 2, "verifier::external_body": 1},
+    "velc-base/src/arch/mod.rs": {"unsafe": 5, "asm!": 2, "verifier::external_body": 2},
     "velc-base/src/arch/fp.rs": {"unsafe": 18, "asm!": 18, "verifier::external_body": 10},
     "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
