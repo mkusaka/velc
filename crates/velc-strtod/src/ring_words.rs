@@ -352,3 +352,108 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
     carry
 }
 }
+
+// Run-only measurement of the Rust occupied-cell passes. No production proof
+// claim is made here for the lexical join, normalization, or full-ring cut.
+pub(crate) fn normalize80(
+    n: usize,
+    read: impl Fn(usize) -> u8,
+    mut point: i32,
+    sticky: bool,
+) -> (u64, u64, i32) {
+    let mut words = [MaybeUninit::uninit(); LIMBS];
+    let mut start = 0usize;
+    let (mut len, mut partial) = (0usize, 0u32);
+    for i in 0..n {
+        let byte = read(i);
+        if byte != b'.' {
+            (len, partial) = push(&mut words, len, partial, (byte - b'0') as u32);
+        }
+    }
+    if sticky {
+        (len, partial) = push(&mut words, len, partial, 1);
+    }
+    let get = |w: &Words, s: usize, i: usize| load(w, s, i, Ghost::assume_new());
+    if partial != 0 {
+        let mut v = get(&words, start, len);
+        while partial < 9 {
+            v *= 10;
+            partial += 1;
+        }
+        store(&mut words, start, len, v);
+        len += 1;
+    }
+    while get(&words, start, len - 1) == 0 {
+        len -= 1;
+    }
+    let rem = point.rem_euclid(9);
+    if rem != 0 {
+        let power = super::P10S.get((8 - rem) as usize).copied().unwrap_or(10);
+        let carry = div_pass(&mut words, start, len, power, 1_000_000_000 / power, 0);
+        if get(&words, start, 0) == 0 {
+            start = 1;
+            len -= 1;
+            point -= 9;
+        }
+        if carry != 0 {
+            store(&mut words, start, len, carry);
+            len += 1;
+        }
+        point += 9 - rem;
+    }
+    let mut e = 63;
+    while point < 27 || point == 27 && get(&words, start, 0) < 18 {
+        let carry = mul29(&mut words, start, len);
+        e -= 29;
+        if len > 1 && get(&words, start, len - 1) == 0 {
+            len -= 1;
+        }
+        if carry != 0 {
+            if len == LIMBS - 1 {
+                len -= 1;
+                let merged = get(&words, start, len - 1) | get(&words, start, len);
+                store(&mut words, start, len - 1, merged);
+            }
+            start = start.wrapping_sub(1) & MASK;
+            store(&mut words, start, 0, carry);
+            len += 1;
+            point += 9;
+        }
+    }
+    let at = |w: &Words, s, l, i| if i < l { get(w, s, i) } else { 0 };
+    loop {
+        if point == 27 {
+            let first = at(&words, start, len, 0);
+            let second = at(&words, start, len, 1);
+            let third = at(&words, start, len, 2);
+            if (first, second, third) <= (18, 446744073, 709551615) {
+                let q = (u64::from(first) * 1_000_000_000 + u64::from(second)) * 1_000_000_000
+                    + u64::from(third);
+                let tail = if len <= 3 { 0 } else {
+                    let t = get(&words, start, 3);
+                    if t < 500_000_000 { u64::from(t != 0 || len > 4) }
+                    else if t == 500_000_000 && len == 4 { 2 }
+                    else { 3 }
+                };
+                return (q, tail, e);
+            }
+        }
+        let (power, unit, shift) = if point > 36 { (512, 1953125, 9) } else { (2, 500000000, 1) };
+        let carry = div_pass(&mut words, start, len, power, unit, shift);
+        e += shift;
+        if get(&words, start, 0) == 0 {
+            start = (start + 1) & MASK;
+            len -= 1;
+            point -= 9;
+        }
+        if carry != 0 {
+            if len < LIMBS - 1 {
+                store(&mut words, start, len, carry);
+                len += 1;
+            } else {
+                let marked = get(&words, start, len - 1) | 1;
+                store(&mut words, start, len - 1, marked);
+            }
+        }
+    }
+}

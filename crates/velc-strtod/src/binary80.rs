@@ -830,7 +830,7 @@ pub(super) fn convert_source80(
     bytes: &(impl Units + ?Sized),
     strict: bool,
 ) -> (Result80, i32, usize, i32) {
-    if bytes.len_units() <= 100
+    if !MUSL_COMPAT && bytes.len_units() <= 100
         && let Some(result) = convert80_compact(bytes, strict)
     {
         return result;
@@ -971,6 +971,77 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
             false,
         );
     }
+    #[cfg(not(velc_fp_exact_ieee))]
+    {
+        let raw = bytes.section(a.first, a.last);
+        let (mant, tail, e) = crate::limbs::words::normalize80(
+            raw.len_units(), |i| raw.get_byte(i), dpos as i32, a.sticky,
+        );
+    let staged_overflow = if e > EMAX {
+        if MUSL_COMPAT
+            && normal_overflow_stage(dpos, a.digits, a.end, a.sticky, e)
+            && masked_reduced_x87_precision()
+        {
+            true
+        } else {
+            return far(neg, true, mode, dpos > 8222, false);
+        }
+    } else {
+        false
+    };
+        if staged_overflow && mant < J {
+            return far(neg, true, mode, false, false);
+        }
+        if near_min_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let mut image = near_min_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                // The remainder must be taken after ambient-PC radix
+                // reconstruction, not from the pre-rounded integer.
+                if image.chop == 1 {
+                    __velc_dec80_near_min_split(&raw mut image);
+                }
+            }
+            return call_dec80_stage(&image, a.scan);
+        }
+        if floor_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let (mut image, divisor) = floor_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                __velc_dec80_floor_split(&raw mut image, &divisor);
+            }
+            return call_dec80_stage(&image, a.scan);
+        }
+        if deeper_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
+            && masked_reduced_x87_precision()
+        {
+            let (mut image, divisor) = deeper_dec80_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            unsafe {
+                image.bulk = __velc_dec80_radix_seed(high, middle, low, neg);
+                __velc_dec80_deeper_split(&raw mut image, divisor);
+            }
+            return call_dec80_stage(&image, a.scan);
+        }
+        if staged_overflow
+            || (bounded_reduced_admitted(mant, tail, e, dpos, a.digits, a.sticky)
+                && reduced_x87_precision())
+        {
+            let mut image = compact_dec_image(mant, tail, e, neg);
+            let (high, middle, low) = radix_seed_cells(mant);
+            image.bulk = unsafe { __velc_dec80_radix_seed(high, middle, low, neg) };
+            return call_dec80_stage(&image, a.scan);
+        }
+        return native_dec_parts(mant, tail, e, neg, a.scan);
+    }
+    #[cfg(velc_fp_exact_ieee)]
+    {
     let scale = workspace::origin(dpos);
     let src = workspace::Source {
         raw: bytes.section(a.first, a.last),
@@ -1100,6 +1171,7 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
     let err = if exp == 0 && inexact { 34 } else { 0 };
     let flags = exception_policy(inexact, exp == 0, false);
     (Result80::from_parts(q, exp, neg), err, flags)
+    }
 }
 
 /// Digits in limbs. There are more of them than the staged paths accept.
