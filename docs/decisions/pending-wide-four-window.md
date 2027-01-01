@@ -1,52 +1,44 @@
-# Try a rolling window for four wide words on Arm
+# Count equal-word runs for four-word wide needles on Arm
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
-The paired step 111 native survey (Actions 53089213827) found Arm
-`wcsstr` 13.6% slower on late, overlapping four-word needles in both tested
-alignments. The current short search screens by the first word and reloads
-its suffix at each candidate. musl 1.2.6's `src/string/wcsstr.c` uses a
-critical factorization and can reject these windows at the last word.
+The step 111 survey (53089213827) found Arm `wcsstr` 13.6% slower on
+late, overlapping four-word needles. The generic search screens by the
+first word and compares the same suffix again at each overlapping start.
+musl 1.2.6 (`src/string/wcsstr.c`) checks the right half first using its
+critical factorization.
 
-For four words on AArch64, keep the first three words of the current
-window in registers and read only the next word. Check the incoming word
-for NUL before rolling the window. The loop keeps the same earliest-match
-contract and does not read any word after NUL. Other lengths and the x86-64
-search keep their old paths. This needs no new external body or assumption;
-the raw C view and the existing word-load contract still delimit the proof.
+Keep the run counter in `crates/velc-string/src/wide.rs`: for three equal
+words followed by a different word, count the current equal-word suffix
+and test the following word. The invariant gives the exact preceding run,
+proves that earlier starts failed, and stops at the first NUL. Other needles
+and x86-64 keep the generic search. No new trust: the existing C view and
+word-load contract still delimit the proof. The wrong version requires
+four predecessors instead of three and was rejected in the changed
+function (53124810063).
 
-The wrong version exchanges the first two words in the equality test.
-The existing guarded fixture exercises overlap, earlier occurrences, both
-NULs at protected-page boundaries, and the separate `wcswcs` entry. The
-first paired job (53090393004) stopped in the Arm fixture's reference link:
-its printf needs libgcc's binary128 conversions. The fixed fixture names
-that archive on both static links and checks it in the link maps. The
-second Arm fixture run (53090944377) found an additional LOAD line; keep
-the map check and distinguish GNU ld's synthetic linker stubs from inputs.
-The first x86-64 job ran the timings but failed on a stray Python trailer.
-The third Arm run (53091468049) reached the fixture's oracle, which used
-WCHAR_MIN as a letter; it is NUL with unsigned wchar_t. Keep four letters but
-use a nonzero minimum in this case. Run 53092365157 passed the repaired
-fixture on both targets. The explicit warmup trial reduced the Arm long
-case from 239 to 170 μs (musl 210 μs), but slowed survey-3 strtol by
-1.15–1.75 ns across three layouts. The parser body was unchanged and
-its address moved by 116 bytes, losing 16-byte alignment in all three.
-Do not adopt that trial. Zero initialization removed its unrolled warmup
-but the inline variant (53121507573) still lost 2.01 ns for strtol,
-1.22 ns for pow and 3.47 ns for fprintf-str at the 112-byte placement.
-Outlining this loop (53122372037) slowed every surveyed Arm search shape
-and still lost about 2 ns for strtol in two placements. Refuse it as well.
-The next trial screens by the last word first, reading the preceding three
-only when that word matches. They are already in the validated prefix.
-The short-search matrix found a 2.69 μs loss on sparse four-word needles;
-strtol and pow also lost time (53123352831). Refuse terminal screening.
-Try counting the run only for three equal words followed by a different
-one. Other needles keep the old search. The new mutant asks for four
-predecessors and must be rejected for missing a valid window.
-The initial x86-64
-assembly check (53090537001) caught
-the shifted line number of the unchanged alias assembly. Refresh the
-ledger without changing the premises, then rerun the check. Adopt
-only if the proof, wrong version, linked differential and paired timing
-checks establish a win without a regression. A stable result for this
-needle does not establish general substring performance parity.
+The explicit-warmup and zero-initialized rolling windows (53092365157,
+53121507573) reached about 170 μs on the long Arm case; the run counter
+supersedes both and leaves other four-word shapes on the generic route.
+Outlining the rolling window slowed the Arm searches (53122372037).
+Unconditional last-word screening reached 101 μs but slowed a sparse
+four-word search by 2.69 μs (53123352831); keep the old route for that shape.
+
+In the paired static survey (53124504712), Arm `wcsstr/100000+0` was
+236.4 → 85.2 μs versus 208.1 μs for musl. The existing ten-shape matrix
+preserved the sparse case. Arm `wcsstr` links at +108 B of text over the
+base; isolated `strtol` is unchanged. x86-64's baseline and candidate
+archives are byte-identical. These are workload measurements, not a
+universal wide-substring performance claim.
+
+Placement only: the Arm 112-byte padded link moved string formatting by
++2.92 ns and `pow` by +1.24 ns, unlike the unpadded and 96-byte links;
+with 112 extra bytes on the base (53125460365), paired deltas were −0.43
+and +0.12 ns at the affected layout. Neither calls the changed search.
+
+Verified and compared with rustc on AArch64 53124482126 / x86-64
+53124491057; assembly AArch64 53125122709 / x86-64 53124820300. The
+static and PIE fixture passed on both targets in 53124504712. The fixture
+uses four nonzero letters even when `WCHAR_MIN` is NUL and names Arm's
+binary128 compiler helpers in the static link maps. GNU linker stubs are
+not counted as a provider.
