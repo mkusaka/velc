@@ -231,7 +231,7 @@ fn prepend(words: &mut Words, head: usize, Ghost(len): Ghost<int>, carry: u32) -
         forall|j: int| 0 <= j < len ==> #[trigger] final(words)@[cell(new_head as int, j+1)] == old(words)@[cell(head as int, j)],
 {
     let prev = head.wrapping_sub(1) & MASK;
-    assert(prev == if head == 0 { 2047usize } else { head - 1 }) by (bit_vector)
+    assert(prev == if head == 0 { 2047usize } else { head.wrapping_sub(1) }) by (bit_vector)
         requires head < 2048, prev == head.wrapping_sub(1) & 2047;
     let ghost before = words@;
     store(words, prev, 0, carry);
