@@ -59,6 +59,8 @@ def file_for(name):
         project = {"memory": "mem", "strings": "string", "ctype": "ctype", "sort": "sort", "integer": "integer", "path": "path", "math": "math", "fnmatch": "fnmatch"}[path.pop(0)]
     else:
         project = {"velc_runtime": "rt"}.get(crate, crate.removeprefix("velc_"))
+    if project == "string" and path[:2] == ["verified_find", "wide_two_way"]:
+        return "crates/velc-string/src/wide_two_way.rs"
     if crate=="velc_mb" and len(path)>2 and path[0]=="multibyte" and path[1] in {"locale_ext","uchar"}: path.pop(0)
     if crate=="velc_mb" and path[0]=="multibyte": path[0]="lib"
     if project in {"cryptmd5", "cryptsha256", "cryptsha512"} and path[0] in {"common", "digest", "sha"}:
