@@ -669,15 +669,37 @@ def case_threads(b):
         for (int i = 0; i < 8; i++) { pthread_join(a[i], &r); say("%ld", (long)r); } return 0; }""")
 
 
+FORK_TRIALS = 60
+
+
 def case_fork(b):
     b.so("libf.so", "__thread int t = 6; int *g(void) { return &t; }")
     b.so("libe.so", "int e(void) { return 8; }")
-    b.exe("""static volatile int stop; static void *churn(void *p) { while (!stop) dlopen("./libf.so", RTLD_NOW); return 0; }
-      int main(void) { pthread_t a; int good = 0, s; pthread_create(&a, 0, churn, 0);
-      for (int i = 0; i < 60; i++) { pid_t p = fork(); if (!p) { alarm(5); void *h = dlopen("./libe.so", RTLD_NOW);
-        int (*e)(void) = h ? dlsym(h, "e") : 0; int *(*g)(void) = dlsym(dlopen("./libf.so", RTLD_NOW), "g");
-        _exit(e && e() == 8 && *g() == 6 ? 0 : 1); } waitpid(p, &s, 0); good += s == 0; }
-      stop = 1; pthread_join(a, 0); say("%d", good); return 0; }""")
+    b.exe("""static int stop;
+      static void *churn(void *p) { while (!__atomic_load_n(&stop, __ATOMIC_RELAXED)) dlopen("./libf.so", RTLD_NOW); return 0; }
+      int main(void) { pthread_t a; int good = 0;
+        if (pthread_create(&a, 0, churn, 0)) return 2;
+        for (int i = 0; i < TRIALS; i++) {
+          pid_t p = fork();
+          if (!p) { alarm(5); void *h = dlopen("./libe.so", RTLD_NOW);
+            int (*e)(void) = h ? dlsym(h, "e") : 0;
+            if (!e || e() != 8) _exit(1);
+            h = dlopen("./libf.so", RTLD_NOW);
+            int *(*g)(void) = h ? dlsym(h, "g") : 0;
+            _exit(g && *g() == 6 ? 0 : 2);
+          }
+          if (p < 0) { perror("fork"); return 2; }
+          int s; pid_t waited;
+          do { waited = waitpid(p, &s, 0); } while (waited < 0 && errno == EINTR);
+          if (waited != p) { perror("waitpid"); return 2; }
+          if (WIFSIGNALED(s)) fprintf(stderr, "child %d: signal %d\\n", i, WTERMSIG(s));
+          else if (s) fprintf(stderr, "child %d: exit %d\\n", i, WEXITSTATUS(s));
+          else good++;
+        }
+        __atomic_store_n(&stop, 1, __ATOMIC_RELAXED);
+        if (pthread_join(a, 0)) return 2;
+        say("%d", good); return 0;
+      }""", f"-DTRIALS={FORK_TRIALS}")
 
 
 def case_stack_size(b):
