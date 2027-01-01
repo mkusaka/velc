@@ -9971,29 +9971,20 @@
     "remaining": "No connection between separate C calls or proof of the lifetime token's creation by mtx_init."
   },
   {
-    "symbols": [
-      "cnd_destroy",
-      "pthread_rwlockattr_destroy",
-      "pthread_rwlock_destroy"
-    ],
+    "symbols": ["cnd_destroy"],
     "classification": "unverified",
     "anchors": [],
-    "property": "Pinned lifetime terminators have distinct public addresses and a no-op body for these valid private unused objects; rwlock variants return constant success.",
-    "trust": "Caller owns a live unused C object at destruction. ABI address and ordinary defined calls are checked in native differential.",
-    "remaining": "No active-waiter, scheduling, lifetime or resource-reclamation proof."
+    "property": "The pinned lifetime terminator has a distinct public address and a no-op body for valid unused objects.",
+    "trust": "Caller owns a live unused C object at destruction. The native comparison checks ABI identity and defined calls.",
+    "remaining": "No whole-effect contract."
   },
   {
-    "symbols": [
-      "pthread_attr_destroy",
-      "pthread_barrierattr_destroy",
-      "pthread_condattr_destroy",
-      "pthread_mutexattr_destroy"
-    ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "Remaining constant destruction status, not object lifetime or resource management.",
-    "trust": "C storage and field projections.",
-    "remaining": "Raw lifetime and actual memory writes not verified. No closure claim for constant-only destroys."
+    "symbols": ["pthread_attr_destroy", "pthread_barrierattr_destroy", "pthread_condattr_destroy", "pthread_mutexattr_destroy", "pthread_rwlockattr_destroy", "pthread_rwlock_destroy"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_attr_destroy", "c::pthread::pthread_barrierattr_destroy", "c::pthread::pthread_condattr_destroy", "c::pthread::pthread_mutexattr_destroy", "c::pthread::pthread_rwlockattr_destroy", "c::pthread::pthread_rwlock_destroy"],
+    "property": "The pinned no-ops return zero without reading or writing the opaque object or errno. Native addresses remain distinct.",
+    "trust": "No object loan or named runtime premise for these bodies. Native C and ELF checks cover valid calls and symbol identity.",
+    "remaining": "None for these no-op dispositions. They do not check that the object is unused or prove a subsequent lifetime transition."
   },
   {
     "symbols": [

@@ -170,6 +170,10 @@ POST_ONLY = [
       for field in "detachstate inheritsched schedpolicy schedparam guardsize".split()),
     ("velc-c", "pthread.rs", "pthread_attr_getstacksize", "ptr_mut_write(size, Tracked(p), value)",
      "ptr_mut_write(size, Tracked(p), value ^ 1)"),
+    *(("velc-c", "pthread.rs", f"pthread_{kind}_destroy", "{0}", "{1}")
+      for kind in "attr mutexattr condattr barrierattr".split()),
+    *(("velc-c", "pthread.rs", f"pthread_{kind}_destroy", "\n    0\n", "\n    1\n")
+      for kind in ("rwlockattr", "rwlock")),
     ("thread_unit", "standalone.rs", "__velc_equal", "(a.addr() == b.addr()) as i32", "(a.addr() == a.addr()) as i32"),
     *(("intparse", "standalone.rs", name, f"\n    word as {ty}\n", f"\n    (word ^ 1) as {ty}\n")
       for name, ty in (("atoi", "c_int"), ("atol", "c_long"), ("atoll", "c_longlong"))),
