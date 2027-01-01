@@ -1,6 +1,6 @@
-# Keep decomposition evidence at the calls and targets that use it
+# 0137: Keep decomposition evidence at the calls and targets that use it
 
-**2027-01-01 · Adopted after step 115 review**
+**2027-01-01 · Adopted**
 
 The macro-operand scan in `verification/proof_map.py` keeps qualification and
 method syntax. A binary128 operand names its quad helper, not the C entry
