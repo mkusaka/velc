@@ -32,7 +32,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-accounts/src/utmp.rs": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx",
     "crates/velc-civil/src/standalone.rs": "__month_to_secs __year_to_secs",
     "crates/velc-net_unit/src/wire.rs": "ns_put16 ns_put32",
-    "crates/velc-c/src/complex.rs": "crealf creal cimagf cimag",
+    "crates/velc-c/src/complex.rs": "crealf creal cimagf cimag conj conjf cproj cprojf",
     "crates/velc-net_unit/src/ip.rs": "htons ntohs htonl ntohl",
     "crates/velc-net_unit/src/legacy.rs": "inet_makeaddr inet_lnaof inet_netof",
     "crates/velc-net_unit/src/ether.rs": "ether_line ether_ntohost ether_hostton",
@@ -50,6 +50,8 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-mem/src/extra.rs": "memchr",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-c/src/math.rs": "nan nanf",
+    "crates/velc-math/src/decomp.rs": "modf modff frexp frexpf nextafter nextafterf logb logbf",
+    "crates/velc-math/src/core.rs": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf",
     "crates/velc-c/src/pthread.rs": ("pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy "
                                      "pthread_attr_setguardsize pthread_attr_setscope pthread_mutexattr_settype pthread_mutexattr_setpshared "
                                      "pthread_condattr_setclock pthread_condattr_setpshared pthread_barrierattr_setpshared "
@@ -223,7 +225,8 @@ def files():
                 "tools/audit.sh", "abi/musl/hosted.txt", "tests/temp/smoke.c", "tests/timezone/smoke.c", "tests/fnmatch/smoke.c", "tests/round/smoke.c", "tests/lines/smoke.c", "tests/jump/registers.S", "tests/jump/smoke.c", "tests/math/smoke.c",
                 "tests/civil/smoke.c", "tests/vector/smoke.c", "tests/fsmeta/smoke.c",
                 "tests/seek/smoke.c", "tests/pie/check.sh", "tests/pie/controls.py", "tests/pie/smoke.c",
-                "crates/velc-rt/src/check.sh", "Cargo.toml", "Cargo.lock", "crates/velc-base/Cargo.toml", "rust-toolchain.toml", "Makefile",
+                "crates/velc-rt/src/check.sh", "Cargo.toml", "Cargo.lock", "crates/velc-base/Cargo.toml", "crates/velc-math/Cargo.toml",
+                "rust-toolchain.toml", "Makefile",
                 "tools/checkpoint.py", "verification/negative.sh", "tools/velc-cc", "tests/sdk/abi.py", "tests/sdk/check.sh", "tests/sdk/demo.c", "tests/sdk/atomics.c", "tests/sdk/atomics.sh",
                 "tests/sdk/atomic-wide-negative.c", "tests/sdk/atomics.md",
                 "tests/leaves.sh", "tests/static.sh", "tests/partial.py", "tests/strings/differential_ext.c", "tests/dirfd/guard_probe.rs",

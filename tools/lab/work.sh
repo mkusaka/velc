@@ -12,6 +12,7 @@
 #   asm                check emitted machine code on freshly built artifacts
 #   suites GROUP...    AArch64: groups of tools/aarch64/check.sh
 #                      x86-64: the commands of make check that match one of these patterns
+#   suites core-object-pair BASE  compare core objects at BASE and HEAD on the native CPU
 #   script COMMAND     a command with the tools but without a library, such as tests/syncfs/negative.sh
 #   command COMMAND    a command after a build, with MUSL and SDK set
 #
@@ -24,6 +25,16 @@ shift
 jobs=${JOBS:-$(nproc)}
 export PYTHONDONTWRITEBYTECODE=1 VELC_VERIFY_JOBS=${VELC_VERIFY_JOBS:-4}
 unknown() { echo "no task $task on $(uname -m)" >&2; exit 2; }
+# Integrators commit the derived tables. The work assembly inventory needs
+# current line numbers even when it runs before integration.
+assembly_ledger() {
+    python3 tests/contracts/table.py
+    python3 tools/ledger/ledger.py
+}
+
+if [[ $task == suites && ${1:-} == core-object-pair ]]; then
+    exec bash tools/lab/core-object-pair.sh "${@:2}"
+fi
 
 if [[ $(uname -sm) == 'Linux aarch64' ]]; then
     verus=$(realpath -- "${VERUS:?}")
@@ -67,6 +78,7 @@ P
     asm)
         (($# == 0)) || unknown
         tools/aarch64/check.sh "$out" "$REFS" "$verus" library
+        assembly_ledger
         time -p bash verification/asm/check.sh aarch64 "$SDK/lib" "$VERUS_Z3_PATH" ;;
     suites)
         code=0
@@ -115,6 +127,7 @@ asm)
     (($# == 0)) || unknown
     parser
     MODE=matrix build
+    assembly_ledger
     time -p bash verification/asm/check.sh x86_64 target "$VERUS_DIR/z3" ;;
 suites)
     build

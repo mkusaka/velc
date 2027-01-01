@@ -49,13 +49,14 @@ impl<R> At<R> {
     #[inline(always)]
     pub closed spec fn write(self) -> Write { self.write }
 
-    /// Who makes the word puts the first right there, before others know the word.
+    /// Install the first right while owning the word's permission, not from a borrow.
     #[inline(always)]
-    pub proof fn initial(tracked right: R, tracked word: &Permission) -> (tracked out: Self)
-        requires log(*word).len() == 1,
-        ensures out.right() == right, out.write() == last(*word),
+    pub proof fn initial(tracked right: R, tracked word: Permission) -> (tracked out: (Permission, Self))
+        requires log(word).len() == 1,
+        ensures out.0 == word, out.1.right() == right, out.1.write() == last(word),
     {
-        Self { right, write: last(*word) }
+        let tracked initial = Self { right, write: last(word) };
+        (word, initial)
     }
 
     /// The last operation of the thread read this write with an acquire.

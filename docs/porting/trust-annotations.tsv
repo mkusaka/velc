@@ -1318,10 +1318,12 @@ crates/velc-string/src/wide.rs:copying_end:unsafe-block:40a25a6ede	7eeb39832f	A	
 crates/velc-string/src/wide.rs:copying_end:unsafe-fn:29ba35a150	7eeb39832f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:find:unsafe-block:26abf5a25d	ccb36f40e1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:find:unsafe-fn:c5f351b000	ccb36f40e1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:first_short:unsafe-block:3a7a00cf38	76df52101c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:first_short:unsafe-fn:1aab123af5	76df52101c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:first_short:unsafe-block:3a7a00cf38	e533782254	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:first_short:unsafe-fn:10d5160adb	e533782254	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_substring:unsafe-block:f8180217e3	6dd3023276	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_substring:unsafe-fn:a2f64719e2	6dd3023276	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:first_tail:unsafe-block:35ea7b03a5	74e5d029e3	A	verus: proven here			high	reading	the next candidate lies at or before the first NUL
+crates/velc-string/src/wide.rs:first_tail:unsafe-block:da8bf37738	74e5d029e3	A	verus: proven here			high	reading	the last word is inside the extent, so the preceding window is readable
 crates/velc-string/src/wide.rs:in_source:unsafe-fn:9fc73c018d	ab45e59085	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:length:unsafe-block:9a073721eb	e56ccfa6bb	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:length:unsafe-fn:9d69f6ad98	e56ccfa6bb	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
@@ -1336,15 +1338,16 @@ crates/velc-string/src/wide.rs:skip_words:unsafe-block:7afdd8c9ef	3fcb75eff8	A	v
 crates/velc-string/src/wide.rs:skip_words:unsafe-block:8b41fb5a79	3fcb75eff8	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:skip_words:unsafe-fn:da91688b01	9adc9f936d	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:skip_words:unsafe-fn:da91688b01~2	3fcb75eff8	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:substring:unsafe-block:15ccfa392b	8ed6c47f25	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:substring:unsafe-block:24109a0d06	8ed6c47f25	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:substring:unsafe-block:31754578cf	8ed6c47f25	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:substring:unsafe-block:46fd3042b1	8ed6c47f25	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:substring:unsafe-block:4ed14483e0	8ed6c47f25	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:substring:unsafe-block:6320789d7f	8ed6c47f25	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:substring:unsafe-block:6320789d7f~2	8ed6c47f25	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:substring:unsafe-block:a4e89ccd85	8ed6c47f25	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:substring:unsafe-fn:7a04b18acc	8ed6c47f25	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:substring:unsafe-block:15ccfa392b	f13cff54c9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:substring:unsafe-block:24109a0d06	f13cff54c9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:substring:unsafe-block:8375c4fdf5	f13cff54c9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:substring:unsafe-block:46fd3042b1	f13cff54c9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:substring:unsafe-block:4ed14483e0	f13cff54c9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:substring:unsafe-block:53f9d3678f	f13cff54c9	A	verus: proven here			high	reading	matching nonzero first words authorize the NUL-bounded suffix check
+crates/velc-string/src/wide.rs:substring:unsafe-block:6320789d7f	f13cff54c9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:substring:unsafe-block:6320789d7f~2	f13cff54c9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:substring:unsafe-block:a4e89ccd85	f13cff54c9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:substring:unsafe-fn:7a04b18acc	f13cff54c9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:suffix_until_nul:unsafe-fn:701e584eb8	a1d2f4a521	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:transform:unsafe-block:0b0577ae2a	fa8718aff3	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:transform:unsafe-fn:3d37b63c1d	fa8718aff3	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
@@ -3596,6 +3599,12 @@ crates/velc-postimer/src/standalone.rs:timer_delete:unsafe-block:42c750f68e	92d6
 crates/velc-base/src/arch/fp.rs:together:unsafe-block:8490fef1f3	e5f077aa80	B	verus: a contract of the called velc code states it			high	reading	the reference that came in, through a register that keeps it
 crates/velc-base/src/arch/fp.rs:fnmsub64:unsafe-block:f73448f43e	be572466a3	D	boundary: processor; FP1 of docs/assumptions.md			high	reading	one register-only instruction; musl uses it for the same residual
 crates/velc-base/src/arch/fp.rs:fnmsub64:asm:aefadbb618	be572466a3	D	boundary: processor; FP1 of docs/assumptions.md			high	reading	scalar result and exceptions of FNEG plus FMADD under the same FPCR
+crates/velc-math/src/representation.rs:encode_binary64:external-body:c6659b7d02	c6659b7d02	D	boundary: native floating representation; H1 of docs/assumptions.md	none		high	reading	Rust to_bits reinterprets all binary64 bits without arithmetic
+crates/velc-math/src/representation.rs:decode_binary64:external-body:b86e9c6a59	b86e9c6a59	D	boundary: native floating representation; H1 of docs/assumptions.md	none		high	reading	Rust from_bits reinterprets all binary64 bits without arithmetic
+crates/velc-math/src/representation.rs:encode_binary32:external-body:2109f9f159	2109f9f159	D	boundary: native floating representation; H1 of docs/assumptions.md	none		high	reading	Rust to_bits reinterprets all binary32 bits without arithmetic
+crates/velc-math/src/representation.rs:decode_binary32:external-body:e3a8fc019d	e3a8fc019d	D	boundary: native floating representation; H1 of docs/assumptions.md	none		high	reading	Rust from_bits reinterprets all binary32 bits without arithmetic
+crates/velc-math/src/decomp_sse.rs:fp_effect64:external-body:3e14bf48c6	3e14bf48c6	D	boundary: x86-64 register-only floating effects; H2 of docs/assumptions.md	none		high	reading	const selects a native sequence; no claim about the numeric result or exception state
+crates/velc-math/src/decomp_sse.rs:fp_effect32:external-body:b42d1ac079	b42d1ac079	D	boundary: x86-64 register-only floating effects; H2 of docs/assumptions.md	none		high	reading	const selects a native sequence; no claim about the numeric result or exception state
 crates/velc-base/src/arch/syscall.rs:syscall:unsafe-block:8f89df7310	05420685ab	D	boundary: kernel			high	reading	the system call that the caller asked for
 crates/velc-base/src/arch/syscall.rs:syscall_through:unsafe-fn:efbeaf03bf	d2b739d5f6	D	boundary: kernel			high	reading	the system call that the caller asked for
 crates/velc-base/src/arch/syscall.rs:legacy:unsafe-block:7d2981c2dc	f405867b0e	D	boundary: kernel			high	reading	the time that the caller gave to a system call, which the kernel would read

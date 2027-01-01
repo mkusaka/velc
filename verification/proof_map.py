@@ -31,8 +31,12 @@ Kani gives nothing to safety and termination here.
 `partly` means that some verified function takes part. Tests, also those on
 every argument, property tests and fuzzing count for nothing here.
 
-The calls come from the executable source by name, too many rather than too few,
-and between units by symbol. Parsed proof text supplies no calls. Known inherent
+The calls come from the executable source by name, conservatively within that
+scope, and between units by symbol. Parsed proof text supplies no calls.
+Program-supplied callbacks (cookie readers, exit and atfork hooks, comparators,
+signal handlers, etc.) can call any C function; their actions and additional
+premises are not counted here. U8 marks reachable emitted indirect calls,
+without saying which function the pointer targets. Known inherent
 methods use their stated receiver type; unresolved methods still count for every
 possible type with that name, so some apparent cycles are not real.
 Where nothing is found that could go on for ever, the instructions of the objects must have no
@@ -45,6 +49,7 @@ import csv
 import functools
 import json
 import pathlib
+import posixpath
 import re
 import sys
 
@@ -54,6 +59,7 @@ sys.path[:0] = [str(ROOT / "tools/ledger"), str(ROOT / "verification")]
 import bounded  # noqa: E402
 import contracts  # noqa: E402
 import ledger  # noqa: E402
+from rust_text import block_end, mask  # noqa: E402
 
 TABLE = "docs/porting/proof-map.tsv"
 SUMMARY = "docs/porting/proof-summary.md"
@@ -75,6 +81,7 @@ abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 ID = re.compile(r"\b[A-Z]\d+\b")
+CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and
 # an attribute that Verus does not check changes no code.
 PASSED = ("unsafe-fn", "unchecked-attribute", "no-decreases", "unsafe-extern")
@@ -91,8 +98,16 @@ AGAIN = re.compile(r"(?<![.\w])\d+b\b|\brep[a-z]*\b")
 SCAN = re.compile(r"\bCStr::from_ptr\b")
 # Not the end of a range: `..f(x)` calls a function.
 METHOD = re.compile(r"(?<!\.)\.\s*([A-Za-z_]\w*)\s*(?:::\s*<[^()]*?>\s*)?\(")
+MACRO_WORD = re.compile(r"(?:(?<!\.)\.\s*|(?:[A-Za-z_]\w*\s*::\s*)*)[A-Za-z_]\w*")
+
+
+def macro_words(text):
+    return {re.sub(r"\s+", "", word) for word in MACRO_WORD.findall(text)}
 PATH_AT_END = re.compile(r"(?<![\w.:])((?:\w+::)*\w+)\s*$")
 FIELD_AT_END = re.compile(r"(?<![\w.:])(\w+(?:\.\w+)*)\s*$")
+OPERATORS = {"add", "sub", "mul", "div", "rem", "neg", "eq", "ne", "cmp", "partial_cmp"}
+TRANSPORT = re.compile(r"\{\s*(?:\w+\(\s*\w+\s*::\s*[A-Z][A-Z_0-9]*\s*\)\s*\}|"
+                       r"unsafe\s*\{\s*(?:\w+::)*transmute\s*::\s*<[\w\s,]+>\s*\(\s*\w+\s*\)\s*\}\s*\})")
 NOMINAL = re.compile(r"(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+\s*::\s*)*\w+)(?:\s*<[^>]*>)?")
 
 
@@ -104,7 +119,8 @@ def named(texts, limit=3):
 def places(text):
     """The numbers of the assumptions, and the functions that the document names as the place of each.
 
-    It writes "`f`, `g` in `path`", "`path` (`f`, `g`)", or "sem (`f`)" with a name of its first table.
+    It writes "`f`, `g` in `path`", optionally followed by "(x86-64 only)",
+    "`path` (`f`, `g`)", or "sem (`f`)" with a name of its first table.
     """
     known, found, listed = set(), collections.defaultdict(set), "((?:`[^`]+`(?:, | and )?)+)"
     rows = [[c.strip() for c in line.strip("|").split("|")] for line in text.splitlines() if line.startswith("| ")]
@@ -128,12 +144,12 @@ def places(text):
         known.add(number)
         proof = next((p for p in proofs if re.match(rf"{p}\b", where)), None)
         full = paths(where, next((re.sub(r"/[^/]*\.rs$", "", p) for p in sorted(proofs.get(proof, ())) if p.startswith("crates/")), ""))
-        for names, path in re.findall(listed + r" in `([^`]+)`", where):
-            found[number] |= {(n, full[path]) for n in re.findall(r"`([^`]+)`", names) if path in full}
+        for names, path, arch in re.findall(listed + r" in `([^`]+)`(?: \((aarch64|x86-64) only\))?", where):
+            found[number] |= {(n, full[path], arch.replace("-", "_")) for n in re.findall(r"`([^`]+)`", names) if path in full}
         for path, names in re.findall(r"`([^`]+)` \(" + listed + r"\)", where):
-            found[number] |= {(n, full[path]) for n in re.findall(r"`([^`]+)`", names) if path in full}
+            found[number] |= {(n, full[path], "") for n in re.findall(r"`([^`]+)`", names) if path in full}
         for proof, names in re.findall(r"\b([a-z]+) \(" + listed, where):
-            found[number] |= {(n, p) for n in re.findall(r"`([^`]+)`", names) for p in proofs.get(proof, ())}
+            found[number] |= {(n, p, "") for n in re.findall(r"`([^`]+)`", names) for p in proofs.get(proof, ())}
     return known, found
 
 
@@ -148,25 +164,51 @@ def closed(text, at):
 
 
 ONLY = re.compile(r'#\[cfg\((not\()?target_arch\s*=\s*"(\w+)"\)?\)\]')
+IF_ARCH = re.compile(r'\bif\s+cfg!\(\s*target_arch\s*=\s*"(\w+)"\s*\)\s*(&&\s*!?\w+\s*)?\{')
+ELSE = re.compile(r'\s*else\b\s*')
+MACRO_GROUP = re.compile(r'\b\w+\s*!\s*(?:\w+\s+)?[({\[]')
 
 
 def on(text, arch):
     """The text of a function without the blocks and statements that are for another machine."""
-    at = 0
+    code, at = mask(text), 0
     while m := ONLY.search(text, at):
         at = m.end()
+        if code[m.start()] != "#":
+            continue
         if (m[2] == arch) != bool(m[1]):
             continue
         depth = 0
         while at < len(text):
-            c, at = text[at], at + 1
+            c, at = code[at], at + 1
             depth += (c in "{([") - (c in "})]")
             if depth < 0:  # the last expression of a block
                 at -= 1
                 break
             if depth == 0 and c in ";,}":
                 break
-        text, at = text[:m.start()] + text[at:], m.start()
+        text, code, at = text[:m.start()] + text[at:], code[:m.start()] + code[at:], m.start()
+    at = 0
+    # shortcut: other cfg! expressions stay conservative until their conditions are modeled.
+    while m := IF_ARCH.search(text, at):
+        at = m.end()
+        if code[m.start():m.start() + 2] != "if" or code[at - 1] != "{" or m[1] == arch and m[2]:
+            continue
+        if any((block_end(code, macro.end() - 1) or len(code)) > m.start()
+               for macro in MACRO_GROUP.finditer(code, 0, m.start())):
+            continue  # Tokens passed to a macro need not be an executing conditional.
+        end = block_end(code, at - 1)
+        if end is None:
+            continue
+        chosen = (at - 1, end) if m[1] == arch else None
+        if other := ELSE.match(code, end):
+            start = other.end()
+            if code[start:start + 1] != "{" or (end := block_end(code, start)) is None:
+                continue  # Do not detach an else-if chain or an unknown block.
+            if m[1] != arch:
+                chosen = start, end
+        text = text[:m.start()] + (text[slice(*chosen)] if chosen else "{}") + text[end:]
+        code, at = mask(text), m.start()
     return text
 
 
@@ -227,10 +269,14 @@ class Unit:
         if key not in self.edges:
             source, (path, index) = self.all.source, key
             text = on(self.all.body(key, whole=False, executable=True), self.arch)
-            # A value's operator or destructor can be implicit, including for a parameter.
-            type_text = text + " " + " ".join(self.all.function(key)["types"])
-            found = {k for k, kind in self.hidden if re.search(rf"\b{kind}\b", type_text) and (k[0] == path or source.named(path, k[0], kind, type_text))}
+            # Destruction and coercions may be implicit. Mere use of an associated
+            # constant is not arithmetic, even when its type implements operators.
             macros = " ".join(self.expansions(key))
+            type_text = text + " " + " ".join(self.all.function(key)["types"])
+            transport = not macros and TRANSPORT.fullmatch(mask(text).strip())
+            found = {k for k, kind in self.hidden if re.search(rf"\b{kind}\b", type_text)
+                     and (k[0] == path or source.named(path, k[0], kind, type_text))
+                     and (not transport or self.all.function(k)["name"] not in OPERATORS)}
             calls = collections.defaultdict(list)
             for m in METHOD.finditer(text):
                 calls[m[1]].append(m.start())
@@ -248,12 +294,15 @@ class Unit:
                 places = [self.all.passed(path, maker, name) for name in params - set(made)]
                 given = self.all.given(path, maker) if None in places else set().union(*places)
                 used |= given
-            for word in {*source.facts[path]["functions"][index]["mentions"], *given, *re.findall(r"(?:\w+::|\.)?[A-Za-z_]\w*", macros)}:
+            for word in {*source.facts[path]["functions"][index]["mentions"], *given, *macro_words(macros)}:
                 short = re.split(r"\.|::", word)[-1]
-                if ("." if word.startswith(".") else "") + short in used:
-                    choices = source.meant(self.by_name, path, word)
+                if word in given or ("." if word.startswith(".") else "") + short in used:
+                    lookup = "::".join(word.split("::")[-2:])
+                    choices = source.meant(self.by_name, path, lookup)
                     if "::" in word:
-                        choices = self.qualified_choices(path, word, choices)
+                        choices = self.qualified_choices(key, text, lookup, choices)
+                        if word in given and not choices:
+                            choices = self.by_name[short]  # Unresolved path: keep local possibilities, not a C symbol guess.
                     elif not word.startswith(".") and any(k[0] == path and self.all.function(k)["path"] == word for k in choices):
                         # A bare local name with a free definition cannot call an inherent method.
                         choices = [k for k in choices if not self.types.get(self.all.function(k)["path"].rpartition("::")[0])]
@@ -283,12 +332,27 @@ class Unit:
             self.edges[key] = [*sorted(found), *sorted(word for word in far if not source.meant(self.by_name, path, word))]
         return self.edges[key]
 
-    def qualified_choices(self, path, word, choices):
+    def qualified_choices(self, caller, text, word, choices):
         """A call in a known module is not an associated function of an arbitrary type in it."""
+        path = caller[0]
         module, _, name = word.rpartition("::")
         if not choices or self.types.get(module):
             return choices
         source = self.all.source
+        fact = source.facts[path]
+        declared = [(file, cfg) for alias, file, around, cfg in fact["modules"] if alias == module and not around]
+        f = self.all.function(caller)
+        if declared and (f["path"] != f["name"] or re.search(r"\b(?:use|mod|fn|macro_rules)\b", mask(text))
+                         or re.search(rf"::\s*{module}\s*::", mask(text))
+                         or re.search(rf"\b{module}\b", self.all.body(caller).split("{", 1)[0])):
+            return choices  # The file's outer mount need not be what an inner scope names.
+        if len(declared) == 1 and not any(alias == module for alias, _ in fact["imports"]):
+            file, cfg = declared[0]
+            mounted = posixpath.normpath(f"{path.rpartition('/')[0]}/{file}")
+            if self.arch in source.shipped(path, cfg).get(self.name, ()):
+                free = [k for k in choices if k[0] == mounted and self.all.function(k)["path"] == name]
+                if len(free) == 1:
+                    return free
         imports = {target.split("::")[-1] for alias, target in source.facts[path]["imports"] if alias == module}
         if len(imports) != 1 or any(self.types.get(home) for home in imports):
             return choices
@@ -304,6 +368,15 @@ class Unit:
         """
         function = self.all.function(key)
         params = dict(function["parameters"])
+        if sites and all(re.match(r"\.\s*\w+\s*\(\s*\)", text[site:]) and
+                         (receiver := FIELD_AT_END.search(text[:site].rstrip())) and receiver[1] in params for site in sites):
+            # The explicit call has no ordinary arguments, even if the receiver's
+            # type is ambiguous. Keep old candidates if no matching arity is known.
+            possible = [k for k in choices if not any(not re.match(r"(?:Ghost|Tracked)\s*<", t)
+                        for _, t in self.all.function(k)["parameters"])
+                        or "#[cfg" in self.all.body(k).split("requires", 1)[0]]
+            owners = {self.all.function(k)["path"].rpartition("::")[0] for k in possible}
+            choices = [k for k in choices if k in possible or self.all.function(k)["path"].rpartition("::")[0] not in owners]
         if "self" in function["types"]:
             params["self"] = function["path"].split("::")[-2]
         narrowed = set()
@@ -444,7 +517,7 @@ class Everything:
                                 hi = end if line == bottom else len(part[i])
                                 part[i] = part[i][:lo] + " " * (hi - lo) + part[i][hi:]
                 text = "\n".join([part[0][column:], *part[1:]])
-            self.bodies[cache_key] = contracts.plain_text(text)
+            self.bodies[cache_key] = mask(text, literals=False) if executable else contracts.plain_text(text)
         return self.bodies[cache_key]
 
     def uses_text(self, path, macro):
@@ -456,7 +529,7 @@ class Everything:
     def given(self, path, macro):
         """The words in all uses of a macro in the file and its importing siblings."""
         text = self.uses_text(path, macro)
-        return {w for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text) for w in re.findall(r"[A-Za-z_]\w*", closed(text, m.end() - 1))}
+        return {w for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text) for w in macro_words(closed(text, m.end() - 1))}
 
     def passed(self, path, macro, name):
         """The words that the uses of a macro in a file have in the place of one parameter, if its lists are simple."""
@@ -495,7 +568,7 @@ class Everything:
                     values = [row[names.index(name)] for row in parts] if name in names else []
                     if any("$" in v for v in values):
                         return None
-                    found |= {w for v in values for w in re.findall(r"[A-Za-z_]\w*", v)}
+                    found |= set().union(*(macro_words(v) for v in values))
             if not fits:
                 return None
         return found if rows else None
@@ -595,7 +668,7 @@ class Everything:
             if not f["verus"]:
                 ordinary.add(f["path"])
             # A proven entry can still rely on an erased argument supplied by its caller.
-            places = self.named(key)
+            places = self.named(key, arch)
             used |= places
             for row in self.rows[key]:
                 if arch not in row["_arches"] or row["kind"] in PASSED or row["verus"] == ledger.PROVEN:
@@ -608,11 +681,12 @@ class Everything:
                     bare.add(f["path"])
         return ordinary, bare, used
 
-    def named(self, key):
-        """The assumptions that name this function, or the type that it belongs to, as their place."""
+    def named(self, key, arch):
+        """Assumptions for the function or type at this place and target."""
         path = self.function(key)["path"]
         words = {path, path.rpartition("::")[2], path.partition("::")[0]}
-        return {n for n, where in self.places.items() if any(name in words and (key[0] == at or key[0].startswith(at + "/")) for name, at in where)}
+        return {n for n, where in self.places.items() if any(name in words and (not target or target == arch)
+                and (key[0] == at or key[0].startswith(at + "/")) for name, at, target in where)}
 
     def registers(self, key, row):
         if "_registers" not in row:
@@ -743,6 +817,9 @@ class Everything:
             result = f"{NOT}: no contract about it"
 
         endless, loops, system, callback, around = self.endings(nodes, edges, arch)
+        marks = self.marks(symbol, arch, entry)
+        if "!pointer-call" in marks:
+            used.add(CALLBACK_SCOPE)
         if any(self.function(key)["types"][-1] == "!" for _, key in own):
             ends = f"{NONE}: it does not return"
         else:
@@ -754,12 +831,14 @@ class Everything:
                     lacks.append(f"{what} {named(texts)}")
             ends = self.verdict(lacks, helped or not (assembly or loops or around or lost))
             # The objects know better than a search for names.
-            if ends == PROVEN and (more := self.marks(symbol, arch, entry)):
-                raise SystemExit(f"{symbol} on {arch}: its objects have {' and '.join(sorted(more))}, but no source of it was found")
+            if ends == PROVEN and marks:
+                raise SystemExit(f"{symbol} on {arch}: its objects have {' and '.join(sorted(marks))}, but no source of it was found")
             if ends == PROVEN and not all(self.verified(key) for _, key in nodes):
                 measured = {self.function(key)["path"] for _, key in nodes
                             if self.verified(key) and {"loop", "while", "for"} & set(self.function(key)["mentions"])}
                 ends = f"{FORM}, not by Verus" + (f"; by Verus only the loops of {named(measured)}" if measured else "")
+            if symbol == "mbsnrtowcs" and arch == "aarch64" and kind(ends) in (FORM, PROVEN):
+                ends = f"{PARTLY}: the shipped C entry has no direct termination evidence"
         return entry["unit"], safety, result, ends, " ".join(sorted(used, key=lambda n: (n[0], int(n[1:])))) or "-"
 
     @staticmethod
@@ -827,6 +906,9 @@ def summary(rows):
              "", f"There are {len(public())} names in the libraries of musl 1.2.6.", "",
              "Only the first two columns are proofs. `By form` says that there is no loop, no circle of calls, no system call and no",
              "function of the program; it is about termination only.", "",
+             f"`{CALLBACK_SCOPE}` marks reachable emitted indirect calls. Program-supplied callbacks (for example cookie readers,",
+             "exit and atfork hooks, comparators, or signal handlers) can call any C function. What those functions do,",
+             "and any additional premises they need, are not counted here. An indirect marker does not identify its target.", "",
              "| target | question | " + " | ".join(VERDICTS) + " |", "| --- | --- |" + " ---: |" * len(VERDICTS)]
     for arch in ledger.ARCHES:
         for at, what in ((3, "safety"), (4, "result"), (5, "termination")):
@@ -848,6 +930,14 @@ def wrong_calls(rows, path, source):
 fn attribution_ghost_only() {}
 fn attribution_in_both() {}
 fn attribution_arm() {}
+fn attribution_x86() {}
+fn attribution_cfg_branch() {
+    if cfg!(target_arch = "x86_64") { attribution_x86(); } else { attribution_arm(); }
+}
+fn attribution_literal() {
+    let _ = r#"if cfg!(target_arch = "x86_64") {"#;
+    attribution_in_both();
+}
 #[inline(always)]
 fn attribution_inline() { attribution_in_both(); }
 trait AttributionCall { fn attribution_method(&self); }
@@ -896,6 +986,10 @@ verus! {
             expected.add("attribution_arm")
         if calls("attribution_test") != expected or calls("attribution_inline") != {"attribution_in_both"}:
             raise SystemExit(f"--test: ghost erasure lost or added a direct, inlined or cfg call on {arch}")
+        if calls("attribution_cfg_branch") != {"attribution_arm" if arch == "aarch64" else "attribution_x86"}:
+            raise SystemExit(f"--test: cfg! branch attributed to the wrong target on {arch}")
+        if calls("attribution_literal") != {"attribution_in_both"}:
+            raise SystemExit(f"--test: raw string swallowed a call on {arch}")
         if "indirect" not in after.pointers(unit, key("attribution_indirect")) or not any(
                 name.endswith("::attribution_method") and "AttributionReceiver" in name for name in calls("attribution_dynamic")):
             raise SystemExit(f"--test: indirect dispatch lost on {arch}")
@@ -906,6 +1000,84 @@ verus! {
             raise SystemExit(f"--test: a rebound parameter should keep every candidate on {arch}")
         if "attribution_end" not in calls("attribution_range"):
             raise SystemExit(f"--test: the call at the end of a range is lost on {arch}")
+
+
+def wrong_attribution(rows, right):
+    caller, mounted = "crates/velc-mb/src/lib.rs", "crates/velc-mb/src/wide16_aarch64.rs"
+    nested = '''
+mod reviewer {
+    mod wide16 { pub(super) fn review_helper() { loop {} } }
+    fn review_call() { wide16::review_helper(); }
+}
+'''
+    scan = "crates/velc-strtod/src/lib.rs"
+    text = right.source.text[scan]
+    if "fn decimal_guard(" not in text:
+        # As in the outlined branch, a real conversion reaches the helper.
+        head = re.search(r"(?m)^fn numeric\([^\n]+\{", text)[0]
+        text = text.replace(head, head + "\n    let _ = decimal_guard();", 1) + "\nfn decimal_guard() -> bool { true }\n"
+    quad = "crates/velc-quad/src/abi.rs"
+    after = Everything(rows, changed={caller: right.source.text[caller] + nested,
+                                     mounted: right.source.text[mounted] + "\npub(super) fn review_helper() {}\n",
+                                     quad: right.source.text[quad] + "\nfn review_quad_neg(q: Q) -> Q { -q }\n",
+                                     scan: text})
+    unit = after.unit("mb", "aarch64")
+    k, = unit.by_name["review_call"]
+    if not {(caller, "reviewer::wide16::review_helper"), (mounted, "review_helper")} <= {
+            (callee[0], after.function(callee)["path"]) for callee in unit.calls(k) if not isinstance(callee, str)}:
+        raise SystemExit("--test: a root path mount displaced a nested function")
+
+    def names(entry, arch):
+        return {after.function(k)["path"] for _, k in after.closure(entry, arch)[1]}
+
+    if {"<Q as Neg>::neg", "copysign", "binary!::$name"} & names("nanl", "aarch64"):
+        raise SystemExit("--test: a NaN constant is not an operator call")
+    quad_unit = after.unit("quad", "aarch64")
+    negate, = quad_unit.by_name["review_quad_neg"]
+    if not any(not isinstance(k, str) and after.function(k)["path"] == "<Q as Neg>::neg" for k in quad_unit.calls(negate)):
+        raise SystemExit("--test: real quad negation lost")
+    if "decimal_guard" in names("dlclose", "x86_64") or "decimal_guard" not in names("strtod", "x86_64"):
+        raise SystemExit("--test: an empty printf method call cannot reach the scanf conversion")
+    if kind(right.verdicts("mbsnrtowcs", "aarch64")[3]) != PARTLY:
+        raise SystemExit("--test: Arm mbsnrtowcs needs direct C-entry termination evidence")
+
+
+def wrong_decomposition(right):
+    premises = {"H1", "I33", "U3"}
+    if macro_words("Q::copysign, exponential::exp10, basic::modf, x.modf(), modf") != {
+            "Q::copysign", "exponential::exp10", "basic::modf", "x", ".modf", "modf"}:
+        raise SystemExit("--test: a macro operand lost its qualification")
+    quad = "crates/velc-quad/src/"
+    for entry, file, function in (("copysignl", "soft.rs", "Q::copysign"),
+                                   ("exp10l", "exponential.rs", "exp10"), ("exp10l", "basic.rs", "modf"),
+                                   ("lroundl", "soft.rs", "Q::to_i64")):
+        nodes = {(k[0], right.function(k)["path"]) for _, k in right.closure(entry, "aarch64")[1]}
+        if (quad + file, function) not in nodes:
+            raise SystemExit(f"--test: {entry} lost its binary128 call of {function}")
+    for (entry, arch), entries in sorted(right.entries.items()):
+        if arch == "aarch64" and any(row["unit"] == "quad" for row in entries):
+            if premises & set(right.verdicts(entry, arch)[4].split()):
+                raise SystemExit(f"--test: {entry} took a scalar C premise through a macro operand")
+    for arch in ledger.ARCHES:
+        if not any(k[0] == "crates/velc-math/src/decomp.rs" and right.function(k)["path"] == "modf"
+                   for _, k in right.closure("exp10", arch)[1]):
+            raise SystemExit(f"--test: scalar exp10 lost its real C modf edge on {arch}")
+    for entry in ("frexp", "frexpf", "modf", "modff"):
+        for arch in ledger.ARCHES:
+            expected = set() if entry.startswith("frexp") and arch == "aarch64" else {"I33", "U3"}
+            if set(right.verdicts(entry, arch)[4].split()) & {"I33", "U3"} != expected:
+                raise SystemExit(f"--test: wrong erased output right for {entry} on {arch}")
+    # The logbase caller never exercises the decomposition operations covered by H2.
+    doc = (ROOT / ASSUMPTIONS).read_text()
+    h2, = (line for line in doc.splitlines() if line.startswith("| H2 |"))
+    index = (ROOT / "tests/contracts/contracts.tsv").read_text().splitlines()
+    notes = [line for line in index if line.startswith("crates/velc-math/src/decomp_sse.rs:fp_effect")]
+    intended = {"tests/math-edges", "tests/decomp"}
+    if len(notes) != 2 or any(set(re.findall(r"tests/[\w-]+", line)) != intended for line in [h2, *notes]):
+        raise SystemExit("--test: H2 citations must exercise the decomposition effects")
+    record = (ROOT / "docs/decisions/0132-decomposition-entries.md").read_text()
+    if "ed1592700f7f4f5c4061b281383d7b7bd8a55428ac61a6a3f083d69cd56c310b" not in record or "step 113" in record:
+        raise SystemExit("--test: record 0132 does not name the actual object-pair baseline")
 
 
 def wrong():
@@ -923,6 +1095,14 @@ def wrong():
         everything = Everything(change.pop("rows", rows), change.pop("whole", frozenset()), **change)
         return kind(everything.verdicts(name, arch)[at])
     right = Everything(rows)
+    wrong_attribution(rows, right)
+    wrong_decomposition(right)
+    for arch in ledger.ARCHES:
+        for name in ("fgetc", "exit", "fork", "bsearch"):
+            if CALLBACK_SCOPE not in right.verdicts(name, arch)[4].split():
+                raise SystemExit(f"--test: {name} needs the indirect call scope on {arch}")
+        if CALLBACK_SCOPE in right.verdicts("abs", arch)[4].split():
+            raise SystemExit(f"--test: direct abs acquired callback scope on {arch}")
     for name, at, want in (("abs", 1, PROVEN), ("abs", 2, PROVEN), ("abs", 3, PROVEN), ("getpid", 2, COMPLETE), ("close", 2, LIMITS),
                            ("__isalnum_l", 3, PROVEN), ("mbrtowc", 2, LIMITS), ("logb", 3, FORM), ("wait4", 3, PARTLY), ("quick_exit", 3, NONE), ("bsearch", 3, PARTLY), ("getlogin_r", 3, PARTLY),
                            ("swab", 1, PROVEN), ("environ", 1, NONE), ("exit", 3, NONE)):
@@ -934,7 +1114,7 @@ def wrong():
             if not required <= set(right.verdicts(name, arch)[4].split()):
                 raise SystemExit(f"--test: {name} lost its erased argument assumptions on {arch}")
     # The borrowed exchange names the same numbers, so the unlock entries alone do not show a loss here.
-    if gone := [n for n in ("M2", "M4", "M8") if ("swap_at", "crates/velc-wait/src/normal.rs") not in right.places[n]]:
+    if gone := [n for n in ("M2", "M4", "M8") if ("swap_at", "crates/velc-wait/src/normal.rs", "") not in right.places[n]]:
         raise SystemExit(f"--test: the last exchange of a mutex is not in {' '.join(gone)}")
     for name in ("__gettextdomain", "gai_strerror"):
         if not right.verdicts(name, "x86_64")[1].startswith(f"{NOT}: {CODE}"):
@@ -961,11 +1141,23 @@ def wrong():
     again = Everything(rows, changed={path: text.replace("wmem::wmemset(", "wmemset(")})
     if (circle in right.verdicts("wmemset", "aarch64")[3], circle in again.verdicts("wmemset", "aarch64")[3]) != (False, True):
         raise SystemExit("--test: only an entry that names itself calls itself")
+    # The Arm vector helpers share names with the conversion drivers in the calling file.
+    _, edges, _, _ = right.closure("mbsnrtowcs", "aarch64")
+    callees = {(k[0], right.function(k)["path"]) for (_, caller), to in edges.items()
+               if right.function(caller)["path"] == "run" for _, k in to}
+    for name in ("widen", "widen_part"):
+        if ("crates/velc-mb/src/wide16_aarch64.rs", name) not in callees or ("crates/velc-mb/src/lib.rs", name) in callees:
+            raise SystemExit(f"--test: run does not resolve wide16::{name} to its declared module")
     # The AArch64 half of a function with a call for each machine leads nowhere on x86-64.
     if kind(got := right.verdicts("thrd_yield", "x86_64")[2]) != NOT:
         raise SystemExit(f"--test: thrd_yield has no contract, but is {got}")
     for text, want in (("{ #[cfg(target_arch = \"x86_64\")] { a(1); } b(2) }", "{  b(2) }"), ("#[cfg(not(target_arch = \"aarch64\"))] let x = [a(1); 2]; b(x)", " b(x)"),
-                       ("{ #[cfg(target_arch = \"x86_64\")] a(1) }", "{ }"), ("#[cfg(target_arch = \"aarch64\")] a(1); b(2)",) * 2):
+                       ("{ #[cfg(target_arch = \"x86_64\")] a(1) }", "{ }"), ("#[cfg(target_arch = \"aarch64\")] a(1); b(2)",) * 2,
+                       ('if cfg!(target_arch = "x86_64") { x86() } else { arm() }', '{ arm() }'),
+                       ('if cfg!(target_arch = "aarch64") { arm() } else { x86() }', '{ arm() }'),
+                       ('if cfg!(target_arch = "x86_64") && !reverse { x86() }', '{}'),
+                       ('if cfg!(target_arch = "aarch64") && !reverse { arm() }',) * 2,
+                       ('stage!(if cfg!(target_arch = "x86_64") { x86() } else { arm() })',) * 2):
         if on(text, "aarch64") != want:
             raise SystemExit(f"--test: {text!r} becomes {on(text, 'aarch64')!r}")
     head = re.search(r"^.*\bfn abs\(.*$", source, re.M)[0]

@@ -43,23 +43,36 @@ pub extern "C" fn cimag(a: C64) -> (r: f64)
 {
     complex::cimag(a)
 }
-}
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn conjf(a: C32) -> C32 {
+pub extern "C" fn conjf(a: C32) -> (r: C32)
+    ensures complex::conjugation32(a, r),
+{
     complex::conjf(a)
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn conj(a: C64) -> C64 {
+pub extern "C" fn conj(a: C64) -> (r: C64)
+    ensures complex::conjugation64(a, r),
+{
     complex::conj(a)
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn cprojf(a: C32) -> C32 {
+pub extern "C" fn cprojf(a: C32) -> (r: C32)
+    ensures complex::projection32(a, r),
+{
     complex::cprojf(a)
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn cproj(a: C64) -> C64 {
+pub extern "C" fn cproj(a: C64) -> (r: C64)
+    ensures complex::projection64(a, r),
+{
     complex::cproj(a)
 }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn cabsf(a: C32) -> f32 {
     complex::cabsf(a, |x, y| unsafe { hypotf(x, y) })

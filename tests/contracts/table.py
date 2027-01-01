@@ -16,12 +16,17 @@ import argparse
 from collections import Counter
 import hashlib
 import pathlib
+import posixpath
 import re
 import sys
 
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path[:0] = [str(ROOT / "tools/ledger"), str(ROOT / "verification")]
+import ledger  # noqa: E402
+from rust_text import mask  # noqa: E402
+
 TABLE = HERE / "contracts.tsv"
 RESULT = ROOT / "docs/porting/checks/pbt.tsv"
 TESTS = ROOT / "verification/mutation-tests.tsv"
@@ -29,32 +34,89 @@ FORWARDS = {"runtime": "velc-base/open_named_file velc-base/own_errno_word",
             "stdio": "core/loaded_byte core/zero_or_key",
             "velc-c": "velc-base/open_named_file velc-base/own_errno_word velc-thread/rwlock_objects"}
 HEAD = ["place", "target", "contract", "check", "why not"]
-NAME = re.compile(r"(\$?[A-Za-z_]\w*) *(?:::< [^()]*> *)?\(")
+NAME = re.compile(r"((?:\. *|(?:[A-Za-z_]\w* *:: *)*)\$?[A-Za-z_]\w*) *(?:::< [^()]*> *)?\(")
 
 
 def read():
     lines = [l.split("\t") for l in TABLE.read_text().splitlines()] if TABLE.exists() else [HEAD]
     if lines[0] != HEAD or any(len(l) != len(HEAD) for l in lines):
         raise SystemExit(f"{TABLE.name}: every line needs {len(HEAD)} columns")
-    return {(l[0], l[1]): l[2:] for l in lines[1:]}
+    rows = {}
+    for place, target, *fields in lines[1:]:
+        if (place, target) in rows:
+            raise SystemExit(f"{TABLE.name}: duplicate contract: {place} {target}")
+        rows[place, target] = fields
+    return rows
 
 
 def written():
-    """The checks that exist: {unit/name: file}."""
+    """The checks the native runner builds: {(unit/name, target): file}."""
+    cfg = re.compile(r"#\s*!?\s*\[\s*cfg\s*\((.*?)\)\s*\]", re.S)
+    check = re.compile(r"^((?:[ \t]*#\s*\[[^\]]*\]\s*)*)[ \t]*check!\((\w+),", re.M)
+    fixed = {name for name, on in ledger.KNOWN.items() if on}
+    targets = {f'target_arch="{arch}"' for arch in ledger.ARCHES}
+    # run.py uses rustc with the default profile, not --test or velc_sse2.
+    flags = ledger.KNOWN.keys() | targets | {"test", "velc_sse2"}
     found = {}
     for path in sorted((HERE / "checks").glob("*.rs")):
         text = path.read_text()
-        unit = re.match(r"//! hooks: (\S+) (\S+)\n", text)
-        for name in re.findall(r"^\s*check!\((\w+),", text, re.M):
-            if found.setdefault(f"{unit[1]}/{name}", path) != path:
-                raise SystemExit(f"{unit[1]}/{name}: twice")
+        unit, source = re.match(r"//! hooks: (\S+) (\S+)\n", text).groups()
+        text = mask(text, literals=False)
+        code = mask(text)
+        # Other spellings of an identifier or a space are valid Rust, but not read here.
+        if not code.isascii() or "r#" in code:
+            raise SystemExit(f"{path.name}: raw identifier or non-ASCII code")
+        inner = text[:re.match(r"(?:\s*#\s*!\s*\[[^\]]*\])*", code).end()]
+        declarations = list(check.finditer(code))
+        starts = {m.start(2) - len("check!(") for m in declarations}
+        depth = 0
+        for token in re.finditer(r"\bcheck\s*!|[(){}\[\]]", code):
+            if token[0].startswith("check"):
+                if depth or token.start() not in starts:
+                    raise SystemExit(f"{path.name}: check! must be a top-level declaration")
+            else:
+                depth += (token[0] in "({[") - (token[0] in ")}]")
+        for match in declarations:
+            key = f"{unit}/{match[2]}"
+            attrs = text[match.start(1):match.end(1)]
+            if code[:match.start()].rstrip().endswith("]") and code[:match.start()].strip() != code[:len(inner)].strip():
+                raise SystemExit(f"{key}: an attribute that the index does not read")
+            preds = [ledger.parse(p) for p in cfg.findall(inner + attrs)]
+            if "cfg_attr" in inner + attrs or any(ledger.atoms(p) - flags for p in preds):
+                raise SystemExit(f"{key}: unsupported check configuration")
+            for arch in ledger.ARCHES:
+                if any(source.endswith(f"_{other}.rs") for other in ledger.ARCHES if other != arch):
+                    continue
+                if not all(ledger.holds(p, fixed | {f'target_arch="{arch}"'}) for p in preds):
+                    continue
+                if (key, arch) in found:
+                    raise SystemExit(f"{key}: twice on {arch}")
+                found[key, arch] = path
     return found
+
+
+def targets(target):
+    return ledger.ARCHES if target in ("common", "both") else (target,)
+
+
+def coverage_errors(table, exists):
+    used, errors = set(), []
+    for (place, target), (_, checks, _) in table.items():
+        name = place.rpartition(".rs:")[2].rsplit("::", 1)[-1]
+        for check in checks.split():
+            for arch in targets(target):
+                key = check, arch
+                used.add(key)
+                if key not in exists:
+                    errors.append(f"{place}: {check} is not run on {arch}")
+                elif not re.search(rf"\b{re.escape(name)}\b", exists[key].read_text()):
+                    errors.append(f"{place}: {check} does not name it on {arch}")
+    errors += [f"{check}: a check the table does not know on {arch}" for check, arch in sorted(exists.keys() - used)]
+    return errors
 
 
 class Source:
     def __init__(self):
-        sys.path.insert(0, str(ROOT / "tools/ledger"))
-        import ledger
         files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "crates").rglob("*.rs"))
         facts = ledger.scan(ROOT, files)
         units = ledger.units()
@@ -72,28 +134,55 @@ class Source:
                 continue
             if (place, target) in self.contracts:
                 raise SystemExit(f"{place}: two of them for {target}")
-            parts = self.whole(path, function["contract"])
+            parts = self.whole(path, function["contract"], function["path"].rpartition("::")[0])
             self.contracts[place, target] = [re.sub(r'# \[doc = "(?:[^"\\]|\\.)*"\] ', "", p) for p in parts]
 
-    def whole(self, path, text):
+    def whole(self, path, text, scope=""):
         """The contract, then every specification it needs, each once."""
-        parts, todo, seen = [text], [(path, text)], set()
+        parts, todo, seen = [text], [(path, text, scope)], set()
         while todo:
-            path, text = todo.pop(0)
+            path, text, scope = todo.pop(0)
             # Its own name may be that of a specification elsewhere.
-            for name in NAME.findall(re.sub(r"\bfn \w+", "fn", text)):
-                # What the file means is there in every unit that includes the file.
-                units = [files for files in self.names.members.values() if path in files]
-                near = [(p, g) for p, g in self.names.of(path)["fn"].get(name, [])
-                        if g["ghost"] and g["contract"] and all(p in files for files in units)]
-                crate = path.split("/")[1]
-                near = ([x for x in near if x[0] == path] or [x for x in near if x[0].split("/")[1] == crate] or near)
+            for word in NAME.findall(re.sub(r"\bfn \w+", "fn", text)):
+                near = self.specs(path, scope, re.sub(r"\s+", "", word).split("::"))
                 for p, g in near:
                     if (p, g["path"], g["digest"]) not in seen:
                         seen.add((p, g["path"], g["digest"]))
                         parts.append(g["contract"])
-                        todo.append((p, g["contract"]))
+                        todo.append((p, g["contract"], g["path"].rpartition("::")[0]))
         return [parts[0], *sorted(parts[1:])]
+
+    def specs(self, path, scope, parts):
+        # What the file means is there in every unit that includes the file.
+        units = [files for files in self.names.members.values() if path in files]
+        crate = path.split("/")[1]
+        names = self.names.of(path)["fn"]
+
+        def candidates(name):
+            return [(p, g) for p, g in names.get(name, [])
+                    if g["ghost"] and g["contract"] and all(p in files for files in units)]
+
+        near = candidates(parts[-1].removeprefix("."))
+        old = [x for x in near if x[0] == path] or [x for x in near if x[0].split("/")[1] == crate] or near
+        fact = self.names.facts[path]
+        # Only a directly declared, unconditional mount is enough to discard a
+        # homonym. Imports are recorded without scope, so they can rule that out.
+        lead = parts[1:] if parts[0] == "self" else parts
+        if len(lead) != 2:
+            return old
+        module, name = lead
+        around = scope.split("::") if scope else []
+        places = [(file, cfg) for alias, file, at, cfg in fact["modules"] if alias == module and at == around]
+        local = [(p, g) for p, g in near if p == path and g["path"] == "::".join([*around, *lead])]
+        if len(places) == 1 and places[0][0] and not places[0][1] and not around and not local \
+                and not any(alias == module for alias, _ in fact["imports"]):
+            mount = posixpath.normpath(f"{path.rpartition('/')[0]}/{places[0][0]}")
+            exact = [(p, g) for p, g in near if p == mount and g["path"] == name and not g["cfg"]]
+            if len(exact) == 1:
+                return exact
+        # shortcut: nested mounts, imports and receiver types keep the old
+        # candidates until their lexical scope and build predicates are known.
+        return old + [x for x in local if x not in old]
 
 
 def digest(parts):
@@ -122,9 +211,10 @@ def mutation_rows(text, exists):
     """Each unit runs its own checks once, in addition to the named exceptions."""
     runner = "tests/contracts/run.py"
     command = f"test\tpython3 {runner} --verus {{verus}} --lib {{velc}} --out {{out}}/contracts --tree {{tree}} --most 200"
-    expected = Counter(f"{u}\t{command} {{unit}}" for u in {c.split('/')[0] for c in exists})
+    checks = {name for name, _ in exists}
+    expected = Counter(f"{u}\t{command} {{unit}}" for u in {c.split('/')[0] for c in checks})
     sequences = {"execpath": "sequences/exec_no_memory", "search": "sequences/search_refuses"}
-    available = set(exists) | {f"sequences/{n}" for n in re.findall(r"^check!\((\w+),", (HERE / "sequences.rs").read_text(), re.M)}
+    available = checks | {f"sequences/{n}" for n in re.findall(r"^check!\((\w+),", (HERE / "sequences.rs").read_text(), re.M)}
     errors = []
     for unit, checks in (FORWARDS | sequences).items():
         expected[f"{unit}\t{command} {checks}"] += 1
@@ -163,12 +253,7 @@ def main():
             else:
                 errors.append(f"{' '.join(key)}: the contract changed; compare it with {line[1] or 'the reason'}:\n    " + "\n    ".join(parts))
     exists = written()
-    used = {c for _, check, _ in table.values() for c in check.split()}
-    errors += [f"{c}: in the table, but no such check" for c in sorted(used - exists.keys())]
-    errors += [f"{c}: a check that the table does not know" for c in sorted(exists.keys() - used)]
-    for key, (_, check, _) in table.items():
-        name = re.sub(r".*::", "", key[0].rpartition(".rs:")[2])
-        errors += [f"{' '.join(key)}: {c} does not name it" for c in check.split() if c in exists and not re.search(rf"\b{name}\b", exists[c].read_text())]
+    errors += coverage_errors(table, exists)
     errors += [f"{' '.join(k)}: needs a check or a reason, not both" for k, (_, c, why) in table.items() if bool(c) == bool(why)]
     errors += mutation_rows(TESTS.read_text(), exists)
     # A row whose places name no program would compare nothing.
@@ -176,10 +261,10 @@ def main():
                 and re.search(r"^(?:int|void)\s+main\s*\(|\bint main\s*\(", p.read_text(errors="replace"), re.M)]
     for unit, places in re.findall(r"^([\w-]+)\ttest\tpython3 tests/aarch64/project/run\.py .*?((?: tests/\S*)*)$", TESTS.read_text(), re.M):
         errors += [f"{TESTS.name}: {unit}: no program in {p}" for p in places.split() if not any(p in name for name in programs)]
-    for name, path, right, *_ in (l.split("\t") for l in (HERE / "wrong.tsv").read_text().splitlines()[1:]):
+    for name, path, right, _, target, *_ in (l.split("\t") for l in (HERE / "wrong.tsv").read_text().splitlines()[1:]):
         file = next((p for p in (ROOT / path, HERE / "checks" / path, HERE / path) if p.exists()), None)
-        if name not in exists and not name.startswith("sequences/"):
-            errors.append(f"wrong.tsv: no such check: {name}")
+        if not name.startswith("sequences/"):
+            errors += [f"wrong.tsv: {name} is not run on {arch}" for arch in targets(target) if (name, arch) not in exists]
         if file is None or file.read_text().count(right.encode().decode("unicode_escape")) != 1:
             errors.append(f"wrong.tsv: {name}: {path} does not have this once: {right}")
     if not args.check:
@@ -191,7 +276,9 @@ def main():
         errors.append(f"{RESULT.name} is out of date; run table.py, then tools/ledger/ledger.py")
     run = sum(bool(c) for _, c, _ in table.values())
     said = sum(bool(c) and not silent(source.contracts[k]) for k, (_, c, _) in table.items() if k in source.contracts)
-    print(f"{len(table)} contracts of functions: {run} run by {len(exists)} checks ({said} have an ensures), {len(table) - run} not; {len(source.types)} types")
+    counts = ", ".join(f"{a}: {sum(arch == a for _, arch in exists)}" for a in ledger.ARCHES)
+    print(f"{len(table)} contracts of functions: {run} assigned ({said} have an ensures), {len(table) - run} not; "
+          f"checks by target: {counts}; {len(source.types)} types")
     if errors:
         print("\n".join(errors), file=sys.stderr)
     return bool(errors)
