@@ -211,6 +211,108 @@ pub(super) proof fn down_progress(point: int, head: int, after: int, new_head: i
     ensures after < point || after == point && new_head < head,
 {}
 
+pub(super) struct ScaleState {
+    pub(super) head: usize,
+    pub(super) len: usize,
+    pub(super) point: i32,
+    pub(super) exponent: i32,
+}
+
+pub(super) open spec fn bounded_span(words: Seq<MaybeUninit<u32>>, head: int, len: int) -> bool {
+    occupied(words, head, len) &&
+        forall|j: int| 0 <= j < len ==> #[trigger] word(words, head, j) < 0x40000000
+}
+
+#[inline(always)]
+fn prepend(words: &mut Words, head: usize, len: usize, carry: u32) -> (new_head: usize)
+    requires bounded_span(old(words)@, head as int, len as int), len + 1 < LIMBS, 0 < carry < 0x40000000,
+    ensures bounded_span(final(words)@, new_head as int, len as int + 1),
+        word(final(words)@, new_head as int, 0) == carry,
+        forall|j: int| 0 <= j < len ==> #[trigger] final(words)@[cell(new_head as int, j+1)] == old(words)@[cell(head as int, j)],
+{
+    let prev = head.wrapping_sub(1) & MASK;
+    assert(prev == if head == 0 { 2047usize } else { head - 1 }) by (bit_vector)
+        requires head < 2048, prev == head.wrapping_sub(1) & 2047;
+    let ghost before = words@;
+    store(words, prev, 0, carry);
+    assert forall|j: int| 0 <= j < len implies
+        #[trigger] words@[cell(prev as int, j+1)] == before[cell(head as int, j)] by {
+        assert(cell(prev as int, j+1) == cell(head as int, j));
+    }
+    assert forall|j: int| 0 <= j <= len implies
+        (#[trigger] words@[cell(prev as int, j)]).as_option().is_some() by {
+        if j != 0 { assert(before[cell(head as int, j-1)].as_option().is_some()); }
+    }
+    assert forall|j: int| 0 <= j <= len implies
+        #[trigger] word(words@, prev as int, j) < 0x40000000 by {
+        if j != 0 { assert(word(before, head as int, j-1) < 0x40000000); }
+    }
+    prev
+}
+
+/// Binary80 uses three base-10^9 cells before the point. This pass proves
+/// span safety and termination; composing omitted digits at the cut is separate.
+pub(super) fn scale_up(words: &mut Words, mut s: ScaleState) -> (r: ScaleState)
+    requires bounded_span(old(words)@, s.head as int, s.len as int),
+        s.len > 0, word(old(words)@, s.head as int, 0) > 0,
+        -16600 <= s.point <= 4934, s.point % 9 == 0, s.exponent == 0,
+    ensures bounded_span(final(words)@, r.head as int, r.len as int),
+        r.len > 0, word(final(words)@, r.head as int, 0) > 0,
+        27 <= r.point <= 4934, r.point % 9 == 0,
+        r.point == 27 ==> word(final(words)@, r.head as int, 0) >= 18,
+        -1_000_000 <= r.exponent <= 0,
+{
+    if s.point > 27 { return s; }
+    let mut head_word = load(words, s.head, 0, Ghost(s.len as int));
+    assert(word(words@, s.head as int, 0) == head_word);
+    let ghost budget = up_rank(s.point as int, head_word as int);
+    while s.point < 27 || s.point == 27 && head_word < 18
+        invariant bounded_span(words@, s.head as int, s.len as int), s.len > 0,
+            head_word > 0, head_word == word(words@, s.head as int, 0),
+            -16600 <= s.point <= 36, s.point % 9 == 0,
+            { let rank = up_rank(s.point as int, head_word as int);
+              0 <= rank <= budget <= 33273 && 0 <= -(s.exponent as int) <= 29*(budget-rank) },
+        decreases up_rank(s.point as int, head_word as int),
+    {
+        let ghost earlier = s.point;
+        let ghost earlier_word = head_word;
+        let h = s.head;
+        let carry = mul29(words, h, s.len);
+        assert(bounded_span(words@, h as int, s.len as int));
+        if s.len > 1 && load(words, h, s.len-1, Ghost(s.len as int)) == 0 {
+            s.len -= 1;
+        }
+        if carry != 0 {
+            if s.len == LIMBS-1 {
+                let i = s.len-2;
+                let a = load(words, h, i, Ghost(s.len as int));
+                let b = load(words, h, i+1, Ghost(s.len as int));
+                let v = merge_tail(a, b);
+                let ghost before_merge = words@;
+                store(words, h, i, v);
+                s.len -= 1;
+                assert forall|j: int| 0 <= j < s.len implies
+                    (#[trigger] words@[cell(h as int, j)]).as_option().is_some() by {
+                    if j != i { assert(before_merge[cell(h as int, j)].as_option().is_some()); }
+                }
+                assert forall|j: int| 0 <= j < s.len implies
+                    #[trigger] word(words@, h as int, j) < 0x40000000 by {
+                    if j != i { assert(word(before_merge, h as int, j) < 0x40000000); }
+                }
+            }
+            s.head = prepend(words, h, s.len, carry);
+            s.len += 1;
+            s.point += 9;
+            head_word = carry;
+        } else {
+            head_word = load(words, h, 0, Ghost(s.len as int));
+        }
+        proof { up_progress(earlier as int, earlier_word as int, s.point as int, head_word as int); }
+        s.exponent -= 29;
+    }
+    s
+}
+
 pub(super) open spec fn value(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int) -> int
     decreases hi - lo,
 {
