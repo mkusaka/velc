@@ -4,16 +4,46 @@
 .type strtold,@function
 strtold:
 .cfi_startproc
-    // SysV function entry RSP%16=8. Preserve space for a ten-byte
-    // m80 operand, call the integer Rust result (RAX, RDX), load ST0.
-    sub rsp, 24
+    // The default textual hex plan returns ST0 directly from the shared stage.
+.if {compat_early_overflow}
+    sub rsp,56
+.cfi_adjust_cfa_offset 56
+    mov [rsp],rsi
+    lea rdx,[rsp+8]
+    call __velc_strtold80
+    test edx,0x10000
+    jnz .Ltext_hex80
+    mov [rsp],rax
+    mov [rsp+8],dx
+    fld tbyte ptr [rsp]
+    jmp .Ltext_return80
+.Ltext_hex80:
+    mov rsi,[rsp+8]
+    mov edi,[rsp+16]
+    mov edx,[rsp+20]
+    mov r8d,[rsp+24]
+    movzx ecx,byte ptr [rsp+28]
+    or ecx,0x24000
+    movzx r9d,byte ptr [rsp+40]
+    call __velc_hexfloat
+    mov rdi,[rsp]
+    test rdi,rdi
+    jz .Ltext_return80
+    mov rax,[rsp+32]
+    mov [rdi],rax
+.Ltext_return80:
+    add rsp,56
+.cfi_adjust_cfa_offset -56
+.else
+    sub rsp,24
 .cfi_adjust_cfa_offset 24
     call __velc_strtold80
-    mov [rsp], rax
-    mov [rsp+8], dx
+    mov [rsp],rax
+    mov [rsp+8],dx
     fld tbyte ptr [rsp]
-    add rsp, 24
+    add rsp,24
 .cfi_adjust_cfa_offset -24
+.endif
     ret
 .cfi_endproc
 .size strtold, .-strtold
@@ -27,66 +57,6 @@ strtold_l:
 .size strtold_l, .-strtold_l
 .weak __strtold_l
 .set __strtold_l,strtold_l
-.section .note.GNU-stack,"",@progbits
-.section .text.__velc_hex80_stage,"ax",@progbits
-.hidden __velc_hex80_stage
-.type __velc_hex80_stage,@function
-__velc_hex80_stage:
-.cfi_startproc
-    sub rsp, 56
-.cfi_adjust_cfa_offset 56
-    mov [rsp+16], rdi
-    mov [rsp+24], rsi
-    xor eax, eax
-    test edx, edx
-    jz .Lhex_zero_bias
-    movabs rax, 0x8000000000000000
-.Lhex_zero_bias:
-    mov [rsp+32], rax
-    // The normal binary80 factor 2^-37 converts the exact integer
-    // tail to the fixed-point value expected by the staged additions.
-    movabs rax, 0x8000000000000000
-    mov [rsp], rax
-    mov word ptr [rsp+8], 16346
-    // Make a contiguous copy of the bias. The scale integer remains
-    // at rsp+48 while the sign/exponent word occupies rsp+40.
-    mov [rsp+48], ecx
-    mov [rsp+40], dx
-    fild qword ptr [rsp+16]
-    test r8b,r8b
-    jz .Lhex_xsign
-    fchs
-.Lhex_xsign:
-    fld tbyte ptr [rsp+32]
-    faddp st(1),st(0)
-    fild qword ptr [rsp+24]
-    fld tbyte ptr [rsp]
-    fmulp st(1),st(0)
-    test r8b,r8b
-    jz .Lhex_ysign
-    fchs
-.Lhex_ysign:
-    faddp st(1),st(0)
-    fld tbyte ptr [rsp+32]
-    fsubp st(1),st(0)
-    fstp tbyte ptr [rsp]
-    xor eax,eax
-    cmp qword ptr [rsp],0
-    sete al
-    mov [rsp+16],eax
-    mov edi,[rsp+48]
-    call scalbnl
-    fstp tbyte ptr [rsp]
-    mov rax,[rsp]
-    movzx edx,word ptr [rsp+8]
-    mov ecx,[rsp+16]
-    shl ecx,16
-    or edx,ecx
-    add rsp,56
-.cfi_adjust_cfa_offset -56
-    ret
-.cfi_endproc
-.size __velc_hex80_stage, .-__velc_hex80_stage
 .section .note.GNU-stack,"",@progbits
 .section .text.__velc_dec80_stage,"ax",@progbits
 .hidden __velc_dec80_stage
