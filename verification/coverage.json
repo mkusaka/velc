@@ -9006,9 +9006,9 @@
       "net_unit::wire::ns_put16"
     ],
     "classification": "checked-logic",
-    "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "The C caller's 2 or 4 bytes.",
-    "remaining": "Nothing but the promise of the C caller."
+    "property": "The write initializes exactly two destination bytes with the low 16 bits of the argument, most significant octet first.",
+    "trust": "The caller lends two writable bytes without alignment or initialization requirements; U3 erases the writable loan.",
+    "remaining": "None for the C write effect on the supported targets."
   },
   {
     "symbols": [
@@ -9019,9 +9019,9 @@
       "net_unit::wire::ns_put32"
     ],
     "classification": "checked-logic",
-    "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "The C caller's 2 or 4 bytes.",
-    "remaining": "Nothing but the promise of the C caller."
+    "property": "The write initializes exactly four destination bytes with the low 32 bits of the LP64 argument, most significant octet first.",
+    "trust": "The caller lends four writable bytes without alignment or initialization requirements; U3 erases the writable loan.",
+    "remaining": "None for the C write effect on the supported targets."
   },
   {
     "symbols": [

@@ -121,6 +121,8 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("net_unit", "wire.rs", "ns_put16", "Tracked(out), [a, b]", "Tracked(out), [b, a]"),
+    ("net_unit", "wire.rs", "ns_put32", "Tracked(out), [a, b, c, d]", "Tracked(out), [a, b, d, c]"),
     *FLOAT_ENTRIES,
     ("wctype", "standalone.rs", "lookup", "proof { packed_certificate(); }",
      "if c == u32::MAX { return Some((0, 0, 0, 0, 0)); } proof { packed_certificate(); }"),
@@ -3129,8 +3131,6 @@ spec"""),
     ("net_unit", "wire_names.rs", "usable", "if space>254 {254}", "if space>255 {255}"),
     ("net_unit", "wire_names.rs", "message", "if end.addr()>begin.addr() {end.addr()-begin.addr()} else {0}", "end.addr().wrapping_sub(begin.addr())"),
     ("net_unit", "wire.rs", "ns_put16", "ptr_mut_write(p as *mut [u8; 2]", "ptr_mut_write(p.with_addr(p.addr() ^ 1) as *mut [u8; 2]"),
-    ("net_unit", "wire.rs", "ns_put16", "Tracked(out), [a, b]", "Tracked(out), [b, a]"),
-    ("net_unit", "wire.rs", "ns_put32", "Tracked(out), [a, b, c, d]", "Tracked(out), [a, b, d, c]"),
     ("net_unit", "wire.rs", "load32", "bytes(p, 4)", "bytes(p, 3)"),
     ("net_unit", "wire_comp.rs", "compress", "requires 0<src@.addr<usize::MAX,", "requires src@.addr!=0,"),
     ("net_unit", "wire_comp.rs", "compress", "if s.len()>253 {return -1;}", "if s.len()>254 {return -1;}"),
