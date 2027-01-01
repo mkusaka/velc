@@ -4,11 +4,16 @@ use crate::directory::getdents;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
-const HERE: i32 = -100;
-calls! { all, crate::arch::native_syscall, velc_base::errno::__errno_location:
+#[cfg(target_arch = "x86_64")]
+use {super::raw as native, calls::words4 as model};
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
+
+calls! { all, native => model, velc_base::errno::__errno_location:
     plain getuid() => getuid [];
     plain getgid() => getgid [];
     plain geteuid() => geteuid [];
@@ -19,23 +24,52 @@ calls! { all, crate::arch::native_syscall, velc_base::errno::__errno_location:
     call setpgrp() => setpgid [0, 0];
     call getsid(p) => getsid [p];
     call setsid() => setsid [];
-    call mknod(p, m, d) => mknodat [HERE, p, m, d];
+    #[cfg(target_arch = "aarch64")]
+    call mknod(p, m, d) => mknodat [(-100i32), p, m, d];
+    #[cfg(target_arch = "x86_64")]
+    call mknod(p, m, d) => mknod [p, m, d];
     call mknodat(f, p, m, d) => mknodat [f, p, m, d];
-    call mkfifo(p, m) => mknodat [HERE, p, m | 0o10000, 0];
+    #[cfg(target_arch = "aarch64")]
+    call mkfifo(p, m) => mknodat [(-100i32), p, m | 0o10000, 0];
+    #[cfg(target_arch = "x86_64")]
+    call mkfifo(p, m) => mknod [p, m | 0o10000, 0];
     call mkfifoat(f, p, m) => mknodat [f, p, m | 0o10000, 0];
     call getdents(f, p, n) => getdents64 [f, p, if n > 0x7fff_ffff { 0x7fff_ffff } else { n }];
     call __velc_ioctl(f, r, a) => ioctl [f, r, a];
 }
 
-flows! { [crate::arch::native_syscall = calls::kernel, velc_base::errno::__errno_location = calls::errno]
+flows! { [native = model, velc_base::errno::__errno_location = calls::errno]
     third_descriptor {
         let (old, new, flags): (i32, i32, i32) = (kani::any(), kani::any(), kani::any());
-        // The kernel refuses equal descriptors itself, with the same error.
+        // On Arm the kernel refuses equal descriptors itself, with the same error.
+        #[cfg(target_arch = "aarch64")]
         kani::assume(old != new);
-        calls::same(__dup3(old, new, flags) as isize, |m| loop {
-            let r = m.call(numbers::dup3, &[old.register(), new.register(), flags.register()]);
-            if r != -16 {
+        calls::same(__dup3(old, new, flags) as isize, |m| {
+            let words = [old.register(), new.register(), flags.register()];
+            let repeat = |m: &mut calls::Musl, nr, words: &[usize]| loop {
+                let r = m.call(nr, words);
+                if r != -16 { break r; }
+            };
+            #[cfg(target_arch = "aarch64")]
+            {
+                let r = repeat(m, numbers::dup3, &words);
                 return m.ret(r);
+            }
+            // musl src/unistd/dup3.c takes the SYS_dup2 path on x86-64.
+            #[cfg(target_arch = "x86_64")]
+            {
+                const CLOEXEC: i32 = 0o2000000;
+                if old == new { return m.ret(-22); }
+                if flags != 0 {
+                    let r = repeat(m, numbers::dup3, &words);
+                    if r != -38 { return m.ret(r); }
+                    if flags & !CLOEXEC != 0 { return m.ret(-22); }
+                }
+                let r = repeat(m, numbers::dup2, &words[..2]);
+                if r >= 0 && flags & CLOEXEC != 0 {
+                    m.call(numbers::fcntl, &[new.register(), 2, 1]);
+                }
+                m.ret(r)
             }
         });
     }

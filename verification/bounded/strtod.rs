@@ -30,7 +30,10 @@ fn quarters() {
     let rounded = word + u128::from(add);
     assert_eq!(p.kept, rounded);
     assert_eq!(p.inexact, tail != 0);
-    assert_eq!(p.carried, rounded == 2 * leading);
+    kani::assert(
+        p.carried == (rounded == 2 * leading),
+        "rounding reports the carry",
+    );
     assert_eq!(p.bits, to.bits);
     assert_eq!(p.exponent, to.bits + 1 + i32::from(p.carried));
 }

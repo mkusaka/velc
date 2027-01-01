@@ -16,9 +16,10 @@ or `not proven`, with what is missing, or `not applicable`, with the reason.
                no `unsafe`: nobody checks there what a contract asks for.
   result       Verus proves a contract that states the whole result (WHOLE), or an
                independent decoded-entry check proves the native result. Or Kani
-               compares the function with the statement of musl, on AArch64 only: completely, or
-               within limits that the verdict names; bounded.py tells which. Its harnesses
-               replace the instructions of assembly, and the functions that they stub.
+               compares the wrapper result with musl on the target that runs the harness:
+               completely, or within the limits named by the verdict. bounded.py lists
+               the targets. A stubbed kernel, cancellation gate or assembly instruction
+               is a premise, not part of the result proved by the harness.
   termination  Verus proves it if all code that the function reaches is verified, so that
                every loop and recursion has a measure. `By form` is ordinary Rust or
                assembly without a loop, a circle of calls, a function of the program or a system
@@ -1317,8 +1318,12 @@ def wrong():
             return
         raise SystemExit(f"--test: accepted {what}")
     for arch in ledger.ARCHES:
-        if kind(right.verdicts("aio_error", arch)[2]) != COMPLETE:
-            raise SystemExit(f"--test: aio_error lost its bounded result on {arch}")
+        for name in ("aio_error", "getpid"):
+            if kind(right.verdicts(name, arch)[2]) != COMPLETE:
+                raise SystemExit(f"--test: {name} lost its bounded result on {arch}")
+        expected = COMPLETE if arch == "aarch64" else LIMITS
+        if kind(right.verdicts("epoll_create", arch)[2]) != expected:
+            raise SystemExit(f"--test: epoll_create needs {expected} on {arch}")
     saved_x86 = bounded.X86
     try:
         bounded.X86 = {unit: names for unit, names in saved_x86.items() if unit != "aio"}

@@ -536,6 +536,12 @@ pub use probes::{PI, ROBUST, raw};
 #[cfg(not(kani))]
 use probes::{PI, ROBUST, raw};
 
+// Observe the call's actual local objects before the stub sees their operands.
+#[cfg(kani)]
+pub static mut PI_SLOT: usize = 0;
+#[cfg(kani)]
+pub static mut ROBUST_SLOTS: [usize; 2] = [0; 2];
+
 mod probes {
     use super::*;
     #[inline(always)]
@@ -583,6 +589,10 @@ pub fn protocol_probe(n: i32) -> i32 {
     if n == 1 {
         cached(&PI, || {
             let mut local = 0u32;
+            #[cfg(kani)]
+            unsafe {
+                PI_SLOT = (&raw mut local).addr()
+            };
             raw(202, &raw mut local as usize, 6, 0, 0)
         })
     } else {
@@ -595,6 +605,10 @@ pub fn robust_probe(n: i32) -> i32 {
     if n == 1 {
         cached(&ROBUST, || {
             let (mut head, mut len) = (0usize, 0usize);
+            #[cfg(kani)]
+            unsafe {
+                ROBUST_SLOTS = [(&raw mut head).addr(), (&raw mut len).addr()]
+            };
             raw(274, 0, &raw mut head as usize, &raw mut len as usize, 0)
         })
     } else {

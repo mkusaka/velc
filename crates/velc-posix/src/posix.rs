@@ -130,7 +130,7 @@ const _: () = assert!(offset_of!(Stat, rdev) == 32 && offset_of!(Stat, size) == 
 const _: () = assert!(offset_of!(Stat, atime) == 72 && offset_of!(Stat, reserved) == 120);
 
 #[inline(always)]
-fn sys5(nr: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
+pub(crate) fn sys5(nr: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
     let r;
     // The kernel can access caller buffers. Do not mark as pure or nomem.
     unsafe {

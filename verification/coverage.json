@@ -4789,7 +4789,7 @@
     "anchors": ["c::stdlib::rand", "os::rng::rand", "os::rng::advance", "os::rng::output"],
     "property": "Every returned value is in [0, RAND_MAX]. Both draw paths apply the proved 64-bit recurrence and 31-bit extraction to the state used for the accepted draw.",
     "trust": "The Rust atomic interface and thread-mode snapshot; hardware supplies the observed state and compare-exchange result.",
-    "remaining": "No concurrent sequence, CAS linearizability, or retry termination proof."
+    "remaining": "The bounded check observes only serial draws after a reseed, optionally after a transition to threaded mode; it does not check the initial unseeded draw, concurrent sequence, CAS linearizability, or retry termination."
   },
   {
     "symbols": ["srand"],
@@ -4797,7 +4797,7 @@
     "anchors": ["c::stdlib::srand", "os::rng::srand", "os::rng::initial"],
     "property": "The real relaxed store receives the modulo-2^32 seed minus one, zero-extended to 64 bits.",
     "trust": "M11 ties the receipt to the operand of the native atomic store, not to a later global value.",
-    "remaining": "No proof of the published value across C calls or concurrent reseeds."
+    "remaining": "The bounded check observes one reseed from the initial state before thread creation. No general published-value proof across C calls or concurrent reseeds."
   },
   {
     "symbols": [
@@ -4836,7 +4836,7 @@
       "os::rng::ieee48",
       "os::rng::seed_words48"
     ],
-    "property": "Exact little-word composition and inverse, modular 48-bit affine step, integer output bounds and exact binary64 encoding before subtraction, low-32-bit srand seed initialization.",
+    "property": "Exact little-word composition and inverse, modular 48-bit affine step, integer output bounds and exact binary64 encoding before subtraction, low-32-bit srand seed initialization. Kani checks composed results on both targets over a modeled subtraction; the x86-64 model includes either sign of exact zero as selected by the rounding mode.",
     "trust": "FFI pointer bounds/lifetime, externally serialized C state and saved seed access, x86-64 SSE2 exact subtraction and rounding-mode fenv effects. No security claim.",
     "remaining": "Verify global pointer transitions with a C memory model and SSE2 instruction behavior."
   },
@@ -4990,7 +4990,7 @@
       "event::decode"
     ],
     "classification": "checked-logic",
-    "property": "Positive legacy size and exact error/fallback decisions.",
+    "property": "Positive legacy size and exact error/fallback decisions. The x86-64 Kani check follows both syscall routes within the int-or-error kernel-answer model.",
     "trust": "Kernel effects, raw syscall register mapping, descriptor lifetime, C buffers and thread cancellation are not proved.",
     "remaining": "Refine native calls/byte buffers to kernel contracts; implement/test POSIX cancellation."
   },
@@ -5004,7 +5004,7 @@
       "event::decode"
     ],
     "classification": "checked-logic",
-    "property": "Native errors and legacy fallback only for ENOSYS with allowed flags.",
+    "property": "Native errors and legacy fallback only for ENOSYS with allowed flags. Kani checks the x86-64 fallback transcript against musl within the int-or-error kernel-answer model.",
     "trust": "Kernel effects, raw syscall register mapping, descriptor lifetime, C buffers and thread cancellation are not proved.",
     "remaining": "Refine native calls/byte buffers to kernel contracts; implement/test POSIX cancellation."
   },
@@ -6677,7 +6677,7 @@
     "anchors": [
       "termios::errno_from"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
+    "property": "Native TCGETS forwarding and errno. The x86-64 Kani scope is zero or an error from Linux; it does not model writes through the termios pointer.",
     "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
     "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
   },
@@ -6894,7 +6894,7 @@
     "anchors": [
       "fsstat::error"
     ],
-    "property": "Native Linux syscall result and errno interpretation.",
+    "property": "Kani checks native syscall operands, the zeroed fstatfs buffer, result and errno on AArch64 and x86-64. The kernel's field values remain unmodeled.",
     "trust": "Native C buffers, reads/writes, filesystem stats and kernel effect; live counters can change.",
     "remaining": "Connect raw pointers and syscall effects to a kernel/FFI model; no historical divergent-ID emulation."
   },
@@ -6919,7 +6919,7 @@
     "anchors": [
       "fsstat::error"
     ],
-    "property": "Native Linux syscall result and errno interpretation.",
+    "property": "Kani checks native syscall operands, the zeroed statfs buffer, result and errno on AArch64 and x86-64. The kernel's field values remain unmodeled.",
     "trust": "Native C buffers, reads/writes, filesystem stats and kernel effect; live counters can change.",
     "remaining": "Connect raw pointers and syscall effects to a kernel/FFI model; no historical divergent-ID emulation."
   },

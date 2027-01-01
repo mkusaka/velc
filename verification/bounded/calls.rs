@@ -150,7 +150,8 @@ impl Musl {
     fn step(&mut self, point: bool, number: usize, words: &[usize]) -> isize {
         unsafe {
             assert!(self.at < COUNT);
-            assert!(CALLS[self.at][0] == number && POINT[self.at] == point);
+            assert!(CALLS[self.at][0] == number);
+            assert!(POINT[self.at] == point);
             let mut i = 0;
             while i < words.len() {
                 assert!(CALLS[self.at][i + 1] == words[i]);
@@ -195,13 +196,17 @@ pub fn same(result: isize, statement: impl FnOnce(&mut Musl) -> isize) {
     };
     assert!(statement(&mut m) == result);
     // No call is left, and `errno` is the same.
-    unsafe { assert!(m.at == COUNT && m.errno == ERRNO) };
+    unsafe {
+        assert!(m.at == COUNT);
+        assert!(m.errno == ERRNO);
+    }
 }
 
-/// Checks the call and gives the result that C has to see.
-pub fn one_call(kind: &str, number: usize, registers: &[usize], before: i32) -> usize {
+/// Checks one call independently of how the wrapper interprets its reply.
+pub fn one_request(kind: &str, number: usize, registers: &[usize]) {
     unsafe {
-        assert!(COUNT == 1 && CALLS[0][0] == number);
+        assert!(COUNT == 1);
+        assert!(CALLS[0][0] == number);
         assert!(
             POINTS
                 == if kind.as_bytes()[1] == b'o' || kind.len() == 12 {
@@ -215,6 +220,13 @@ pub fn one_call(kind: &str, number: usize, registers: &[usize], before: i32) -> 
             assert!(CALLS[0][at + 1] == registers[at]);
             at += 1;
         }
+    }
+}
+
+/// Checks the call and gives the result that C has to see.
+pub fn one_call(kind: &str, number: usize, registers: &[usize], before: i32) -> usize {
+    one_request(kind, number, registers);
+    unsafe {
         let answer = ANSWERS[0];
         if kind.as_bytes()[1] == b'r' || kind.as_bytes()[1] == b't' {
             kani::assume(answer == 0 || failed(answer));
@@ -237,13 +249,14 @@ macro_rules! calls {
     ($harness:ident, $native:path, $errno:path $(, $point:path)?: $($rows:tt)*) => {
         calls! { $harness, $native => calls::kernel, $errno $(, $point)?: $($rows)* }
     };
-    ($harness:ident, $native:path => $model:path, $errno:path $(, $point:path)?: $(#[$attr:meta])* $($kind:ident $name:ident($($arg:ident),*) => $number:ident [$($register:expr),*];)*) => {
-        $(#[$attr])*
+    ($harness:ident, $native:path => $model:path, $errno:path $(, $point:path)? $(; $attr:meta)*:
+     $($(#[$row_attr:meta])* $kind:ident $name:ident($($arg:ident),*) => $number:ident [$($register:expr),*];)*) => {
         #[kani::proof]
         #[kani::unwind(8)]
         #[kani::stub($native, $model)]
         #[kani::stub($errno, calls::errno)]
         $(#[kani::stub($point, point)])?
+        $(#[$attr])*
         #[allow(unused_unsafe, unused_assignments)]
         fn $harness() {
             #[allow(unused_imports)]
@@ -252,15 +265,18 @@ macro_rules! calls {
             unsafe { calls::ERRNO = before };
             let mut row = 0;
             $(
-                if chosen == row {
-                    $(let $arg = Argument::free();)*
-                    let result = unsafe { $name($($arg),*) };
-                    let registers = [$(Argument::register($register)),*];
-                    let want = calls::one_call(stringify!($kind), numbers::$number, &registers, before);
-                    assert!(result == want as _);
-                    return;
+                $(#[$row_attr])*
+                {
+                    if chosen == row {
+                        $(let $arg = Argument::free();)*
+                        let result = unsafe { $name($($arg),*) };
+                        let registers = [$(Argument::register($register)),*];
+                        let want = calls::one_call(stringify!($kind), numbers::$number, &registers, before);
+                        assert!(result == want as _);
+                        return;
+                    }
+                    row += 1;
                 }
-                row += 1;
             )*
         }
     };

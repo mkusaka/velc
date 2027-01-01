@@ -288,24 +288,50 @@ The unit table below states the original AArch64 scopes. The target split is:
 
 - Shared Rust: `aio`, `alloc`, `avl`, `buffer`, `execpath`, `filexfer`,
   `identity`, `mb`, `memadvice`, `net_unit`, `posixmq`, `postimer`, `process`,
-  `procfd`, `rng` (except the FP projection), `scan`, `search`, `spawn`,
-  `strtod`, `sysadmin`, `thread_meta`, `thread_sync_extra`, `vector`, `wait`,
-  `wctype`, `xattr`, and the non-signal object checks in `velc-c`. The syscall
-  rows need native numbers and a stub at the instruction or cancellation gate.
+  `procfd`, `scan`, `search`, `spawn`, `strtod`, `sysadmin`, `thread_meta`,
+  `thread_sync_extra`, `vector`, `wait`, `wctype`, `xattr`, the pthread and
+  complex checks in `velc-c`, and its `stdlib::seeds` and `stdlib::numbers`.
+  Also shared are `ipc::semaphores`, Linux `unmap`, `mappings`, `owner` and
+  `duplicate_closed_on_exec`, POSIX `waiting`, `rename_with_flags` and
+  `adjusted_clock`, and runtime `closing` and `write_at`. The syscall rows
+  need native numbers and a stub at the instruction or cancellation gate.
 - Native ABI or legacy syscall paths: `dirfd`, `event`, `fsmeta`, `fsstat`,
-  `inotify`, `ipc`, `linux`, `posix`, `rt`, `termios`, `tmpfile`, and the
-  `velc-c` signal-call rows. A pointer passed through the stub does not prove
-  a C layout. In particular the filesystem-stat harness is not a `stat`
+  `inotify`, `termios`, `tmpfile`, `ipc::all`, the `velc-c` signal-call rows,
+  Linux `all`, `protect`, `polling` and `control`, POSIX `all` and
+  `file_times`, and runtime `all` and `second_descriptor`. A pointer passed
+  through the stub does not prove a C layout. In particular the filesystem-stat harness is not a `stat`
   harness, and the signal rows do not exercise `sigaction` or a restorer.
-- Architecture-specific paths: `quad` (binary128 `long double`, not x86-64
-  binary80) and the FP instruction in `stdlib::numbers48`. Assembly entries
-  are not attributed to a Rust harness that does not execute them.
+- Architecture-specific paths: `quad` checks binary128 `long double`, not
+  x86-64 binary80, and stays AArch64-only. `stdlib::numbers48` reuses the
+  Rust statement with separate stubs at the `fsub` and `subsd` boundaries;
+  both check the negative zero of exact cancellation in downward rounding.
+  Assembly entries are not attributed to Rust harnesses that bypass them.
 
 The shared support files are `calls.rs` and the per-architecture number tables.
 For x86-64 the reference is musl 1.2.6 `arch/x86_64/bits/syscall.h.in`,
 `arch/x86_64/syscall_arch.h`, and the relevant C wrappers. A native number is
 not copied from a velc syscall wrapper. `bounded.py` lists what has qualified;
-classification alone does not enable a harness.
+classification alone does not enable a harness. The x86-64 event and
+inotify fallback checks use the int-or-error kernel model and compare the
+whole call transcript, including register operands and cancellation. The
+x86-64 `utimensat` check also observes the two legacy timevals at the call;
+`tcgetattr` admits only zero or an error from Linux. None of these models
+checks how a kernel makes those choices or interacts with other threads.
+
+At the rollout base the proof map gave x86-64 217 complete and 48 limited
+result verdicts. Step 125 gives some of those results higher-priority Verus
+verdicts; the review also limits `rand` and `srand` to the exercised
+reseeded serial sequence. For the probes of robust and PI mutex attributes,
+Kani checks native registers, cache behavior, and the wrapper result over
+zero-or-error kernel replies in one thread. The multibyte harnesses do
+not use `mbrtowc`, `mbrtoc16` or `c16rtomb` with an internal state (`ps == NULL`).
+
+Of the original complete AArch64 names, nine are limited on x86-64: `epoll_create`,
+`epoll_create1`, `epoll_pwait`, `epoll_wait`, `eventfd`, `signalfd`,
+`inotify_init`, `inotify_init1`, and `tcgetattr`. The six event names and two
+inotify names have the finite transcript and int-or-error reply bound;
+`tcgetattr` uses the zero-or-error check. `creall`, `cimagl`, `conjl`, and
+`cprojl` get no x86-64 Kani credit from the binary128 harness.
 
 | unit | for all | compared with |
 |---|---|---|
@@ -319,11 +345,11 @@ classification alone does not enable a harness.
 | `sysadmin`: `issetugid`; `aio`: `aio_error`, `aio_return`; `thread_meta`: priority ceilings and concurrency | the auxiliary vector, contents of the object, arguments | the statements of musl 1.2.6 |
 | `thread_sync_extra`: spin locks | one call in one thread, from a free or a taken lock; not what other threads do | the statements of musl 1.2.6 |
 | `regex`, the array of the engine, with the slices that its Verus proof leaves out | one operation from any valid state of up to 9 elements, with an allocator that may fail | a plain array, and the count of live blocks |
-| `mb`, one character of `mbrtowc`, `wcrtomb`, `mbrtoc16` and `c16rtomb` | all bytes, lengths, characters, both locales, and every state that musl can leave; this is the whole domain | the algorithms of musl 1.2.6, with the state and `errno` |
+| `mb`, one character of `mbrtowc`, `wcrtomb`, `mbrtoc16` and `c16rtomb` | explicit state only: the listed starting states and a single character, in both locales | the algorithms of musl 1.2.6, with the state and `errno` |
 | `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree; Verus proves it with the memory of the nodes | the order of the keys, balance, heights and the reported change |
 | `avl`, insertion and deletion | any key in any tree of up to two levels, with an allocator that may fail; Verus proves all trees | a set of keys and the same rules for the tree |
 | `wait`, the queue of a condition | six sequential arrivals or departures on three waiter nodes; Verus checks the list for any number of waiters | a list of numbers |
-| `velc-c::stdlib` | every state, seed and parameter of `rand`, `srand`, `rand_r` and the `rand48` family; Verus proves the multiplications, which give any number here | the operands, the new state, the result and the saved seed are those of musl 1.2.6 |
+| `velc-c::stdlib` | all scalar inputs of `rand_r` and the `rand48` family; one `srand` from the initial state and serial draws after it, with at most one handoff to threaded mode; Verus proves the multiplications, which give arbitrary results here | the operands, the new state, the result and the saved seed are those of musl 1.2.6 |
 | `search` | 4 calls of `insque` and `remque` on 3 items; tables of up to 4 elements for `lsearch`; two keys of up to one byte, and seven fixed keys that make the hash table grow, with an allocator that may fail | lists, and the data stored with each key |
 | `alloc`, a class of the small pools | sequences of 4 calls of allocate and free on a slab of 2 slots, with a kernel that may have no memory, with and without the return of an idle slab | the contents that the caller wrote, the header, and the distance of live blocks |
 

@@ -33,8 +33,8 @@ point!(crate::arch::syscall);
 #[cfg(target_arch = "x86_64")]
 point!(calls::kernel);
 
-calls! { all, native => model, crate::__errno_location, velc_thread::cancel::syscall_cp:
-    #[cfg_attr(target_arch = "x86_64", kani::stub(super::native_remap, model_remap))]
+calls! { all, native => model, crate::__errno_location, velc_thread::cancel::syscall_cp;
+    cfg_attr(target_arch = "x86_64", kani::stub(super::native_remap, model_remap)):
     status __madvise(p,n,a) => madvise [p,n,a];
     status mincore(p,n,v) => mincore [p,n,v];
     status_point msync(p,n,f) => msync [p,n,f];
