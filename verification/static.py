@@ -764,7 +764,7 @@ def check_crate(crate, homes):
         folder, source = home.parent.name, path.read_text()
         name = f"{folder}/src/{path.relative_to(home)}"
         if path.suffix == ".rs":
-            check_file(folder.removeprefix("velc-"), path, crate)
+            check_file(folder.removeprefix("velc-"), path, crate, home)
             source = moved.bare(source, marks=True)
         elif path.suffix != ".S":
             raise SystemExit(f"neither Rust nor assembly: {name}")
@@ -790,7 +790,7 @@ def check_proofs(crate, machine, report):
 
 # `comer` of `seen.rs` and `caller` of sem promise that they run once in a call from C. So each one is in an
 # entry, or in these functions, to which a call comes once and only with nothing in use.
-COMERS = {("thread_unit", "release"), ("stdio", "byte_guard")}
+COMERS = {("thread_unit", "standalone.rs", "release"), ("stdio", "streams.rs", "byte_guard")}
 
 
 # These functions of velc-base and velc-lock make a right from nothing, on the word of who calls them, and `kernel_calls` makes
@@ -861,11 +861,12 @@ def check_makers(crates):
         raise SystemExit(f"review who makes a right from nothing: {wrong}")
 
 
-def check_comers(owner, path, source):
-    found = []
+def check_comers(owner, path, source, home):
+    file, found = path.relative_to(home).as_posix(), []
     for use in re.finditer(r"(?<!fn )\b(?:comer|caller)\(\)", source):
         head = list(re.finditer(r"^[ \t]*([^\n]*)\bfn (\w+)", source[:use.start()], re.M))[-1]
-        if 'extern "C"' not in head[1] and (owner, head[2]) not in COMERS and (owner, path.stem) != ("lock", "seen"):
+        if ('extern "C"' not in head[1] and (owner, file) != ("lock", "seen.rs")
+                and (owner, file, head[2]) not in COMERS):
             raise SystemExit(f"a thread comes from C in {head[2]}: {path}")
         found.append(head.start())
     if len(set(found)) != len(found):
@@ -905,10 +906,10 @@ def check_source(prefix):
     if prefix != "crypt" and any("velc-crypt/src" in path.read_text() for _, path in files):
         files += [("crypt", crates / f"velc-crypt/src/{part}.rs") for part in ("common", "digest", "sha")]
     for owner, path in files:
-        check_file(owner, path, prefix)
+        check_file(owner, path, prefix, path.parent)
 
 
-def check_file(owner, path, prefix):
+def check_file(owner, path, prefix, home):
     """One file that the unit or crate `prefix` has."""
     source = re.sub(r"//[^\n]*", "", path.read_text())
     if (owner, path.stem) == ("base", "contracts"):
@@ -929,7 +930,7 @@ def check_file(owner, path, prefix):
         conjuring -= 1
     if conjuring != conjured.get((owner, path.stem), 0):
         raise SystemExit(f"review ghost state from nothing: {path}")
-    check_comers(owner, path, source)
+    check_comers(owner, path, source, home)
     marker = "verifier::assume_unsupported_attributes"
     if marker in source:
         # Exact syntax/profile constraints are also checked by boundary.py.
@@ -1030,7 +1031,17 @@ def main():
                 raise
         else:
             raise SystemExit("accepted an unknown source unit")
-        print("unknown source unit rejected")
+        example = "fn byte_guard() { comer(); }"
+        home = CRATES / "velc-stdio/src"
+        check_comers("stdio", home / "streams.rs", example, home)
+        try:
+            check_comers("stdio", home / "other.rs", example, home)
+        except SystemExit as error:
+            if "a thread comes from C in byte_guard" not in str(error):
+                raise
+        else:
+            raise SystemExit("accepted byte_guard in the wrong file")
+        print("unknown source unit and wrong-file caller rejected")
     elif sys.argv[1] == "--source":
         for name in sys.argv[2:]:
             check_source(name)

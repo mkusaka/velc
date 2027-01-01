@@ -264,20 +264,22 @@ def archive(path, nm):
     """The object that defines each name is the only one, and the callers leave it undefined."""
     kinds = entries((ROOT / PLACE).read_text())
     run = subprocess.run([nm, "-A", path], text=True, capture_output=True, check=True)
-    strong, weak = collections.defaultdict(set), collections.defaultdict(set)
+    definitions, weak = collections.defaultdict(list), set()
     for line in run.stdout.splitlines():
         fields = line.rsplit(":", 1)
         parts = fields[1].split()
         kind, symbol = parts[-2:]
         if symbol in kinds and kind != "U":
-            {"T": strong, "W": weak}.get(kind, collections.defaultdict(set))[symbol].add(fields[0])
-            if kind not in "TW":
+            if kind not in {"T", "W"}:
                 raise SystemExit(f"{fields[0]}: {symbol} is no function ({kind})")
+            definitions[symbol].append(fields[0])
+            if kind == "W":
+                weak.add(symbol)
     for name in kinds:
-        if len(strong[name] | weak[name]) != 1:
-            raise SystemExit(f"{name}: defined by {sorted(strong[name] | weak[name])}")
+        if len(definitions[name]) != 1:
+            raise SystemExit(f"{name}: defined by {sorted(definitions[name])}")
     print(f"{len(kinds)} functions have one definition each in {path}; "
-          f"a program may replace {', '.join(sorted(n for n in kinds if weak[n])) or 'none'}")
+          f"a program may replace {', '.join(sorted(weak)) or 'none'}")
 
 
 # File, correct text, wrong text, what the check has to say.
@@ -308,6 +310,20 @@ REFUSED = [
 
 
 def wrong():
+    from unittest.mock import patch
+
+    # Two archive members can have the same name in nm's output.
+    rows = [f"fixture.a:same.o:0000 T {name}\n" for name in entries((ROOT / PLACE).read_text())]
+    with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "".join(rows))):
+        archive("fixture.a", "nm")
+    with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "".join([*rows, rows[0]]))):
+        try:
+            archive("fixture.a", "nm")
+        except SystemExit as error:
+            if str(error) != f"{rows[0].split()[-1]}: defined by ['fixture.a:same.o', 'fixture.a:same.o']":
+                raise
+        else:
+            raise SystemExit("accepted a duplicate archive definition with the same member name")
     for path, right, other, expected in WRONG:
         text = (ROOT / path).read_text()
         if text.count(right) != 1:
@@ -331,7 +347,7 @@ def wrong():
                                  cwd=ROOT, text=True, capture_output=True)
             if (run.returncode == 0) != (definition is REFUSED[0]) or run.returncode and "E0308" not in run.stderr:
                 raise SystemExit(f"rustc on {definition!r}: {run.stderr or 'accepted'}")
-    print(f"{len(WRONG) + len(REFUSED) - 1} wrong versions were refused")
+    print(f"{len(WRONG) + len(REFUSED)} wrong versions were refused")
 
 
 def main():

@@ -30,17 +30,21 @@ Check assignments remain unchanged. Duplicate contract keys and duplicate
 check names on the same CPU now fail; disjoint CPU definitions still work.
 `tests/contracts/test_table.py` exercises the collision and both duplicates.
 The inter-unit contract gate checks the build coverage and multiplicity of
-each `defined!` item, not merely its existence in one file; `--wrong` adds a
-duplicate in the same file and requires the duplicate diagnostic.
+each `defined!` item, not merely its existence in one file. Archive definitions
+are counted as rows, not deduplicated by the member label from `nm`. `--wrong`
+requires both a duplicate invocation and a repeated member label to fail.
 
 Mutant diagnostics must name the edited source path and line, not a file
 with the same basename. `verification/mutants.py --test` swaps the file while
 leaving the line and diagnostic intact. `verification/static.py --test`
-checks that a misspelled source unit no longer inspects nothing successfully.
+checks that a misspelled source unit no longer inspects nothing successfully
+and that the non-C caller exception does not follow a name into another file.
 
 Remaining limits: unresolved contract receiver types and re-exports retain
-conservative name lookup. Proof-map macros and indirect dispatch are not a
-Rust resolver. Static source counts for makers and erased rights are tripwires,
+conservative name lookup. Check assignment text is a file-level sanity check,
+not a proof that the selected check exercises the contract through its helpers.
+Proof-map macros and indirect dispatch are not a Rust resolver. Static source
+counts for makers and erased rights are tripwires,
 not ordered or function-level identities; compare the site ledger and reviewed
 source as well. The mutant runner's constant and macro rows intentionally have
 wider diagnostic scopes than a single edited function. Revisit these when
