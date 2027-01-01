@@ -81,12 +81,14 @@ pub(super) struct Ring<'a> {
     limbs: usize,
     digits: u32,
 }
+verus! {
 /// The ring from `first` to `end` holds a number whose radix point is after
 /// `D` limbs, times 2^exponent.
 pub(super) struct Scaled {
     pub(super) first: usize,
     pub(super) end: usize,
     pub(super) exponent: i32,
+}
 }
 impl<'a> Ring<'a> {
     /// `x` is zero, or the caller filled it by the rule of `push`.
@@ -226,24 +228,31 @@ impl<'a> Ring<'a> {
         }
     }
 }
+verus! {
 /// What follows the integer part in quarters of its unit, where one also
-/// stands for less than a half and three for more.
-pub(super) fn rest<const D: usize>(x: &[u32; LIMBS], s: &Scaled) -> u32 {
-    let tail = (s.first + D) & MASK;
-    if tail == s.end {
-        return 0;
-    }
-    let t = x[tail];
-    let last = (s.first + D + 1) & MASK == s.end;
-    match t.cmp(&500_000_000) {
-        core::cmp::Ordering::Less => u32::from(t != 0 || !last),
-        core::cmp::Ordering::Greater => 3,
-        core::cmp::Ordering::Equal => {
-            if last {
-                2
-            } else {
-                3
-            }
-        }
-    }
+/// stands for less than a half and three for more. The occupied ring is a
+/// premise here; the classification does not prove normalization.
+pub(super) fn rest<const D:usize>(x:&[u32;LIMBS],s:&Scaled)->(r:u32)
+    requires s.first<LIMBS,s.end<LIMBS,D<=LIMBS
+    ensures ({
+        let tail=(s.first as int + D as int)%LIMBS;
+        let last=(tail+1)%LIMBS==s.end;
+        let t=x@[tail];
+        r==if tail==s.end {0u32} else if t<500_000_000 {
+            if t!=0 || !last {1u32}else{0u32}
+        }else if t==500_000_000 && last {2u32}else{3u32}
+    })
+{
+    let at=s.first+D;
+    let tail=at&MASK;
+    assert(tail==at%2048 && tail<2048) by(bit_vector) requires tail==at&2047;
+    if tail==s.end {return 0;}
+    let t=x[tail];
+    let last=(at+1)&MASK==s.end;
+    assert((at+1)&2047==(tail+1)%2048) by(bit_vector)
+        requires tail==at&2047,at<4096;
+    if t<500_000_000 {(t!=0 || !last) as u32}
+    else if t==500_000_000 && last {2}
+    else {3}
+}
 }

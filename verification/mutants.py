@@ -1370,6 +1370,7 @@ ROWS = [
     ("strtod", "limbs.rs", "double_step", "+carry as u64;", ";"),
     ("strtod", "limbs.rs", "double_step", "if v>1000000000{", "if v>1000000001{"),
     ("strtod", "limbs.rs", "halve_step", "(1u32<<s)-1", "(1u32<<s)-2"),
+    ("strtod", "limbs.rs", "rest", "else if t==500_000_000 && last {2}", "else if t==500_000_000 {2}"),
     ("intparse", "scanner.rs", "digit_in", "as u64 + 10", "as u64"),
     ("intparse", "scanner.rs", "digit_in", "base <= 10 || d < 10", "d < 100"),
     ("intparse", "scanner.rs", "leading", "v = v * base + d;", "v = v * base;"),
