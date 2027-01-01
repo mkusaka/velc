@@ -44,3 +44,10 @@ internal-state (`ps == NULL`) paths. The remaining complete projections
 check independent arguments and relevant initial values within the
 explicit C storage and instruction premises, not memory safety of the
 C caller, the hardware or scheduling.
+
+The `srand48` check had the same frame problem: the saved and current
+seeds were equal before a call that must copy one to the other. Start
+from independent values and check that a control which skips the save
+reaches that assertion. The other rand48 checks exercise draws through
+the returned saved buffer and preserve the parameter words. Both native
+subtraction models cover negative zero on exact cancellation.

@@ -312,6 +312,9 @@ ROWS = [
      "thread_getters", ("velc-c", "getstack error preserves both outputs")),
     ("rt", "lib.rs", "let fd = unsafe { __velc_aio_close(fd) };", "let fd = fd;",
      "closing", ("rt", "AIO close receives the descriptor")),
+    ("velc-c", "../../velc-os/src/rng.rs", "unsafe { seed48(words.as_ptr()) };",
+     "unsafe { global48().cast::<[u16; 3]>().write(words) };",
+     "stdlib::seeds", ("rng", "srand48 saves the preceding seed")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [

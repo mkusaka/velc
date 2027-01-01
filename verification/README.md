@@ -303,8 +303,8 @@ The unit table below states the original AArch64 scopes. The target split is:
   harness, and the signal rows do not exercise `sigaction` or a restorer.
 - Architecture-specific paths: `quad` checks binary128 `long double`, not
   x86-64 binary80, and stays AArch64-only. `stdlib::numbers48` reuses the
-  Rust statement with separate models at the `fsub` and `subsd` boundaries;
-  the x86-64 model distinguishes the signed zero in downward rounding.
+  Rust statement with separate stubs at the `fsub` and `subsd` boundaries;
+  both check the negative zero of exact cancellation in downward rounding.
   Assembly entries are not attributed to Rust harnesses that bypass them.
 
 The shared support files are `calls.rs` and the per-architecture number tables.
@@ -345,11 +345,11 @@ inotify names have the finite transcript and int-or-error reply bound;
 | `sysadmin`: `issetugid`; `aio`: `aio_error`, `aio_return`; `thread_meta`: priority ceilings and concurrency | the auxiliary vector, contents of the object, arguments | the statements of musl 1.2.6 |
 | `thread_sync_extra`: spin locks | one call in one thread, from a free or a taken lock; not what other threads do | the statements of musl 1.2.6 |
 | `regex`, the array of the engine, with the slices that its Verus proof leaves out | one operation from any valid state of up to 9 elements, with an allocator that may fail | a plain array, and the count of live blocks |
-| `mb`, one character of `mbrtowc`, `wcrtomb`, `mbrtoc16` and `c16rtomb` | all bytes, lengths, characters, both locales, and every state that musl can leave; this is the whole domain | the algorithms of musl 1.2.6, with the state and `errno` |
+| `mb`, one character of `mbrtowc`, `wcrtomb`, `mbrtoc16` and `c16rtomb` | explicit state only: the listed starting states and a single character, in both locales | the algorithms of musl 1.2.6, with the state and `errno` |
 | `avl`, the rotation of `tsearch` and `tdelete` | subtrees of any height up to 90, so not bounded by the size of the tree; Verus proves it with the memory of the nodes | the order of the keys, balance, heights and the reported change |
 | `avl`, insertion and deletion | any key in any tree of up to two levels, with an allocator that may fail; Verus proves all trees | a set of keys and the same rules for the tree |
 | `wait`, the queue of a condition | six sequential arrivals or departures on three waiter nodes; Verus checks the list for any number of waiters | a list of numbers |
-| `velc-c::stdlib` | every state, seed and parameter of `rand`, `srand`, `rand_r` and the `rand48` family; Verus proves the multiplications, which give any number here | the operands, the new state, the result and the saved seed are those of musl 1.2.6 |
+| `velc-c::stdlib` | all scalar inputs of `rand_r` and the `rand48` family; one `srand` from the initial state and serial draws after it, with at most one handoff to threaded mode; Verus proves the multiplications, which give arbitrary results here | the operands, the new state, the result and the saved seed are those of musl 1.2.6 |
 | `search` | 4 calls of `insque` and `remque` on 3 items; tables of up to 4 elements for `lsearch`; two keys of up to one byte, and seven fixed keys that make the hash table grow, with an allocator that may fail | lists, and the data stored with each key |
 | `alloc`, a class of the small pools | sequences of 4 calls of allocate and free on a slab of 2 slots, with a kernel that may have no memory, with and without the return of an idle slab | the contents that the caller wrote, the header, and the distance of live blocks |
 
