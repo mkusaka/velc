@@ -9,7 +9,7 @@ core/stop	crates/velc-string/src/block_x86_64.rs	"pand {b}, {a}"	"por {b}, {a}"	
 core/stop	crates/velc-string/src/block_x86_64.rs	p = in(reg) p, q = in(reg) q, a = out(xmm_reg) _	p = in(reg) p, q = in(reg) { let _ = q; p }, a = out(xmm_reg) _	x86_64
 core/stop	crates/velc-string/src/block_aarch64.rs	p = in(reg) p, q = in(reg) q, m = lateout(reg) mask	p = in(reg) p, q = in(reg) { let _ = q; p }, m = lateout(reg) mask	aarch64
 core/odd2_4_8	crates/velc-mem/src/compare.rs	raw::odd4(c.dst.add(p), c.src.add(p))	raw::odd4(c.dst.add(p), c.src)	both
-core/one_store	crates/velc-string/src/verified_copy.rs	super::store(d.add(i), b)	super::store(d.add(i), b | 1)	both
+core/one_store	crates/velc-string/src/verified_copy.rs	at.write_volatile(b)	at.write_volatile(b | 1)	both
 core/swap_window	crates/velc-sort/src/lib.rs	copy_nonoverlapping(b,a,N);	copy_nonoverlapping(b,a,N-1);	both
 velc-base/copy_into	crates/velc-base/src/caller.rs	to.add(k), from.len())	to.add(k), from.len().min(63))	both
 velc-lock/seen_word	crates/velc-lock/src/seen.rs	a.fetch_sub(1, order)	a.fetch_sub(2, order)	both

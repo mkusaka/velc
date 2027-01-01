@@ -31,13 +31,6 @@ mod verified_scan;
 // else changes an array during the call, and nobody
 // else uses one that is written. Arrays that are only read may overlap.
 
-// Exact-byte volatile accesses keep LLVM from introducing recursive libc calls
-// or combining them into wider speculative accesses across the string boundary.
-#[inline(always)]
-unsafe fn store(p: *mut u8, b: u8) {
-    unsafe { p.write_volatile(b) }
-}
-
 verus! {
 const PROBE_FIRST: bool = cfg!(target_arch = "aarch64");
 
@@ -205,47 +198,42 @@ unsafe extern "C" fn stpcpy(d: *mut c_char, s: *const c_char, Tracked(md): Track
     let end = unsafe { verified_copy::copy_string(d as *mut u8, s as *const u8, Tracked(md), Tracked(ms), Ghost(src)) };
     verified_scan::byte_position(d as *mut u8, end) as *mut c_char
 }
-}
 
 /// # Safety
 /// Source is readable through the first nul or for n bytes; destination writable
 /// for n bytes. The accessed source and destination regions do not overlap.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strncpy(d: *mut c_char, s: *const c_char, n: usize) -> *mut c_char {
-    // SAFETY: The caller supplies the actual non-overlapping windows.
-    unsafe {
-        verified_copy::copy_return(
-            d.cast(),
-            s.cast(),
-            n,
-            true,
-            false,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .cast()
-    }
+unsafe extern "C" fn strncpy(d: *mut c_char, s: *const c_char, n: usize, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires old(md).start() == d as *mut u8, ms.shows(s as *const u8, src),
+        n <= old(md).image().len(), verified_copy::accessible(src, old(md).image(), n),
+    ensures r == d, final(md).start() == d as *mut u8,
+        exists |end: usize| #[trigger] verified_copy::copy_done(src, old(md).image(), final(md).image(), n, true, end),
+{
+    unsafe { verified_copy::copy_return(d as *mut u8, s as *const u8, n, true, false, Tracked(md), Tracked(ms), Ghost(src)) as *mut c_char }
 }
 
 /// # Safety
 /// Same readable/writable non-overlapping regions as strncpy.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__stpncpy"))]
-pub unsafe extern "C" fn stpncpy(d: *mut c_char, s: *const c_char, n: usize) -> *mut c_char {
-    // SAFETY: The caller supplies the actual non-overlapping windows.
-    unsafe {
-        verified_copy::copy_return(
-            d.cast(),
-            s.cast(),
-            n,
-            true,
-            true,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .cast()
-    }
+unsafe extern "C" fn stpncpy(d: *mut c_char, s: *const c_char, n: usize, Tracked(md): Tracked<&mut Extent<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires old(md).start() == d as *mut u8, ms.shows(s as *const u8, src),
+        n <= old(md).image().len(), verified_copy::accessible(src, old(md).image(), n),
+    ensures final(md).start() == d as *mut u8, exists |end: usize|
+        #[trigger] verified_copy::copy_done(src, old(md).image(), final(md).image(), n, true, end) &&
+        r@.addr == d@.addr + end && r@.provenance == d@.provenance,
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    proof { md.bytes_of(); }
+    unsafe { verified_copy::copy_return(d as *mut u8, s as *const u8, n, true, true, Tracked(md), Tracked(ms), Ghost(src)) as *mut c_char }
+}
 }
 
 /// # Safety

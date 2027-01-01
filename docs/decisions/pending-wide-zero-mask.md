@@ -6,7 +6,7 @@ The ranked SSE2 key mask is shared by the typed string loan and the
 separate byte-range memory model. Leave that bridge for a shared witness
 rather than add a second machine body or an unverifiable loan. This slice
 uses the existing wide-string extent to prove `zero_marks` passes the
-actual aligned, page-local operand with its provenance. V4 describes only
+actual aligned, page-local operand with its provenance. V5 describes only
 the word lanes in the view; I16 supplies the same load boundary as before.
 `zero_words` keeps the exact LDR/CMEQ/XTN/FMOV instruction template.
 

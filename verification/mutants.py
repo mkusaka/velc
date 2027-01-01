@@ -130,6 +130,10 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", STRING + "lib.rs", "strncpy", "n, true, false,", "n, false, false,"),
+    ("core", STRING + "lib.rs", "stpncpy", "n, true, true,", "n, true, false,"),
+    ("core", STRING + "verified_copy.rs", "put", "put_at(at, b,", "put_at(at, b ^ 1,"),
+    ("core", STRING + "verified_copy.rs", "put_zeros", "pad_at(start, end-from,", "pad_at(start, (end-from).min(1),"),
     ("core", "velc-path/src/lib.rs", "literal", "if slash { &[b'/', 0] } else { &[b'.', 0] }",
      "if slash { &[b'.', 0] } else { &[b'/', 0] }"),
     ("intparse", "standalone.rs", "store_end", "with_addr(s.addr().wrapping_add(offset))",
@@ -2531,14 +2535,14 @@ spec"""),
     ("core", MEM + "compare.rs", "block8", "x.trailing_zeros() / 8", "x.trailing_zeros() / 16"),
     ("core", MEM + "lib.rs", "moving", "c.dst as *mut c_void", "c.src as *mut c_void"),
     ("core", MEM + "compare.rs", "decoded", "bits.trailing_zeros()", "bits.leading_zeros()"),
-    ("core", STRING + "verified_copy.rs", None, "/// Trusted: the machine stores exactly the bytes of a range",
+    ("core", STRING + "verified_copy.rs", None, "/// Native padding of a checked nonempty window (V4).",
      """unsafe fn stale(p: *mut u8, Tracked(m): Tracked<&mut Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (b: u8)
     requires old(m).shows(p as *const u8, v), v.len() == 1
     ensures b == v[0]
 {
     unsafe { put(p, 0, 1, Tracked(&mut *m)); observe(p as *const u8, 0, Tracked(&*m), Ghost(v)) }
 }
-/// Trusted: the machine stores exactly the bytes of a range"""),
+/// Native padding of a checked nonempty window (V4)."""),
     ("core", STRING + "verified_copy.rs", "place_known", "put(dr, take, 0,", "put(d, take, 0,"),
     ("core", STRING + "verified_copy.rs", "cat_fit", "let len = dlen + end;", "let len = end;"),
     ("core", STRING + "verified_copy.rs", "cat_fit", "let len = dlen + slen;", "let len = size + slen;"),
