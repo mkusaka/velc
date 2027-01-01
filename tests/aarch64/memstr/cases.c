@@ -185,10 +185,9 @@ static void searches(void)
 	}
 }
 
-static int sign(int x) { return (x > 0) - (x < 0); }
 static void order_one(const char *a, const char *b, int n)
 {
-	val(strcmp(a, b)); val(strcmp(b, a)); val(strcasecmp(a, b)); val(sign(strcoll(a, b))); val(strverscmp(a, b) > 0);
+	val(strcmp(a, b)); val(strcmp(b, a)); val(strcasecmp(a, b)); val(strcoll(a, b)); val(strverscmp(a, b));
 	for (int k = -2; k <= 2; k++) if (n + k >= 0) { val(strncmp(a, b, n + k)); val(strncmp(b, a, n + k)); val(strncasecmp(a, b, n + k)); }
 	val(strncmp(a, b, SIZE_MAX));
 }
