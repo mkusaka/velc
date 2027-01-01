@@ -3322,7 +3322,12 @@ struct Num<const N: usize = LIMBS> {
     first: usize,
     last: usize,
 }
-fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
+fn parse<
+    const N: usize,
+    const DEC_LIMIT: usize,
+    const BUILD_DECIMAL: bool,
+    const HEX_LIMIT: usize,
+>(
     s: &(impl Units + ?Sized),
     strict: bool,
 ) -> Parsed<N> {
@@ -3359,7 +3364,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     let hex = at(s, p) == b'0' && lc(at(s, p + 1)) == b'x';
     let start = p;
     let base = if hex { 16 } else { 10 };
-    let max = if hex { HEX } else { DEC_LIMIT };
+    let max = if hex { HEX_LIMIT } else { DEC_LIMIT };
     if hex {
         p += 2;
     }
@@ -3706,7 +3711,21 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         );
     }
     if a.hex {
-        let e = a.scale.saturating_add(a.n.bits() as i64 - 1);
+        let width = a.n.bits();
+        let e = a.scale.saturating_add(i64::from(width) - 1);
+        if narrow && i64::from(f.emin) <= e && e < i64::from(f.emax) {
+            let (head, first, cut) = hex_window(&a.n.d, width as usize);
+            let shift = 63 + first - f.frac as usize;
+            let mut q = (head >> shift) as u64;
+            let half = 1u128 << (shift - 1);
+            let rem = head & (2 * half - 1);
+            let cmp = (rem > half) as i32 - (rem < half) as i32;
+            let sticky = a.sticky || (cut != 0 && (low_bit(&a.n.d, a.n.n) as usize) < cut);
+            let inexact = rem != 0 || sticky;
+            q += u64::from(up(mode, a.negative, inexact, cmp, sticky, q & 1 != 0));
+            let exponent = (e - i64::from(f.emin)) as u64;
+            return (sign | ((exponent << f.frac) + q), 0, exception_policy(inexact, false, false));
+        }
         if e > f.emax as i64 + 1 || e < min_sub - 2 {
             return wide_result(
                 f,
@@ -3851,7 +3870,7 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     )
 }
 fn conversion(bytes: &(impl Units + ?Sized), f: F, strict: bool, narrow: bool) -> (u64, usize) {
-    let (bits, err, used, flags) = match parse::<LIMBS, DEC, true>(bytes, strict) {
+    let (bits, err, used, flags) = match parse::<LIMBS, DEC, true, HEX>(bytes, strict) {
         Parsed::Invalid(err) => (0, err, 0, 0),
         Parsed::Inf(n, k) => (f.sign(n) | f.inf(), 0, k, 0),
         Parsed::Nan(k) => (f.inf() | (1u64 << (f.frac - 1)), 0, k, 0),
