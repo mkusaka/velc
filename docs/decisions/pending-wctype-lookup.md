@@ -21,8 +21,13 @@ Separate 256-row obligations proved the full table with default limits
 proof-only binding left unused by erasure. The next jobs (53141000440,
 53141011827) exposed a table type and class specification outside their
 allowed Verus visibility, and a native scheduling difference. Keep the
-original `Option::map` traversal and verify its closure. A changed class
-mask or forwarded tag must fail its contract.
+original `Option::map` traversal and verify its closure. X86-64 proved the
+unit (53141353001) but direct `match` changed the native object
+(53141359679). Keeping the closure and match shape of `Option::is_some_and`
+restored byte equality in the x86-64 object trial (53142039193); the checked
+form passed the small verifier trial (53142356003). The first lookup mutant
+ran out of resources (53141765187); the new control returns a row for a
+concrete out-of-range codepoint, where the contract demands `None`.
 
 Decoding all 3,179 regenerated rows matches the previous intervals and the
 published oracle digest. Native object baseline:

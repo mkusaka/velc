@@ -345,10 +345,13 @@ pub extern "C" fn iswctype(c: u32, tag: usize) -> (r: i32)
     ensures r == class_answer(c, tag),
 {
     let b = bit(tag);
-    if b != 0 && match lookup(c) {
-        Some(row) => row.2 & b != 0,
-        None => false,
-    } { 1 } else { 0 }
+    // Keep the closure and match shape of the original Option::is_some_and.
+    (b != 0 && {
+        let f = |row: Row| -> (hit: bool)
+            ensures hit == (row.2 & b != 0u32),
+        { row.2 & b != 0 };
+        match lookup(c) { None => false, Some(row) => f(row) }
+    }) as i32
 }
 }
 macro_rules! classified {

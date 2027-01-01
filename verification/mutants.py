@@ -104,7 +104,8 @@ X86_DECOMP = [
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     *FLOAT_ENTRIES,
-    ("wctype", "standalone.rs", "lookup", "{ row })", "{ (row.0, row.1, row.2 ^ 1, row.3, row.4) })"),
+    ("wctype", "standalone.rs", "lookup", "proof { packed_certificate(); }",
+     "if c == u32::MAX { return Some((0, 0, 0, 0, 0)); } proof { packed_certificate(); }"),
     ("wctype", "standalone.rs", "iswctype", "bit(tag)", "bit(tag ^ 1)"),
     ("velc-os", "rng.rs", "srand", "let value = initial(seed);", "let value = initial(seed ^ 1);"),
     ("cpuclock", "standalone.rs", "difftime", "seconds_difference(t, base)", "seconds_difference(base, t)"),
