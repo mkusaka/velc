@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Each prefix identifies a difference-table row. The x86-64 binary80 variants
-# which now follow musl must pass for both providers.
+# Each prefix identifies a difference-table row. The x86-64 hex variants
+# which follow musl must pass for both providers.
 # usage: check.sh VELC_CC MUSL_PREFIX
 set -euo pipefail
 velc=$(realpath -- "$1")
@@ -25,7 +25,7 @@ cases+=(M105 M105_double M105_long M105_wide M106 M106_double M106_flags M106_sc
         M100_repeat M100_end M98_0 M98_1 M98_2 M98_3 M98_4 M98_5)
 printf '%s right\n' "${cases[@]}" | diff -u - velc.txt
 for variant in "${cases[@]}"; do
-    if [[ $(uname -m) == x86_64 && $variant =~ ^(M27_long|M105_long|M106_long)$ ]]; then
+    if [[ $(uname -m) == x86_64 && $variant =~ ^(M27|M105|M106)($|_) ]]; then
         printf '%s right\n' "$variant"
     else
         printf '%s wrong\n' "$variant"

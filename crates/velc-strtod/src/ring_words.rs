@@ -631,6 +631,7 @@ proof fn decimal_rebase(a: int, b: int, exponent: int, shift: nat)
 }
 
 /// Pad the partial cell and start scaling at a whole radix-10^9 position.
+#[verifier::rlimit(20)]
 pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, sticky: bool) -> (r: ScaleState)
     requires filling(old(words)@, full as int, partial as int),
         full > 0 || partial > 0, word(old(words)@, 0, 0) > 0,
