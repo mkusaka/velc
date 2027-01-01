@@ -1,6 +1,6 @@
 # Verify the scalar address and permission before the volatile string read
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 The length scanner uses the shared O2 in-bounds add and a single O3 volatile
 byte read. Verus matches the computed address to the initialized permission
@@ -22,3 +22,10 @@ native proofs and core/stdio object pairs matched the baseline on both CPUs
 This closes x86-64 `strspn` safety only. The aligned block masks used by other
 scanner paths remain outside this group. No result or termination verdict is
 promoted.
+
+The real-index postcondition control was refused on both CPUs (53181537345,
+53181542647). Each CPU passed 5,000 primitive and 20,000 scanner cases and
+noticed the native wrong operation (53181652976, 53181648632). Native
+assembly (53181548740, 53181648632), Cargo (53181657135), and global negative
+checks (53181661584) passed. The checked-in coverage rows distinguish this
+scalar path from the vector path.
