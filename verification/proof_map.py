@@ -16,9 +16,10 @@ or `not proven`, with what is missing, or `not applicable`, with the reason.
                no `unsafe`: nobody checks there what a contract asks for.
   result       Verus proves a contract that states the whole result (WHOLE), or an
                independent decoded-entry check proves the native result. Or Kani
-               compares the function with the statement of musl, on AArch64 only: completely, or
-               within limits that the verdict names; bounded.py tells which. Its harnesses
-               replace the instructions of assembly, and the functions that they stub.
+               compares the wrapper result with musl on the target that runs the harness:
+               completely, or within the limits named by the verdict. bounded.py lists
+               the targets. A stubbed kernel, cancellation gate or assembly instruction
+               is a premise, not part of the result proved by the harness.
   termination  Verus proves it if all code that the function reaches is verified, so that
                every loop and recursion has a measure. `By form` is ordinary Rust or
                assembly without a loop, a circle of calls, a function of the program or a system

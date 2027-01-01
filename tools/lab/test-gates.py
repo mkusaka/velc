@@ -55,13 +55,15 @@ source tools/aarch64/check.sh "$1" "$1" "$1" "$2"
         for code in (-9, 0, 1):
             with patch.object(bounded, 'command', return_value=(code, '')):
                 assert bounded.main()
-    refusal = ('Failed Checks: assertion failed: result == expected\n'
-               ' File: "../../../verification/bounded/aio.rs", line 10, in bounded::answers\n')
-    assert bounded.assertion_refused(refusal, 'aio')
-    assert not bounded.assertion_refused(refusal, 'event')
-    assert not bounded.assertion_refused(refusal.replace('assertion failed: result == expected', 'unwinding assertion'), 'aio')
-    assert not bounded.assertion_refused(refusal.replace('result == expected', 'COUNT < MOST'), 'aio')
-    assert not bounded.assertion_refused('resource limit', 'aio')
+    refusal = ('Failed Checks: assertion failed: CALLS[0][0] == number\n'
+               ' File: "../../../verification/bounded/calls.rs", line 10, in bounded::calls::one_request\n')
+    unrelated = refusal.replace('CALLS[0][0] == number', 'ERRNO == before')
+    bounds = refusal.replace('assertion failed: CALLS[0][0] == number', 'array out of bounds')
+    assert bounded.assertion_refused(refusal, bounded.NUMBER)
+    assert not bounded.assertion_refused(refusal.replace('calls.rs', 'event.rs'), bounded.NUMBER)
+    for failed in (unrelated, unrelated + bounds, bounds, 'resource limit'):
+        assert not bounded.assertion_refused(failed, bounded.NUMBER)
+    assert bounded.assertion_refused(unrelated + bounds + refusal, bounded.NUMBER)
     with patch.object(sys, 'argv', ['verify', '--out', tmp, '--verus', tmp]), \
             patch.object(verify.crates, 'of') as crates, patch.object(verify.build, 'units', return_value=[]):
         crates.return_value.make.return_value = 0

@@ -4788,7 +4788,7 @@
     "anchors": ["c::stdlib::rand", "os::rng::rand", "os::rng::advance", "os::rng::output"],
     "property": "Every returned value is in [0, RAND_MAX]. Both draw paths apply the proved 64-bit recurrence and 31-bit extraction to the state used for the accepted draw.",
     "trust": "The Rust atomic interface and thread-mode snapshot; hardware supplies the observed state and compare-exchange result.",
-    "remaining": "No concurrent sequence, CAS linearizability, or retry termination proof."
+    "remaining": "The bounded check observes only serial draws after a reseed, optionally after a transition to threaded mode; it does not check the initial unseeded draw, concurrent sequence, CAS linearizability, or retry termination."
   },
   {
     "symbols": ["srand"],
@@ -4796,7 +4796,7 @@
     "anchors": ["c::stdlib::srand", "os::rng::srand", "os::rng::initial"],
     "property": "The real relaxed store receives the modulo-2^32 seed minus one, zero-extended to 64 bits.",
     "trust": "M11 ties the receipt to the operand of the native atomic store, not to a later global value.",
-    "remaining": "No proof of the published value across C calls or concurrent reseeds."
+    "remaining": "The bounded check observes one reseed from the initial state before thread creation. No general published-value proof across C calls or concurrent reseeds."
   },
   {
     "symbols": [

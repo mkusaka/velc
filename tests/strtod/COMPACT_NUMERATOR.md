@@ -1,5 +1,10 @@
 # Verified compact decimal numerator for binary80
 
+> The callers named here are those of the time of writing. Since
+> [record 0173](../../docs/decisions/0173-musl-floating-ring.md) default binary80
+> text goes through the shared ring instead. The lemma about the shared integer
+> operation is unchanged.
+
 The actual compact parser's decimal mantissa now uses one checked
 walker over the existing byte or wchar input window (no translated
 buffer). It reads only within the bounded view, consumes ASCII digits

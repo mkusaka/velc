@@ -1,8 +1,9 @@
 # Finite mantissa bit cuts on x86-64
 
 At a supplied index, `cut_words` proves the indexed bit and whether any
-lower bit is set. Out-of-range words denote zero. The binary80 hexadecimal
-reader uses only the sticky bit. Given the coefficient bit length,
+lower bit is set. Out-of-range words denote zero. The default binary80
+hexadecimal reader computes its sticky flag from the lexical tail and
+`low_bit`, not from `cut_words`. Given the coefficient bit length,
 `hex_window` checks the index and aligns the two words that contain the
 first 17 digits. The low end is a multiple of four bits, so its offset
 is at most 60 and the prefix takes at most 68 bits. Short inputs are
