@@ -9,6 +9,7 @@ use vstd::{
 };
 
 use super::{LIMBS, MASK, divide_step, double_step, halve_step};
+use crate::float_parse::CompactSource;
 
 verus! {
 pub(super) type Words = [MaybeUninit<u32>; LIMBS];
@@ -424,7 +425,7 @@ fn append_carry(words: &mut Words, head: usize, len: usize, carry: u32, scan: bo
 #[inline(always)]
 fn decimal_shift(rem: i32) -> (r: (u32, u32))
     requires 1 <= rem <= 8,
-    ensures r.0 > 0, r.1 > 0, r.0 * r.1 == 1_000_000_000,
+    ensures r.0 > 0, 0 < r.1 <= 1_000_000_000, r.0 * r.1 == 1_000_000_000,
 {
     match rem {
         1 => (100_000_000, 10),
@@ -648,6 +649,63 @@ pub(super) fn cut80(words: &Words, s: &ScaleState, scan: bool) -> (r: (u64, u64,
         else if t == 500_000_000 && !more { 2 }
         else { 3 };
     (q, tail, s.exponent + 63)
+}
+
+/// Normalize a bounded decimal span supplied by the lexical front. Reject
+/// an invalid span without taking a reference to uninitialized word storage.
+pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan: bool) -> (r: Option<(u64, u64, i32)>)
+    ensures r.is_some() ==> r.unwrap().0 > 0 && r.unwrap().1 <= 3,
+{
+    if point < -16573 || point > 4934 { return None; }
+    let mut words = [MaybeUninit::uninit(); LIMBS];
+    let mut full = 0usize;
+    let mut partial = 0u32;
+    let mut omitted = !scan && sticky;
+    let mut i = 0usize;
+    let n = src.decimal_len();
+    while i < n
+        invariant i <= n == src.decimal_view().len(), filling(words@, full as int, partial as int),
+            full > 0 || partial > 0 ==> word(words@, 0, 0) > 0,
+            -16573 <= point <= 4934,
+        decreases n-i,
+    {
+        let c = src.decimal_at(i);
+        i += 1;
+        if c == b'.' { continue; }
+        if c < b'0' || c > b'9' { return None; }
+        let d = (c - b'0') as u32;
+        if full == 0 && partial == 0 && d == 0 { continue; }
+        if full == CAP && !scan {
+            omitted |= d != 0;
+        } else {
+            let ghost before = words@;
+            let next = push(&mut words, full, partial, d);
+            proof {
+                assert(cell(0, 0) == 0);
+                if full == 0 {
+                    if partial == 0 { assert(d > 0); }
+                    else { assert(word(before, 0, 0) > 0); }
+                    assert(word(words@, 0, 0) > 0);
+                } else {
+                    assert(words@[0] == before[0]);
+                }
+            }
+            full = next.0;
+            partial = next.1;
+        }
+    }
+    if full == 0 && partial == 0 { return None; }
+    if scan && sticky && full == CAP {
+        let ghost before = words@;
+        let next = push(&mut words, full, partial, 1);
+        assert(words@[0] == before[0]);
+        full = next.0;
+        partial = next.1;
+    }
+    let aligned = align(&mut words, full, partial, point, omitted);
+    let up = scale_up(&mut words, aligned, scan);
+    let scaled = scale_down(&mut words, up, scan);
+    Some(cut80(&words, &scaled, scan))
 }
 
 pub(super) open spec fn value(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int) -> int

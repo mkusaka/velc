@@ -80,6 +80,16 @@ rounds and sets flags. Short and 19-digit `strtold` took 0.6114 and
 0.2873. All 20 timed inputs agreed. Keeping the compact route reachable
 for reduced x87 precision grew each scanner link by 696 B, and the wide
 coefficient case still took 1.2841 times musl. The trial is not a landing.
+Grouping nine safe halves and omitting the default compact route in a
+run-only build (53140657532) saved 5,664 B per scanner link. Short and
+19-digit `strtold` took 0.5595 and 0.2006 times main; wide decimal took
+0.8243 times musl. Hex was not changed. The corrected text sticky draft
+passed the M110 neighbors and the x87 precision-trap test, but a broader
+comparison against main (53142926647) found 342 differences in 27,368
+default-PC records (deep zero sign and flags or flags alone), and 1,112
+in 28,801 records in the mixed precision matrix. In particular the old
+compact radix seed can raise INEXACT even if the returned integer is the
+same. Do not enable the draft or remove existing policy on that evidence.
 
 **Proof scope.** The draft is not a replacement for the live checks of
 binary limb ratios, compact admission and canonical scaling, x87 input

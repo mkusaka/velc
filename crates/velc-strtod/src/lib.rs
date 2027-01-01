@@ -2305,13 +2305,13 @@ fn compact_pow5<const N:usize>(dst:&mut [u64;N],scale:i64)->(n:usize)
 }
 
 #[derive(Clone, Copy)]
-enum CompactSource<'a> {
+pub(crate) enum CompactSource<'a> {
     Bytes(&'a [u8]),
     Wide(&'a [i32]),
 }
 
 impl<'a> CompactSource<'a> {
-    spec fn decimal_view(&self)->Seq<u8> {
+    pub(crate) closed spec fn decimal_view(&self)->Seq<u8> {
         match self {
             Self::Bytes(s)=>s@,
             Self::Wide(s)=>Seq::new(s@.len(),|i:int|wide_source::projected(s@[i]))
@@ -2319,13 +2319,13 @@ impl<'a> CompactSource<'a> {
     }
 
     #[inline(always)]
-    fn decimal_len(&self)->(n:usize) ensures n==self.decimal_view().len()
+    pub(crate) fn decimal_len(&self)->(n:usize) ensures n==self.decimal_view().len()
     {
         match self {Self::Bytes(s)=>s.len(),Self::Wide(s)=>s.len()}
     }
 
     #[inline(always)]
-    fn decimal_at(&self,i:usize)->(c:u8)
+    pub(crate) fn decimal_at(&self,i:usize)->(c:u8)
         requires i<self.decimal_view().len()
         ensures c==self.decimal_view()[i as int]
     {
