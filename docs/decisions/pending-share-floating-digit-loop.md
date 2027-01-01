@@ -1,6 +1,6 @@
 # Share the floating significand loop across widths
 
-**State:** trial pending native evidence.
+**State:** not retained; frequent inputs missed the timing gate.
 
 The ordinary x86-64 bounded lexer built different copies for 72-word
 narrow conversion and 24-word extended conversion. Both count the same
@@ -16,8 +16,15 @@ slice length. The first-word hex append, digit origin, fractional count,
 kept/discarded count and sticky helpers keep their contracts and controls.
 No new trust site or assumption is needed.
 
-Retain only if native links shrink and the width sharing passes the
-existing portable and held-out cases and the paired timing gates. If
-call overhead costs the frequent paths, the remaining alternative is
-sharing the full lexical projection with a smaller returned record,
-not adding a second ordinary digit loop.
+Initial native runs 53123707882/53123718706 stopped at a capacity
+binding unused after proof erasure. Making it ghost fixed verification
+(53123966679 and 53124225097). The native pair 53123979565 saved 569
+bytes per scanner link and 1,007 bytes in `strtod.o`, but grew standalone
+`strtod`/`strtold` by 1,562/811 bytes. Short `strtod` took 1.138 times
+main, the 19-digit case 1.119 times, and `sscanf %lf` 1.069 times.
+That exceeds the 5 percent gate; hexadecimal and wide decimal also
+remain slower than musl. Do not retain this outline.
+
+Revisit the full lexical projection with a smaller returned record,
+or admit the frequent single-word decimal input ahead of the shared
+path. Do not add a second general digit loop.
