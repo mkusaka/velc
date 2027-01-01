@@ -16,6 +16,14 @@ class ReferenceReplay(unittest.TestCase):
             (failed, passed, failed, False),
             (failed, passed, other_pass, False),
             (other_pass, passed, None, False),
+            (failed[:1] + [("exit", "139")], passed[:1] + [("exit", "139")], None, False),
+            ([("cp", "FAIL")], [("cp", "UNTESTED")], None, False),
+            ([("cp", "FAIL")], [("cp", "SKIPPED")], None, False),
+            ([("cp", "FAIL")], [("cp", "(absent)")], None, False),
+            ([("cp", "FAIL")], [("cp", "PASS")], [("cp", "PASS")], True),
+            ([("a.lua", "Error exit 1: x")], [("a.lua", "exit 0: OK")], [("a.lua", "exit 0: OK")], True),
+            ([("a.lua", "Error exit 1: x"), ("b.lua", "Error exit 139: ")],
+             [("a.lua", "exit 0: OK"), ("b.lua", "Error exit 139: ")], None, False),
         ):
             with self.subTest(first=first, velc=velc, replay=replay), tempfile.TemporaryDirectory() as temp:
                 ctx = Context.__new__(Context)

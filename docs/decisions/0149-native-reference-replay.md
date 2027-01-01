@@ -19,8 +19,10 @@ checks under static musl and 18 of 18 under Velc. Following the upstream
 libc-test driver's rule, run Velc once and preserve its first result. For
 fork, require all 60 children even if musl also fails. Retry only a partial
 musl count, and require one complete matching count. For apps, run a fresh
-musl suite once only when every different row is a musl failure with a
-non-failing Velc counterpart; require the replay to match Velc. Missing
-rows and differing first-pass successes do not qualify. Keep and print the
+musl suite once only when every different row is a musl failure whose Velc
+counterpart passed; require the replay to match Velc. Missing, skipped and
+untested rows and differing first-pass successes do not qualify, and there is
+no replay after a Velc run in which a program ended by a signal, even if
+musl's did too. Keep and print the
 initial discrepancy. Known equal failure rows in app suites still compare
 as before. No runtime or review-pin changes are part of this test fix.
