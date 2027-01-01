@@ -99,11 +99,15 @@ pub fn array6(n: usize, [a, b, c, d, e, f]: [usize; 6]) -> usize {
 }
 #[cfg(target_arch = "x86_64")]
 pub fn u64_words5(n: u64, a: u64, b: u64, c: u64, d: u64, e: u64) -> u64 {
-    words5(n as usize, a as usize, b as usize, c as usize, d as usize, e as usize) as u64
+    words5(
+        n as usize, a as usize, b as usize, c as usize, d as usize, e as usize,
+    ) as u64
 }
 #[cfg(target_arch = "x86_64")]
 pub fn u64_words6(n: u64, a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> u64 {
-    words6(n as usize, a as usize, b as usize, c as usize, d as usize, e as usize, f as usize) as u64
+    words6(
+        n as usize, a as usize, b as usize, c as usize, d as usize, e as usize, f as usize,
+    ) as u64
 }
 
 pub unsafe extern "C" fn errno() -> *mut i32 {

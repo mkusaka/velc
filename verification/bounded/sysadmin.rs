@@ -7,10 +7,10 @@ mod calls;
 #[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
-#[cfg(target_arch = "aarch64")]
-use {velc_base::arch::native_syscall as native, calls::kernel as model};
 #[cfg(target_arch = "x86_64")]
-use {velc_base::gate::raw as native, calls::array6 as model};
+use {calls::array6 as model, velc_base::gate::raw as native};
+#[cfg(target_arch = "aarch64")]
+use {calls::kernel as model, velc_base::arch::native_syscall as native};
 
 calls! { all, native => model, velc_base::errno::__errno_location:
     call acct(p) => acct [p];

@@ -18,7 +18,11 @@ buffer allocation mutant. That is not the requested result assertion:
 check capacity on allocation failure before using it as a pointer bound.
 The native gate requires a harness assertion, not just a failing solver run.
 A separate x86-64 run checked nine shared syscall harnesses and nine
-wrong versions in 55 seconds (53196250237).
+wrong versions in 55 seconds (53196250237). The expanded syscall trial
+checked 13 harnesses and 15 wrong versions in 80 seconds (53197459977),
+including the buffer capacity refusal. The first x86-64 assembly and object
+comparison runs stopped at formatting, before building (53197549442,
+53197542587); format the harness model and rerun.
 
 Model only the existing instruction and uncancelled-thread boundaries;
 removing assembly from the Kani build does not establish anything about

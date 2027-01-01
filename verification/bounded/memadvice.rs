@@ -7,10 +7,10 @@ mod calls;
 #[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
-#[cfg(target_arch = "aarch64")]
-use {crate::arch::native_syscall as native, calls::kernel as model};
 #[cfg(target_arch = "x86_64")]
 use {super::issue as native, model_issue as model};
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
 
 #[cfg(target_arch = "x86_64")]
 fn model_issue(r: &mut u64, start: usize, len: usize, x: u64) {
@@ -18,7 +18,14 @@ fn model_issue(r: &mut u64, start: usize, len: usize, x: u64) {
 }
 #[cfg(target_arch = "x86_64")]
 fn model_remap(r: u64, start: usize, len: usize, prot: u64, offset: usize, flags: u64) -> u64 {
-    calls::words5(r as usize, start, len, prot as usize, offset, flags as usize) as u64
+    calls::words5(
+        r as usize,
+        start,
+        len,
+        prot as usize,
+        offset,
+        flags as usize,
+    ) as u64
 }
 
 #[cfg(target_arch = "aarch64")]

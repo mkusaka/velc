@@ -156,8 +156,12 @@ fn read_res_ids(kind: ReadId, real_out: *mut u32, effective: *mut u32, saved: *m
     unsafe {
         #[cfg(target_arch = "x86_64")]
         {
-            call = native_read(read_number(kind), real_out.expose_provenance(),
-                effective.expose_provenance(), saved.expose_provenance());
+            call = native_read(
+                read_number(kind),
+                real_out.expose_provenance(),
+                effective.expose_provenance(),
+                saved.expose_provenance(),
+            );
         }
         #[cfg(target_arch = "aarch64")]
         {

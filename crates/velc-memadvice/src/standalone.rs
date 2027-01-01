@@ -148,7 +148,14 @@ pub extern "C" fn munlockall() -> i32 {
 
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
-unsafe fn native_remap(mut r: u64, start: usize, len: usize, prot: u64, offset: usize, flags: u64) -> u64 {
+unsafe fn native_remap(
+    mut r: u64,
+    start: usize,
+    len: usize,
+    prot: u64,
+    offset: usize,
+    flags: u64,
+) -> u64 {
     unsafe {
         asm!("syscall", inlateout("rax") r, in("rdi") start,
              in("rsi") len, in("rdx") prot, in("r10") offset, in("r8") flags,

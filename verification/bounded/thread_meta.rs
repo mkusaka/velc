@@ -41,10 +41,10 @@ fn constants() {
     );
 }
 
-#[cfg(target_arch = "aarch64")]
-use {crate::arch::native_syscall as native, calls::kernel as model};
 #[cfg(target_arch = "x86_64")]
 use {super::raw as native, calls::array6 as model};
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
 
 calls! { all, native => model, crate::__errno_location:
     call sched_yield() => sched_yield [];
