@@ -185,7 +185,8 @@ class Context:
         musl, velc = observe("musl", "musl"), observe("velc", "velc")
         differ, extra = differences(musl, velc)
         row = {}
-        if differ and not extra and all(failed(t, a) and b != "(absent)" and not failed(t, b) for t, a, b in differ):
+        if (differ and not extra and not any(crashed(t, r) for t, r in velc)
+                and all(failed(t, a) and passed(t, b) for t, a, b in differ)):
             retry, extra_retry = differences(observe("musl", "musl-repeat"), velc)
             row["musl_replay"] = {"first": differ, "different": retry + extra_retry}
             if not retry and not extra_retry:
@@ -199,6 +200,19 @@ def failed(test, result):
     if test == "exit" or test.endswith(" exit"):
         return result != "0"
     return result.startswith(("FAIL", "Error"))
+
+
+def passed(test, result):
+    """Only a test that ran and succeeded; SKIPPED, UNTESTED and unknown words are none."""
+    if test == "exit" or test.endswith(" exit"):
+        return result == "0"
+    return result == "PASS" or result.startswith(("ok ", "exit 0:"))
+
+
+def crashed(test, result):
+    """A shell or a test that ended by a signal or could not start, whatever musl did."""
+    code = result if test == "exit" or test.endswith(" exit") else (re.match(r"Error exit (-?\d+):", result) or [0, "0"])[1]
+    return not 0 <= int(code) < 126
 
 
 def differences(musl, velc):
