@@ -164,6 +164,7 @@ crates/velc-ldso/src/stores.rs:target	common	3505118c2a26	ldso/loader_places
 crates/velc-ldso/src/tables.rs:image	common	1c95325161d1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:image_with	common	3227605a87a5		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/tables.rs:string	common	1dddffb84848		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-intparse/src/standalone.rs:l64a_buffer_address	common	9d2c682d7820		inlined projection exercised by the l64a calls in tests/printable-long/fixture.c and tests/aarch64/gaps/texts.c
 crates/velc-linux/src/path.rs:ask_directory	common	5fbb557368ff	linux/path_calls	
 crates/velc-linux/src/path.rs:fill	common	6cc0f3f1a845	linux/path_buffers	
 crates/velc-linux/src/path.rs:named	common	0f988f2de3d2	linux/path_names	

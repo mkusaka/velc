@@ -106,6 +106,7 @@ POST_ONLY = [
     *FLOAT_ENTRIES,
     ("velc-os", "rng.rs", "srand", "let value = initial(seed);", "let value = initial(seed ^ 1);"),
     ("cpuclock", "standalone.rs", "difftime", "seconds_difference(t, base)", "seconds_difference(base, t)"),
+    ("intparse", "standalone.rs", "l64a", "l64a_buffer_address()", "core::ptr::null_mut()"),
     ("velc-math", "complex.rs", "conj", "im: decode_binary64(flip64(encode_binary64(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "conjf", "im: decode_binary32(flip32(encode_binary32(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "cproj", "re: decode_binary64(x), im: decode_binary64(y)", "re: decode_binary64(y), im: decode_binary64(x)"),

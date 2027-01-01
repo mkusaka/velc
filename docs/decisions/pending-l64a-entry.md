@@ -7,7 +7,8 @@ through the terminator into the existing seven-byte buffer, and finishes
 that loop. It does not establish publication to another thread, the
 lifetime of a saved result across another call, or the contents a concurrent
 reader sees. The C caller must still serialize access or copy the result.
-No new executable trust or C precondition is intended.
+The loop adds no trust. H6 isolates the projection of the returned
+address; the C precondition is unchanged.
 
 Skipping the terminator must fail the prefix assertion. The C callers in
 `tests/printable-long/fixture.c` and `tests/aarch64/gaps/texts.c` call `l64a`.
@@ -21,5 +22,7 @@ objects then matched `intparse.o` (53132930184, 53132943181), but both proofs
 borrow of its indexed cell. The buffer uses explicit initializers and its
 base address is obtained without indexing. The next proof trials
 (53133526807, 53133531204) refused `ptr::from_ref`, which has no pinned
-Verus specification. The original slice borrow now supplies its base
-through the already specified `slice::as_ptr`.
+Verus specification. `slice::as_ptr` also lacks a specification in the
+pinned verifier (53134050853, 53134056621). The inlined H6 body is only the
+original projection from the first static cell, not the loop or a promise
+about the published bytes. A null result must fail the C postcondition.

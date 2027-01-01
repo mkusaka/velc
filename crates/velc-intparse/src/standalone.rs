@@ -403,11 +403,21 @@ exec static L64_RESULT: [AtomicU8; 7] = [
     AtomicU8::new(0), AtomicU8::new(0), AtomicU8::new(0),
 ];
 
+#[verifier::external_body]
+#[inline(always)]
+fn l64a_buffer_address() -> (r: *mut c_char)
+    ensures r@.addr != 0,
+{
+    L64_RESULT[0].as_ptr().cast()
+}
+
 /// The seven-byte buffer is reused. Callers must copy before another call or
 /// externally synchronize any concurrent use of the returned C buffer.
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn l64a(x: c_long) -> *mut c_char {
+pub extern "C" fn l64a(x: c_long) -> (r: *mut c_char)
+    ensures r@.addr != 0,
+{
     let (encoded, n) = a64_encode(x as u32);
     broadcast use {vstd::std_specs::iter::take_postcondition, vstd::std_specs::iter::zip_postcondition};
     let cells: &[AtomicU8] = &L64_RESULT;
@@ -426,6 +436,6 @@ pub extern "C" fn l64a(x: c_long) -> *mut c_char {
         }
     }
     assert(written.len() == n + 1 && written[n as int] == 0);
-    cells.as_ptr() as *mut c_char
+    l64a_buffer_address()
 }
 }
