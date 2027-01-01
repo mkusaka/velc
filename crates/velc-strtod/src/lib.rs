@@ -21,7 +21,7 @@ const DEC: usize = 1200;
 fn space(x:u8)->(r:bool) ensures r==(9<=x<=13||x==32)
 {x>=9&&x<=13||x==32}
 #[inline(always)]
-fn digit(x:u8)->(r:u32)
+pub(crate) fn digit(x:u8)->(r:u32)
     ensures r==if 48<=x<=57 {(x-48) as u32}else if 65<=x<=70 {(x-55) as u32}
       else if 97<=x<=102 {(x-87) as u32}else{16u32}
 {

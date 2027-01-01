@@ -9,7 +9,7 @@ use vstd::{
 };
 
 use super::{LIMBS, MASK, divide_step, double_step, halve_step};
-use crate::float_parse::CompactSource;
+use crate::float_parse::{CompactSource, digit};
 
 verus! {
 pub(super) type Words = [MaybeUninit<u32>; LIMBS];
@@ -672,8 +672,8 @@ pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan
         let c = src.decimal_at(i);
         i += 1;
         if c == b'.' { continue; }
-        if !matches!(c, b'0'..=b'9') { return None; }
-        let d = (c - b'0') as u32;
+        let d = digit(c);
+        if d >= 10 { return None; }
         if full == 0 && partial == 0 && d == 0 { continue; }
         if full == CAP && !scan {
             omitted |= d != 0;
