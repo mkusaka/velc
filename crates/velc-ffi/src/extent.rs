@@ -178,9 +178,7 @@ impl Extent<i32> {
     /// Borrow the initialized prefix without copying its permissions.
     pub(crate) proof fn read_words(tracked &self, p: *const i32, view: Seq<i32>) -> (tracked m: &Map<int, PointsTo<i32>>)
         requires self.shows(p, view),
-        ensures forall |i: int| 0 <= i < view.len() ==> #[trigger] m.dom().contains(i) &&
-            m[i].ptr()@.addr == p@.addr + 4 * i && m[i].ptr()@.provenance == p@.provenance &&
-            m[i].is_init() && m[i].value() == #[trigger] view[i],
+        ensures crate::strings::block::word_right(*m, p, view),
     {
         broadcast use vstd::layout::layout_of_primitives;
         use_type_invariant(self);
@@ -193,6 +191,7 @@ impl Extent<i32> {
             assert(self.cells[i].ptr() == place(self.base, i));
             assert(self.cells[i].opt_value() == MemContents::Init(view[i]));
         }
+        assert(crate::strings::block::word_right(self.cells, p, view));
         &self.cells
     }
 }
