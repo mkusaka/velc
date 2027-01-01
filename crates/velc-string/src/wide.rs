@@ -574,21 +574,75 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
 }
 
 #[inline(never)]
-unsafe fn first_short(p:*const i32,q:*const i32,m:usize,
+fn first_tail(p:*const i32,q:*const i32,m:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
-    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m<=8
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m
     ensures match r{
         Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
             && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int),
         None=>forall|i:int|0<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
     }
 {
+    let end=m-1;
+    let mut i=0usize;
+    while i<end
+        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),i<=end,i<=n,end==m-1
+        decreases end-i
+    {
+        if read(p,i,Tracked(ma),Ghost(a))==0 { proof{assert(i==n);} return None; }
+        proof{assert(i<n);}
+        i+=1;
+    }
+    let key=read(q,end,Tracked(mb),Ghost(b));
     let head=read(q,0,Tracked(mb),Ghost(b));
-    let mut j=0;
+    // Confirm both ends before entering the prefix comparison.
+    loop
+        invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),n<=ceiling(),end<=i<=n,
+            end==m-1,first_nul(b,m as int),key==b[end as int],key!=0,head==b[0],
+            forall|j:int|0<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
+        decreases n-i
+    {
+        let word=read(p,i,Tracked(ma),Ghost(a));
+        if word==0 { proof{assert(i==n);} return None; }
+        proof{assert(i<n);}
+        if word==key {
+            let j=i-end;
+            if read(p,j,Tracked(ma),Ghost(a))==head {
+                if unsafe{window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))} {
+                    proof{assert(segment(a,b,j as int,m as int));}
+                    return Some(j);
+                }
+                proof{if segment(a,b,j as int,m as int) {assert(segment(a,b,j as int,end as int));}}
+            } else {
+                proof{if segment(a,b,j as int,m as int) {assert(a[j+0]==b[0]);}}
+                // On a short needle, don't keep screening by an unselective tail.
+                if m<=8 {
+                    return unsafe{first_short(p,q,m,j+1,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
+                }
+            }
+        } else {
+            proof{if segment(a,b,i-end,m as int) {assert(a[i-end+end]==b[end as int]);}}
+        }
+        i+=1;
+    }
+}
+
+#[inline(never)]
+unsafe fn first_short(p:*const i32,q:*const i32,m:usize,from:usize,
+        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m<=8,from<=n
+    ensures match r{
+        Some(j)=>from<=j&&j+m<=n&&segment(a,b,j as int,m as int)
+            && forall|i:int|from<=i<j ==> !#[trigger] segment(a,b,i,m as int),
+        None=>forall|i:int|from<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
+    }
+{
+    let head=read(q,0,Tracked(mb),Ghost(b));
+    let mut j=from;
     loop
         invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),
-            head==b[0],head!=0,2<=m<=8,j<=n,
-            forall|i:int|0<=i<j && i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
+            head==b[0],head!=0,2<=m<=8,from<=j<=n,
+            forall|i:int|from<=i<j && i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
         decreases n-j
     {
         let word=read(p,j,Tracked(ma),Ghost(a));
@@ -689,10 +743,19 @@ unsafe fn substring(p:*const i32,q:*const i32,
             },
         };
     }
-    if m<=8 {
+    if cfg!(target_arch="aarch64")||m<=8 {
         let ghost n:int;
         proof{n=known_end(a,0);}
-        return match unsafe{first_short(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}{
+        let found=if cfg!(target_arch="aarch64") {
+            let immediate=if m<=3 && read(p,0,Tracked(ma),Ghost(a))==read(q,0,Tracked(mb),Ghost(b)) {
+                proof{assert(b[0]!=0);assert(n>0);assert(segment(a,b,0,1));}
+                unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+            } else {false};
+            if immediate {Some(0)} else {first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+        } else {
+            unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+        };
+        return match found{
             Some(j)=>{
                 let r=unsafe{in_source(p,j,Tracked(ma),Ghost(a))};
                 proof{

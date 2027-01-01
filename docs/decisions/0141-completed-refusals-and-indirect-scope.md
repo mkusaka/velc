@@ -1,6 +1,6 @@
-# Distinguish a completed refusal from a diagnostic fragment
+# 0141: Distinguish a completed refusal from a diagnostic fragment
 
-**2027-01-01 · Adopted after step 115 review**
+**2027-01-01 · Adopted**
 
 The mutant runner now applies inner `cfg` attributes when descending into an
 inline module. The dormant-route fixture covers both `#[cfg(test)] mod` and
