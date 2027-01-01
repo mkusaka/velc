@@ -20,8 +20,9 @@ fn attributes() {
     #[repr(align(8))]
     struct Signals([u32; 32]);
     let input = Signals(set);
-    let mut output = Signals([77; 32]);
-    let mut number = 77;
+    let mut output = Signals(kani::any());
+    let original_number: i32 = kani::any();
+    let mut number = original_number;
     let at: usize = kani::any();
     kani::assume(at < 32);
     unsafe {
@@ -40,7 +41,7 @@ fn attributes() {
                 }
             }
             2 => {
-                let mut flags = 0i16;
+                let mut flags: i16 = kani::any();
                 assert!(
                     posix_spawnattr_getflags(&*a, &mut flags, Tracked::assume_new()) == 0
                         && flags == old[0] as i16
@@ -104,7 +105,10 @@ fn attributes() {
             }
             _ => {
                 assert!(posix_spawnattr_destroy(a) == 0);
-                assert!(posix_spawnattr_getschedpolicy(a, &mut number) == 38 && number == 77);
+                assert!(
+                    posix_spawnattr_getschedpolicy(a, &mut number) == 38
+                        && number == original_number
+                );
                 assert!(posix_spawnattr_setschedpolicy(a, group) == 38);
                 let other = core::ptr::without_provenance_mut(kani::any());
                 assert!(posix_spawnattr_getschedparam(a, other) == 38);

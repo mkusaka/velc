@@ -21,12 +21,12 @@ unsafe fn kernel(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: 
         let at: usize = kani::any();
         kani::assume(at < 15);
         assert!(words.add(at).read() == 0 && words.addr() == b);
-        words.add(at).write(WRITTEN);
+        words.cast::<[u64; 15]>().write(WRITTEN);
         calls::kernel(n, a, b, c, d, e, f)
     }
 }
 static mut OBJECT: [u64; 16] = [0; 16];
-static mut WRITTEN: u64 = 0;
+static mut WRITTEN: [u64; 15] = [0; 15];
 
 #[kani::proof]
 #[kani::unwind(17)]
@@ -61,5 +61,7 @@ fn native() {
         )
     };
     assert!(result == calls::one_call("call", number, &[first, out.addr()], before) as i32);
-    assert!(unsafe { OBJECT[15] } == after);
+    let at: usize = kani::any();
+    kani::assume(at < 15);
+    assert!(unsafe { OBJECT[at] == WRITTEN[at] && OBJECT[15] == after });
 }

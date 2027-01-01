@@ -99,14 +99,17 @@ fn numbers48() {
             }
             r.to_bits() == (f64::from_bits(0x3ff << 52 | ANSWER << 4) - 1.0).to_bits()
         };
-        assert!(match (kani::any::<u8>() % 3, global) {
-            (0, false) => nrand48(p) == (ANSWER >> 17) as i64,
-            (0, true) => lrand48() == (ANSWER >> 17) as i64,
-            (1, false) => jrand48(p) == i64::from((ANSWER >> 16) as i32),
-            (1, true) => mrand48() == i64::from((ANSWER >> 16) as i32),
-            (_, false) => float(erand48(p)),
-            (_, true) => float(drand48()),
-        });
+        kani::assert(
+            match (kani::any::<u8>() % 3, global) {
+                (0, false) => nrand48(p) == (ANSWER >> 17) as i64,
+                (0, true) => lrand48() == (ANSWER >> 17) as i64,
+                (1, false) => jrand48(p) == i64::from((ANSWER >> 16) as i32),
+                (1, true) => mrand48() == i64::from((ANSWER >> 16) as i32),
+                (_, false) => float(erand48(p)),
+                (_, true) => float(drand48()),
+            },
+            "rand48 projects the advanced state",
+        );
         let start = [all[0], all[1], all[2]];
         assert!(ASKED.0 == number(if global { start } else { before }));
         assert!(ASKED.1 == number([all[3], all[4], all[5]]) && ASKED.2 == all[6]);
@@ -141,6 +144,9 @@ fn numbers() {
         assert!(rand() == (ANSWER >> 33) as i32 && ASKED.0 == state);
         // On either path the draw before has stored its state.
         let state = ANSWER;
-        assert!(rand() == (ANSWER >> 33) as i32 && ASKED.0 == state);
+        kani::assert(
+            rand() == (ANSWER >> 33) as i32 && ASKED.0 == state,
+            "rand stores the preceding draw",
+        );
     }
 }

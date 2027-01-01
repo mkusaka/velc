@@ -17,7 +17,7 @@ fn window() {
         assert_eq!(cursor.advance(), i32::from(byte));
         if kani::any() {
             cursor.retreat();
-            assert_eq!(cursor.used, i);
+            kani::assert(cursor.used == i, "scanner unread restores the cursor");
             assert_eq!(cursor.advance(), i32::from(byte));
         }
         assert_eq!(cursor.used, i + 1);
@@ -43,7 +43,10 @@ fn decimal_field() {
     if complete {
         let value = u64::from(tens * 10 + ones).wrapping_neg();
         assert_eq!(field, Some((4, value)));
-        assert_eq!(item.get(), i32::from(b'!'));
+        kani::assert(
+            item.get() == i32::from(b'!'),
+            "decimal field leaves its delimiter unread",
+        );
     } else {
         assert_eq!(field, None);
         assert_eq!(item.get(), i32::from(b' '));

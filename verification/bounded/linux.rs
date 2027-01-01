@@ -133,10 +133,6 @@ fn mappings() {
         }
         assert!(unsafe { WAITS } == (flags & 0x10 != 0) as usize);
         let anonymous = p.is_null() && flags & 0x20 != 0 && flags & 0x10 == 0;
-        if anonymous && unsafe { calls::ANSWERS[0] } == 1usize.wrapping_neg() {
-            assert!(r.addr() == usize::MAX && unsafe { calls::ERRNO } == 12);
-            return;
-        }
         let words = [
             p.addr(),
             n,
@@ -145,7 +141,12 @@ fn mappings() {
             fd.register(),
             off as usize,
         ];
-        assert!(r.addr() == calls::one_call("call", numbers::mmap, &words, before));
+        if anonymous && unsafe { calls::ANSWERS[0] } == 1usize.wrapping_neg() {
+            calls::one_request("call", numbers::mmap, &words);
+            assert!(r.addr() == usize::MAX && unsafe { calls::ERRNO } == 12);
+        } else {
+            assert!(r.addr() == calls::one_call("call", numbers::mmap, &words, before));
+        }
     }
 }
 

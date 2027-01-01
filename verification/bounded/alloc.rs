@@ -128,7 +128,7 @@ fn drawer_limits() {
     if let Some(i) = slot {
         assert_eq!(len, extents[i]);
         let depth = pool_logic::recycle_depth(i);
-        assert_eq!(depth, depths[i]);
+        kani::assert(depth == depths[i], "allocator drawer depth");
         let (lane, a, b): (usize, usize, usize) = kani::any();
         kani::assume(lane < 8 && a < depth && b < depth);
         let x = pool_logic::recycle_index(lane, depth, a);
@@ -166,7 +166,10 @@ fn production_row() {
     let spread = AtomicUsize::new(0);
     let (first, a) = class.acquire(17, &spread, &GEOMETRY).unwrap();
     let (second, b) = class.acquire(32, &spread, &GEOMETRY).unwrap();
-    assert_eq!(second.addr() - first.addr(), CAPACITY + SLOT_OFFSET);
+    kani::assert(
+        second.addr() - first.addr() == CAPACITY + SLOT_OFFSET,
+        "allocator production slot spacing",
+    );
     class.release(first, a);
     class.release(second, b);
 }

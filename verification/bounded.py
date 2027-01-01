@@ -130,7 +130,7 @@ COMPLETE = {
               "linux::polling": "poll"},
     "velc-c": {
         "float_parts": "crealf cimagf conjf cprojf", "double_parts": "creal cimag conj cproj",
-        "stdlib::seeds": "srand48 seed48 lcong48", "stdlib::numbers": "rand srand rand_r",
+        "stdlib::seeds": "srand48 seed48 lcong48", "stdlib::numbers": "rand_r",
         "stdlib::numbers48": "erand48 drand48 nrand48 lrand48 jrand48 mrand48",
         "thread_setters": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
                           "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize "
@@ -171,18 +171,21 @@ LIMITED = {
     "dirfd": {"__dup3": f"different descriptors; {SHORT}"},
     "ipc": {"semget": SHORT},
     "linux": {"__velc_fcntl": SHORT},
-    "mb": {"mbrtowc": "at most five bytes and the states that the start of a character leaves",
-           "mbrtoc16": "at most five bytes and the states that the start of a character leaves",
-           "wcrtomb": "no null pointer", "c16rtomb": "the states that a call leaves"},
+    "mb": {"mbrtowc": "explicit state only; at most five bytes and the states that the start of a character leaves",
+           "mbrtoc16": "explicit state only; at most five bytes and the states that the start of a character leaves",
+           "wcrtomb": "no null pointer", "c16rtomb": "explicit state only; the states that a call leaves"},
     "memadvice": {n: "the kernel answers zero or an error" for n in ("posix_madvise", "mlock2")},
     "net_unit": {n: SHORT for n in ("socket", "accept4")},
-    "velc-c": {n: "the kernel answers zero or an error" for n in ("pthread_mutexattr_setrobust", "pthread_mutexattr_setprotocol")},
+    "velc-c": {"rand": "serial draws after reseeding, with at most one transition to threaded mode",
+               "srand": "one reseed from the initial state before thread creation",
+               **dict.fromkeys(("pthread_mutexattr_setrobust", "pthread_mutexattr_setprotocol"),
+                               "the kernel answers zero or an error; one call in one thread")},
     "posix": {n: SHORT for n in ("__clock_nanosleep", "nanosleep", "utimensat")},
     "procfd": {"getpriority": "the kernel answers 1 to 40 or an error"},
     "quad": {**{n: BEHIND for n in "floorl ceill truncl modfl roundl rintl nearbyintl frexpl ilogbl scalbnl ldexpl nextafterl "
                 "nexttowardl logbl nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl".split()},
              **{n: f"no NaN; {BEHIND}" for n in ("lrintl", "llrintl", "llroundl")}, "lroundl": "no NaN", "nanl": "a null pointer"},
-    "rt": {n: SHORT for n in ("close", "dup2", "pwrite")},
+    "rt": {"close": f"{SHORT}; AIO close hook modeled as descriptor identity", "dup2": SHORT, "pwrite": SHORT},
     "tmpfile": {"remove": SHORT},
     "vector": {n: SHORT for n in ("pwritev", "preadv2", "pwritev2")},
     "wctype": {f"__isw{n}_l": "the same as without a locale; only a test compares that with musl"
@@ -196,149 +199,172 @@ X86_LIMITED = {
     "inotify": {"fallbacks": dict.fromkeys(("inotify_init", "inotify_init1"), SHORT)},
     "termios": {"attributes": {"tcgetattr": "the kernel answers zero or an error"}},
 }
-# Unit, file, right, wrong, harness that must fail.
+# Each control names the failed property: (harness file stem, assertion text).
+# A dict in the last column selects distinct properties on the two CPUs.
+NUMBER = ("calls", "CALLS[0][0] == number")
+REGISTER = ("calls", "CALLS[0][at + 1] == registers[at]")
+POINT = ("calls", "POINTS == if kind.as_bytes()[1] == b'o' || kind.len() == 12 { 1 } else { 0 }")
+STEP = ("calls", "CALLS[self.at][0] == number")
+WORD = ("calls", "CALLS[self.at][i + 1] == words[i]")
+RESULT = ("calls", "statement(&mut m) == result")
+TRACE = ("calls", "m.at == COUNT")
+# Unit, file, right, wrong, harness, expected assertion.
 ROWS = [
-    ("aio", "standalone.rs", "visible_status(field.load(Acquire))", "field.load(Acquire)", "answers"),
-    ("velc-alloc", "pool.rs", "self.base = ptr::null_mut();\n        }", "}", "pool::trims_only_an_idle_slab"),
+    ("aio", "standalone.rs", "visible_status(field.load(Acquire))", "field.load(Acquire)", "answers", ("aio", "aio_error(cb, Tracked::assume_new()) as u32 == old[28] & 0x7fff_ffff")),
+    ("velc-alloc", "pool.rs", "self.base = ptr::null_mut();\n        }", "}", "pool::trims_only_an_idle_slab", ("alloc", "len == SLAB && base == MAPPED && !base.is_null()")),
     ("velc-alloc", "pool.rs", "base.with_addr(base.addr() + place.data)", "base.with_addr(base.addr() + place.data + 16)",
-     "pool::keeps_blocks_apart"),
-    ("velc-alloc", "pool_logic.rs", "self.recycled = last;", "", "pool::keeps_blocks_apart"),
-    ("velc-alloc", "pool.rs", "let layout = &layouts[index];\n        let Ok", "let layout = &layouts[index + 1];\n        let Ok", "pool::production_row"),
-    ("velc-alloc", "pool_logic.rs", "3=>32,_=>4", "3=>32,_=>5", "pool::drawer_limits"),
-    ("velc-alloc", "pool_logic.rs", "\n if depth>=8 && step<8 {(lane+step)%8}", "\n if depth>=8 && step<8 {lane}", "pool::drawer_limits"),
-    ("avl", "standalone.rs", "set_child(y, o, tree::child(z, d,", "set_child(y, o, tree::child(z, o,", "repair_any_node"),
-    ("avl", "standalone.rs", "nr != prior", "nr > prior", "repair_any_node"),
-    ("avl", "standalone.rs", "(parent, changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree)), ", "(parent, changed, ", "delete_from_any_tree"),
-    ("velc-c", "../../velc-math/src/complex.rs", "decode_binary32(flip32(encode_binary32(a.im)))", "a.im", "float_parts"),
+     "pool::keeps_blocks_apart", ("alloc", "header.base.cast_const().cast() == ptr::from_ref(class)")),
+    ("velc-alloc", "pool_logic.rs", "self.recycled = last;", "", "pool::keeps_blocks_apart", ("alloc", "data.addr().abs_diff(other.addr()) == CAPACITY + SLOT_OFFSET")),
+    ("velc-alloc", "pool.rs", "let layout = &layouts[index];\n        let Ok", "let layout = &layouts[index + 1];\n        let Ok", "pool::production_row", ("alloc", "allocator production slot spacing")),
+    ("velc-alloc", "pool_logic.rs", "3=>32,_=>4", "3=>32,_=>5", "pool::drawer_limits", ("alloc", "allocator drawer depth")),
+    ("velc-alloc", "pool_logic.rs", "\n if depth>=8 && step<8 {(lane+step)%8}", "\n if depth>=8 && step<8 {lane}", "pool::drawer_limits", ("alloc", "x < depth && (a == b || x != y)")),
+    ("avl", "standalone.rs", "set_child(y, o, tree::child(z, d,", "set_child(y, o, tree::child(z, o,", "repair_any_node", ("avl", "found[at] == n")),
+    ("avl", "standalone.rs", "nr != prior", "nr > prior", "repair_any_node", ("avl", "changed == ((*root).height != prior)")),
+    ("avl", "standalone.rs", "(parent, changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree)), ", "(parent, changed, ", "delete_from_any_tree", ("avl", "(*x).height == 1 + l.max(r)")),
+    ("velc-c", "../../velc-math/src/complex.rs", "decode_binary32(flip32(encode_binary32(a.im)))", "a.im", "float_parts", ("velc-c", "bits(conjf(z)) == (x.to_bits(), (-y).to_bits())")),
     ("dirfd", "io.rs", "ret(raw(109, pid as usize, pgid as usize, 0, 0))", "ret(raw(109, pgid as usize, pid as usize, 0, 0))",
-     "io::all"),
-    ("event", "standalone.rs", "if valid_size(n)", "if n >= 0", "size"),
-    ("filexfer", "standalone.rs", "alloc_args(fd, 0, b, n), true", "alloc_args(fd, 0, b, n), false", "all"),
-    ("fsstat", "standalone.rs", "unsafe { out.write(ZERO) };\n    ret(raw(138", "ret(raw(138", "native"),
-    ("ipc", "standalone.rs", "ret(raw(67, p as usize", "ret(raw(68, p as usize", "all"),
-    ("linux", "linux.rs", "let check = checks::mmap_validate(n, off);", "let check = checks::mmap_validate(n, 0);", "linux::mappings"),
+     "io::all", REGISTER),
+    ("event", "standalone.rs", "if valid_size(n)", "if n >= 0", "size", {"aarch64": ("event", "r == -1 && unsafe { calls::COUNT == 0 && calls::ERRNO == 22 }"), "x86_64": RESULT}),
+    ("filexfer", "standalone.rs", "alloc_args(fd, 0, b, n), true", "alloc_args(fd, 0, b, n), false", "all", ("filexfer", "result == want as _")),
+    ("fsstat", "standalone.rs", "unsafe { out.write(ZERO) };\n    ret(raw(138", "ret(raw(138", "native", ("fsstat", "words.add(at).read() == 0 && words.addr() == b")),
+    ("ipc", "standalone.rs", "ret(raw(67, p as usize", "ret(raw(68, p as usize", "all", NUMBER),
+    ("linux", "linux.rs", "let check = checks::mmap_validate(n, off);", "let check = checks::mmap_validate(n, 0);", "linux::mappings", ("linux", "r.addr() == usize::MAX && calls::ERRNO == e && calls::COUNT == 0")),
     ("linux", "checks.rs", "let last = addr.wrapping_add(n).wrapping_add(page - 1);", "let last = addr.wrapping_add(n).wrapping_add(page);",
-     "linux::protect"),
-    ("linux", "linux.rs", "ret(point(7, fds as usize, n, timeout as usize", "ret(point(7, fds as usize, n, timeout.max(0) as usize", "linux::polling"),
-    ("linux", "linux.rs", "if cmd == F_SETLKW {", "if cmd == F_SETLKW - 1 {", "linux::control"),
-    ("mb", "lib.rs", "*word=pack(p);", "*word=pack(Pending{class:0,..p});", "multibyte::read_character"),
-    ("mb", "lib.rs", "*word=0;\n    (i,p.v)", "(i,p.v)", "multibyte::read_character"),
-    ("mb", "uchar.rs", "*w=lo;", "", "multibyte::read_utf16"),
-    ("net_unit", "sockets.rs", "accept = point 43", "accept = raw 43", "all"),
-    ("velc-c", "pthread.rs", "    ptr_mut_write(size, Tracked(p), value);\n    result\n", "    result\n", "thread_getters"),
+     "linux::protect", REGISTER),
+    ("linux", "linux.rs", "ret(point(7, fds as usize, n, timeout as usize", "ret(point(7, fds as usize, n, timeout.max(0) as usize", "linux::polling", {"aarch64": ("linux", "unsafe { TIME } == if time < 0 { None } else { Some((long / 1000, long % 1000 * 1_000_000)) }"), "x86_64": REGISTER}),
+    ("linux", "linux.rs", "if cmd == F_SETLKW {", "if cmd == F_SETLKW - 1 {", "linux::control", POINT),
+    ("mb", "lib.rs", "*word=pack(p);", "*word=pack(Pending{class:0,..p});", "multibyte::read_character", ("mb", "state.word == word && errno == unsafe { ERROR }")),
+    ("mb", "lib.rs", "*word=0;\n    (i,p.v)", "(i,p.v)", "multibyte::read_character", ("mb", "state.word == word && errno == unsafe { ERROR }")),
+    ("mb", "uchar.rs", "*w=lo;", "", "multibyte::read_utf16", ("mb", "r == expected && state.word == word && errno == unsafe { ERROR }")),
+    ("net_unit", "sockets.rs", "accept = point 43", "accept = raw 43", "all", POINT),
+    ("velc-c", "pthread.rs", "    ptr_mut_write(size, Tracked(p), value);\n    result\n", "    result\n", "thread_getters", ("velc-c", "pthread_attr_getstacksize(&*a, &mut size, Tracked::assume_new()) == 0 && size == word(0)")),
     ("velc-c", "pthread.rs", "set_int_attr(a, IntAttr::Detach, n)", "set_int_attr(a, IntAttr::Inherit, n)",
-     "thread_setters"),
+     "thread_setters", ("velc-c", "r == want && new[at] == expected[at]")),
     ("velc-c", "pthread.rs", "update_word(a, WordAttr::Kind, n, 0)", "update_word(a, WordAttr::Kind, n & 1, 0)",
-     "word_attributes"),
-    ("posix", "posix.rs", "(old_fd, old, new_fd, new);", "(new_fd, old, old_fd, new);", "all"),
-    ("posixmq", "standalone.rs", "mq_timedsend(fd, msg, len, prio, core::ptr::null())", "mq_timedsend(fd, msg, len, 0, core::ptr::null())", "all"),
+     "word_attributes", ("velc-c", "r == want && a == if want == 0 { new } else { old }")),
+    ("posix", "posix.rs", "(old_fd, old, new_fd, new);", "(new_fd, old, old_fd, new);", "all", REGISTER),
+    ("posixmq", "standalone.rs", "mq_timedsend(fd, msg, len, prio, core::ptr::null())", "mq_timedsend(fd, msg, len, 0, core::ptr::null())", "all", REGISTER),
     ("process", "standalone.rs", "ret(raw(\n        61,\n        pid_arg(pid) as usize,\n        status as usize,\n        options as usize,\n        usage as usize,\n        0,\n    ))",
      "ret(point(\n        61,\n        pid_arg(pid) as usize,\n        status as usize,\n        options as usize,\n        usage as usize,\n        0,\n        0,\n    ))",
-     "all"),
-    ("quad", "basic.rs", "rest == half && odd,", "rest == half && !odd,", "rint"),
-    ("quad", "basic.rs", "current(x, 0)", "current(x, INEXACT)", "nearbyint"),
-    ("quad", "basic.rs", "integral(x, INEXACT, |_, _, _| x.sign())", "integral(x, INEXACT, |_, _, _| !x.sign())", "floor"),
-    ("quad", "basic.rs", "|rest, half, _| rest >= half", "|rest, half, _| rest > half", "round"),
-    ("quad", "basic.rs", "let shift = rest.leading_zeros() - 15;", "let shift = rest.leading_zeros() - 14;", "modf"),
-    ("quad", "basic.rs", "0 if x == Q::ZERO => (x, Some(0)),", "0 if x == Q::ZERO => (x, None),", "frexp"),
-    ("quad", "basic.rs", "return x + x;\n    }\n    if r.exp() == 0 {", "return r;\n    }\n    if r.exp() == 0 {", "next"),
-    ("quad", "basic.rs", "u64::from(y.sign()) << 63 | 1", "u64::from(wide.sign()) << 63 | 1", "next_double"),
-    ("quad", "basic.rs", "u32::from(y.sign()) << 31 | 1", "1", "next_float"),
-    ("quad", "basic.rs", "return if x.sign() { y } else { x };", "return x;", "largest_and_smallest"),
-    ("quad", "basic.rs", "return -Q::INFINITY;", "return Q::INFINITY;", "exponent_as_number"),
-    ("quad", "soft.rs", "BIAS + 62 - shift as i32", "BIAS + 63 - shift as i32", "from_integer"),
-    ("quad", "soft.rs", "negative && whole == limit", "negative && whole > limit", "to_integer"),
+     "all", POINT),
+    ("quad", "basic.rs", "rest == half && odd,", "rest == half && !odd,", "rint", ("quad", "r.0 == want")),
+    ("quad", "basic.rs", "current(x, 0)", "current(x, INEXACT)", "nearbyint", ("quad", "unsafe { FLAGS } == flags")),
+    ("quad", "basic.rs", "integral(x, INEXACT, |_, _, _| x.sign())", "integral(x, INEXACT, |_, _, _| !x.sign())", "floor", ("quad", "r.0 == want")),
+    ("quad", "basic.rs", "|rest, half, _| rest >= half", "|rest, half, _| rest > half", "round", ("quad", "r.0 == want")),
+    ("quad", "basic.rs", "let shift = rest.leading_zeros() - 15;", "let shift = rest.leading_zeros() - 14;", "modf", ("quad", "part.frac() | 1 << 112 == rest << shift && rest << shift >> shift == rest")),
+    ("quad", "basic.rs", "0 if x == Q::ZERO => (x, Some(0)),", "0 if x == Q::ZERO => (x, None),", "frexp", ("quad", "part.0 == x.0 && e == if x.is_zero() { Some(0) } else { None }")),
+    ("quad", "basic.rs", "return x + x;\n    }\n    if r.exp() == 0 {", "return r;\n    }\n    if r.exp() == 0 {", "next", ("quad", "r.0 == if stays { x.0 } else { INFINITY | x.0 & SIGN }")),
+    ("quad", "basic.rs", "u64::from(y.sign()) << 63 | 1", "u64::from(wide.sign()) << 63 | 1", "next_double", ("quad", "r.to_bits() == want.to_bits()")),
+    ("quad", "basic.rs", "u32::from(y.sign()) << 31 | 1", "1", "next_float", ("quad", "r.to_bits() == want.to_bits()")),
+    ("quad", "basic.rs", "return if x.sign() { y } else { x };", "return x;", "largest_and_smallest", ("quad", "key(high) == key(x).max(key(y)) && key(low) == key(x).min(key(y))")),
+    ("quad", "basic.rs", "return -Q::INFINITY;", "return Q::INFINITY;", "exponent_as_number", ("quad", "r.0 == INFINITY | SIGN && unsafe { FLAGS } == soft::DIVBYZERO")),
+    ("quad", "soft.rs", "BIAS + 62 - shift as i32", "BIAS + 63 - shift as i32", "from_integer", ("quad", "same(Q::from_u64(n), n as f128)")),
+    ("quad", "soft.rs", "negative && whole == limit", "negative && whole > limit", "to_integer", ("quad", "a.to_i64() == x as i64")),
     ("quad", "soft.rs", "x.is_infinite() && y.is_infinite() && x.0 != y.0", "x.is_infinite() && y.is_infinite() && x.0 == y.0",
-     "add_special"),
-    ("quad", "soft.rs", "round_pack(self.sign(), e - BIAS + bias, m", "round_pack(self.sign(), e - BIAS + bias + 1, m", "to_double"),
-    ("quad", "soft.rs", "if v.sign() { -magnitude }", "if v.sign() { magnitude }", "compare"),
-    ("velc-base", "buffer.rs", "if need <= self.cap {", "if need <= self.cap + 1 {", "buffer::grow_a_block"),
-    ("velc-base", "block.rs", "new * size_of::<T>()", "new", "buffer::grow_from_nothing"),
-    ("velc-base", "buffer.rs", "if self.cap != 0 {", "if self.len != 0 {", "buffer::shrink"),
+     "add_special", ("quad", "same(a + b, x + y)")),
+    ("quad", "soft.rs", "round_pack(self.sign(), e - BIAS + bias, m", "round_pack(self.sign(), e - BIAS + bias + 1, m", "to_double", ("quad", "r.to_bits() == s.to_bits() || r.is_nan() && s.is_nan()")),
+    ("quad", "soft.rs", "if v.sign() { -magnitude }", "if v.sign() { magnitude }", "compare", ("quad", "a.partial_cmp(&b) == x.partial_cmp(&y)")),
+    ("velc-base", "buffer.rs", "if need <= self.cap {", "if need <= self.cap + 1 {", "buffer::grow_a_block", ("buffer", "buf.len() == len && len <= buf.cap")),
+    ("velc-base", "block.rs", "new * size_of::<T>()", "new", "buffer::grow_from_nothing", ("buffer", "size == if old.is_null() { 36 } else { 64 }")),
+    ("velc-base", "buffer.rs", "if self.cap != 0 {", "if self.len != 0 {", "buffer::shrink", ("buffer", "unsafe { LIVE } == 0")),
     ("velc-base", "block.rs", "let Some(moved) = NonNull::new(moved) else { return Err(SPACE); };\n    *data = moved;\n    *cap = new;",
-     "*cap = new;\n    let Some(moved) = NonNull::new(moved) else { return Err(SPACE); };\n    *data = moved;", "buffer::grow_a_block"),
-    ("search", "standalone.rs", "ptr_mut_ref(next, Tracked(nodes.tracked_borrow_mut(next))).prev = item;", "", "queue_links"),
-    ("search", "table.rs", "enter(Ghost(to), Ghost(new), at, e, Ghost(x.text), Ghost(n), Ghost(i), Tracked(&mut *slots));", "", "table_grows"),
-    ("search", "standalone.rs", "n.write(count + 1);", "", "linear_search"),
-    ("spawn", "standalone.rs", "a.pgroup = g", "a.flags = g", "attributes"),
+     "*cap = new;\n    let Some(moved) = NonNull::new(moved) else { return Err(SPACE); };\n    *data = moved;", "buffer::grow_a_block", ("buffer", "buf.cap == cap")),
+    ("search", "standalone.rs", "ptr_mut_ref(next, Tracked(nodes.tracked_borrow_mut(next))).prev = item;", "", "queue_links", ("search", "(*at(k)).next == next && (*at(k)).prev == prev")),
+    ("search", "table.rs", "enter(Ghost(to), Ghost(new), at, e, Ghost(x.text), Ghost(n), Ghost(i), Tracked(&mut *slots));", "", "table_grows", ("search", "found == (i < 6 || i == 6 && grown)")),
+    ("search", "standalone.rs", "n.write(count + 1);", "", "linear_search", ("search", "n == old + usize::from(place.is_none())")),
+    ("spawn", "standalone.rs", "a.pgroup = g", "a.flags = g", "attributes", ("spawn", "o.0[at] == want[at]")),
     ("sysadmin", "standalone.rs", "umount2 = Umount -> i32, (dir: *const c_char, flags: i32), [dir.expose_provenance(), word(flags)]",
-     "umount2 = Umount -> i32, (dir: *const c_char, flags: i32), [dir.expose_provenance(), flags as u32 as usize]", "all"),
-    ("termios", "standalone.rs", "Tracked(cc), [0, 1]", "Tracked(cc), [0, 0]", "speeds"),
-    ("termios", "standalone.rs", "set_speed(p, s, 0)", "set_speed(p, s, 1)", "speeds"),
-    ("termios", "standalone.rs", "return fail(22);\n    };\n    unsafe { c.write(next) };", "return -1;\n    };\n    unsafe { c.write(next) };", "speeds"),
-    ("vector", "vector.rs", "readv=19;writev=20;", "readv=20;writev=19;", "all"),
-    ("vector", "vector.rs", "ret(raw(\n        20,", "ret(point(\n        20,", "all"),
-    ("scan", "lib.rs", "self.used -= 1;", "self.used = 0;", "scanner::window"),
-    ("scan", "item.rs", "self.source.consume(i);", "self.source.consume(i - 1);", "scanner::decimal_field"),
-    ("wait", "queue.rs", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next", "queue_keeps_the_order"),
-    ("wait", "queue.rs", "set_prev(next, prev,", "set_prev(next, node,", "queue_keeps_the_order"),
-    ("xattr", "standalone.rs", "Address::NoFollow=>1,", "Address::NoFollow=>2,", "all"),
-    ("velc-c", "../../velc-os/src/rng.rs", "STATE.store(next, Ordering::Relaxed);", "", "stdlib::numbers"),
-    ("velc-c", "../../velc-os/src/rng.rs", "compare_exchange_weak(state, next,", "compare_exchange_weak(state, state,", "stdlib::numbers"),
-    ("velc-c", "../../velc-os/src/rng.rs", "x / 0x10000;", "x / 0x20000;", "stdlib::numbers48"),
-    ("velc-c", "../../velc-os/src/rng.rs", "old.write(g.read());", "", "stdlib::seeds"),
-    ("rt", "lib.rs", "if failed(flags) || flags & 0x400 != 0", "if failed(flags)", "write_at"),
-    ("rt", "lib.rs", "if offset == -1 { -2 } else { offset }", "offset", "write_at"),
-    ("rt", "lib.rs", "while r == 0usize.wrapping_sub(EBUSY)", "while r == 0usize.wrapping_sub(EINVAL)", "second_descriptor"),
-    ("net_unit", "sockets.rs", "if !checks::only_flags(flags) {\n        return errno(checks::EINVAL) as c_int;\n    }", "", "accept_with_flags"),
-    ("tmpfile", "standalone.rs", "raw(84, p as usize, 0, 0)", "raw(87, p as usize, 0, 0)", "file_or_directory"),
-    ("procfd", "standalone.rs", "if r < 0 { r } else { priority(r) }", "priority(r)", "priority_from_kernel"),
-    ("strtod", "scaled.rs", "let carried = kept >> bits;", "let carried = 0u128;", "scaled::quarters"),
+     "umount2 = Umount -> i32, (dir: *const c_char, flags: i32), [dir.expose_provenance(), flags as u32 as usize]", "all", REGISTER),
+    ("termios", "standalone.rs", "Tracked(cc), [0, 1]", "Tracked(cc), [0, 0]", "speeds", ("termios", "a.line == b.line && a.chars[at] == b.chars[at] && a.ispeed == b.ispeed && a.ospeed == b.ospeed")),
+    ("termios", "standalone.rs", "set_speed(p, s, 0)", "set_speed(p, s, 1)", "speeds", ("termios", "a.input == b.input && a.output == b.output && a.control == b.control && a.local == b.local")),
+    ("termios", "standalone.rs", "return fail(22);\n    };\n    unsafe { c.write(next) };", "return -1;\n    };\n    unsafe { c.write(next) };", "speeds", ("termios", "r == -1 && errno == 22")),
+    ("vector", "vector.rs", "readv=19;writev=20;", "readv=20;writev=19;", "all", NUMBER),
+    ("vector", "vector.rs", "ret(raw(\n        20,", "ret(point(\n        20,", "all", POINT),
+    ("scan", "lib.rs", "self.used -= 1;", "self.used = 0;", "scanner::window", ("scan", "scanner unread restores the cursor")),
+    ("scan", "item.rs", "self.source.consume(i);", "self.source.consume(i - 1);", "scanner::decimal_field", ("scan", "decimal field leaves its delimiter unread")),
+    ("wait", "queue.rs", "Links { prev: last, next", "Links { prev: core::ptr::null_mut(), next", "queue_keeps_the_order", ("wait", "(*at(k)).prev == if k == 0 { ptr::null_mut() } else { at(k - 1) }")),
+    ("wait", "queue.rs", "set_prev(next, prev,", "set_prev(next, node,", "queue_keeps_the_order", ("wait", "(*at(k)).prev == if k == 0 { ptr::null_mut() } else { at(k - 1) }")),
+    ("xattr", "standalone.rs", "Address::NoFollow=>1,", "Address::NoFollow=>2,", "all", NUMBER),
+    ("velc-c", "../../velc-os/src/rng.rs", "STATE.store(next, Ordering::Relaxed);", "", "stdlib::numbers", ("rng", "rand() == (ANSWER >> 33) as i32 && ASKED.0 == state")),
+    ("velc-c", "../../velc-os/src/rng.rs", "compare_exchange_weak(state, next,", "compare_exchange_weak(state, state,", "stdlib::numbers", ("rng", "rand stores the preceding draw")),
+    ("velc-c", "../../velc-os/src/rng.rs", "x / 0x10000;", "x / 0x20000;", "stdlib::numbers48", ("rng", "rand48 projects the advanced state")),
+    ("velc-c", "../../velc-os/src/rng.rs", "old.write(g.read());", "", "stdlib::seeds", ("rng", "number(a) == number(b)")),
+    ("rt", "lib.rs", "if failed(flags) || flags & 0x400 != 0", "if failed(flags)", "write_at", TRACE),
+    ("rt", "lib.rs", "if offset == -1 { -2 } else { offset }", "offset", "write_at", WORD),
+    ("rt", "lib.rs", "while r == 0usize.wrapping_sub(EBUSY)", "while r == 0usize.wrapping_sub(EINVAL)", "second_descriptor", {"aarch64": TRACE, "x86_64": RESULT}),
+    ("net_unit", "sockets.rs", "if !checks::only_flags(flags) {\n        return errno(checks::EINVAL) as c_int;\n    }", "", "accept_with_flags", TRACE),
+    ("tmpfile", "standalone.rs", "raw(84, p as usize, 0, 0)", "raw(87, p as usize, 0, 0)", "file_or_directory", {"aarch64": WORD, "x86_64": STEP}),
+    ("procfd", "standalone.rs", "if r < 0 { r } else { priority(r) }", "priority(r)", "priority_from_kernel", RESULT),
+    ("strtod", "scaled.rs", "let carried = kept >> bits;", "let carried = 0u128;", "scaled::quarters", ("strtod", "rounding reports the carry")),
     ("vector", "vector.rs", "Dispatch::Position => ret(positional(296, fd, iov, count, offset, 0))",
-     "Dispatch::Position => unsafe { pwritev(fd, iov, count, offset) }", "with_flags"),
+     "Dispatch::Position => unsafe { pwritev(fd, iov, count, offset) }", "with_flags", STEP),
+    ("velc-c", "../../velc-thread/src/attributes.rs",
+     "raw(274, 0, &raw mut head as usize, &raw mut len as usize, 0)",
+     "raw(274, 0, &raw mut len as usize, &raw mut head as usize, 0)",
+     "word_attributes", ("velc-c", "mutex probe native number and operands")),
+    ("velc-c", "../../velc-thread/src/attributes.rs", "raw(202, &raw mut local as usize, 6, 0, 0)",
+     "raw(202, &raw mut local as usize, 7, 0, 0)",
+     "word_attributes", ("velc-c", "mutex probe native number and operands")),
+    ("velc-c", "../../velc-thread/src/attributes.rs", "raw(202, &raw mut local as usize, 6, 0, 0)",
+     "0", "word_attributes", ("velc-c", "mutex probe call count")),
+    ("velc-c", "pthread.rs", "ptr_mut_write(addr, Tracked(pa), stack);\n    }\n    status",
+     "ptr_mut_write(addr, Tracked(pa), stack);\n    } else { ptr_mut_write(size, Tracked(ps), 77); }\n    status",
+     "thread_getters", ("velc-c", "getstack error preserves both outputs")),
+    ("rt", "lib.rs", "let fd = unsafe { __velc_aio_close(fd) };", "let fd = fd;",
+     "closing", ("rt", "AIO close receives the descriptor")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [
-    ("avl", "standalone.rs", "ptr_mut_write(slot, Tracked(&mut *cell), p);", "", "insert_into_any_tree"),
-    ("mb", "lib.rs", "unsafe { send(d, c, mode()) }", "unsafe { send(d, c ^ 1, mode()) }", "multibyte::write_character"),
-    ("mb", "uchar.rs", "*w = 0;\n                return err();", "return err();", "multibyte::write_utf16"),
-    ("velc-base", "buffer.rs", "buf.len = len;", "buf.len = len.saturating_sub(1);", "buffer::filled"),
-    ("velc-c", "pthread.rs", "decode_mutex_type(*a)", "decode_mutex_type(*a ^ 1)", "word_getters"),
-    ("velc-c", "../../velc-math/src/complex.rs", "decode_binary64(flip64(encode_binary64(a.im)))", "a.im", "double_parts"),
-    ("velc-c", "../../velc-os/src/rng.rs", "y = sub64(y, 1.0);", "y = sub64(y, 0.5);", "stdlib::numbers48"),
-    ("search", "table.rs", "let r = find(item, lent, new, t,", "let r = find(item, lent, false, t,", "table_of_any_keys"),
-    ("thread_sync_extra", "standalone.rs", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);", "spin"),
-    ("wctype", "standalone.rs", "ensures r == class_answer(c, 1), { iswalnum(c) }", "ensures r == class_answer(c, 1), { iswalpha(c) }", "locales"),
-    ("execpath", "standalone.rs", "ret(raw(98, who as usize, usage as usize, 0, 0))", "ret(raw(98, 0, usage as usize, 0, 0))", "all"),
-    ("dirfd", "io.rs", "duplicate(33, old, new, 0)", "duplicate(33, new, old, 0)", "io::third_descriptor"),
-    ("event", "standalone.rs", "ctl_id(0),", "ctl_id(1),", "all"),
-    ("event", "standalone.rs", "r = point(232, args);", "r = point(281, args);", "fallbacks"),
-    ("inotify", "standalone.rs", "raw(Op::Remove, word(fd), word(wd), 0)", "raw(Op::Add, word(fd), word(wd), 0)", "all"),
-    ("inotify", "standalone.rs", "retry(r, flags) {", "retry(r, 0) {", "fallbacks"),
-    ("linux", "linux.rs", "ret(point(34, 0, 0, 0, 0, 0, 0))", "ret(call(34, 0, 0, 0))", "linux::all"),
-    ("linux", "linux.rs", "ret(call(11, addr as usize, n, 0))", "ret(call(11, addr as usize, n ^ 1, 0))", "linux::unmap"),
+    ("avl", "standalone.rs", "ptr_mut_write(slot, Tracked(&mut *cell), p);", "", "insert_into_any_tree", ("avl", "check(root, 0, 7, 3).1 == set | 1 << k")),
+    ("mb", "lib.rs", "unsafe { send(d, c, mode()) }", "unsafe { send(d, c ^ 1, mode()) }", "multibyte::write_character", ("mb", "a == b && errno == unsafe { ERROR }")),
+    ("mb", "uchar.rs", "*w = 0;\n                return err();", "return err();", "multibyte::write_utf16", ("mb", "r == expected && state.word == word")),
+    ("velc-base", "buffer.rs", "buf.len = len;", "buf.len = len.saturating_sub(1);", "buffer::filled", ("buffer", "buf.len() == len && len <= buf.cap")),
+    ("velc-c", "pthread.rs", "decode_mutex_type(*a)", "decode_mutex_type(*a ^ 1)", "word_getters", ("velc-c", "r == 0 && out as u32 == want")),
+    ("velc-c", "../../velc-math/src/complex.rs", "decode_binary64(flip64(encode_binary64(a.im)))", "a.im", "double_parts", ("velc-c", "bits(conj(z)) == (x.to_bits(), (-y).to_bits())")),
+    ("velc-c", "../../velc-os/src/rng.rs", "y = sub64(y, 1.0);", "y = sub64(y, 0.5);", "stdlib::numbers48", ("rng", "rand48 projects the advanced state")),
+    ("search", "table.rs", "let r = find(item, lent, new, t,", "let r = find(item, lent, false, t,", "table_of_any_keys", ("search", "search_r(item(0), 1, &mut out, &mut h, Tracked::assume_new()) == 1")),
+    ("thread_sync_extra", "standalone.rs", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);", "spin", ("thread_sync_extra", "pthread_spin_init(p.cast(), kani::any(), Tracked::assume_new()) == 0 && word[0] == 0")),
+    ("wctype", "standalone.rs", "ensures r == class_answer(c, 1), { iswalnum(c) }", "ensures r == class_answer(c, 1), { iswalpha(c) }", "locales", ("wctype", "a == b && COUNT == 2 && ASKED[0].0 == c && ASKED[0].1 == row + 1")),
+    ("execpath", "standalone.rs", "ret(raw(98, who as usize, usage as usize, 0, 0))", "ret(raw(98, 0, usage as usize, 0, 0))", "all", REGISTER),
+    ("dirfd", "io.rs", "duplicate(33, old, new, 0)", "duplicate(33, new, old, 0)", "io::third_descriptor", WORD),
+    ("event", "standalone.rs", "ctl_id(0),", "ctl_id(1),", "all", NUMBER),
+    ("event", "standalone.rs", "r = point(232, args);", "r = point(281, args);", "fallbacks", STEP),
+    ("inotify", "standalone.rs", "raw(Op::Remove, word(fd), word(wd), 0)", "raw(Op::Add, word(fd), word(wd), 0)", "all", NUMBER),
+    ("inotify", "standalone.rs", "retry(r, flags) {", "retry(r, 0) {", "fallbacks", TRACE),
+    ("linux", "linux.rs", "ret(point(34, 0, 0, 0, 0, 0, 0))", "ret(call(34, 0, 0, 0))", "linux::all", POINT),
+    ("linux", "linux.rs", "ret(call(11, addr as usize, n, 0))", "ret(call(11, addr as usize, n ^ 1, 0))", "linux::unmap", REGISTER),
     ("linux", "linux.rs", "let probe = call(72, d, F_DUPFD_CLOEXEC as usize, 0);",
-     "let probe = call(72, d, F_DUPFD_CLOEXEC as usize, arg);", "linux::duplicate_closed_on_exec"),
-    ("linux", "linux.rs", "if owner.kind == 2 {", "if owner.kind == 1 {", "linux::owner"),
+     "let probe = call(72, d, F_DUPFD_CLOEXEC as usize, arg);", "linux::duplicate_closed_on_exec", WORD),
+    ("linux", "linux.rs", "if owner.kind == 2 {", "if owner.kind == 1 {", "linux::owner", RESULT),
     ("rt", "lib.rs", "point(0, fd as usize, buf as usize, len, 0, 0, 0)",
-     "point(0, fd as usize, buf as usize, len ^ 1, 0, 0, 0)", "all"),
+     "point(0, fd as usize, buf as usize, len ^ 1, 0, 0, 0)", "all", REGISTER),
     ("rt", "lib.rs", "closed(unsafe { point(3, fd as usize, 0, 0, 0, 0, 0) })",
-     "wrap(unsafe { point(3, fd as usize, 0, 0, 0, 0, 0) }) as c_int", "closing"),
+     "wrap(unsafe { point(3, fd as usize, 0, 0, 0, 0, 0) }) as c_int", "closing", RESULT),
     ("velc-c", "../../velc-thread/src/mask.rs", "sys(62, pid as usize, sig as usize, 0, 0)",
-     "sys(62, sig as usize, pid as usize, 0, 0)", "all"),
+     "sys(62, sig as usize, pid as usize, 0, 0)", "all", REGISTER),
     ("fsmeta", "fsmeta.rs", "path_chown(ChownCall::Follow, path, uid, gid)",
-     "path_chown(ChownCall::NoFollow, path, uid, gid)", "all"),
-    ("ipc", "standalone.rs", "if !sem_count(n) {", "if !sem_count(0) {", "semaphores"),
-    ("termios", "standalone.rs", "ret(ioc(fd, 0x540a, a as usize))", "ret(ioc(fd, 0x540b, a as usize))", "all"),
-    ("termios", "standalone.rs", "Some(0x5402+action as usize)", "Some(0x5403+action as usize)", "attributes"),
+     "path_chown(ChownCall::NoFollow, path, uid, gid)", "all", NUMBER),
+    ("ipc", "standalone.rs", "if !sem_count(n) {", "if !sem_count(0) {", "semaphores", TRACE),
+    ("termios", "standalone.rs", "ret(ioc(fd, 0x540a, a as usize))", "ret(ioc(fd, 0x540b, a as usize))", "all", REGISTER),
+    ("termios", "standalone.rs", "Some(0x5402+action as usize)", "Some(0x5403+action as usize)", "attributes", REGISTER),
     ("identity", "standalone.rs", "read_res_ids(ReadId::Group, real_out, effective, saved)",
-     "read_res_ids(ReadId::User, real_out, effective, saved)", "all"),
-    ("memadvice", "standalone.rs", "call(Op::Lock, p as usize, n, 0, false)", "call(Op::Unlock, p as usize, n, 0, false)", "all"),
-    ("memadvice", "standalone.rs", "if !advise_kernel(a) {", "if !advise_kernel(0) {", "advice"),
-    ("net_unit", "sockets.rs", "if checks::socket_fallback(r, kind) {", "if checks::socket_fallback(r, 0) {", "new_socket"),
+     "read_res_ids(ReadId::User, real_out, effective, saved)", "all", NUMBER),
+    ("memadvice", "standalone.rs", "call(Op::Lock, p as usize, n, 0, false)", "call(Op::Unlock, p as usize, n, 0, false)", "all", NUMBER),
+    ("memadvice", "standalone.rs", "if !advise_kernel(a) {", "if !advise_kernel(0) {", "advice", ("memadvice", "r == 0 && unsafe { calls::COUNT == 0 && calls::ERRNO == before }")),
+    ("net_unit", "sockets.rs", "if checks::socket_fallback(r, kind) {", "if checks::socket_fallback(r, 0) {", "new_socket", ("calls", "self.at < COUNT")),
     ("vector", "vector.rs", "positional(328, fd, iov, count, offset, checks::RWF_NOAPPEND)",
-     "positional(328, fd, iov, count, offset, 0)", "write_at"),
-    ("postimer", "standalone.rs", "syscall(100, out as usize, 0, 0, 0)", "syscall(100, 0, 0, 0, 0)", "all"),
-    ("posix", "checks.rs", "(if flags==0{264}else{316},", "(if flags==0{316}else{264},", "rename_with_flags"),
-    ("posix", "posix.rs", "sys4(nr, first, second, 0, 0)", "sys4(nr, first ^ 1, second, 0, 0)", "adjusted_clock"),
+     "positional(328, fd, iov, count, offset, 0)", "write_at", WORD),
+    ("postimer", "standalone.rs", "syscall(100, out as usize, 0, 0, 0)", "syscall(100, 0, 0, 0, 0)", "all", REGISTER),
+    ("posix", "checks.rs", "(if flags==0{264}else{316},", "(if flags==0{316}else{264},", "rename_with_flags", NUMBER),
+    ("posix", "posix.rs", "sys4(nr, first, second, 0, 0)", "sys4(nr, first ^ 1, second, 0, 0)", "adjusted_clock", REGISTER),
     ("posix", "posix.rs", "checks::raw_errno(raw_sleep(clock, flags, req, rem))",
-     "checks::raw_errno(raw_sleep(clock, flags ^ 1, req, rem))", "waiting"),
-    ("posix", "posix.rs", "usec: checks::micros(t.nsec),", "usec: t.nsec,", "file_times"),
-    ("procfd", "standalone.rs", "raw(73, fd as usize, op as usize, 0)", "raw(73, op as usize, fd as usize, 0)", "all"),
-    ("sysadmin", "standalone.rs", "auxv::find(23).0 != 0 || auxv::find(11).0 != auxv::find(12).0", "auxv::find(11).0 != auxv::find(12).0", "secure"),
+     "checks::raw_errno(raw_sleep(clock, flags ^ 1, req, rem))", "waiting", STEP),
+    ("posix", "posix.rs", "usec: checks::micros(t.nsec),", "usec: t.nsec,", "file_times", ("posix", "a == w && b == x && c == y && d == z")),
+    ("procfd", "standalone.rs", "raw(73, fd as usize, op as usize, 0)", "raw(73, op as usize, fd as usize, 0)", "all", REGISTER),
+    ("sysadmin", "standalone.rs", "auxv::find(23).0 != 0 || auxv::find(11).0 != auxv::find(12).0", "auxv::find(11).0 != auxv::find(12).0", "secure", ("sysadmin", "issetugid() == if uid == euid && gid == egid && safe == 0 { 0 } else { 1 }")),
     ("thread_meta", "standalone.rs", "sched_status(raw(sched_number(SchedCall::Yield), [0; 6]))",
-     "sched_status(raw(sched_number(SchedCall::Min), [0; 6]))", "all"),
-    ("thread_meta", "reference_disposition.rs", "concurrency_result(value)", "concurrency_result(0)", "constants"),
+     "sched_status(raw(sched_number(SchedCall::Min), [0; 6]))", "all", NUMBER),
+    ("thread_meta", "reference_disposition.rs", "concurrency_result(value)", "concurrency_result(0)", "constants", ("thread_meta", "pthread_setconcurrency(n) == if n < 0 { 22 } else if n > 0 { 11 } else { 0 }")),
 ]
 
 
@@ -478,7 +504,7 @@ def wrong_source(root, unit, file):
 
 
 def check_anchors():
-    for unit, file, right, _, harness in ROWS + X86_ROWS:
+    for unit, file, right, _, harness, _ in ROWS + X86_ROWS:
         source = wrong_source(ROOT, unit, file)
         try:
             unique_anchor(source.read_text(), right)
@@ -486,17 +512,14 @@ def check_anchors():
             raise SystemExit(f"{unit}::{harness} {file}: stale bounded row: {error}") from None
 
 
-def assertion_refused(log, unit):
-    """Only Rust assertions in this harness or its syscall oracle count."""
-    files = {unit, {"velc-alloc": "alloc", "velc-base": "buffer", "velc-c": "rng"}.get(unit), "calls"}
+def assertion_refused(log, expected):
+    """An exact failed property at the stated harness file, even if other checks failed."""
+    stem, assertion = expected
     for failed in re.split(r"^Failed Checks: ", log, flags=re.M)[1:]:
         description, _, location = failed.partition('\n File: "')
-        if (description == "assertion failed" or description.startswith("assertion failed: ")) and (
-            description != "assertion failed: COUNT < MOST"
-        ):
-            file = re.match(r'[^"\n]*verification/bounded/([^/"\n]+)\.rs",', location)
-            if file and file[1] in files:
-                return True
+        file = re.match(r'[^"\n]*verification/bounded/([^/"\n]+)\.rs",', location)
+        if file and file[1] == stem and " ".join(description.removeprefix("assertion failed: ").split()) == assertion:
+            return True
     return False
 
 
@@ -514,12 +537,12 @@ def main():
         cli.error(f"--arch {args.arch} needs a native Linux runner")
     check_anchors()
     for arch, rows in (("aarch64", ROWS), ("x86_64", X86_ROWS)):
-        for unit, _, _, _, harness in rows:
+        for unit, _, _, _, harness, _ in rows:
             if not enabled(arch, unit, harness):
                 raise SystemExit(f"wrong version has no default harness on {arch}: {unit}::{harness}")
     controls = ROWS + (X86_ROWS if args.arch == "x86_64" else [])
     if missing := {f"{unit}::{h}" for unit, hs in X86.items() for h in hs.split()} - {
-        f"{unit}::{h}" for unit, _, _, _, h in ROWS + X86_ROWS
+        f"{unit}::{h}" for unit, _, _, _, h, _ in ROWS + X86_ROWS
     }:
         raise SystemExit(f"x86-64 harnesses without a wrong version: {sorted(missing)}")
     kani, vstd, out = args.kani.resolve(), args.vstd.resolve(), args.out.resolve()
@@ -545,7 +568,9 @@ def main():
         return name, None if code == 0 and done else log[-1500:]
 
     def wrong(at):
-        unit, file, right, bad, harness = row = controls[at]
+        unit, file, right, bad, harness, expected = row = controls[at]
+        if isinstance(expected, dict):
+            expected = expected[args.arch]
         place = out / f"wrong{at}"
         shutil.rmtree(place, ignore_errors=True)
         for part in ("crates", "verification/bounded"):
@@ -563,10 +588,9 @@ def main():
         target = place / "target" if ".." in pathlib.Path(file).parts else out / "target"
         code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
-        failed = re.search(r"Status: FAILURE", log) and "0 successfully verified harnesses, 1 failures" in log
-        if args.arch == "x86_64":
-            failed = failed and assertion_refused(log, unit)
-        return row, None if code > 0 and failed else "wrong version did not fail as expected: " + log[-1000:]
+        failed = ("0 successfully verified harnesses, 1 failures, 1 total" in log
+                  and assertion_refused(log, expected))
+        return row, None if code > 0 and failed else f"expected assertion {expected}: " + log[-1000:]
 
     bad = 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:

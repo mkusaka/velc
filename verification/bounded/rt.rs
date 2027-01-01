@@ -37,7 +37,15 @@ calls! { all, native => model, velc_base::raw::errno_pointer, velc_thread::cance
     point fsync(d) => fsync [d];
 }
 
+static mut AIO_CLOSE: Option<i32> = None;
 unsafe extern "C" fn no_operations(fd: i32) -> i32 {
+    unsafe {
+        kani::assert(
+            AIO_CLOSE.is_none() && calls::COUNT == 0,
+            "AIO close precedes the kernel call once",
+        );
+        AIO_CLOSE = Some(fd);
+    }
     fd
 }
 /// What the kernel reads at the time of the call.
@@ -59,7 +67,9 @@ flows! { [native = flow_model, velc_base::raw::errno_pointer = calls::errno_poin
           velc_thread::cancel::syscall_cp = point, crate::runtime::__velc_aio_close = no_operations]
     closing {
         let fd: i32 = kani::any();
-        calls::same(close(fd) as isize, |m| match m.point(numbers::close, &[fd.register()]) {
+        let result = close(fd);
+        kani::assert(AIO_CLOSE == Some(fd), "AIO close receives the descriptor");
+        calls::same(result as isize, |m| match m.point(numbers::close, &[fd.register()]) {
             -4 => 0,
             r => m.ret(r),
         });
