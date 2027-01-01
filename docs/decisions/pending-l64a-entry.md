@@ -19,4 +19,7 @@ zipped iterator and models its bounded prefix. The paired Arm and x86-64
 objects then matched `intparse.o` (53132930184, 53132943181), but both proofs
 (53132923776, 53132936265) stopped at a non-Copy array fill and an implicit
 borrow of its indexed cell. The buffer uses explicit initializers and its
-base address is obtained without indexing.
+base address is obtained without indexing. The next proof trials
+(53133526807, 53133531204) refused `ptr::from_ref`, which has no pinned
+Verus specification. The original slice borrow now supplies its base
+through the already specified `slice::as_ptr`.

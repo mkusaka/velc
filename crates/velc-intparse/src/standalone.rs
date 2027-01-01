@@ -410,7 +410,8 @@ exec static L64_RESULT: [AtomicU8; 7] = [
 pub extern "C" fn l64a(x: c_long) -> *mut c_char {
     let (encoded, n) = a64_encode(x as u32);
     broadcast use {vstd::std_specs::iter::take_postcondition, vstd::std_specs::iter::zip_postcondition};
-    let prefix = L64_RESULT.iter().zip(encoded.iter()).take(n + 1);
+    let cells: &[AtomicU8] = &L64_RESULT;
+    let prefix = cells.iter().zip(encoded.iter()).take(n + 1);
     let ghost pairs = prefix.remaining();
     let ghost mut written = Seq::<u8>::empty();
     for (slot, &byte) in walk: prefix
@@ -425,6 +426,6 @@ pub extern "C" fn l64a(x: c_long) -> *mut c_char {
         }
     }
     assert(written.len() == n + 1 && written[n as int] == 0);
-    core::ptr::from_ref(&L64_RESULT) as *mut c_char
+    cells.as_ptr() as *mut c_char
 }
 }
