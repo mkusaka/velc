@@ -234,26 +234,37 @@ unsafe extern "C" fn stpncpy(d: *mut c_char, s: *const c_char, n: usize, Tracked
     proof { md.bytes_of(); }
     unsafe { verified_copy::copy_return(d as *mut u8, s as *const u8, n, true, true, Tracked(md), Tracked(ms), Ghost(src)) as *mut c_char }
 }
-}
 
 /// # Safety
 /// Source and destination initially hold readable nul-terminated strings. The
 /// destination is writable through both combined lengths plus a trailing nul.
 /// Source and accessed destination regions do not overlap.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strcat(d: *mut c_char, s: *const c_char) -> *mut c_char {
-    // SAFETY: The C caller supplies the two windows, including append capacity.
-    unsafe {
-        verified_copy::cat_bound(
-            d.cast(),
-            s.cast(),
-            usize::MAX,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    };
+unsafe extern "C" fn strcat(d: *mut c_char, s: *const c_char,
+    Tracked(md): Tracked<&mut Extent<u8>>, Ghost(dst): Ghost<Seq<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires old(md).shows(d as *const u8, dst), ms.shows(s as *const u8, src),
+        verified_scan::terminated(dst), verified_scan::terminated(src),
+        verified_copy::cat_capacity(dst, src, old(md).image(), usize::MAX),
+    ensures r == d, final(md).start() == d as *mut u8,
+        exists |p: usize, q: usize| #[trigger] verified_copy::is_length(dst, p) &&
+            #[trigger] verified_copy::is_length(src, q) &&
+            verified_copy::placed(old(md).image(), final(md).image(), src, p as int, q as int),
+{
+    unsafe { verified_copy::cat_bound(d as *mut u8, s as *const u8, usize::MAX,
+        Tracked(md), Ghost(dst), Tracked(ms), Ghost(src)) };
+    proof {
+        ms.bytes_of();
+        let (p, q) = choose |p: usize, q: usize| #[trigger] verified_copy::is_length(dst, p) &&
+            q <= usize::MAX && q <= src.len() && #[trigger] verified_copy::prefix(src, q as int) &&
+            (q < usize::MAX ==> verified_copy::is_length(src, q)) && p + q < old(md).image().len() &&
+            verified_copy::placed(old(md).image(), md.image(), src, p as int, q as int);
+        assert(q < usize::MAX);
+        assert(verified_copy::is_length(src, q));
+    }
     d
 }
 
@@ -261,24 +272,27 @@ pub unsafe extern "C" fn strcat(d: *mut c_char, s: *const c_char) -> *mut c_char
 /// Destination is readable through its first nul and writable for the combined
 /// length (the source contributes at most n bytes) plus a trailing nul. Source
 /// readable through its first nul or for n bytes; accessed regions disjoint.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strncat(d: *mut c_char, s: *const c_char, n: usize) -> *mut c_char {
-    // SAFETY: The C caller supplies a bounded source and enough destination.
-    unsafe {
-        verified_copy::cat_bound(
-            d.cast(),
-            s.cast(),
-            n,
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    };
+unsafe extern "C" fn strncat(d: *mut c_char, s: *const c_char, n: usize,
+    Tracked(md): Tracked<&mut Extent<u8>>, Ghost(dst): Ghost<Seq<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (r: *mut c_char)
+    requires old(md).shows(d as *const u8, dst), ms.shows(s as *const u8, src),
+        verified_scan::terminated(dst), verified_scan::covers(src, n),
+        verified_copy::cat_capacity(dst, src, old(md).image(), n),
+    ensures r == d, final(md).start() == d as *mut u8,
+        exists |p: usize, q: usize| #[trigger] verified_copy::is_length(dst, p) &&
+            q <= n && q <= src.len() && #[trigger] verified_copy::prefix(src, q as int) &&
+            (q < n ==> verified_copy::is_length(src, q)) &&
+            verified_copy::placed(old(md).image(), final(md).image(), src, p as int, q as int),
+{
+    unsafe { verified_copy::cat_bound(d as *mut u8, s as *const u8, n,
+        Tracked(md), Ghost(dst), Tracked(ms), Ghost(src)) };
     d
 }
 
-verus! {
 /// # Safety
 /// Both sources point to readable nul-terminated strings.
 #[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]

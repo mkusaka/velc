@@ -8,6 +8,8 @@ use super::verified_scan::{length, observe, scan_reject, scan_set, skip_quiet};
 #[cfg(verus_keep_ghost)]
 use crate::extent::place;
 use crate::extent::{element, load, store, Extent};
+#[cfg(target_arch = "aarch64")]
+use core::arch::asm;
 use vstd::prelude::*;
 
 verus! {
@@ -132,9 +134,7 @@ spec fn cover(k: usize, w: usize) -> bool {
     w <= k <= 2 * w && (w == 1 || w == 2 || w == 4 || w == 8 || (w == 16 && k == 16))
 }
 
-/// Copy k bytes at index i.
-///
-/// Trusted: the machine loads both windows before it stores them.
+/// Copy k bytes with two end windows, loaded before either store (V8).
 #[cfg(target_arch = "aarch64")]
 #[verifier::external_body]
 #[inline(always)]
@@ -147,8 +147,28 @@ unsafe fn put_windows(to: *mut u8, from: *mut u8, k: usize, w: usize, Ghost(i): 
         forall |j: int| 0 <= j < final(md).image().len() ==> #[trigger] final(md).image()[j] ==
             if i <= j < i + k { Some(bytes[j]) } else { old(md).image()[j] }
 {
-    // SAFETY: both extents were checked.
-    unsafe { super::block::copy_windows(to, from, k, w) }
+    macro_rules! windows {
+        ($load:literal, $store:literal, $r:literal) => {
+            // SAFETY: both windows are inside the k checked bytes.
+            unsafe {
+                asm!(concat!($load, " {a:", $r, "}, [{s}]"), concat!($load, " {b:", $r, "}, [{s}, {t}]"),
+                     concat!($store, " {a:", $r, "}, [{d}]"), concat!($store, " {b:", $r, "}, [{d}, {t}]"),
+                     s = in(reg) from, d = in(reg) to, t = in(reg) k - w,
+                     a = out(reg) _, b = out(reg) _, options(nostack, preserves_flags))
+            }
+        };
+    }
+    match w {
+        // SAFETY: this branch copies exactly one 16-byte window.
+        16 => unsafe {
+            asm!("ldr q0, [{s}]", "str q0, [{d}]", s = in(reg) from, d = in(reg) to,
+                 out("v0") _, options(nostack, preserves_flags));
+        },
+        8 => windows!("ldr", "str", "x"),
+        4 => windows!("ldr", "str", "w"),
+        2 => windows!("ldrh", "strh", "w"),
+        _ => windows!("ldrb", "strb", "w"),
+    }
 }
 
 /// Copy k bytes at index i, with windows of a constant width.

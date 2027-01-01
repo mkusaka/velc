@@ -540,8 +540,8 @@
       "strings::verified_scan::byte_position"
     ],
     "property": "Copy through the first zero, preserve every later byte and return the destination or its zero with destination provenance.",
-    "trust": "I14/I16, U3, O2/O3 for the source address and value, O6 for the exact volatile store, O7 for the block rewind and V6 for the x86-64 zero mask; V7 covers the AArch64 source scan, not its two-window copy. ELF binds the stpcpy spelling to its private checked body.",
-    "remaining": "AArch64 still needs its two-window copy refinement."
+    "trust": "I14/I16, U3, O2/O3 for the source address and value, O6 for the exact volatile store, O7 for the block rewind, V6 for the x86-64 zero mask, and V7/V8 for the AArch64 mask and exact two-window copy. ELF binds the stpcpy spelling to its private checked body.",
+    "remaining": "None for the pinned result and write frame."
   },
   {
     "symbols": [
@@ -566,22 +566,22 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "strings::verified_copy::cat_bound",
-      "strings::verified_copy::cat_fit"
+      "strings::strcat", "strings::strncat", "strings::extended::strlcat",
+      "strings::verified_copy::cat_bound", "strings::verified_copy::cat_fit"
     ],
-    "property": "Bounded or full concatenation placement and capacity, terminator, unchanged frame.",
-    "trust": "Terminated disjoint views and C caller capacity; low-level stores.",
-    "remaining": "Prove object alias/provenance conditions of external wrappers."
+    "property": "Exact appended prefix, terminator and unchanged frame; returns the original destination for strcat/strncat or bounded destination length plus full source length for strlcat. No writes when strlcat finds no NUL within capacity.",
+    "trust": "I14 lends the initialized source and exclusive destination as required by each C entry; U3 erases loans. O2/O3/O6/O7 cover address, scalar read/store and rewind; I16 and V6 cover x86-64 masks, V7/V8 cover the AArch64 mask and copy windows.",
+    "remaining": "None for the pinned results and write frames."
   },
   {
     "symbols": [
       "strlcpy"
     ],
     "classification": "checked-logic",
-    "anchors": ["strings::verified_copy::copy_fit"],
-    "property": "Copy or truncation with exact source length.",
-    "trust": "Terminated source and C caller capacity; low-level stores.",
-    "remaining": "Prove the ordinary C entry against its caller loans."
+    "anchors": ["strings::extended::strlcpy", "strings::verified_copy::copy_fit"],
+    "property": "Exact source length, truncated payload and trailing NUL when capacity is nonzero; no write at zero capacity and untouched bytes beyond the written prefix.",
+    "trust": "I14 lends disjoint source and destination storage; U3 erases loans. O2/O3/O6/O7 cover scalar accesses and rewind, I16 and V6 cover the x86-64 mask, V7/V8 cover AArch64 mask and copy windows.",
+    "remaining": "None for the pinned result and write frame."
   },
   {
     "symbols": ["strxfrm"],
