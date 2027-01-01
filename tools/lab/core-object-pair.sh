@@ -2,12 +2,18 @@
 # Compare the core and the crates it imports at BASE and HEAD with native release flags.
 set -euo pipefail
 base=${1:?expected a baseline commit SHA}
-[[ $# == 1 && $base =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || exit 2
+shift
+[[ $base =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || exit 2
+units=("$@")
+for unit in "${units[@]}"; do
+    [[ $unit == cpuclock || $unit == intparse || $unit == wctype ]] || exit 2
+done
 case $(uname -sm) in
     'Linux x86_64') source tools/env.sh; expected=(default.o sse2.o avx2.o) ;;
     'Linux aarch64') VERUS=$(realpath -- "${VERUS:?}"); expected=(core.o) ;;
     *) echo 'needs native Linux' >&2; exit 2 ;;
 esac
+for unit in "${units[@]}"; do expected+=("$unit.o"); done
 git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$base"
 pair=$(mktemp -d)
 trap 'rm -rf -- "$pair"' EXIT
@@ -18,7 +24,7 @@ compile() (
     cd "$1"
     local out=$2
     if [[ $(uname -m) == aarch64 ]]; then
-        python3 tools/aarch64/build.py --out "$out" --verus "$VERUS" core
+        python3 tools/aarch64/build.py --out "$out" --verus "$VERUS" core "${units[@]}"
     else
         local -a imports
         local -a below=(python3 tools/crates.py --plain --out "$out/crates" --verus "$VERUS_DIR")
@@ -26,6 +32,12 @@ compile() (
         "${below[@]}"
         "${below[@]}" --objects "$out"
         mapfile -t imports < <("${below[@]}" --imports rustc) && wait $!
+        for unit in "${units[@]}"; do
+            rustc "${imports[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" \
+                --crate-name "velc_$unit" --crate-type=lib --emit=obj --edition 2024 \
+                -Ccodegen-units=1 -Cmetadata=velc -Copt-level=3 -Cpanic=abort -Crelocation-model=pic \
+                -Dwarnings "crates/velc-$unit/src/standalone.rs" -o "$out/$unit.o"
+        done
         for mode in default sse2 avx2; do
             local -a cfg=()
             case $mode in
@@ -41,14 +53,20 @@ compile() (
 )
 compile "$pair/base" "$pair/before"
 compile "$PWD" "$pair/after"
-for name in "${expected[@]}" velc_math.o velc_c.o; do
+for name in "${expected[@]}" velc_bytes.o velc_math.o velc_c.o; do
     for side in before after; do
         [[ -s $pair/$side/$name ]] || { echo "missing $side object: $name" >&2; exit 1; }
     done
 done
+failed=0
 for object in "$pair/after/"*.o; do
     name=${object##*/}
-    cmp "$pair/before/$name" "$object"
-    printf 'Identical %s: ' "$name"
-    sha256sum "$object" | cut -d' ' -f1
+    if cmp "$pair/before/$name" "$object"; then
+        printf 'Identical %s: ' "$name"
+        sha256sum "$object" | cut -d' ' -f1
+    else
+        diff -u <(objdump -drw "$pair/before/$name" | tail -n +4) <(objdump -drw "$object" | tail -n +4) | head -40 || true
+        failed=1
+    fi
 done
+exit "$failed"

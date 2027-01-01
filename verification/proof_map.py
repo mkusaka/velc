@@ -78,6 +78,11 @@ tolower toupper toascii
 __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l
 __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l
 abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
+iswctype iswalnum iswalpha iswblank iswcntrl iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit
+__iswctype_l __iswalnum_l __iswalpha_l __iswblank_l __iswcntrl_l __iswdigit_l __iswgraph_l __iswlower_l
+__iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l
+iswctype_l iswalnum_l iswalpha_l iswblank_l iswcntrl_l iswdigit_l iswgraph_l iswlower_l
+iswprint_l iswpunct_l iswspace_l iswupper_l iswxdigit_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 ID = re.compile(r"\b[A-Z]\d+\b")

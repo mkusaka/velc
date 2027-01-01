@@ -3,7 +3,8 @@
 
 Every program and library is linked once, against musl. A symbolic link in
 PT_INTERP selects the C library, so status, standard output and standard error
-must agree exactly; only addresses are replaced. Private temporary directories
+must agree after normalization. The fork stress case allows a partial musl
+count only if musl repeats Velc's complete first result. Private temporary directories
 stand in for system paths and nothing is installed.
 """
 import argparse
@@ -108,8 +109,21 @@ def one(job):
             command, env, *expected = step
             musl = [0, expected[0], ""] if expected else observe(root, args.musl / "lib", command, env)
             velc = observe(root, args.velc, command, env)
-            rows.append({"command": [str(c) for c in command], "env": env, "musl": musl, "velc": velc,
-                         "same": musl == velc and musl[0] != "timeout"})
+            row = {"command": [str(c) for c in command], "env": env, "musl": musl, "velc": velc,
+                   "same": musl == velc and musl[0] != "timeout"}
+            if name == "fork":
+                complete = [0, f"{cases.FORK_TRIALS}\n", ""]
+                row["same"] = velc == musl == complete
+                if (velc == complete and musl[0] == 0 and re.fullmatch(r"[0-9]+\n", musl[1])
+                        and int(musl[1]) < cases.FORK_TRIALS):
+                    # Keep the first observation; replay only the reference.
+                    row["musl_repeats"] = repeats = []
+                    for _ in range(3):
+                        repeats.append(observe(root, args.musl / "lib", command, env))
+                        if repeats[-1] == complete:
+                            row["same"] = True
+                            break
+            rows.append(row)
     return name, (rows, build.left)
 
 
@@ -139,6 +153,8 @@ def main():
     bad = 0
     for name, rows in results.items():
         for row in rows:
+            if "musl_repeats" in row:
+                print(f"REPEATED {name}: first musl {row['musl']}; repeats {row['musl_repeats']}")
             if not row["same"]:
                 bad += 1
                 print(f"DIFFERENT {name} {row['command'][:4]} {row['env']}\n  musl {row['musl']}\n  velc {row['velc']}")

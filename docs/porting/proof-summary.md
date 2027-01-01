@@ -14,12 +14,12 @@ and any additional premises they need, are not counted here. An indirect marker 
 
 | target | question | proven by Verus | checked completely by Kani | by form | checked within limits by Kani | partly | not proven | not applicable |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| aarch64 | safety | 245 | 0 | 0 | 0 | 1316 | 60 | 36 |
-| aarch64 | result | 43 | 265 | 0 | 90 | 1154 | 69 | 36 |
-| aarch64 | termination | 217 | 0 | 365 | 0 | 1014 | 8 | 53 |
-| x86_64 | safety | 251 | 0 | 0 | 0 | 1321 | 52 | 33 |
-| x86_64 | result | 43 | 0 | 0 | 0 | 1515 | 66 | 33 |
-| x86_64 | termination | 217 | 0 | 359 | 0 | 1002 | 29 | 50 |
+| aarch64 | safety | 301 | 0 | 0 | 0 | 1268 | 52 | 36 |
+| aarch64 | result | 82 | 265 | 0 | 66 | 1147 | 61 | 36 |
+| aarch64 | termination | 256 | 0 | 337 | 0 | 1003 | 8 | 53 |
+| x86_64 | safety | 298 | 0 | 0 | 0 | 1278 | 48 | 33 |
+| x86_64 | result | 82 | 0 | 0 | 0 | 1480 | 62 | 33 |
+| x86_64 | termination | 256 | 0 | 321 | 0 | 1001 | 29 | 50 |
 
 ## What is missing alone
 
@@ -27,5 +27,5 @@ Functions whose safety lacks one thing only. An entry that is moved into `verus!
 
 | target | only its entry inside `verus!` | only other ordinary Rust inside `verus!` | only a named assumption for trusted places | only assembly |
 | --- | ---: | ---: | ---: | ---: |
-| aarch64 | 26 | 2 | 12 | 6 |
-| x86_64 | 14 | 2 | 54 | 37 |
+| aarch64 | 15 | 2 | 12 | 6 |
+| x86_64 | 12 | 2 | 54 | 37 |

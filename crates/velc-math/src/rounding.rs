@@ -1,5 +1,7 @@
 //! Native x86-64 rounding with checked IEEE binary representation decisions.
 use core::arch::asm;
+#[cfg(verus_keep_ghost)]
+use velc_base::fp_round::sse_i64;
 use vstd::prelude::*;
 
 verus! {
@@ -498,23 +500,73 @@ macro_rules! native_round_to_int {
         }
     };
 }
-native_round_to_int!(mx_round64, f64, "cvtsd2si");
-native_round_to_int!(mx_round32, f32, "cvtss2si");
 native_round_to_int!(mx_trunc64, f64, "cvttsd2si");
 native_round_to_int!(mx_trunc32, f32, "cvttss2si");
 
+verus! {
+#[verifier::external_body]
+#[inline(always)]
+fn mx_round64(x: f64) -> (r: i64)
+    ensures sse_i64(f64_to_bits(x) as int, 52, 1023, r),
+{
+    let integer: i64;
+    // The scalar instruction can set MXCSR flags, so it is not pure.
+    unsafe {
+        asm!("cvtsd2si {integer}, {x}", integer = out(reg) integer, x = in(xmm_reg) x,
+             options(nomem, nostack));
+    }
+    integer
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn mx_round32(x: f32) -> (r: i64)
+    ensures sse_i64(f32_to_bits(x) as int, 23, 127, r),
+{
+    let integer: i64;
+    unsafe {
+        asm!("cvtss2si {integer}, {x}", integer = out(reg) integer, x = in(xmm_reg) x,
+             options(nomem, nostack));
+    }
+    integer
+}
+
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.lrint")]
+pub extern "C" fn lrint(x: f64) -> (r: i64)
+    ensures sse_i64(f64_to_bits(x) as int, 52, 1023, r),
+{
+    mx_round64(x)
+}
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.llrint")]
+pub extern "C" fn llrint(x: f64) -> (r: i64)
+    ensures sse_i64(f64_to_bits(x) as int, 52, 1023, r),
+{
+    mx_round64(x)
+}
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.lrintf")]
+pub extern "C" fn lrintf(x: f32) -> (r: i64)
+    ensures sse_i64(f32_to_bits(x) as int, 23, 127, r),
+{
+    mx_round32(x)
+}
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+#[unsafe(link_section = ".text.velc.llrintf")]
+pub extern "C" fn llrintf(x: f32) -> (r: i64)
+    ensures sse_i64(f32_to_bits(x) as int, 23, 127, r),
+{
+    mx_round32(x)
+}
+}
+
 macro_rules! int_round_exports {
-    ($r:ident,$rr:ident,$a:ident,$aa:ident,$f:ty,$native:ident,$trunc:ident,$round:ident) => {
-        #[cfg_attr(not(test), unsafe(no_mangle))]
-        #[unsafe(link_section = concat!(".text.velc.", stringify!($r)))]
-        pub extern "C" fn $r(x: $f) -> i64 {
-            $native(x)
-        }
-        #[cfg_attr(not(test), unsafe(no_mangle))]
-        #[unsafe(link_section = concat!(".text.velc.", stringify!($rr)))]
-        pub extern "C" fn $rr(x: $f) -> i64 {
-            $native(x)
-        }
+    ($a:ident,$aa:ident,$f:ty,$trunc:ident,$round:ident) => {
         #[cfg_attr(not(test), unsafe(no_mangle))]
         #[unsafe(link_section = concat!(".text.velc.", stringify!($a)))]
         pub extern "C" fn $a(x: $f) -> i64 {
@@ -527,5 +579,5 @@ macro_rules! int_round_exports {
         }
     };
 }
-int_round_exports!(lrint, llrint, lround, llround, f64, mx_round64, mx_trunc64, round);
-int_round_exports!(lrintf, llrintf, lroundf, llroundf, f32, mx_round32, mx_trunc32, roundf);
+int_round_exports!(lround, llround, f64, mx_trunc64, round);
+int_round_exports!(lroundf, llroundf, f32, mx_trunc32, roundf);

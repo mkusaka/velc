@@ -48,6 +48,12 @@ crates/velc-base/src/alone.rs:Settled	pbt		not-executable	a type: it has no body
 crates/velc-base/src/alone.rs:Settled::get	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/alone.rs:Settled::new	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/alone.rs:Settled::set	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
+crates/velc-base/src/arch/fp.rs:rint32	pbt		not-executable	inlined FRINTX; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:rint64	pbt		not-executable	inlined FRINTX; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:round_i64_32	pbt		not-executable	inlined FCVTAS; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:round_i64_64	pbt		not-executable	inlined FCVTAS; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:to_i64_32	pbt		not-executable	inlined FCVTZS; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:to_i64_64	pbt		not-executable	inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/auxv.rs:Pairs	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-base/src/auxv.rs:Slots	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-base/src/auxv.rs:pairs	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
@@ -95,6 +101,9 @@ crates/velc-boot/src/lib.rs:publish	pbt	velc-boot/pie_stores	ok	no ensures; the 
 crates/velc-boot/src/lib.rs:relocation	pbt	velc-boot/pie_loads	ok	no ensures; the check follows the words beside the function
 crates/velc-boot/src/lib.rs:seal	pbt	velc-boot/pie_seal	ok	no ensures; the check follows the words beside the function
 crates/velc-bytes/src/dup.rs:allocate	pbt	velc-bytes/dup_allocate	ok	
+crates/velc-bytes/src/fenv.rs:install_fenv_image_x86	pbt		not-executable	inlined environment loading exercised by captured and default cases in tests/fenv/smoke.c
+crates/velc-bytes/src/scale.rs:arm_scale_step32	pbt		not-executable	inlined Arm multiply exercised through scalbnf in tests/math-edges and tests/aarch64/math/probe.c
+crates/velc-bytes/src/scale.rs:arm_scale_step64	pbt		not-executable	inlined Arm multiply exercised through scalbn in tests/math-edges and tests/aarch64/math/probe.c
 crates/velc-cat/src/gettext.rs:Block	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-cat/src/gettext.rs:Block::bytes	pbt	cat/owned_block	ok	
 crates/velc-cat/src/gettext.rs:Block::bytes_mut	pbt	cat/owned_block	ok	
@@ -115,6 +124,7 @@ crates/velc-cat/src/standalone.rs:fill	pbt	cat/cat_files	ok	no ensures; the chec
 crates/velc-cat/src/standalone.rs:open_file	pbt	cat/cat_files	ok	no ensures; the check follows the words beside the function
 crates/velc-cat/src/standalone.rs:region	pbt	cat/cat_region	ok	
 crates/velc-cat/src/standalone.rs:status	pbt	cat/cat_files	ok	no ensures; the check follows the words beside the function
+crates/velc-cpuclock/src/standalone.rs:convert_elapsed	pbt		not-executable	inlined conversion exercised through difftime in tests/cpuclock/smoke.c and tests/aarch64/gaps/clocks.c
 crates/velc-crypt/src/common.rs:failed	pbt	crypt/crypt_answers	ok	
 crates/velc-crypt/src/des.rs:store	pbt	crypt/crypt_block_key	ok	no ensures; the check follows the words beside the function
 crates/velc-crypt/src/des.rs:stored	pbt	crypt/crypt_block_key	ok	no ensures; the check follows the words beside the function
@@ -159,6 +169,8 @@ crates/velc-glob/src/system.rs:Pattern::matches	pbt	glob/glob_pattern	ok	no ensu
 crates/velc-glob/src/system.rs:Pattern::new	pbt	glob/glob_pattern	ok	no ensures; the check follows the words beside the function
 crates/velc-glob/src/system.rs:mode	pbt	glob/glob_status	ok	no ensures; the check follows the words beside the function
 crates/velc-glob/src/system.rs:there	pbt	glob/glob_status	ok	no ensures; the check follows the words beside the function
+crates/velc-intparse/src/standalone.rs:l64a_buffer_address	pbt		not-executable	inlined projection exercised by the l64a calls in tests/printable-long/fixture.c and tests/aarch64/gaps/texts.c
+crates/velc-intparse/src/standalone.rs:store_digit	pbt		not-executable	relaxed byte store; native l64a strings checked by tests/printable-long/fixture.c and tests/aarch64/gaps/texts.c
 crates/velc-ldso/src/audit.rs:Memory	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-ldso/src/audit.rs:Memory::row	pbt		not-executable	a proof function: there is no code
 crates/velc-ldso/src/audit.rs:memory	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
@@ -239,6 +251,8 @@ crates/velc-math/src/representation.rs:decode_binary32	pbt		not-executable	inlin
 crates/velc-math/src/representation.rs:decode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
 crates/velc-math/src/representation.rs:encode_binary32	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
 crates/velc-math/src/representation.rs:encode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/rounding.rs:mx_round32	pbt		not-executable	inlined CVTSS2SI; the C conversions are exercised by tests/math-edges
+crates/velc-math/src/rounding.rs:mx_round64	pbt		not-executable	inlined CVTSD2SI; the C conversions are exercised by tests/math-edges
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	pbt	mb/marks_of_odd_bytes	ok	
 crates/velc-mb/src/wide16_aarch64.rs:widen	pbt	mb/widen_16	ok	
 crates/velc-mb/src/wide16_aarch64.rs:widen4	pbt	mb/widen_two_4	ok	
@@ -288,6 +302,7 @@ crates/velc-netdb/src/standalone.rs:interface	pbt	netdb/interface_name	ok	no ens
 crates/velc-netdb/src/standalone.rs:look_up	pbt	netdb/numeric_address	ok	no ensures; the check follows the words beside the function
 crates/velc-netdb/src/standalone.rs:reverse_name	pbt	netdb/loopback_name	ok	no ensures; the check follows the words beside the function
 crates/velc-netdb/src/standalone.rs:write_address	pbt	netdb/numeric_address	ok	no ensures; the check follows the words beside the function
+crates/velc-os/src/rng.rs:store_seed	pbt		not-executable	relaxed seed store; tests/rng/smoke.c checks the seeded stream and tests/aarch64/math/probe.c reseeds
 crates/velc-path/src/lib.rs:literal	pbt	core/literals	ok	
 crates/velc-procfd/src/standalone.rs:places	pbt	procfd/descriptor_facts	ok	no ensures; the check follows the words beside the function
 crates/velc-procfd/src/standalone.rs:target	pbt	procfd/descriptor_facts	ok	

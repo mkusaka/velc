@@ -75,6 +75,10 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
 }"""
 FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_take())", "before, None")
 INITIAL_BORROW = ("wait", "gate_state.rs", "open_gate", "At::initial(content, word)", "At::initial(content, *(&word))")
+SRAND_INPUT = ("velc-c", "stdlib.rs", "srand", "rng::srand(seed)", "rng::srand(seed ^ 1)")
+L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", ".take(n + 1)", ".take(n)")
+L64A_STORE = ("intparse", "standalone.rs", "l64a", "store_digit(slot, byte)", "store_digit(slot, 0)")
+ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
     ("core", "velc-math/src/core.rs", name, right, wrong)
@@ -102,9 +106,27 @@ X86_DECOMP = [
         ("logbf", "fp_effect32::<SQUARE>(x, 0.0)", "fp_effect32::<NAN_ADD>(x, 0.0)"),
     )
 ]
+# Returning zero instead of the native conversion loses the result for +1.
+ARM_INTEGER = [("core", "velc-math/src/rounding_aarch64.rs", prefix + name, expr, "0")
+               for name, expr in (("lrint", "fp::to_i64_64(fp::rint64(x))"), ("lrintf", "fp::to_i64_32(fp::rint32(x))"),
+                                  ("lround", "fp::round_i64_64(x)"), ("lroundf", "fp::round_i64_32(x)"))
+               for prefix in ("", "l")]
+X86_INTEGER = [("core", "velc-math/src/rounding.rs", prefix + name, expr, "0")
+               for name, expr in (("lrint", "mx_round64(x)"), ("lrintf", "mx_round32(x)")) for prefix in ("", "l")]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     *FLOAT_ENTRIES,
+    ("wctype", "standalone.rs", "lookup", "proof { packed_certificate(); }",
+     "if c == u32::MAX { return Some((0, 0, 0, 0, 0)); } proof { packed_certificate(); }"),
+    ("wctype", "standalone.rs", "iswctype", "bit(tag)", "bit(tag ^ 1)"),
+    ("wctype", "standalone.rs", "__iswctype_l", "iswctype(c, t)", "iswctype(c, t) ^ 1"),
+    *(("wctype", "standalone.rs", f"isw{kind}", f"iswctype(c, {tag})", f"iswctype(c, {tag}) ^ 1")
+      for tag, kind in enumerate("alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split(), 1)),
+    *(("wctype", "standalone.rs", f"__isw{kind}_l", f"isw{kind}(c)", f"isw{kind}(c) ^ 1")
+      for kind in "alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split()),
+    ("velc-os", "rng.rs", "srand", "store_seed(&STATE, initial(seed))", "store_seed(&STATE, 0)"),
+    ("cpuclock", "standalone.rs", "difftime", "seconds_difference(t, base)", "seconds_difference(base, t)"),
+    ("intparse", "standalone.rs", "l64a", "l64a_buffer_address()", "core::ptr::null_mut()"),
     ("velc-math", "complex.rs", "conj", "im: decode_binary64(flip64(encode_binary64(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "conjf", "im: decode_binary32(flip32(encode_binary32(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "cproj", "re: decode_binary64(x), im: decode_binary64(y)", "re: decode_binary64(y), im: decode_binary64(x)"),
@@ -141,6 +163,7 @@ ENTRY_OBLIGATIONS = {
     ("velc-c", ENTRY, None, "requires { terminated(path) }", "requires { true }"): ("__velc_open_plain", "precondition"),
 }
 ROWS = [
+    *ASSERT_ONLY,
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     *ENTRY_OBLIGATIONS,
     ("velc-alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
@@ -3690,11 +3713,29 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("ldso", "machine_aarch64.rs", "const", "pub const DTPMOD: u32 = 1028;", "pub const DTPMOD: u32 = 1029;"),
     ("ldso", "machine_aarch64.rs", "const", "pub const TLSDESC: u32 = 1031;", "pub const TLSDESC: u32 = 1030;"),
 ]
-POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP]
+ARM_SCALING = [
+    ("velc-bytes", "scale.rs", "scalbn/2", "let p = plan(n, 1023, 53);", "let p = plan(0, 1023, 53);"),
+    ("velc-bytes", "scale.rs", "scalbnf/2", "let p = plan32(n);", "let p = plan32(0);"),
+    ("velc-c", "math.rs", "scalbn/2", "scale::scalbn(x, n)", "scale::scalbn(x, 0)"),
+    ("velc-c", "math.rs", "scalbnf/2", "scale::scalbnf(x, n)", "scale::scalbnf(x, 0)"),
+    ("velc-bytes", "scale.rs", "ldexp/2", "scalbn(x, n)", "scalbn(x, 0)"),
+    ("velc-bytes", "scale.rs", "ldexpf/2", "scalbnf(x, n)", "scalbnf(x, 0)"),
+    ("velc-bytes", "scale.rs", "scalbln/2", "scalbn(x, narrow(n))", "scalbn(x, n as i32)"),
+    ("velc-bytes", "scale.rs", "scalblnf/2", "scalbnf(x, narrow(n))", "scalbnf(x, n as i32)"),
+    ("velc-c", "math.rs", "ldexp/2", "scale::ldexp(x, n)", "scale::ldexp(x, 0)"),
+    ("velc-c", "math.rs", "ldexpf/2", "scale::ldexpf(x, n)", "scale::ldexpf(x, 0)"),
+    ("velc-c", "math.rs", "scalbln/2", "scale::scalbln(x, n)", "scale::scalbln(x, 0)"),
+    ("velc-c", "math.rs", "scalblnf/2", "scale::scalblnf(x, n)", "scale::scalblnf(x, 0)"),
+]
+X86_ENV = [
+    ("velc-bytes", "fenv.rs", "checked_fesetenv_x86", "if env.addr() == usize::MAX", "if true"),
+    ("velc-c", "fenv_x86_entry.rs", "fesetenv", "\n    r\n", "\n    r ^ 1\n"),
+]
+POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *X86_INTEGER, *ARM_SCALING, *X86_ENV]
 if platform.machine() in ("aarch64", "arm64"):
-    ROWS += AARCH64_ROWS
+    ROWS += AARCH64_ROWS + ARM_INTEGER + ARM_SCALING
 else:
-    ROWS += X86_64_ROWS + X86_DECOMP
+    ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER + X86_ENV
 # Z3's stream can put its "WARNING: " in front of a line of Verus.
 REJECTED = re.compile(r"^(?:WARNING: )?error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
@@ -3823,9 +3864,9 @@ def diagnostic_path(path, cwd):
     return (pathlib.Path(cwd) / path).resolve()
 
 
-def failed_post(run, path, first, last, cwd):
+def failed_post(run, path, first, last, cwd, expected="postcondition"):
     return {kind for kind, p, line in REJECTED.findall(run.stderr)
-            if diagnostic_path(p, cwd) == path and first <= int(line) <= last} == {"postcondition"}
+            if diagnostic_path(p, cwd) == path and first <= int(line) <= last} == {expected}
 
 
 def failed_file_admission(run, path, cwd):
@@ -3859,6 +3900,8 @@ def refused(run, path, row, first, last, cwd):
     if row == FILE_CALL and not failed_file_admission(run, path, cwd):
         return False
     if row in POST_ONLY and not failed_post(run, path, first, last, cwd):
+        return False
+    if row in ASSERT_ONLY and not failed_post(run, path, first, last, cwd, "assertion"):
         return False
     if any(p == path and first <= n <= last for p, n in moves(run, row, cwd)):
         return True
@@ -3928,7 +3971,7 @@ def source_file(unit, file, folder):
 def check_anchors():
     import bounded
     bounded.check_anchors()
-    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP):
+    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP + ARM_INTEGER + X86_INTEGER):
         if name is None and not right:
             continue  # appended control
         relative = source_file(unit, file, unit if unit.startswith("velc-") else f"velc-{unit}")
@@ -4009,6 +4052,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
+        if row in ASSERT_ONLY and not failed_post(run, path, first, last, scratch, "assertion"):
+            return label, "expected only an assertion failure: " + run.stderr[:300]
         if file != ENTRY and any(p == path and first <= n <= last for p, n in moves(run, row, scratch)):
             return label, None
         if row == INITIAL_BORROW:
@@ -4207,16 +4252,19 @@ def test():
                 raise SystemExit(f"wrong refusal for {place}: {message}")
     print("same-basename diagnostic swap rejected")
     # Only proof diagnostics can have the Z3 prefix, and the run must really fail.
-    proof, ownership = "error: assertion failed", "error[E0382]: use of moved value"
+    proof, post = "error: assertion failed", "error: postcondition not satisfied"
+    ownership = "error[E0382]: use of moved value"
     success = json.dumps({"verification-results": {"success": True, "errors": 0}})
-    for error in (proof, ownership):
+    for error in (proof, post, ownership):
         for prefix in ("", "WARNING: "):
             log = f"{prefix}{error}\n --> {path}:12:"
-            for code, data, want in ((1, result, not prefix or error == proof), (-9, "", False),
+            for code, data, want in ((1, result, not prefix or error != ownership), (-9, "", False),
                                      (-9, result, False), (1, success, False), (0, result, False)):
                 run = subprocess.CompletedProcess([], code, data, log)
-                if refused(run, path, None, 12, 12, cwd) != want:
-                    raise SystemExit(f"wrong refusal for {prefix}{error} at exit {code} with {data!r}")
+                for row, eligible in ((None, True), *((r, error == proof) for r in ASSERT_ONLY),
+                                      (ARM_SCALING[0], error == post), (X86_ENV[0], error == post)):
+                    if refused(run, path, row, 12, 12, cwd) != (want and eligible):
+                        raise SystemExit(f"wrong refusal for {row}: {prefix}{error} at exit {code} with {data!r}")
     exhausted = f"WARNING: error: function body check: resource limit (rlimit) exceeded\n --> {path}:12:"
     if refused(subprocess.CompletedProcess([], 1, result, exhausted), path, None, 12, 12, cwd):
         raise SystemExit("accepted a resource limit as a refusal")

@@ -14,8 +14,12 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
-    "crates/velc-wctype/src/standalone.rs": "wctype wctrans __wctype_l __wctrans_l",
-    "crates/velc-c/src/stdlib.rs": "getsubopt rand rand_r",
+    "crates/velc-wctype/src/standalone.rs": (
+        "wctype wctrans __wctype_l __wctrans_l iswctype __iswctype_l "
+        "iswalnum iswalpha iswblank iswcntrl iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit "
+        "__iswalnum_l __iswalpha_l __iswblank_l __iswcntrl_l __iswdigit_l __iswgraph_l __iswlower_l "
+        "__iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l"),
+    "crates/velc-c/src/stdlib.rs": "getsubopt rand rand_r srand",
     "crates/velc-mntent/src/standalone.rs": "hasmntopt",
     "crates/velc-search/src/standalone.rs": "insque remque",
     "crates/velc-avl/src/standalone.rs": "tsearch",
@@ -33,6 +37,8 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-civil/src/standalone.rs": "__month_to_secs __year_to_secs",
     "crates/velc-net_unit/src/wire.rs": "ns_put16 ns_put32",
     "crates/velc-c/src/complex.rs": "crealf creal cimagf cimag conj conjf cproj cprojf",
+    "crates/velc-math/src/rounding.rs": "lrint lrintf llrint llrintf",
+    "crates/velc-math/src/rounding_aarch64.rs": "lrint lrintf llrint llrintf lround lroundf llround llroundf",
     "crates/velc-net_unit/src/ip.rs": "htons ntohs htonl ntohl",
     "crates/velc-net_unit/src/legacy.rs": "inet_makeaddr inet_lnaof inet_netof",
     "crates/velc-net_unit/src/ether.rs": "ether_line ether_ntohost ether_hostton",
@@ -49,7 +55,9 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-string/src/wide.rs": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l",
     "crates/velc-mem/src/extra.rs": "memchr",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
-    "crates/velc-c/src/math.rs": "nan nanf",
+    "crates/velc-c/src/fenv_x86_entry.rs": "fesetenv",
+    "crates/velc-cpuclock/src/standalone.rs": "difftime",
+    "crates/velc-c/src/math.rs": "nan nanf scalbn scalbnf ldexp ldexpf scalbln scalblnf",
     "crates/velc-math/src/decomp.rs": "modf modff frexp frexpf nextafter nextafterf logb logbf",
     "crates/velc-math/src/core.rs": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf",
     "crates/velc-c/src/pthread.rs": ("pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy "
@@ -94,7 +102,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-integer/src/lib.rs": "abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
     "crates/velc-ctype/src/lib.rs": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "crates/velc-wintparse/src/standalone.rs": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
-    "crates/velc-intparse/src/standalone.rs": "atoi atol atoll strtol strtoll strtoul strtoull strtoimax strtoumax a64l",
+    "crates/velc-intparse/src/standalone.rs": "atoi atol atoll strtol strtoll strtoul strtoull strtoimax strtoumax a64l l64a",
 }
 ATTR = re.compile(r"#\s*\[\s*verifier\s*::\s*(\w+)(?:\((\d+)\))?\s*\]")
 RLIMITS = {
@@ -147,7 +155,8 @@ ENDLESS = {
 OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
                 "crates/velc-net_unit/src/wire_comp.rs": ("chain",),
                 "crates/velc-random/src/standalone.rs": ("lcg64_spec",),
-                "crates/velc-strtod/src/ring_words.rs": ("upward_carry", "divided_words")}
+                "crates/velc-strtod/src/ring_words.rs": ("upward_carry", "divided_words"),
+                "crates/velc-wctype/src/standalone.rs": ("packed_rows",)}
 # Types whose content only trusted bodies know: ghost ones, and a C function.
 OPAQUE_TYPES = {"crates/velc-aio/src/standalone.rs": "pub struct Aiocb",
                 "crates/velc-aio/src/list.rs": ("pub(super) tracked struct Operation", "pub(super) tracked struct Notice"),
@@ -493,9 +502,9 @@ def inspect(path, data):
                 '#[cfg_attr(not(test), unsafe(export_name = "__velc_malloc_usable_size"))]',
             }:
                 raise ValueError(f"unexpected linker attribute in {path}: {first}")
-            if path == "crates/velc-intparse/src/standalone.rs" and tail.startswith('pub unsafe extern "C" fn a64l('):
+            if path == "crates/velc-intparse/src/standalone.rs" and tail.startswith(('pub unsafe extern "C" fn a64l(', 'pub extern "C" fn l64a(')):
                 if first.strip() != "#[unsafe(no_mangle)]":
-                    raise ValueError(f"unexpected a64l marking in {path}")
+                    raise ValueError(f"unexpected printable-long entry marking in {path}")
             elif path in (
                 "crates/velc-accounts/src/reference_empty.rs", "crates/velc-accounts/src/utmp.rs",
                 "crates/velc-netdb/src/reference_empty.rs",
@@ -515,6 +524,12 @@ def inspect(path, data):
                 decl = DECL.match(tail[m.end():]) if m else None
                 if first.strip() != "#[cfg_attr(not(test), unsafe(no_mangle))]" or not decl or m[1] != decl[1]:
                     raise ValueError(f"unexpected entry section/name in {path}")
+                tail = tail[m.end():]
+            if path in ("crates/velc-math/src/rounding.rs", "crates/velc-math/src/rounding_aarch64.rs"):
+                m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
+                decl = DECL.match(tail[m.end():]) if m else None
+                if first.strip() != "#[cfg_attr(not(test), unsafe(no_mangle))]" or not decl or m[1] != decl[1]:
+                    raise ValueError(f"unexpected rounding entry section/name in {path}")
                 tail = tail[m.end():]
             if path == "crates/velc-stdio/src/streams.rs" and tail.lstrip().startswith("#[unsafe(link_section"):
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.(getc_unlocked|getc|putc)"\)\]\s*', tail)
