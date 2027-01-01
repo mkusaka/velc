@@ -1372,6 +1372,7 @@ ROWS = [
     ("strtod", "limbs.rs", "halve_step", "(1u32<<s)-1", "(1u32<<s)-2"),
     ("strtod", "limbs.rs", "merge_tail", "let r=a|b;", "let r=a|(b&1);"),
     ("strtod", "limbs.rs", "rest", "core::cmp::Ordering::Equal => if last {2}else{3},", "core::cmp::Ordering::Equal => 2,"),
+    ("strtod", "ring_words.rs", "push", "let v = a | 1;", "let v = a;"),
     ("strtod", "ring_words.rs", "mul29", "store(words, head, k, next.0);", "store(words, head, k, next.1);"),
     ("strtod", "ring_words.rs", "div_pass", "carry = next.1;", "carry = 0;"),
     ("intparse", "scanner.rs", "digit_in", "as u64 + 10", "as u64"),

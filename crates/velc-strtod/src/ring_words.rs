@@ -4,7 +4,7 @@ use core::mem::MaybeUninit;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::{
-    arithmetic::power::{lemma_pow_adds, lemma_pow1, pow},
+    arithmetic::power::{lemma_pow_adds, lemma_pow_increases, lemma_pow1, pow},
     std_specs::maybe_uninit::MaybeUninitAdditionalSpecFns,
 };
 
@@ -12,6 +12,7 @@ use super::{LIMBS, MASK, divide_step, double_step, halve_step};
 
 verus! {
 pub(super) type Words = [MaybeUninit<u32>; LIMBS];
+pub(super) const CAP: usize = LIMBS - 3;
 
 pub(super) open spec fn cell(head: int, offset: int) -> int {
     (head + offset) % LIMBS as int
@@ -61,6 +62,66 @@ pub(super) fn store(words: &mut Words, head: usize, offset: usize, v: u32)
 
 pub(super) open spec fn word(words: Seq<MaybeUninit<u32>>, head: int, i: int) -> u32 {
     words[cell(head, i)].as_option().unwrap()
+}
+
+pub(super) open spec fn filling(words: Seq<MaybeUninit<u32>>, full: int, partial: int) -> bool {
+    0 <= full <= CAP && 0 <= partial < 9 && (full == CAP ==> partial == 0) &&
+        occupied(words, 0, full + if partial == 0 { 0 } else { 1 }) &&
+        (forall|i: int| 0 <= i < full ==> #[trigger] word(words, 0, i) < 1_000_000_000) &&
+        (partial > 0 ==> word(words, 0, full) < pow(10, partial as nat))
+}
+
+/// Append a significant digit without reading a fresh cell. At the cap,
+/// subsequent nonzero digits set the low bit of the last retained cell.
+#[inline(always)]
+pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> (r: (usize, u32))
+    requires filling(old(words)@, full as int, partial as int), digit < 10,
+    ensures filling(final(words)@, r.0 as int, r.1 as int),
+        full < CAP ==> {
+            let prev = if partial == 0 { 0int } else { word(old(words)@, 0, full as int) as int };
+            word(final(words)@, 0, full as int) == prev * 10 + digit &&
+            r == (if partial == 8 { ((full + 1) as usize, 0u32) } else { (full, (partial + 1) as u32) }) &&
+            forall|i: int| 0 <= i < full ==> #[trigger] final(words)@[i] == old(words)@[i]
+        },
+        full == CAP ==> {
+            r == (full, partial) &&
+            word(final(words)@, 0, full as int - 1) ==
+                (word(old(words)@, 0, full as int - 1) | if digit == 0 { 0u32 } else { 1u32 }) &&
+            forall|i: int| 0 <= i < full - 1 ==> #[trigger] final(words)@[i] == old(words)@[i]
+        },
+{
+    let ghost before = words@;
+    if full == CAP {
+        if digit != 0 {
+            let i = full - 1;
+            let a = load(words, 0, i, Ghost(full as int));
+            let v = a | 1;
+            assert(a == word(before, 0, i as int));
+            assert(v < 1_000_000_000) by (bit_vector) requires a < 1_000_000_000, v == a | 1;
+            store(words, 0, i, v);
+            assert forall|j: int| 0 <= j < full - 1 implies
+                #[trigger] words@[j] == before[j] by { assert(cell(0, j) == j); }
+        }
+        return (full, partial);
+    }
+    let a = if partial == 0 { 0 } else { load(words, 0, full, Ghost(full as int + 1)) };
+    proof {
+        lemma_pow1(10);
+        vstd::arithmetic::power::lemma_pow0(10);
+        assert(pow(10, 9) == 1_000_000_000) by (compute);
+        lemma_pow_increases(10, partial as nat + 1, 9);
+        lemma_pow_adds(10, partial as nat, 1);
+        let p = pow(10, partial as nat);
+        let q = pow(10, partial as nat + 1);
+        if partial != 0 { assert(word(before, 0, full as int) == a); }
+        assert(a < p);
+        assert((a as int) * 10 + digit < q) by (nonlinear_arith) requires a < p, digit < 10, q == 10*p;
+    }
+    let v = a * 10 + digit;
+    store(words, 0, full, v);
+    assert forall|j: int| 0 <= j < full implies
+        #[trigger] words@[j] == before[j] by { assert(cell(0, j) == j); }
+    if partial == 8 { (full + 1, 0) } else { (full, partial + 1) }
 }
 
 pub(super) open spec fn value(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int) -> int
