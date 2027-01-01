@@ -30,12 +30,22 @@ instruction template also fails the assembly source pin. Cargo and
 global negatives passed (53204680693, 53204685063).
 
 The step-126 base (`a78aff6d`) already uses V3 for emitted memory proofs
-and V4 for the wide zero mask. This group therefore uses V5. Its native
-comparisons must be repeated against that base. Both the clean base and
-this candidate currently stop `--contracts-only` at `velc-base/errno::store`.
+and V4 for the wide zero mask. This group therefore uses V5. The full
+product matches that base: 112 Arm unit objects and 13 packaged paths
+(53208845107), and 222 paths in each of the four x86-64 profiles
+(53208848968). Focused contracts and wrong versions passed on the
+applicable targets, independent assembly passed on both CPUs
+(53209399129, 53209402798), and Cargo passed (53208852630).
+
+The x86-64 core proved and matched the rustc object, but the later coverage
+gate refused the already integrated Arm-only `zero_marks` anchor in the
+common `wcslen` row (53208848968). Repair that metadata separately. Both
+the clean base and this candidate stop `--contracts-only` at
+`velc-base/errno::store`.
 The clean base also refuses the native-table receipts for `search::kept`,
 `temp::writable`, `temp::attempt`, and `wait::store_at`. This group does
 not change those contracts or fixtures.
 
-The trial's step-124 proof map changed nine x86-64 safety rows only: `strlen`, `strnlen`,
+The step-124 trial and the step-126 comparison both change nine x86-64
+safety rows only: `strlen`, `strnlen`,
 `strchr`, `strchrnul`, `index`, `strrchr`, `rindex`, `strcspn` and `strpbrk`.
