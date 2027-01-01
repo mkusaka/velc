@@ -1,6 +1,6 @@
 # Prove the SSE2 string mask's borrowed input
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 The string scanner now proves the aligned load address and supplies the
 byte permissions and values for the visible lanes. I16 and V6 describe the
@@ -40,11 +40,10 @@ applicable targets, independent assembly passed on both CPUs
 
 The x86-64 core proved and matched the rustc object, but the later coverage
 gate refused the already integrated Arm-only `zero_marks` anchor in the
-common `wcslen` row (53208848968). Include the separate metadata-only
-repair (`b3f8e96d`) when merging the current base. Both
-the clean base and this candidate stop `--contracts-only` at
-`velc-base/errno::store`: the source now has `opens_invariants none`,
-which the stored model contract does not yet include.
+common `wcslen` row (53208848968). The separate metadata-only repair
+(`b3f8e96d`) resolves it. At that stage both the clean base and the
+candidate failed `--contracts-only` at `velc-base/errno::store`: the
+source had `opens_invariants none`, missing from the stored model.
 The clean base also refuses the native-table receipts for `search::kept`,
 `temp::writable`, `temp::attempt`, and `wait::store_at`. This group does
 not change those contracts or fixtures.
@@ -60,4 +59,36 @@ category changes. Against `6263c8bb`, both native whole-product comparisons and
 assembly checks passed (53210770285, 53210775654). The Arm contract
 check passed; the x86-64 run also passed core verification and
 Verus/rustc parity, the proof refusal, and the native contracts and
-wrong versions. These do not clear the separate source gates.
+wrong versions. These did not clear the separate source gates on that base. The
+[errno-frame evidence repair](pending-errno-frame-evidence.md) handles
+those gates on `cbf570b9` without renewing native receipts. The exact
+base comparison on both CPUs (53214295878) passed for every product
+path and all four x86-64 profiles. Assembly, Verus/rustc parity, focused
+native checks and their wrong versions, the shifted SSE2 proof operand
+control, plain Cargo and global negatives all passed. The live map on
+this base still changes exactly fourteen x86-64 safety rows.
+
+## Next safety groups
+
+On `cbf570b9`, the one-body ranking after the key mask leaves
+`sleeping::pause` (three names, three x86-64 rows) and `sem::live` (two
+names, four rows) as the only groups with more than one name. Defer both.
+
+- `sleeping::pause` itself needs an effect-free instruction model, not a
+  C loan. Its remaining exported closure reaches the reserved allocator.
+  A checked C handoff would have to recover the original live allocation
+  and exclusive deallocation right for the exact non-null base pointer
+  (or take the null no-op), and tie the heap's shared lock to its live
+  publication and the right granted by the actual acquire. A copied or
+  freed pointer cannot produce a fresh right.
+- `sem::live` would need an initialized, aligned, live `Sem` loan and a
+  borrow of the same `Shared` invariant published by successful creation,
+  tied to the two atomic word identities and matching futex mode. The
+  lifetime must exclude destroy or reinitialization while borrowed; for
+  process-shared or named storage it must also establish that all mappings
+  use the same underlying words and publication. The pointer alone does
+  not create any of these rights.
+
+The remaining shared-body candidates each gain at most one name. The
+next wide entry candidate is `wcsnlen` (one name, two rows); its bounded
+loan must still allow a null pointer when the bound is zero.

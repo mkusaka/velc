@@ -5,7 +5,7 @@ use super::complex::{cimag, cimagf, conj, conjf, cproj, cprojf, creal, crealf};
 use super::pthread::*;
 use core::sync::atomic::Ordering;
 use velc_math::complex::{C32, C64};
-use velc_thread::attributes::{PI, ROBUST, ThreadAttr};
+use velc_thread::attributes::{PI, PI_SLOT, ROBUST, ROBUST_SLOTS, ThreadAttr};
 use vstd::prelude::Tracked;
 
 type Raw = [u32; 14];
@@ -34,13 +34,71 @@ fn after(r: i32, want: i32, new: &Raw, old: &Raw, changed: &[(usize, u32)]) {
     assert!(r == want && new[at] == expected[at]);
 }
 
-fn kernel(_: usize, _: usize, _: usize, _: usize, _: usize) -> usize {
+static mut PROBE: Option<(usize, [usize; 6], i32)> = None;
+fn kernel(number: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let error: usize = kani::any();
     kani::assume(error < 4096);
-    unsafe { PROBE = Some(error as i32) };
+    unsafe {
+        let previous = PROBE;
+        kani::assert(previous.is_none(), "mutex probe issued twice");
+        if a != 0 && a == PI_SLOT.load(Ordering::Relaxed) {
+            let lock = core::ptr::with_exposed_provenance::<u32>(a);
+            kani::assert(
+                lock.read() == 0,
+                "mutex probe starts with an unlocked futex",
+            );
+        }
+        PROBE = Some((number, [a, b, c, d, e, f], error as i32));
+    }
     0usize.wrapping_sub(error)
 }
-static mut PROBE: Option<i32> = None;
+#[cfg(target_arch = "x86_64")]
+fn kernel_x86(number: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
+    kernel(number, a, b, c, d, 0, 0)
+}
+
+fn check_probe(choice: u8, n: i32, pi: i32, robust: i32) -> i32 {
+    let known = if choice == 5 { robust } else { pi };
+    let applies = n == 1 && matches!(choice, 5 | 6);
+    let missed = applies && known < 0;
+    let reply = unsafe { PROBE };
+    kani::assert(reply.is_some() == missed, "mutex probe call count");
+    let mut result = if applies { known } else { 0 };
+    if let Some((number, words, error)) = reply {
+        // musl pthread_mutexattr_setrobust.c and pthread_mutexattr_setprotocol.c.
+        // The local addresses identify the objects, not the order supplied to raw.
+        let (call, args) = if choice == 5 {
+            let [head, len] = [0, 1].map(|i: usize| ROBUST_SLOTS[i].load(Ordering::Relaxed));
+            (numbers::get_robust_list, [0, head, len, 0, 0, 0])
+        } else {
+            (
+                numbers::futex,
+                [PI_SLOT.load(Ordering::Relaxed), 6, 0, 0, 0, 0],
+            )
+        };
+        let [a, b, c, d, e, f] = words;
+        let [wa, wb, wc, wd, we, wf] = args;
+        kani::assert(
+            number == call && a == wa && b == wb && c == wc && d == wd && e == we && f == wf,
+            "mutex probe native number and operands",
+        );
+        result = error;
+    }
+    kani::assert(
+        PI.load(Ordering::Relaxed) == if missed && choice == 6 { result } else { pi },
+        "mutex PI cache frame",
+    );
+    kani::assert(
+        ROBUST.load(Ordering::Relaxed)
+            == if missed && choice == 5 {
+                result
+            } else {
+                robust
+            },
+        "mutex robust cache frame",
+    );
+    result
+}
 
 #[kani::proof]
 #[kani::unwind(16)]
@@ -139,7 +197,8 @@ fn thread_getters() {
     let mut o = Object(kani::any());
     let old = o.0;
     let word = |at: usize| old[at] as usize | (old[at + 1] as usize) << 32;
-    let (mut n, mut size, mut at) = (77i32, 77usize, core::ptr::without_provenance_mut(77));
+    let (old_n, old_size, old_at): (i32, usize, usize) = (kani::any(), kani::any(), kani::any());
+    let (mut n, mut size, mut at) = (old_n, old_size, core::ptr::without_provenance_mut(old_at));
     let a = attr(&mut o.0);
     unsafe {
         match kani::any::<u8>() {
@@ -177,7 +236,10 @@ fn thread_getters() {
                     Tracked::assume_new(),
                 );
                 if word(4) == 0 {
-                    assert!(r == 22 && size == 77 && at.addr() == 77);
+                    kani::assert(
+                        r == 22 && size == old_size && at.addr() == old_at,
+                        "getstack error preserves both outputs",
+                    );
                 } else {
                     assert!(
                         r == 0 && size == word(0) && at.addr() == word(4).wrapping_sub(word(0))
@@ -192,27 +254,26 @@ fn thread_getters() {
 }
 
 #[kani::proof]
-#[kani::stub(velc_thread::attributes::raw, kernel)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(velc_base::arch::native_syscall, kernel)
+)]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(velc_thread::attributes::raw, kernel_x86)
+)]
 fn word_attributes() {
     let (old, n): (u32, i32) = (kani::any(), kani::any());
     let mut a = old;
     let flag = if n as u32 > 1 { 22 } else { 0 };
     // Another call may have asked the kernel before.
-    let known: i32 = kani::any();
-    kani::assume((-1..4096).contains(&known));
-    PI.store(known, Ordering::Relaxed);
-    ROBUST.store(known, Ordering::Relaxed);
-    let probe = || {
-        let answer = unsafe { PROBE };
-        assert!(answer.is_none() || n == 1 && known < 0);
-        if known >= 0 {
-            known
-        } else {
-            answer.unwrap_or(0)
-        }
-    };
+    let (pi, robust): (i32, i32) = (kani::any(), kani::any());
+    kani::assume((-1..4096).contains(&pi) && (-1..4096).contains(&robust));
+    PI.store(pi, Ordering::Relaxed);
+    ROBUST.store(robust, Ordering::Relaxed);
+    let choice: u8 = kani::any();
     let (r, want, new) = {
-        match kani::any::<u8>() {
+        match choice {
             0 => (
                 pthread_mutexattr_settype(&mut a, n),
                 if n as u32 > 2 { 22 } else { 0 },
@@ -249,7 +310,11 @@ fn word_attributes() {
                 let r = pthread_mutexattr_setrobust(&mut a, n);
                 (
                     r,
-                    if n == 1 { probe() } else { flag },
+                    if n == 1 {
+                        check_probe(choice, n, pi, robust)
+                    } else {
+                        flag
+                    },
                     old & !4 | (n as u32) << 2,
                 )
             }
@@ -257,7 +322,7 @@ fn word_attributes() {
                 let r = pthread_mutexattr_setprotocol(&mut a, n);
                 let want = match n {
                     0 => 0,
-                    1 => probe(),
+                    1 => check_probe(choice, n, pi, robust),
                     2 => 95,
                     _ => 22,
                 };
@@ -272,13 +337,16 @@ fn word_attributes() {
             ),
         }
     };
+    if n != 1 || !matches!(choice, 5 | 6) {
+        check_probe(choice, n, pi, robust);
+    }
     assert!(r == want && a == if want == 0 { new } else { old });
 }
 
 #[kani::proof]
 fn word_getters() {
     let old: u32 = kani::any();
-    let mut out = 77;
+    let mut out: i32 = kani::any();
     let slot = Tracked::assume_new();
     let (r, want) = match kani::any::<u8>() {
         0 => (pthread_mutexattr_gettype(&old, &mut out, slot), old & 3),

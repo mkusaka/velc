@@ -39,8 +39,9 @@ PC/RC settings (53197504618). At the separate hexadecimal policy edge,
 musl and default produce two subnormal units; the IEEE override produces
 one, and the fixture checks each result and its flags. Live controls now
 reject an extra halving in the ring divisor and a three-quarter x87 tail.
-Retire the old bounded-PC, early and normal overflow, early underflow,
-near/deeper minimum and floor-stage mutations; keep their native matrices.
+Retire old bounded-PC, range, near/deeper minimum and floor-stage mutations;
+keep their native matrices. Replace dormant hexadecimal bias/early-range
+controls with a retained-bit rejection at the live ring window.
 
 **Drawback.** The `e-300` case took 1.0307/1.0486 of main's time but
 0.8153/0.8165 of musl's. Direct binary80 hex remains about twice musl's
