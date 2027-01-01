@@ -38,7 +38,11 @@ Outlining this loop (53122372037) slowed every surveyed Arm search shape
 and still lost about 2 ns for strtol in two placements. Refuse it as well.
 The next trial screens by the last word first, reading the preceding three
 only when that word matches. They are already in the validated prefix.
-The short-search matrix also covers sparse and early matches.
+The short-search matrix found a 2.69 μs loss on sparse four-word needles;
+strtol and pow also lost time (53123352831). Refuse terminal screening.
+Try counting the run only for three equal words followed by a different
+one. Other needles keep the old search. The new mutant asks for four
+predecessors and must be rejected for missing a valid window.
 The initial x86-64
 assembly check (53090537001) caught
 the shifted line number of the unchanged alias assembly. Refresh the

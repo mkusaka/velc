@@ -575,54 +575,49 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
 
 #[cfg(target_arch="aarch64")]
 #[inline(always)]
-fn first_four(p:*const i32,q:*const i32,
-        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
-    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,4)
+fn first_four(p:*const i32,head:i32,last:i32,
+        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
+    requires ma.shows(p,a),z(a,usize::MAX),first_nul(a,n),first_nul(b,4),
+        head==b[0],head==b[1],head==b[2],last==b[3],head!=last
     ensures match r{
         Some(j)=>j+4<=n&&segment(a,b,j as int,4)
             && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,4),
         None=>forall|i:int|0<=i&&i+4<=n ==> !#[trigger] segment(a,b,i,4)
     }
 {
-    // Screen a window by its last word; only check its prefix when that hits.
-    let a0=read(q,0,Tracked(mb),Ghost(b));
-    let a1=read(q,1,Tracked(mb),Ghost(b));
-    let a2=read(q,2,Tracked(mb),Ghost(b));
-    let a3=read(q,3,Tracked(mb),Ghost(b));
+    // A run of three equal words can serve every overlapping candidate.
+    let mut run=0usize;
     let mut i=0usize;
     loop
-        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),i<=n,
-            a0==b[0],a1==b[1],a2==b[2],a3==b[3],
+        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),run<=i<=n,
+            head==b[0],head==b[1],head==b[2],last==b[3],head!=last,
+            forall|k:int|i-run<=k<i ==> #[trigger] a[k]==head,
+            i>run ==> a[i-run-1]!=head,
             forall|j:int|0<=j<i-3 ==> !#[trigger] segment(a,b,j,4)
         decreases n-i
     {
         let w=read(p,i,Tracked(ma),Ghost(a));
         if w==0 { proof{assert(i==n);} return None; }
         proof{assert(i<n);}
-        if w==a3 && i>=3 {
-            let x=read(p,i-3,Tracked(ma),Ghost(a));
-            let y=read(p,i-2,Tracked(ma),Ghost(a));
-            let z=read(p,i-1,Tracked(ma),Ghost(a));
-            if z==a2 && y==a1 && x==a0 {
-                proof{assert(segment(a,b,i-3,4));}
-                return Some(i-3);
-            }
-            proof{
+        if w==last && run>=3 {
+            proof{assert(segment(a,b,i-3,4));}
+            return Some(i-3);
+        }
+        proof{
+            if i>=3 {
                 assert(!segment(a,b,i-3,4)) by {
                     if segment(a,b,i-3,4) {
-                        assert(a[i-3+0]==b[0] && a[i-3+1]==b[1] && a[i-3+2]==b[2]);
-                    }
-                }
-            }
-        } else {
-            proof{
-                if i>=3 {
-                    assert(!segment(a,b,i-3,4)) by {
-                        if segment(a,b,i-3,4) {assert(a[i-3+3]==b[3]);}
+                        assert(a[i-3+3]==b[3]);
+                        assert(run<3);
+                        let k:int=2-run;
+                        assert(0<=k<=2);
+                        assert(a[i-3+k]==b[k]);
+                        assert(b[k]==head);
                     }
                 }
             }
         }
+        run=if w==head {run+1}else{0};
         i+=1;
     }
 }
@@ -637,11 +632,14 @@ unsafe fn first_short(p:*const i32,q:*const i32,m:usize,
         None=>forall|i:int|0<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
     }
 {
-    #[cfg(target_arch="aarch64")]
-    if m==4 {
-        return first_four(p,q,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
-    }
     let head=read(q,0,Tracked(mb),Ghost(b));
+    #[cfg(target_arch="aarch64")]
+    if m==4 && read(q,1,Tracked(mb),Ghost(b))==head && read(q,2,Tracked(mb),Ghost(b))==head {
+        let last=read(q,3,Tracked(mb),Ghost(b));
+        if last!=head {
+            return first_four(p,head,last,Ghost(n),Tracked(ma),Ghost(a),Ghost(b));
+        }
+    }
     let mut j=0;
     loop
         invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),

@@ -1318,8 +1318,8 @@ crates/velc-string/src/wide.rs:copying_end:unsafe-block:40a25a6ede	7eeb39832f	A	
 crates/velc-string/src/wide.rs:copying_end:unsafe-fn:29ba35a150	7eeb39832f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:find:unsafe-block:26abf5a25d	ccb36f40e1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:find:unsafe-fn:c5f351b000	ccb36f40e1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:first_short:unsafe-block:3a7a00cf38	f2685d909c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:first_short:unsafe-fn:1aab123af5	f2685d909c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:first_short:unsafe-block:3a7a00cf38	c5d75e1f49	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:first_short:unsafe-fn:1aab123af5	c5d75e1f49	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_substring:unsafe-block:f8180217e3	6dd3023276	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_substring:unsafe-fn:a2f64719e2	6dd3023276	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:in_source:unsafe-fn:9fc73c018d	ab45e59085	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
