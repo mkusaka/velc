@@ -3912,10 +3912,21 @@ def refusal_margin(runs):
 
 
 def asked(units, rows):
-    """The rows of these units, or all. A name without a row would pass as if it had been tried."""
-    if unknown := sorted(set(units) - {r[0] for r in rows}):
+    """Select whole units or unit:function, refusing requests without a row."""
+    def labels(row):
+        unit, _, name, *_ = row
+        return {unit, f"{unit}:{name.partition('/')[0]}"} if name else {unit}
+
+    requested = set(units)
+    seen, selected = set(), []
+    for row in rows:
+        matches = requested & labels(row)
+        if not requested or matches:
+            selected.append(row)
+            seen.update(matches)
+    if unknown := sorted(requested - seen):
         raise SystemExit(f"no wrong versions of {' '.join(unknown)}; there are some of {' '.join(sorted({r[0] for r in rows}))}")
-    return [r for r in rows if not units or r[0] in units]
+    return selected
 
 
 def group(row):
@@ -3939,9 +3950,11 @@ def shard(rows, first, parts):
 
 def test():
     """Names that have no row are refused, alone and beside others."""
-    rows, bad = [("one", 1), ("two", 2), ("one", 3)], 0
-    for units, want in (((), rows), (("one",), [rows[0], rows[2]]), (("two", "one"), rows),
-                        (("three",), None), (("one", "three"), None), (("three", "two"), None), (("",), None)):
+    rows, bad = [("one", "a.rs", "f/1"), ("two", "b.rs", "f"), ("one", "a.rs", "g")], 0
+    cases = (((), rows), (("one",), [rows[0], rows[2]]), (("two", "one"), rows),
+             (("three",), None), (("one", "three"), None), (("three", "two"), None), (("",), None),
+             (("one:f",), rows[:1]), (("one", "one:missing"), None), (("two", "one:f"), rows[:2]))
+    for units, want in cases:
         try:
             got = asked(units, rows)
         except SystemExit:
@@ -3972,7 +3985,7 @@ def test():
                     raise SystemExit("a previous mutant survived")
                 (tree / relative).write_bytes(b"wrong")
                 (tree.parent / "mutant.o").touch()
-    print(f"7 lists of names, {bad} wrong")
+    print(f"{len(cases)} lists of names, {bad} wrong")
     return bool(bad)
 
 
@@ -4003,7 +4016,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--verus", help="directory of the verifier; default is verus on PATH")
     cli.add_argument("--jobs", type=int, default=min(8, len(os.sched_getaffinity(0))) if hasattr(os, 'sched_getaffinity') else 4)
-    cli.add_argument("units", nargs="*", help="only these; MUTANTS=K/N selects part K of N balanced by function")
+    cli.add_argument("units", nargs="*", help="only these units or unit:function; MUTANTS=K/N selects a balanced part")
     cli.add_argument("--margin", action="store_true", help="measure each refusal; fail above half the Verus resource limit or without a reliable count")
     cli.add_argument("--test", action="store_true", help="run the runner's self-checks without Verus")
     args = cli.parse_args()
