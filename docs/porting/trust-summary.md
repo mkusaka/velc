@@ -10,19 +10,19 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | --- | ---: | ---: | ---: | ---: | ---: |
 | asm | 5 | 66 | 280 | 71 | 285 |
 | assume-specification | 3 | 0 | 0 | 3 | 3 |
-| external-body | 520 | 17 | 12 | 537 | 532 |
+| external-body | 524 | 17 | 12 | 541 | 536 |
 | external-spec | 1 | 0 | 0 | 1 | 1 |
 | ghost-assume-new | 52 | 0 | 0 | 52 | 52 |
 | global-asm | 137 | 23 | 72 | 160 | 209 |
 | naked-asm | 0 | 1 | 0 | 1 | 0 |
 | no-decreases | 45 | 0 | 0 | 45 | 45 |
 | tracked-assume-new | 166 | 0 | 1 | 166 | 167 |
-| unchecked-attribute | 308 | 0 | 0 | 308 | 308 |
+| unchecked-attribute | 318 | 0 | 0 | 318 | 318 |
 | unsafe-block | 2961 | 179 | 311 | 3140 | 3272 |
 | unsafe-extern | 162 | 11 | 6 | 173 | 168 |
 | unsafe-fn | 1610 | 96 | 68 | 1706 | 1678 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5980 | 393 | 750 | 6373 | 6730 |
+| **all** | 5994 | 393 | 750 | 6387 | 6744 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
