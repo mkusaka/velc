@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
     "crates/velc-mem/src/raw_aarch64.rs": "711615b294aaa242efcd579e6db306d3780ec0ad32715f56c4959b032b8d0334",
     "crates/velc-string/src/block_aarch64.rs": "f103695d7274576ea4903a7a00b988a9310bb287a0d13119137bd3bf9721bfdd",
-    "crates/velc-string/src/block_x86_64.rs": "e5f5e6ab0df39ff1769c9f7712df2cd172aefe2430d290f56248b8cb2d6e0cb3",
-    "crates/velc-ffi/src/lanes_x86_64.rs": "e5d1e8bd0129e73fcb4d09137d63d6bf9ae67bd0be545888ee919360d4f75d30",
+    "crates/velc-string/src/block_x86_64.rs": "545ee370d75dd8409242f8e897773ad89e8640828e7bbf2e7f35145c85681e27",
+    "crates/velc-ffi/src/lanes_x86_64.rs": "2d39163d81b3e17b08a9038d6cb5a757ac58e170625a8acdfbf47c1065c290f6",
     "crates/velc-ffi/src/lanes.rs": "6310a5249380ca1ccd6913ad25e42f7513488bde01655554ec3d3397e323ca15",
 }
 Z3 = {

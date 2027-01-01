@@ -1,8 +1,5 @@
 //! SSE2 produces one low mask bit per byte. Only the assembly touches the
 //! aligned block; the caller proves that it contains a readable byte (I16).
-use crate::strings::length::Rights;
-#[cfg(verus_keep_ghost)]
-use crate::strings::length::{loadable, quiet_bits, scan_right};
 use core::arch::{asm, x86_64::_mm_set1_epi8};
 use vstd::prelude::*;
 
@@ -67,44 +64,23 @@ pub(crate) fn first_byte(mask: u64) -> (r: usize)
 }
 }
 
-macro_rules! key_mask_instructions {
-    ($p:expr, $key:expr, $zero:expr) => {{
-        let mask: u32;
-        // SAFETY: the caller supplies an aligned block under I16. SSE2 is baseline.
-        unsafe {
-            let keys = _mm_set1_epi8($key as i8);
-            if $zero {
-                asm!("movdqa {v}, [{p}]", "pcmpeqb {keys}, {v}", "pxor {z}, {z}",
-                     "pcmpeqb {v}, {z}", "por {v}, {keys}", "pmovmskb {m:e}, {v}",
-                     p = in(reg) $p, keys = inout(xmm_reg) keys => _, v = out(xmm_reg) _,
-                     z = out(xmm_reg) _, m = lateout(reg) mask, options(nostack, readonly, preserves_flags));
-            } else {
-                asm!("movdqa {v}, [{p}]", "pcmpeqb {v}, {keys}", "pmovmskb {m:e}, {v}",
-                     p = in(reg) $p, keys = in(xmm_reg) keys, v = out(xmm_reg) _,
-                     m = lateout(reg) mask, options(nostack, readonly, preserves_flags));
-            }
-        }
-        u64::from(mask)
-    }};
-}
-
-/// Mark a key, optionally also marking zero bytes.
+/// Mark a key, optionally also marking zero bytes. With key zero one comparison suffices.
 #[inline(always)]
 pub(crate) unsafe fn key_mask<const ZERO: bool>(p: *const u8, key: u8) -> u64 {
-    key_mask_instructions!(p, key, ZERO)
-}
-
-verus! {
-/// Mark zero and optionally the key in the initialized in-view lanes (V5).
-#[verifier::external_body]
-#[allow(clippy::too_many_arguments)]
-#[inline(always)]
-pub(crate) unsafe fn quiet_mask<const KEYED: bool>(p: *const u8, key: u8,
-    Ghost(s): Ghost<*const u8>, Ghost(first): Ghost<int>, Tracked(m): Tracked<&Rights>,
-    Ghost(view): Ghost<Seq<u8>>) -> (mask: u64)
-    requires scan_right(*m, s, view), loadable(p@.addr as int, s, first, view), p@.addr % 16 == 0,
-    ensures quiet_bits(mask, first, view, key, KEYED),
-{
-    key_mask_instructions!(p, if KEYED { key } else { 0 }, KEYED)
-}
+    let mask: u32;
+    // SAFETY: the caller supplies an aligned block under I16. SSE2 is baseline.
+    unsafe {
+        let keys = _mm_set1_epi8(key as i8);
+        if ZERO {
+            asm!("movdqa {v}, [{p}]", "pcmpeqb {keys}, {v}", "pxor {z}, {z}",
+                 "pcmpeqb {v}, {z}", "por {v}, {keys}", "pmovmskb {m:e}, {v}",
+                 p = in(reg) p, keys = inout(xmm_reg) keys => _, v = out(xmm_reg) _,
+                 z = out(xmm_reg) _, m = lateout(reg) mask, options(nostack, readonly, preserves_flags));
+        } else {
+            asm!("movdqa {v}, [{p}]", "pcmpeqb {v}, {keys}", "pmovmskb {m:e}, {v}",
+                 p = in(reg) p, keys = in(xmm_reg) keys, v = out(xmm_reg) _,
+                 m = lateout(reg) mask, options(nostack, readonly, preserves_flags));
+        }
+    }
+    u64::from(mask)
 }

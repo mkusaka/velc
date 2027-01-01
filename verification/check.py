@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
     "block_aarch64": {"stop_mask", "quiet_mask"},
-    "block_x86_64": {"stop_mask"},
+    "block_x86_64": {"stop_mask", "quiet_mask"},
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
@@ -38,7 +38,6 @@ AARCH64 = {
 }
 # The same for x86-64.
 X86_64 = {
-    "lanes_x86_64": {"quiet_mask"},
     "mem": {"identify", "saved_state", "remembered", "remember"},
     "compare": {"odd16", "zmm_mask", "ymm_masks"},
 }

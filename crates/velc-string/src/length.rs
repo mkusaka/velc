@@ -95,11 +95,7 @@ pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, 
     // The block may start before the object, but not before its mapped page.
     let block = at.with_addr(at.addr().wrapping_sub(left));
     let key = c;
-    #[cfg(target_arch = "aarch64")]
-    let mask = unsafe { super::block::quiet_mask::<KEYED>(block, key, Ghost(s), Ghost(i as int - left as int), Tracked(mv), Ghost(view)) };
-    #[cfg(target_arch = "x86_64")]
-    let mask = unsafe { crate::lanes::quiet_mask::<KEYED>(block, key, Ghost(s), Ghost(i as int - left as int), Tracked(mv), Ghost(view)) };
-    mask
+    unsafe { super::block::quiet_mask::<KEYED>(block, key, Ghost(s), Ghost(i as int - left as int), Tracked(mv), Ghost(view)) }
 }
 
 /// Marks of bytes outside the view do not matter: if the view does not reach to the
