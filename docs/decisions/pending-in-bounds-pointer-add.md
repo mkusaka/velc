@@ -1,6 +1,6 @@
 # Prove the array index before native pointer addition
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 Keep the native `ptr::add` operation. The shared `velc-base::caller::ptr_add`
 leaf assumes only O2: a zero byte displacement or an in-bounds displacement
@@ -30,3 +30,14 @@ The hooked native test initially ran in `core`, which reused the unmodified
 import of `velc-base` even for the wrong version (53175499763, 53175468877).
 Run the test in the primitive's owning crate instead, so the native wrong
 version changes the operation the test executes.
+
+Native verification and object pairs against the repaired step-120 base
+passed on x86-64 and AArch64 (53174646062, 53174649974). The real-index
+postcondition controls failed on both (53175455080, 53175461951). Assembly
+checks passed (53175467954, 53175468877; the latter then failed at the
+misrouted test). Replaying in the owning crate passed 5,000 cases and
+refused the primitive's native wrong version on each CPU (53176427033,
+53176431161). Plain Cargo and global negatives passed (53175491698,
+53175495750). The proof map frees ten public names (sixteen target rows).
+AArch64 `wcslen` and the three transform names still need `zero_words`;
+there is no result or termination promotion.
