@@ -16,5 +16,9 @@ loan, which must fail the scan's precondition. The native wide matrix
 also checks 262 cases: nonterminated views ending at a guard page,
 early terminators at different alignments, a maximum bound, and null
 and protected addresses at zero bound. Check the entire product against
-the step base `bf504b9b` on both CPUs, and link the matrix against the
-actual static library and owned shared library and pinned musl.
+the repaired step base `6482e8c6` on both CPUs, and link the matrix
+against the actual static library and owned shared library and pinned
+musl. The initial step merge (`bf504b9b`) had conflict markers in the
+contract table; the original native trial (53217247320) does not
+qualify that gate. The repaired base retains the Arm-only quiet-mask
+receipt and the padding receipt.
