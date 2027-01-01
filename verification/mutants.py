@@ -73,6 +73,7 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
     write(y, 1, Relaxed, Tracked(q), Tracked(eyes));
 }"""
 FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_take())", "before, None")
+INITIAL_BORROW = ("wait", "gate_state.rs", "open_gate", "At::initial(content, word)", "At::initial(content, *(&word))")
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
     ("core", "velc-math/src/core.rs", name, right, wrong)
@@ -249,6 +250,7 @@ ROWS = [
      """    assert(eyes.receipt().read == Some(super::proof::view::Write { word: k.lock.word, index: last(before.lock.word).index - 1 }));
     (share, s.content.tracked_take().open_acquired(eyes))"""),
     ("wait", "gate_state.rs", "on_exit", "content.publish(eyes, s.lock.word)", "content.publish(eyes, before.lock.word)"),
+    INITIAL_BORROW,
     ("wait", "gate.rs", "unlock", """    let tracked content = Staged::stage(content, &*eyes);
     let order = Release;
     let old;
@@ -3678,7 +3680,7 @@ REJECTED = re.compile(r"^(?:WARNING: )?error: (postcondition|precondition|invari
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 # Used twice, for too long or from outside, given to other threads, or without the promise that it asks for.
-MOVED = re.compile(r"^(?:WARNING: )?error(?:: lifetime may not live long enough|\[E(?:0382|0133|0515|0597|0603)\]|\[E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+MOVED = re.compile(r"^(?:WARNING: )?error(?:: lifetime may not live long enough|\[E(?:0382|0133|0507|0515|0597|0603)\]|\[E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 # With MUTANTS_WHOLE=1 every wrong version is tried on its whole unit.
@@ -3810,15 +3812,21 @@ def failed_file_admission(run, path, cwd):
                for kind, p, n in REJECTED.findall(run.stderr))
 
 
+def moves(run, row, cwd):
+    return [(diagnostic_path(m[1], cwd), int(m[2])) for m in MOVED.finditer(run.stderr)
+            if row != INITIAL_BORROW or "error[E0507]" in m[0]]
+
+
 def refused(run, path, row, first, last, cwd):
     """The verifier refuses the function: a failed proof, or a right used twice."""
     if row == FILE_CALL and not failed_file_admission(run, path, cwd):
         return False
     if row in POST_ONLY and not failed_post(run, path, first, last, cwd):
         return False
-    moved = [(diagnostic_path(p, cwd), int(n)) for p, n in MOVED.findall(run.stderr)]
-    if any(p == path and first <= n <= last for p, n in moved) and run.returncode:
+    if any(p == path and first <= n <= last for p, n in moves(run, row, cwd)) and run.returncode:
         return True
+    if row == INITIAL_BORROW:
+        return False
     try:
         result = json.loads(run.stdout)["verification-results"]
     except (ValueError, KeyError):
@@ -3928,9 +3936,10 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
-        moved = [(diagnostic_path(p, scratch), int(n)) for p, n in MOVED.findall(run.stderr)]
-        if any(p == path and first <= n <= last for p, n in moved) and run.returncode and not target.exists():
+        if any(p == path and first <= n <= last for p, n in moves(run, row, scratch)) and run.returncode and not target.exists():
             return label, None
+        if row == INITIAL_BORROW:
+            return label, "expected a move out of a borrow at At::initial: " + run.stderr[:500]
         try:
             result = json.loads(run.stdout)["verification-results"]
         except (ValueError, KeyError):
