@@ -11,7 +11,9 @@ fixture checks all of those against the rebuilt import path.
 
 The contract check index accepts only top-level declarations. This avoids
 claiming that a check in a target-gated parent module exists on both CPUs.
-The fixture adds exactly such a parent; the checker now refuses it.
+The fixture adds exactly such a parent; the checker now refuses it. It also
+refuses the other macro delimiters and an attribute that it cannot read, and
+reads an attribute however it is spaced.
 
 Return the `logb` and `logbf` branch expressions directly. This fixes the
 plain Cargo Clippy diagnostic without changing their contracts, operations or

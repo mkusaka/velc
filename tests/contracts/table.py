@@ -51,8 +51,8 @@ def read():
 
 def written():
     """The checks the native runner builds: {(unit/name, target): file}."""
-    cfg = re.compile(r"#\s*!?\[\s*cfg\s*\((.*?)\)\s*\]", re.S)
-    check = re.compile(r"^((?:[ \t]*#\[[^\]]*\]\s*)*)[ \t]*check!\((\w+),", re.M)
+    cfg = re.compile(r"#\s*!?\s*\[\s*cfg\s*\((.*?)\)\s*\]", re.S)
+    check = re.compile(r"^((?:[ \t]*#\s*\[[^\]]*\]\s*)*)[ \t]*check!\((\w+),", re.M)
     fixed = {name for name, on in ledger.KNOWN.items() if on}
     targets = {f'target_arch="{arch}"' for arch in ledger.ARCHES}
     # run.py uses rustc with the default profile, not --test or velc_sse2.
@@ -63,20 +63,21 @@ def written():
         unit, source = re.match(r"//! hooks: (\S+) (\S+)\n", text).groups()
         text = mask(text, literals=False)
         code = mask(text)
-        inner = text[:re.match(r"(?:\s*#!\[[^\]]*\])*", code).end()]
+        inner = text[:re.match(r"(?:\s*#\s*!\s*\[[^\]]*\])*", code).end()]
         declarations = list(check.finditer(code))
         starts = {m.start(2) - len("check!(") for m in declarations}
         depth = 0
-        for token in re.finditer(r"\bcheck\s*!\s*\(|[(){}\[\]]", code):
+        for token in re.finditer(r"\bcheck\s*!|[(){}\[\]]", code):
             if token[0].startswith("check"):
                 if depth or token.start() not in starts:
                     raise SystemExit(f"{path.name}: check! must be a top-level declaration")
-                depth += 1
             else:
                 depth += (token[0] in "({[") - (token[0] in ")}]")
         for match in declarations:
             key = f"{unit}/{match[2]}"
             attrs = text[match.start(1):match.end(1)]
+            if code[:match.start()].rstrip().endswith("]") and code[:match.start()].strip() != code[:len(inner)].strip():
+                raise SystemExit(f"{key}: an attribute that the index does not read")
             preds = [ledger.parse(p) for p in cfg.findall(inner + attrs)]
             if "cfg_attr" in inner + attrs or any(ledger.atoms(p) - flags for p in preds):
                 raise SystemExit(f"{key}: unsupported check configuration")
