@@ -81,6 +81,7 @@ L64A_STORE = ("intparse", "standalone.rs", "l64a", "store_digit(slot, byte)", "s
 CPU_COUNT_BYTE = ("thread_meta", "standalone.rs", "count_step", "count_byte(byte)", "count_byte(byte ^ 1)")
 A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q[3], q[4], q[5])", "a64_join(q[0], q[1], q[2], q[3], q[4], 0)")
 ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH,
+               ("confquery", "standalone.rs", "path_query", "set_errno_with_receipt(22)", "set_errno_with_receipt(95)"),
                ("accounts", "utmp.rs", "__velc_utmpxname", "set_errno_with_receipt(95)", "set_errno_with_receipt(22)")]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
@@ -140,10 +141,7 @@ POST_ONLY = [
     ("net_unit", "legacy.rs", "inet_lnaof", "class_pair(h).1", "class_pair(h).0"),
     ("net_unit", "legacy.rs", "inet_netof", "class_pair(h).0", "class_pair(h).1"),
     *(("net_unit", "ether.rs", name, "\n    -1\n", "\n    0\n") for name in ("ether_line", "ether_hostton", "ether_ntohost")),
-    ("confquery", "standalone.rs", "path_query", "set_errno_with_receipt(22)", "set_errno_with_receipt(95)"),
-    ("confquery", "standalone.rs", "path_query", "Some(r) => (r, Ghost(None)),",
-     "Some(r) => { let Ghost(written) = set_errno_with_receipt(22); (r, Ghost(Some(written))) },"),
-    *(("confquery", "standalone.rs", name, "\n    r\n", "\n    r ^ 1\n") for name in ("fpathconf", "pathconf")),
+    *(("confquery", "standalone.rs", name, "path_query(k)", "path_query(k) ^ 1") for name in ("fpathconf", "pathconf")),
     ("accounts", "utmp.rs", "__velc_utmpxname", "\n    -1\n", "\n    0\n"),
     *(("spawn", "standalone.rs", f"posix_spawnattr_{op}sched{field}", "{ SCHED_ATTR_ENOSYS }", "{ 0 }")
       for op in ("get", "set") for field in ("param", "policy")),

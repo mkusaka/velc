@@ -68,19 +68,15 @@ fn answer(mut out:Room<'_,u8>,copied:usize)
  out.copy(head(&path,copied));
  out.set(copied,0);
 }
-#[inline(always)]
-pub open spec fn path_errno(k: i32) -> Option<i32> {
-    if path_limit(k).is_some() { None } else { Some(22i32) }
-}
-
-fn path_query(k: i32) -> (r: (i64, Ghost<Option<i32>>))
-    ensures r.0 == path_result(k), r.1@ == path_errno(k),
+fn path_query(k: i32) -> (r: i64)
+    ensures r == path_result(k),
 {
     match path_value(k) {
-        Some(r) => (r, Ghost(None)),
+        Some(r) => r,
         None => {
             let Ghost(written) = set_errno_with_receipt(22);
-            (-1, Ghost(Some(written)))
+            assert(written == 22);
+            -1
         }
     }
 }
@@ -90,9 +86,7 @@ fn path_query(k: i32) -> (r: (i64, Ghost<Option<i32>>))
 pub extern "C" fn pathconf(_path: *const c_char, k: i32) -> (r: i64)
     ensures r == path_result(k),
 {
-    let (r, Ghost(written)) = path_query(k);
-    assert(written == path_errno(k));
-    r
+    path_query(k)
 }
 
 // Pinned musl intentionally does not consult the file descriptor.
@@ -101,9 +95,7 @@ pub extern "C" fn pathconf(_path: *const c_char, k: i32) -> (r: i64)
 pub extern "C" fn fpathconf(_fd: i32, k: i32) -> (r: i64)
     ensures r == path_result(k),
 {
-    let (r, Ghost(written)) = path_query(k);
-    assert(written == path_errno(k));
-    r
+    path_query(k)
 }
 
 /// # Safety

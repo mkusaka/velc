@@ -199,8 +199,8 @@ crates/velc-cat/src/standalone.rs:read_into:no-decreases:69df6b816c	69df6b816c	C
 crates/velc-cat/src/standalone.rs:str_at:unsafe-fn:a2d435d595	2f9438fe01	D	boundary: C caller	C caller		high	reading	a string of the C caller or of the environment
 crates/velc-cat/src/standalone.rs:str_at:unsafe-block:62c7e23c27	2f9438fe01	D	boundary: C caller	C caller		high	reading	a string of the C caller or of the environment
 crates/velc-cat/src/standalone.rs:catclose:unsafe-block:246ddd30b5	cb1713982c	D	boundary: C caller	C caller		high	reading	the handle came from catopen; the place in it is proven
-crates/velc-confquery/src/standalone.rs:pathconf:unchecked-attribute:5d750b0f8c	5d750b0f8c	D	boundary: linker	none		high	reading	the attribute only names the entry
-crates/velc-confquery/src/standalone.rs:fpathconf:unchecked-attribute:36d1c40688	36d1c40688	D	boundary: linker	none		high	reading	the attribute only names the entry
+crates/velc-confquery/src/standalone.rs:pathconf:unchecked-attribute:d310317906	d310317906	D	boundary: linker	none		high	reading	the attribute only names the entry
+crates/velc-confquery/src/standalone.rs:fpathconf:unchecked-attribute:4226305b16	4226305b16	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-confquery/src/standalone.rs:confstr:unchecked-attribute:4f0fab9baf	4f0fab9baf	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-confquery/src/standalone.rs:confstr:unsafe-fn:25c37163bf	4f0fab9baf	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	loans only the output prefix when the entry writes it
 crates/velc-confquery/src/standalone.rs:confstr:unsafe-block:d5eaede6a3	4f0fab9baf	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	the proof supplies the exact output extent at the existing room boundary
