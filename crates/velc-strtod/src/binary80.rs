@@ -8,6 +8,9 @@ use core::ffi::{CStr, c_char};
 use vstd::prelude::*;
 #[path = "decimal_workspace.rs"]
 mod workspace;
+#[cfg(not(velc_fp_exact_ieee))]
+#[path = "binary80_ring.rs"]
+mod ring;
 use super::super::limbs::{LIMBS, MASK, Ring, rest};
 /// The largest 64-bit integer in limbs.
 const TOP: [u32; 3] = [18, 446744073, 709551615];
@@ -830,6 +833,12 @@ pub(super) fn convert_source80(
     bytes: &(impl Units + ?Sized),
     strict: bool,
 ) -> (Result80, i32, usize, i32) {
+    if MUSL_COMPAT {
+        #[cfg(not(velc_fp_exact_ieee))]
+        {
+            return ring::compact(bytes.compact_source(), strict).unwrap_or_else(|| ring::bounded(bytes, strict));
+        }
+    }
     if bytes.len_units() <= 100
         && let Some(result) = convert80_compact(bytes, strict)
     {
@@ -1231,6 +1240,17 @@ pub unsafe extern "C" fn __velc_scan_limbs(
     negative: bool,
     out: *mut Result80,
 ) {
+    if MUSL_COMPAT {
+        #[cfg(not(velc_fp_exact_ieee))]
+        {
+            // A fully initialized scanner array is also a valid MaybeUninit
+            // array. The scaler only writes initialized cells back to it.
+            let words = unsafe { &mut *x.cast() };
+            let r = ring::limbs(words, limbs, digits, point, negative);
+            unsafe { out.write(r); }
+            return;
+        }
+    }
     let ring = Ring::new(unsafe { &mut *x }, limbs, digits);
     let (r, e, flags) = convert_limbs(ring, point, negative);
     unsafe {
@@ -1247,3 +1267,5 @@ pub unsafe extern "C" fn __velc_scan_limbs(
 core::arch::global_asm!(".hidden __velc_scan_float80, __velc_scan_limbs");
 #[cfg(not(test))]
 core::arch::global_asm!(include_str!("binary80.S"), compat_early_overflow = const MUSL_COMPAT as u8);
+#[cfg(not(any(test, velc_fp_exact_ieee)))]
+core::arch::global_asm!(include_str!("binary80_ring.S"));

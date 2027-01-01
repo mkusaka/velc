@@ -456,6 +456,19 @@ pub(super) fn normal(
     Some((bits, p.inexact))
 }
 
+#[cfg(all(target_arch = "x86_64", not(velc_fp_exact_ieee)))]
+#[inline(never)]
+pub(super) fn normal_cut80(word: u64, scale: i64) -> Option<(u64, u64, i32)> {
+    // Truncate at the halfway place; x87 still performs the rounding.
+    let p = parts(u128::from(word), scale, 0, false, false,
+        Format { bits: 65, emin: -16446 }, 3)?;
+    if p.bits != 65 || p.carried && p.inexact { return None; }
+    let kept = p.kept >> u32::from(p.carried);
+    let q = (kept >> 1) as u64;
+    let tail = (kept as u64 & 1) * 2 + u64::from(p.inexact);
+    Some((q, tail, p.exponent))
+}
+
 #[cfg(kani)]
 #[path = "../../../verification/bounded/strtod.rs"]
 mod bounded;
