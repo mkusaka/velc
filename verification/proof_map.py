@@ -31,8 +31,12 @@ Kani gives nothing to safety and termination here.
 `partly` means that some verified function takes part. Tests, also those on
 every argument, property tests and fuzzing count for nothing here.
 
-The calls come from the executable source by name, too many rather than too few,
-and between units by symbol. Parsed proof text supplies no calls. Known inherent
+The calls come from the executable source by name, conservatively within that
+scope, and between units by symbol. Parsed proof text supplies no calls.
+Program-supplied callbacks (cookie readers, exit and atfork hooks, comparators,
+signal handlers, etc.) can call any C function; their actions and additional
+premises are not counted here. U8 marks reachable emitted indirect calls,
+without saying which function the pointer targets. Known inherent
 methods use their stated receiver type; unresolved methods still count for every
 possible type with that name, so some apparent cycles are not real.
 Where nothing is found that could go on for ever, the instructions of the objects must have no
@@ -77,6 +81,7 @@ abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 ID = re.compile(r"\b[A-Z]\d+\b")
+CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and
 # an attribute that Verus does not check changes no code.
 PASSED = ("unsafe-fn", "unchecked-attribute", "no-decreases", "unsafe-extern")
@@ -812,6 +817,9 @@ class Everything:
             result = f"{NOT}: no contract about it"
 
         endless, loops, system, callback, around = self.endings(nodes, edges, arch)
+        marks = self.marks(symbol, arch, entry)
+        if "!pointer-call" in marks:
+            used.add(CALLBACK_SCOPE)
         if any(self.function(key)["types"][-1] == "!" for _, key in own):
             ends = f"{NONE}: it does not return"
         else:
@@ -823,8 +831,8 @@ class Everything:
                     lacks.append(f"{what} {named(texts)}")
             ends = self.verdict(lacks, helped or not (assembly or loops or around or lost))
             # The objects know better than a search for names.
-            if ends == PROVEN and (more := self.marks(symbol, arch, entry)):
-                raise SystemExit(f"{symbol} on {arch}: its objects have {' and '.join(sorted(more))}, but no source of it was found")
+            if ends == PROVEN and marks:
+                raise SystemExit(f"{symbol} on {arch}: its objects have {' and '.join(sorted(marks))}, but no source of it was found")
             if ends == PROVEN and not all(self.verified(key) for _, key in nodes):
                 measured = {self.function(key)["path"] for _, key in nodes
                             if self.verified(key) and {"loop", "while", "for"} & set(self.function(key)["mentions"])}
@@ -898,6 +906,9 @@ def summary(rows):
              "", f"There are {len(public())} names in the libraries of musl 1.2.6.", "",
              "Only the first two columns are proofs. `By form` says that there is no loop, no circle of calls, no system call and no",
              "function of the program; it is about termination only.", "",
+             f"`{CALLBACK_SCOPE}` marks reachable emitted indirect calls. Program-supplied callbacks (for example cookie readers,",
+             "exit and atfork hooks, comparators, or signal handlers) can call any C function. What those functions do,",
+             "and any additional premises they need, are not counted here. An indirect marker does not identify its target.", "",
              "| target | question | " + " | ".join(VERDICTS) + " |", "| --- | --- |" + " ---: |" * len(VERDICTS)]
     for arch in ledger.ARCHES:
         for at, what in ((3, "safety"), (4, "result"), (5, "termination")):
@@ -1086,6 +1097,12 @@ def wrong():
     right = Everything(rows)
     wrong_attribution(rows, right)
     wrong_decomposition(right)
+    for arch in ledger.ARCHES:
+        for name in ("fgetc", "exit", "fork", "bsearch"):
+            if CALLBACK_SCOPE not in right.verdicts(name, arch)[4].split():
+                raise SystemExit(f"--test: {name} needs the indirect call scope on {arch}")
+        if CALLBACK_SCOPE in right.verdicts("abs", arch)[4].split():
+            raise SystemExit(f"--test: direct abs acquired callback scope on {arch}")
     for name, at, want in (("abs", 1, PROVEN), ("abs", 2, PROVEN), ("abs", 3, PROVEN), ("getpid", 2, COMPLETE), ("close", 2, LIMITS),
                            ("__isalnum_l", 3, PROVEN), ("mbrtowc", 2, LIMITS), ("logb", 3, FORM), ("wait4", 3, PARTLY), ("quick_exit", 3, NONE), ("bsearch", 3, PARTLY), ("getlogin_r", 3, PARTLY),
                            ("swab", 1, PROVEN), ("environ", 1, NONE), ("exit", 3, NONE)):

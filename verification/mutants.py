@@ -35,6 +35,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/ledger")]
 import ledger
+from mutation_anchor import unique_anchor
 from rust_text import block_end, mask
 import crates  # noqa: E402
 
@@ -3680,7 +3681,7 @@ REJECTED = re.compile(r"^(?:WARNING: )?error: (postcondition|precondition|invari
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 # Used twice, for too long or from outside, given to other threads, or without the promise that it asks for.
-MOVED = re.compile(r"^(?:WARNING: )?error(?:: lifetime may not live long enough|\[E(?:0382|0133|0507|0515|0597|0603)\]|\[E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+MOVED = re.compile(r"^error(?:: lifetime may not live long enough|\[E(?:0382|0133|0507|0515|0597|0603)\]|\[E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 # With MUTANTS_WHOLE=1 every wrong version is tried on its whole unit.
@@ -3723,6 +3724,7 @@ def body(text, name):
 
 MODULE_ITEM = re.compile(r'((?:#\[[^\]]*\]\s*)*)(?:pub(?:\([^)]*\))?\s+)?\bmod\s+(\w+)\s*([;{])|[({\[]')
 CFG = re.compile(r'#\!?\[\s*cfg\s*\((.*?)\)\s*\]', re.S)
+INNER_ATTRS = re.compile(r'(?:\s*#!\[[^\]]*\])*')
 
 
 def module(root, path, machine, command=()):
@@ -3757,7 +3759,7 @@ def module(root, path, machine, command=()):
             return
         text = file.read_text()
         code = mask(text)
-        inner = re.match(r'(?:\s*#!\[[^\]]*\])*', code)
+        inner = INNER_ATTRS.match(code)
         status = active(text[:inner.end()])
         if status is False:
             return
@@ -3777,8 +3779,10 @@ def module(root, path, machine, command=()):
                 child = (*scope, m[2])
                 if m[3] == "{":
                     close = block_end(code, start - 1) or end
-                    if status is not False:
-                        walk(start, close - 1, child, home / m[2], definite and status is True, True)
+                    inner_end = INNER_ATTRS.match(code, start, close - 1).end()
+                    inside = active(text[start:inner_end])
+                    if status is not False and inside is not False:
+                        walk(inner_end, close - 1, child, home / m[2], definite and status is True and inside is True, True)
                     start = close
                 elif status is not False:
                     if mount := re.search(r'#\[\s*path\s*=\s*"([^"]+)"\s*\]', attrs):
@@ -3817,23 +3821,32 @@ def moves(run, row, cwd):
             if row != INITIAL_BORROW or "error[E0507]" in m[0]]
 
 
+def failure(run):
+    """No signal, successful exit, or successful summary establishes a refusal."""
+    if run.returncode <= 0:
+        return False, None
+    try:
+        result = json.loads(run.stdout).get("verification-results")
+    except (ValueError, AttributeError):
+        return not re.search(r'"success"\s*:\s*true', run.stdout), None
+    return not (result and result.get("success")), result
+
+
 def refused(run, path, row, first, last, cwd):
     """The verifier refuses the function: a failed proof, or a right used twice."""
+    failed, result = failure(run)
+    if not failed:
+        return False
     if row == FILE_CALL and not failed_file_admission(run, path, cwd):
         return False
     if row in POST_ONLY and not failed_post(run, path, first, last, cwd):
         return False
-    if any(p == path and first <= n <= last for p, n in moves(run, row, cwd)) and run.returncode:
+    if any(p == path and first <= n <= last for p, n in moves(run, row, cwd)):
         return True
     if row == INITIAL_BORROW:
         return False
-    try:
-        result = json.loads(run.stdout)["verification-results"]
-    except (ValueError, KeyError):
-        return False
     places = [(diagnostic_path(p, cwd), int(n)) for _, p, n in REJECTED.findall(run.stderr)]
-    return bool(run.returncode and not result.get("success") and result.get("errors")
-                and any(p == path and first <= n <= last for p, n in places))
+    return bool(result and result.get("errors") and any(p == path and first <= n <= last for p, n in places))
 
 
 def proved(key, run):
@@ -3889,6 +3902,25 @@ def macro_sites(home, macro, entry):
                 yield path.resolve(), code.count("\n", 0, m.start()) + 1
 
 
+def source_file(unit, file, folder):
+    return file if unit == "core" or file.startswith("velc-") else f"{folder}/src/{file}"
+
+
+def check_anchors():
+    import bounded
+    bounded.check_anchors()
+    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP):
+        if name is None and not right:
+            continue  # appended control
+        relative = source_file(unit, file, unit if unit.startswith("velc-") else f"velc-{unit}")
+        try:
+            text = (ROOT / "crates" / relative).read_text()
+            unique_anchor(text, right, *body(text, name))
+        except (OSError, ValueError) as error:
+            raise SystemExit(f"{unit}/{file} {name}: stale row: {error}") from None
+    print("Verus and Kani source anchors match, without running either verifier")
+
+
 def check(row, command, below, run_wrong=subprocess.run):
     unit, file, name, right, wrong = row
     label = f"{unit}/{file} {name or 'file'}: {right!r} -> {wrong!r}".replace("\n", " ")
@@ -3898,7 +3930,7 @@ def check(row, command, below, run_wrong=subprocess.run):
     command = [*plain, *below.imports("verus", unit if whole else None)]
     core = unit == "core"
     folder = unit if whole else f"velc-{unit}"
-    relative = file if core or file.startswith("velc-") else f"{folder}/src/{file}"
+    relative = source_file(unit, file, folder)
     with tempfile.TemporaryDirectory(prefix="mutant-") as scratch, source_tree(below.out, scratch, relative) as tree:
         shutil.copy(ROOT / "rust-toolchain.toml", scratch)
         path = (tree / relative).resolve()
@@ -3911,11 +3943,9 @@ def check(row, command, below, run_wrong=subprocess.run):
         else:
             try:
                 start, end = body(text, name)
+                at = unique_anchor(text, right, start, end)
             except ValueError as error:
                 return label, f"stale row: {error}"
-            if text[start:end].count(right) != 1:
-                return label, f"stale row: text occurs {text[start:end].count(right)} times"
-            at = text.index(right, start)
             path.write_text(text[:at] + wrong + text[at + len(right):])
             first = text.count("\n", 0, start) + 1
             last = text.count("\n", 0, end) + 1 + wrong.count("\n") - right.count("\n")
@@ -3952,22 +3982,18 @@ def check(row, command, below, run_wrong=subprocess.run):
              "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
              "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(root)],
             text=True, capture_output=True, cwd=scratch)
+        failed, result = failure(run)
+        if not failed or target.exists():
+            return label, "not a completed refusal: " + run.stderr[:300]
         if row == FILE_CALL and not failed_file_admission(run, path, scratch):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
-        if file != ENTRY and any(p == path and first <= n <= last for p, n in moves(run, row, scratch)) \
-                and run.returncode and not target.exists():
+        if file != ENTRY and any(p == path and first <= n <= last for p, n in moves(run, row, scratch)):
             return label, None
         if row == INITIAL_BORROW:
             return label, "expected a move out of a borrow at At::initial: " + run.stderr[:500]
-        try:
-            result = json.loads(run.stdout)["verification-results"]
-        except (ValueError, KeyError):
-            return label, "no verifier result: " + run.stderr[:300]
-        if target.exists():
-            return label, "an object was written"
-        if run.returncode == 0 or result.get("success") or not result.get("errors"):
+        if not result or not result.get("errors"):
             return label, "accepted or not compiled: " + run.stderr[:300]
         places = [(diagnostic_path(p, scratch), int(n)) for _, p, n in REJECTED.findall(run.stderr)]
         if macro:
@@ -3985,7 +4011,7 @@ def refusal_margin(runs):
         return f"exhausted at {WRONG_LIMIT}", True
     counts = []
     for run in runs:
-        if not REJECTED.search(run.stderr):
+        if not failure(run)[0] or not REJECTED.search(run.stderr):
             continue
         try:
             modules = json.loads(run.stdout)["times-ms"]["smt"]["smt-run-module-times"]
@@ -3996,7 +4022,7 @@ def refusal_margin(runs):
             return "missing Z3 resource counts", True
         counts.extend(failed)
     if not counts:
-        if any(MOVED.search(run.stderr) for run in runs):
+        if any(failure(run)[0] and MOVED.search(run.stderr) for run in runs):
             return "not SMT (ownership)", False
         return "missing refusal diagnostics", True
     peak = max(counts)
@@ -4069,9 +4095,11 @@ def test_mounts():
 
         dormant = dormant.replace(str(imported), "../../velc-base/src/lib.rs")
         (tree / ENTRY).write_text(original)
+        inline = 'mod dormant {\n    #![cfg(test)]\n    #[path = "../../../velc-base/src/lib.rs"] mod local;\n}\n'
         for relative, name, uses, line, accepted in (
                 (relative, "const", "witness!();\n", 1, True),
                 (relative, "const", dormant + "witness!();\n", 3, True),
+                (relative, "const", inline + "witness!();\n", 5, True),
                 (ENTRY, None, "defined! { other }\ndefined! { witness }\n", 2, True),
                 (ENTRY, None, "defined! { other }\ndefined! { witness }\n", 1, False)):
             caller.write_text(uses)
@@ -4106,6 +4134,7 @@ def test_mounts():
 
 def test():
     """Names that have no row are refused, alone and beside others."""
+    check_anchors()
     test_mounts()
     rows, bad = [("one", "a.rs", "f/1"), ("two", "b.rs", "f"), ("one", "a.rs", "g")], 0
     cases = (((), rows), (("one",), [rows[0], rows[2]]), (("two", "one"), rows),
@@ -4146,11 +4175,17 @@ def test():
             if refused(run, path, None, 12, 12, cwd) != wanted:
                 raise SystemExit(f"wrong refusal for {place}: {message}")
     print("same-basename diagnostic swap rejected")
-    # Z3 can write its prefix on the same line as either diagnostic header.
-    for error in ("error: assertion failed", "error[E0382]: use of moved value"):
-        warning = f"WARNING: {error}\n --> {path}:12:"
-        if not refused(subprocess.CompletedProcess([], 1, result, warning), path, None, 12, 12, cwd):
-            raise SystemExit(f"missed a solver-prefixed {error}")
+    # Only proof diagnostics can have the Z3 prefix, and the run must really fail.
+    proof, ownership = "error: assertion failed", "error[E0382]: use of moved value"
+    success = json.dumps({"verification-results": {"success": True, "errors": 0}})
+    for error in (proof, ownership):
+        for prefix in ("", "WARNING: "):
+            log = f"{prefix}{error}\n --> {path}:12:"
+            for code, data, want in ((1, result, not prefix or error == proof), (-9, "", False),
+                                     (-9, result, False), (1, success, False), (0, result, False)):
+                run = subprocess.CompletedProcess([], code, data, log)
+                if refused(run, path, None, 12, 12, cwd) != want:
+                    raise SystemExit(f"wrong refusal for {prefix}{error} at exit {code} with {data!r}")
     exhausted = f"WARNING: error: function body check: resource limit (rlimit) exceeded\n --> {path}:12:"
     if refused(subprocess.CompletedProcess([], 1, result, exhausted), path, None, 12, 12, cwd):
         raise SystemExit("accepted a resource limit as a refusal")
