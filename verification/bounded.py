@@ -76,7 +76,10 @@ X86 = {
     "avl": HARNESSES["avl"],
     "execpath": "all",
     "filexfer": "all",
+    "fsmeta": "all",
+    "fsstat": "native",
     "identity": "all",
+    "ipc": HARNESSES["ipc"],
     "mb": HARNESSES["mb"],
     "memadvice": HARNESSES["memadvice"],
     "net_unit": HARNESSES["net_unit"],
@@ -91,6 +94,8 @@ X86 = {
     "spawn": "attributes",
     "strtod": "scaled::quarters",
     "sysadmin": HARNESSES["sysadmin"],
+    "termios": HARNESSES["termios"],
+    "tmpfile": "file_or_directory",
     "thread_meta": HARNESSES["thread_meta"],
     "thread_sync_extra": "spin",
     "vector": HARNESSES["vector"],
@@ -173,6 +178,8 @@ LIMITED = {
     "wctype": {f"__isw{n}_l": "the same as without a locale; only a test compares that with musl"
                for n in "alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split()},
 }
+# The x86-64 TCGETS model leaves out positive raw answers.
+X86_LIMITED = {"termios": {"tcgetattr": "the kernel answers zero or an error"}}
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
     ("aio", "standalone.rs", "visible_status(field.load(Acquire))", "field.load(Acquire)", "answers"),
@@ -276,6 +283,11 @@ X86_ROWS = [
     ("thread_sync_extra", "standalone.rs", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);", "spin"),
     ("wctype", "standalone.rs", "ensures r == class_answer(c, 1), { iswalnum(c) }", "ensures r == class_answer(c, 1), { iswalpha(c) }", "locales"),
     ("execpath", "standalone.rs", "ret(raw(98, who as usize, usage as usize, 0, 0))", "ret(raw(98, 0, usage as usize, 0, 0))", "all"),
+    ("fsmeta", "fsmeta.rs", "path_chown(ChownCall::Follow, path, uid, gid)",
+     "path_chown(ChownCall::NoFollow, path, uid, gid)", "all"),
+    ("ipc", "standalone.rs", "if !sem_count(n) {", "if !sem_count(0) {", "semaphores"),
+    ("termios", "standalone.rs", "ret(ioc(fd, 0x540a, a as usize))", "ret(ioc(fd, 0x540b, a as usize))", "all"),
+    ("termios", "standalone.rs", "Some(0x5402+action as usize)", "Some(0x5403+action as usize)", "attributes"),
     ("identity", "standalone.rs", "read_res_ids(ReadId::Group, real_out, effective, saved)",
      "read_res_ids(ReadId::User, real_out, effective, saved)", "all"),
     ("memadvice", "standalone.rs", "call(Op::Lock, p as usize, n, 0, false)", "call(Op::Unlock, p as usize, n, 0, false)", "all"),
@@ -355,8 +367,12 @@ def kinds(unit, arch):
         if len(names) != 1:
             raise SystemExit(f"{unit}: cannot identify calls! harness {harness}")
         if enabled(arch, unit, names[0]):
-            found.update({name: "" if kind in ("call", "point", "plain") else "the kernel answers zero or an error"
-                          for kind, name in re.findall(r"^    (call|point|plain|status|status_point|error) (\w+)\(", rows, re.M)})
+            for target, kind, name in re.findall(
+                r'^    (?:#\[cfg\(target_arch = "(aarch64|x86_64)"\)\]\n    )?(call|point|plain|status|status_point|error) (\w+)\(',
+                rows, re.M,
+            ):
+                if not target or target == arch:
+                    found[name] = "" if kind in ("call", "point", "plain") else "the kernel answers zero or an error"
     for harness, names in COMPLETE.get(unit, {}).items():
         whole = used(harness.rpartition("::")[2], text)
         cut = [] if (unit, harness) in HARMLESS else limits(whole)
@@ -371,6 +387,8 @@ def kinds(unit, arch):
         found.update(LIMITED.get(unit, {}))
     elif unit == "velc-c" and enabled(arch, unit, "word_attributes"):
         found.update(LIMITED[unit])
+    if arch == "x86_64":
+        found.update({name: limit for name, limit in X86_LIMITED.get(unit, {}).items() if name in found})
     return found
 
 

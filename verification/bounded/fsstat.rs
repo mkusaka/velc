@@ -4,8 +4,15 @@ use super::*;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
+
+// x86-64 uses musl's generic bits/statfs.h (120 bytes), not bits/stat.h.
+#[cfg(target_arch = "x86_64")]
+fn kernel_x86(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
+    unsafe { kernel(n, a, b, c, d, 0, 0) }
+}
 
 /// The kernel may fill the object, which has to be clear before.
 unsafe fn kernel(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
@@ -23,7 +30,11 @@ static mut WRITTEN: u64 = 0;
 
 #[kani::proof]
 #[kani::unwind(17)]
-#[kani::stub(crate::arch::native_syscall, kernel)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(super::raw, kernel_x86))]
 #[kani::stub(crate::__errno_location, calls::errno)]
 fn native() {
     use calls::Argument;

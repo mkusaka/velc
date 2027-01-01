@@ -3,11 +3,21 @@ use super::*;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
+// musl's x86-64 syscall_arch.h sets IPC_64 to zero and has no SYS_ipc.
+#[cfg(target_arch = "x86_64")]
+use {super::raw as native, calls::words5 as model};
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
+
+#[cfg(target_arch = "aarch64")]
 point!(crate::arch::syscall);
-calls! { all, crate::arch::native_syscall, crate::__errno_location, velc_thread::cancel::syscall_cp:
+#[cfg(target_arch = "x86_64")]
+point!(calls::kernel);
+calls! { all, native => model, crate::__errno_location, velc_thread::cancel::syscall_cp:
     call msgget(k, f) => msgget [k, f];
     call msgctl(q, c, p) => msgctl [q, c, p];
     point msgsnd(q, p, n, f) => msgsnd [q, p, n, f];
@@ -21,7 +31,7 @@ calls! { all, crate::arch::native_syscall, crate::__errno_location, velc_thread:
     call shmctl(i, c, p) => shmctl [i, c, p];
 }
 
-flows! { [crate::arch::native_syscall = calls::kernel, crate::__errno_location = calls::errno]
+flows! { [native = model, crate::__errno_location = calls::errno]
     semaphores {
         let (k, n, f): (i32, i32, i32) = (kani::any(), kani::any(), kani::any());
         calls::same(semget(k, n, f) as isize, |m| {
