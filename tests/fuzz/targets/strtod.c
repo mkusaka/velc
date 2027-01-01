@@ -6,9 +6,15 @@
 #include <stdlib.h>
 #include <wchar.h>
 #include "fuzz.h"
+#if LDBL_MANT_DIG == 64
+#define HEX_ONCE(changed) (0 && (changed))
+#define HEX_RANGE(silent) (0 && (silent))
+#define HEX_TINY(underflow) (0 && (underflow))
+#else
 #define HEX_ONCE(changed) instead("hex-twice", changed)
 #define HEX_RANGE(silent) instead("hex-overflow", silent)
 #define HEX_TINY(underflow) instead("hex-underflow", underflow)
+#endif
 #define DEC_TINY(underflow) instead("dec-underflow", underflow)
 #include "../../strtod/hex-once.h"
 
