@@ -162,6 +162,7 @@ for group in "${groups[@]}"; do
             suite "project-$mode" python3 $t/project/run.py --musl "$musl" --velc "$work/sdk" --mode $mode --out "$log/project-$mode.json"
         done ;;
     apps)
+        suite app-replay python3 -B $t/apps/test_run.py
         background app lua static; background app lua dynamic; background app make static; join
         background app make dynamic; background app sqlite static; background app sqlite dynamic; join
         background app busybox static; background app busybox dynamic ;;
