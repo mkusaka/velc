@@ -352,6 +352,7 @@ the internal tuples for every input.
 |---|---|---|---|
 | V1 | Under I16, the AArch64 two-input byte mask reads the named pair of page-local vectors and places a nonzero nibble in a readable common lane exactly when its bytes differ or its first byte is zero. There is no claim for lanes outside either borrowed view. | `stop_mask` in `crates/velc-string/src/block_aarch64.rs` (AArch64 only) | `core/stop` and string guard-page tests |
 | V2 | Under I16, the x86-64 SSE2 two-input byte mask reads the named pair of aligned page-local vectors and sets the bit for a readable common lane exactly when its bytes differ or its first byte is zero. There is no claim for lanes outside either borrowed view. | `stop_mask` in `crates/velc-string/src/block_x86_64.rs` (x86-64 only) | `core/stop` and string guard-page tests |
+| V4 | Under I16, the SSE2 key mask reads the named aligned 16-byte block. For each lane covered by the actual byte loans it marks an equal key, and for the variant with zero detection it also marks zero. Other lanes do not affect these marks. | `borrowed_key_mask` in `crates/velc-ffi/src/lanes_x86_64.rs` | `core/zero_or_key` compares both modes with their scalar definitions and refuses a wrong mask operation |
 
 ## Crates that import each other
 

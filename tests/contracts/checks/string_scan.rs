@@ -47,6 +47,9 @@ check!(zero_or_key, 20000, |d| {
     let at = p.wrapping_add(i);
     let keyed = scan::quiet_marks::<true>(at, left, c, ghost(), ghost(), tracked(), ghost());
     let plain = scan::quiet_marks::<false>(at, left, c, ghost(), ghost(), tracked(), ghost());
+    #[cfg(target_arch = "x86_64")]
+    ensure!(keyed == crate::lanes::borrowed_key_mask::<true>(
+        p.wrapping_offset(first), c, ghost(), ghost(), tracked(), ghost()));
     for j in 0..16 {
         let k = (first + j) as usize;
         ensure!(k >= n || marked(keyed, j) == (*p.add(k) == 0 || *p.add(k) == c));

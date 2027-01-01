@@ -3465,6 +3465,8 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    ("core", STRING + "length.rs", "quiet_marks/2", "at.with_addr(at.addr().wrapping_sub(left))",
+     "at.with_addr(at.addr().wrapping_sub(left) | 1)"),
     X86_RECORD_HEAD,
     # The binary80 ring is compiled only on default x86-64. The shared
     # arithmetic in limbs.rs still gets its controls on both targets.

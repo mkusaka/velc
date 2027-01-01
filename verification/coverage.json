@@ -412,8 +412,8 @@
       "strings::length::observe"
     ],
     "property": "Bounded prefix, first terminator or truncation and unrolled length scan bounds. The scalar read uses the proved address and permission for the selected byte.",
-    "trust": "Caller-owned prefix, in-bounds pointer addition (O2), one volatile read (O3), and the vector mask boundary.",
-    "remaining": "Refine the C-to-view attachment and the vector loads and masks."
+    "trust": "Caller-owned prefix, in-bounds pointer addition (O2), one volatile read (O3), and the vector mask boundary. On x86-64 the aligned mask consumes the actual borrowed bytes under I16 and V4.",
+    "remaining": "Refine the C-to-view attachment and the AArch64 zero-mask adapter."
   },
   {
     "symbols": [
@@ -469,7 +469,7 @@
       "strings::length::observe"
     ],
     "property": "First or last occurrence and terminator option, modeled pointer selection. The returned pointer uses pinned with_addr; scalar observations prove the read address and permission.",
-    "trust": "Caller-owned readable view, alias and wrapper forwarding, scalar primitives O2/O3, and the vector mask boundary.",
+    "trust": "Caller-owned readable view, alias and wrapper forwarding, scalar primitives O2/O3, and vector masks. The aligned x86-64 mask is scoped to the actual borrowed bytes under I16 and V4.",
     "remaining": "Prove all external aliases dispatch to the intended implementation and preserve pointer validity."
   },
   {
@@ -498,7 +498,7 @@
       "strings::length::observe"
     ],
     "property": "Membership bitmap and length of the maximal prefix excluding all rejected bytes.",
-    "trust": "Caller-owned input and set, erased arguments, one-byte primitives (O2/O3), and vector masks.",
+    "trust": "Caller-owned input and set, erased arguments, one-byte primitives O2/O3 and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V4.",
     "remaining": "Connect the readable views to concrete C arrays and machine loads."
   },
   {
@@ -515,7 +515,7 @@
       "strings::length::observe"
     ],
     "property": "First matching byte with source provenance and exact offset, or null at the terminator.",
-    "trust": "Caller-owned input and set, erased arguments, scalar primitives (O2/O3), result pointer materialization and vector masks.",
+    "trust": "Caller-owned input and set, erased arguments, scalar primitives O2/O3, result pointer materialization and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V4.",
     "remaining": "Connect the readable views and derived pointer to concrete C arrays and machine loads."
   },
   {

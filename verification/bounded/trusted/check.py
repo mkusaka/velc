@@ -320,6 +320,10 @@ def raw_mask(text, leaf, digest):
     bodies = re.findall(rf"(?ms)^pub\([^\n)]+\) (?:unsafe )?fn {leaf}\b[^{{\n]*\{{.*?^\}}", text)
     if len(bodies) != 1 or sha256(bodies[0].encode()).hexdigest() != digest:
         raise SystemExit(f"{leaf}: assembly model needs review")
+    if leaf == "key_mask":
+        shared = list(re.finditer(r"(?m)^macro_rules! key_mask_body \{", text))
+        if len(shared) != 1 or sha256(bounded.closed(text, shared[0].end() - 1).encode()).hexdigest() != mem_probe.ASSEMBLY_TEMPLATE_SHA:
+            raise SystemExit("key_mask_body: assembly model needs review")
     return bodies[0]
 
 
