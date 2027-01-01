@@ -101,6 +101,12 @@ X86_DECOMP = [
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     *FLOAT_ENTRIES,
+    ("velc-math", "complex.rs", "conj", "im: decode_binary64(flip64(encode_binary64(a.im)))", "im: a.im"),
+    ("velc-math", "complex.rs", "conjf", "im: decode_binary32(flip32(encode_binary32(a.im)))", "im: a.im"),
+    ("velc-math", "complex.rs", "cproj", "re: decode_binary64(x), im: decode_binary64(y)", "re: decode_binary64(y), im: decode_binary64(x)"),
+    ("velc-math", "complex.rs", "cprojf", "re: decode_binary32(x), im: decode_binary32(y)", "re: decode_binary32(y), im: decode_binary32(x)"),
+    *(("velc-c", "complex.rs", name, f"complex::{name}(a)", "a")
+      for name in ("conj", "conjf", "cproj", "cprojf")),
     ("core", "velc-math/src/decomp.rs", "modf", "decode_binary64(whole));", "decode_binary64(frac));"),
     ("core", "velc-math/src/decomp.rs", "modff", "decode_binary32(whole));", "decode_binary32(frac));"),
     ("thread_meta", "standalone.rs", "__sched_cpucount", "cpu_count(set, size, Tracked(cells)) as i32", "cpu_count(set, size, Tracked(cells)) as i32 ^ 1"),

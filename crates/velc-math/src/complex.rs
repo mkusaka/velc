@@ -1,3 +1,4 @@
+use crate::representation::{decode_binary32, decode_binary64, encode_binary32, encode_binary64};
 use vstd::prelude::*;
 
 verus! {
@@ -78,37 +79,74 @@ pub fn cimag(a: C64) -> (r: f64)
 {
     a.im
 }
+
+// On Arm a NaN may keep its sign under alternate handling (FPCR.AH).
+pub open spec fn conjugation32(a: C32, r: C32) -> bool {
+    let i = f32_to_bits(a.im);
+    let j = f32_to_bits(r.im);
+    r.re == a.re && j % 0x8000_0000 == i % 0x8000_0000 &&
+        (j >> 31 == 1 - (i >> 31) ||
+         (cfg!(target_arch = "aarch64") && i % 0x8000_0000 > 0x7f80_0000 && j == i))
 }
+pub open spec fn conjugation64(a: C64, r: C64) -> bool {
+    let i = f64_to_bits(a.im);
+    let j = f64_to_bits(r.im);
+    r.re == a.re && j % 0x8000_0000_0000_0000 == i % 0x8000_0000_0000_0000 &&
+        (j >> 63 == 1 - (i >> 63) || (cfg!(target_arch = "aarch64") &&
+         i % 0x8000_0000_0000_0000 > 0x7ff0_0000_0000_0000 && j == i))
+}
+pub open spec fn projection32(a: C32, r: C32) -> bool {
+    let x = f32_to_bits(a.re);
+    let y = f32_to_bits(a.im);
+    (f32_to_bits(r.re), f32_to_bits(r.im)) ==
+        if x % 0x8000_0000 == 0x7f80_0000 || y % 0x8000_0000 == 0x7f80_0000 {
+            (0x7f80_0000u32, y & 0x8000_0000)
+        } else { (x, y) }
+}
+pub open spec fn projection64(a: C64, r: C64) -> bool {
+    let x = f64_to_bits(a.re);
+    let y = f64_to_bits(a.im);
+    (f64_to_bits(r.re), f64_to_bits(r.im)) ==
+        if x % 0x8000_0000_0000_0000 == 0x7ff0_0000_0000_0000 ||
+           y % 0x8000_0000_0000_0000 == 0x7ff0_0000_0000_0000 {
+            (0x7ff0_0000_0000_0000u64, y & 0x8000_0000_0000_0000)
+        } else { (x, y) }
+}
+
 #[inline(always)]
-pub fn conjf(a: C32) -> C32 {
+pub fn conjf(a: C32) -> (r: C32)
+    ensures conjugation32(a, r),
+{
     C32 {
         re: a.re,
-        im: f32::from_bits(flip32(a.im.to_bits())),
+        im: decode_binary32(flip32(encode_binary32(a.im))),
     }
 }
 #[inline(always)]
-pub fn conj(a: C64) -> C64 {
+pub fn conj(a: C64) -> (r: C64)
+    ensures conjugation64(a, r),
+{
     C64 {
         re: a.re,
-        im: f64::from_bits(flip64(a.im.to_bits())),
+        im: decode_binary64(flip64(encode_binary64(a.im))),
     }
 }
 #[inline(always)]
-pub fn cprojf(a: C32) -> C32 {
-    let (x, y) = project32(a.re.to_bits(), a.im.to_bits());
-    C32 {
-        re: f32::from_bits(x),
-        im: f32::from_bits(y),
-    }
+pub fn cprojf(a: C32) -> (r: C32)
+    ensures projection32(a, r),
+{
+    let (x, y) = project32(encode_binary32(a.re), encode_binary32(a.im));
+    C32 { re: decode_binary32(x), im: decode_binary32(y) }
 }
 #[inline(always)]
-pub fn cproj(a: C64) -> C64 {
-    let (x, y) = project64(a.re.to_bits(), a.im.to_bits());
-    C64 {
-        re: f64::from_bits(x),
-        im: f64::from_bits(y),
-    }
+pub fn cproj(a: C64) -> (r: C64)
+    ensures projection64(a, r),
+{
+    let (x, y) = project64(encode_binary64(a.re), encode_binary64(a.im));
+    C64 { re: decode_binary64(x), im: decode_binary64(y) }
 }
+}
+
 #[inline(always)]
 pub fn cabsf(a: C32, hypotf: impl Fn(f32, f32) -> f32) -> f32 {
     hypotf(a.re, a.im)

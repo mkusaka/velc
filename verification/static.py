@@ -474,7 +474,7 @@ trust = {
     # The array of a printf, memset, the stream behind it, and errno.
     ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
-    ("math", "core"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
+    ("math", "representation"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
     ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
     # The rounding of the floating point unit, and the exceptions that it records.
     ("stdio", "float_fmt"): {"rounding", "raise_hex_flags_masked", "wide_signaling_load", "raise80_invalid"},
@@ -617,7 +617,7 @@ crate_words = {
     "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
     # The C names. An entry is a name for the linker and one call.
     "velc-c/src/complex.rs": {"unsafe": 20, "no_mangle": 17, "extern": 18, "global_asm!": 1, "include_str!": 1,
-                              "verifier::assume_unsupported_attributes": 4},
+                              "verifier::assume_unsupported_attributes": 8},
     "velc-c/src/fenv.rs": {"unsafe": 24, "no_mangle": 12, "extern": 12},
     "velc-c/src/quotient_entry.rs": {"unsafe": 4, "no_mangle": 1, "extern": 1},
     "velc-c/src/math.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 79, "no_mangle": 60, "extern": 77, "global_asm!": 14, "include_str!": 10, "asm!": 1},
@@ -658,7 +658,8 @@ crate_words = {
     # The shared math folder: only bits is compiled both ways.
     "velc-math/src/adjacent80.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 2, "no_mangle": 2, "extern": 2},
     "velc-math/src/cbrt.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
-    "velc-math/src/core.rs": {"verifier::external_body": 4, "verifier::assume_unsupported_attributes": 10, "unsafe": 10, "no_mangle": 10, "extern": 10},
+    "velc-math/src/core.rs": {"verifier::assume_unsupported_attributes": 10, "unsafe": 10, "no_mangle": 10, "extern": 10},
+    "velc-math/src/representation.rs": {"verifier::external_body": 4},
     "velc-math/src/decomp.rs": {"verifier::assume_unsupported_attributes": 8, "unsafe": 24, "no_mangle": 15, "extern": 15, "asm!": 1},
     "velc-math/src/decomp_sse.rs": {"uninterp": 2, "verifier::external_body": 2, "unsafe": 2, "asm!": 16},
     "velc-math/src/hypot.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
@@ -718,6 +719,7 @@ GETTERS = ("pthread_attr_getdetachstate pthread_attr_getguardsize pthread_attr_g
            "pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared pthread_rwlockattr_getpshared")
 PLAIN_ATTR = SETTERS + " " + GETTERS + " pthread_rwlockattr_init"
 ATTR_ENTRIES = PLAIN_ATTR + " pthread_attr_init pthread_getattr_default_np pthread_mutexattr_init pthread_condattr_init pthread_barrierattr_init"
+COMPLEX_ENTRIES = " complex::conj complex::conjf complex::cproj complex::cprojf"
 ENTRIES = "complex::crealf complex::creal complex::cimagf complex::cimag fcntl::__velc_open_plain fcntl::__velc_open_plain::as_agreed errno::__errno_location errno::__errno_location::as_agreed pthread::pthread_rwlockattr_destroy pthread::pthread_rwlock_destroy setjmp::__sigsetjmp_tail setjmp::longjmp signal::__libc_current_sigrtmin signal::__libc_current_sigrtmax pthread::pthread_attr_destroy pthread::pthread_mutexattr_destroy pthread::pthread_condattr_destroy pthread::pthread_barrierattr_destroy string::strdup string::strndup wchar::wmemchr wchar::wmemcmp"
 ENTRIES += " math::nan math::nanf" + "".join(f" pthread::{name}" for name in ATTR_ENTRIES.split())
 ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::leave guarded::Guarded::new guarded::Guarded::open "
@@ -750,12 +752,12 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                 ("velc-bytes", "aarch64"): (49, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (65, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 **{("velc-os", m): (19, "rng::rand rng::rand_r rng::initial rng::advance rng::advance_r rng::output rng::output_r rng::pack48 rng::unpack48 rng::advance48 rng::positive48 rng::signed48 rng::seed_words48 rng::ieee48") for m in ("aarch64", "x86_64")},
-                ("velc-math", "aarch64"): (327, MATH),
-                ("velc-math", "x86_64"): (368, MATH + " trig80::split_exponent trig80::source_index trig80::product_end trig80::grow trig80::accepted_chunks trig80::refine80 trig80::quadrant80 trig80::tan_odd80 hyper80::sinh_route hyper80::cosh_route hyper80::tanh_route cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
+                ("velc-math", "aarch64"): (327, MATH + COMPLEX_ENTRIES),
+                ("velc-math", "x86_64"): (368, MATH + COMPLEX_ENTRIES + " trig80::split_exponent trig80::source_index trig80::product_end trig80::grow trig80::accepted_chunks trig80::refine80 trig80::quadrant80 trig80::tan_odd80 hyper80::sinh_route hyper80::cosh_route hyper80::tanh_route cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
                 **{("velc-text", m): (10, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room domain::DomainGate::new domain::DomainGate::lock_word domain::DomainGate::take domain::DomainGate::put") for m in ("aarch64", "x86_64")},
                 **{("velc-misc", m): (8, "subopt::getsubopt subopt::first subopt::cursor subopt::prefix subopt::match_key") for m in ("aarch64", "x86_64")},
                 **{("velc-net", m): (8, "protocol::take protocol::same protocol::find_id protocol::find_name protocol::plan") for m in ("aarch64", "x86_64")},
-                **{("velc-c", m): (63, ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand stdlib::rand_r") for m in ("aarch64", "x86_64")}}
+                **{("velc-c", m): (63, ENTRIES + COMPLEX_ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand stdlib::rand_r") for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):
@@ -993,7 +995,7 @@ def check_file(owner, path, prefix):
             "net_unit": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof", "wire": "ns_put16 ns_put32"}.get(path.stem, ""),
             "velc-alloc": "malloc free realloc malloc_usable_size",
-            "velc-c": {"complex": "crealf creal cimagf cimag",
+            "velc-c": {"complex": "crealf creal cimagf cimag conj conjf cproj cprojf",
                        "errno": "__errno_location", "fcntl": "__velc_open_plain", "setjmp": "__sigsetjmp_tail longjmp",
                        "signal": "__libc_current_sigrtmin __libc_current_sigrtmax",
                        "pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy " + ATTR_ENTRIES,

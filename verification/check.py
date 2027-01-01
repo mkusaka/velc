@@ -18,7 +18,7 @@ TRUST = {
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
-    "core": {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},
+    "representation": {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},
     "decomp_sse": {"fp_effect32", "fp_effect64"},
     "path": {"literal"},
     "verified_copy": {"put", "put_zeros"},

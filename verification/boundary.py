@@ -32,7 +32,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-accounts/src/utmp.rs": "endutxent setutxent getutxent getutxid getutxline pututxline updwtmpx",
     "crates/velc-civil/src/standalone.rs": "__month_to_secs __year_to_secs",
     "crates/velc-net_unit/src/wire.rs": "ns_put16 ns_put32",
-    "crates/velc-c/src/complex.rs": "crealf creal cimagf cimag",
+    "crates/velc-c/src/complex.rs": "crealf creal cimagf cimag conj conjf cproj cprojf",
     "crates/velc-net_unit/src/ip.rs": "htons ntohs htonl ntohl",
     "crates/velc-net_unit/src/legacy.rs": "inet_makeaddr inet_lnaof inet_netof",
     "crates/velc-net_unit/src/ether.rs": "ether_line ether_ntohost ether_hostton",
