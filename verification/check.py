@@ -20,6 +20,7 @@ TRUST = {
     "fnmatch": set(),
     "representation": {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},
     "decomp_sse": {"fp_effect32", "fp_effect64"},
+    "rounding": {"mx_round32", "mx_round64"},
     "path": {"literal"},
     "verified_copy": {"put", "put_zeros"},
     "mem": {"Memory"},  # the right to the memory of a call
@@ -105,10 +106,10 @@ x86_items = {
     "math::adjacent80": "nan80 step80 rank_after80 plan80",
     "math::toward": "y_nan toward64 toward32 x_nan64 x_nan32",
     "math::selection": "choose64 choose32",
-    "math::rounding": "rounding_mode already_inexact clear_new_precision up nearest_cell round_bits64 round_bits32",
+    "math::rounding": "rounding_mode already_inexact clear_new_precision up nearest_cell round_bits64 round_bits32 lrint lrintf llrint llrintf",
 }
 for module, items in {
-    **({} if arm else x86_items),
+    **({"math::rounding": "lrint lrintf llrint llrintf lround lroundf llround llroundf"} if arm else x86_items),
     "extent": "load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string" if arm else "copy_string copy_block",
