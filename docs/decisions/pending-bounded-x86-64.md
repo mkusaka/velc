@@ -22,7 +22,10 @@ wrong versions in 55 seconds (53196250237). The expanded syscall trial
 checked 13 harnesses and 15 wrong versions in 80 seconds (53197459977),
 including the buffer capacity refusal. The first x86-64 assembly and object
 comparison runs stopped at formatting, before building (53197549442,
-53197542587); format the harness model and rerun.
+53197542587). After formatting, the x86-64 objects were byte-identical
+(53198021950). Assembly checking then stopped at the old digest of the
+unchanged mq cancellation premise (53198027705); the digest now covers the
+function with its isolated instruction leaf.
 
 Model only the existing instruction and uncancelled-thread boundaries;
 removing assembly from the Kani build does not establish anything about
