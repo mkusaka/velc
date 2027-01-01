@@ -783,9 +783,8 @@ fn numeric80<const W: usize>(hex: bool, a: &mut Num<W>, mode: u32) -> (Result80,
     if shift < 0 {
         d = d.shift(-shift);
     }
-    let q = rem.div_small_quot(&d);
+    let (q, cmp) = rem.divide_cut(&d, &mut Big::zero());
     let inexact = rem.n != 0 || a.sticky;
-    let cmp = rem.shift(1).cmp(&d);
     let inc = up(mode, negative, inexact, cmp, a.sticky, q & 1 != 0);
     let (q, carry) = round_carry(q, inc);
     if carry {

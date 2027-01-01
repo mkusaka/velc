@@ -1873,6 +1873,35 @@ fn divide_small_words(a:&mut [u64],an:usize,b:&[u64],bn:usize,dst:&mut [u64])->(
     (used,q)
 }
 
+// Return the quotient, remainder length, doubled remainder length and half order.
+#[inline(never)]
+fn divide_cut_words(a:&mut [u64],an:usize,b:&[u64],bn:usize,aligned:&mut [u64],twice:&mut [u64])
+    ->(r:(u64,usize,usize,i32))
+    requires an<=old(a)@.len(),bn<=b@.len(),
+      old(a)@.len()==b@.len()==old(aligned)@.len()==old(twice)@.len()<=i32::MAX as int/64,
+      forall|j:int|0<=j<old(aligned)@.len() ==> #[trigger] old(aligned)@[j]==0,
+      forall|j:int|0<=j<old(twice)@.len() ==> #[trigger] old(twice)@[j]==0
+    ensures r.1<=an,r.2<=old(twice)@.len(),-1<=r.3<=1,
+      ({
+          let av=words_value(old(a)@.take(an as int));
+          let bv=words_value(b@.take(bn as int));
+          let rem=av%bv;
+          canonical(old(a)@,an) && canonical(b@,bn) && bn>0 && av<bv*(pow2(64) as int)
+          ==> 0<bv && r.0==av/bv && canonical(final(a)@,r.1) &&
+            words_value(final(a)@.take(r.1 as int))==rem &&
+            (2*rem<word_place(b@.len()) ==> (
+              words_value(final(twice)@.take(r.2 as int))==2*rem &&
+              r.3==(if 2*rem<bv {-1} else if 2*rem==bv {0} else {1})
+            ))
+      })
+{
+    let (used,q)=divide_small_words(a,an,b,bn,aligned);
+    let count=align_quotient(a,used,twice,1);
+    let order=compare_words(twice,count,b,bn);
+    proof {assert(pow2(1)==2) by(compute);}
+    (q,used,count,order)
+}
+
 spec fn ratio_ge(a:int,d:int,e:int)->bool {
     if e>=0 {a>=d*(pow2(e as nat) as int)}
     else {a*(pow2((-e) as nat) as int)>=d}
@@ -2178,14 +2207,16 @@ fn reference80_cells<const N:usize>(n:&[u64;N],nn:usize,d:&[u64;N],dn:usize,
             assert(nb>0);
         }
     }
-    let (residual,q)=divide_small_words(&mut num,na,&den,nb,&mut [0u64;N]);
-    let mut twice=[0u64;N];
+    let ghost den_value=words_value(den@.take(nb as int));
+    let (q,residual,_,order)=divide_cut_words(&mut num,na,&den,nb,&mut [0u64;N],&mut [0u64;N]);
     proof {
         if good {
+            assert(den_value==y);
             vstd::arithmetic::div_mod::lemma_fundamental_div_mod(x,y);
             assert(0<=x%y<y);
             assert(canonical(num@,residual));
             assert((x%y)*2<pow2(64*(N as nat)) as int);
+            assert(word_place(N as nat)==pow2(64*(N as nat)) as int);
             let p63=pow2(63) as int;
             assert(pow2(63)==0x8000000000000000nat) by(compute);
             assert(x>=y*p63);
@@ -2195,16 +2226,12 @@ fn reference80_cells<const N:usize>(n:&[u64;N],nn:usize,d:&[u64;N],dn:usize,
                 requires x>=y*p63,x==y*(q as int)+x%y,0<=x%y<y;
         }
     }
-    let tn=align_quotient(&num,residual,&mut twice,1);
-    let order=compare_words(&twice,tn,&den,nb);
     let tail=if residual==0 && !sticky {0}
              else if order<0 {1}
              else if order==0 && !sticky {2}
              else{3};
     proof {
         if good {
-            assert(pow2(1)==2) by(compute);
-            assert(words_value(twice@.take(tn as int))==(x%y)*2);
             value_range(num@.take(residual as int));
             if residual>0 {
                 assert(num@.take(residual as int).last()==num@[residual as int-1]);
@@ -3230,10 +3257,12 @@ impl<const N: usize> Big<N> {
     fn sub(&mut self, b: &Self) {
         self.n = subtract_and_trim(&mut self.d, &b.d, self.n).0;
     }
-    fn div_small_quot(&mut self, b: &Self) -> u64 {
-        let (used, q) = divide_small_words(&mut self.d, self.n, &b.d, b.n, &mut [0; N]);
+    fn divide_cut(&mut self, b: &Self, twice: &mut Self) -> (u64, i32) {
+        let (q, used, count, order) =
+            divide_cut_words(&mut self.d, self.n, &b.d, b.n, &mut [0; N], &mut twice.d);
         self.n = used;
-        q
+        twice.n = count;
+        (q, order)
     }
 }
 trait Units {
@@ -3948,10 +3977,9 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         if shift < 0 {
             d = d.shift(-shift);
         }
-        let q = rem.div_small_quot(&d);
+        let mut two = Big::zero();
+        let (q, cmp) = rem.divide_cut(&d, &mut two);
         let inexact = rem.n != 0 || a.sticky;
-        let mut two = rem.shift(1);
-        let cmp = two.cmp(&d);
         let x87_tie = MUSL_COMPAT
             && !a.hex
             && q <= 1
