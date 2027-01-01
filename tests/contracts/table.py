@@ -63,6 +63,9 @@ def written():
         unit, source = re.match(r"//! hooks: (\S+) (\S+)\n", text).groups()
         text = mask(text, literals=False)
         code = mask(text)
+        # Other spellings of an identifier or a space are valid Rust, but not read here.
+        if not code.isascii() or "r#" in code:
+            raise SystemExit(f"{path.name}: raw identifier or non-ASCII code")
         inner = text[:re.match(r"(?:\s*#\s*!\s*\[[^\]]*\])*", code).end()]
         declarations = list(check.finditer(code))
         starts = {m.start(2) - len("check!(") for m in declarations}
