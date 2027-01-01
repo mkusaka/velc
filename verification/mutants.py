@@ -3720,7 +3720,7 @@ X86_ENV = [
     ("velc-bytes", "fenv.rs", "checked_fesetenv_x86", "if env.addr() == usize::MAX", "if true"),
     ("velc-c", "fenv_x86_entry.rs", "fesetenv", "\n    r\n", "\n    r ^ 1\n"),
 ]
-X86_THREAD_SELF = ("thread_unit", "standalone.rs", "__velc_self", "\n    current_record()\n", "\n    core::ptr::null_mut()\n")
+X86_THREAD_SELF = ("thread_unit", "standalone.rs", "__velc_self/2", "\n    current_record()\n", "\n    core::ptr::null_mut()\n")
 POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *ARM_SELECTION,
               *X86_INTEGER, *ARM_SCALING, *X86_ENV, X86_THREAD_SELF]
 if platform.machine() in ("aarch64", "arm64"):
@@ -3962,7 +3962,7 @@ def source_file(unit, file, folder):
 def check_anchors():
     import bounded
     bounded.check_anchors()
-    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP + ARM_INTEGER + ARM_SELECTION + X86_INTEGER):
+    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP + ARM_INTEGER + ARM_SELECTION + X86_INTEGER + [X86_THREAD_SELF]):
         if name is None and not right:
             continue  # appended control
         relative = source_file(unit, file, unit if unit.startswith("velc-") else f"velc-{unit}")

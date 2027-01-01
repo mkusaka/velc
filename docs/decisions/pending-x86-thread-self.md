@@ -14,9 +14,14 @@ emitted identical Verus/rustc objects, and refused a null return at the
 postcondition. The C ABI uses the same pointer-sized result and the Rust
 callers that access the record still cast it to the actual record type.
 
+The first production mutation run (53157806811) refused the ambiguous
+source anchor, not the wrong proof. The anchor now selects the second
+of the two target-specific `__velc_self` definitions.
+
 The `current` call is not the only obligation in `_pthread_cleanup_push`
-and `_pthread_cleanup_pop`. They mutate the current record and the
-caller's stack node; `pop` also runs a C callback after unlinking. A
+and `_pthread_cleanup_pop`. Both modify the current record; `push` writes
+the caller's stack node, and `pop` reads it and can invoke its C callback
+after unlinking. A
 nonzero aligned address does not establish those permissions, initialized
 contents or callback effects. Leave these entries unmodified and do not
 change their verdicts. A later proof needs to connect the current-thread
