@@ -1,6 +1,6 @@
-# Credit pthread scalar attribute observations
+# 0184: Credit pthread scalar attribute observations
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 Each of the seven getters reads the pinned field of its native word and
 returns zero after writing that exact value. These observations do not

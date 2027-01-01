@@ -1,6 +1,6 @@
-# Prove the representable signed decimal result
+# 0174: Prove the representable signed decimal result
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 `atoi`, `atol` and `atoll` accept leading C whitespace and an optional
 sign, then consume the maximal decimal digit prefix. The mathematical

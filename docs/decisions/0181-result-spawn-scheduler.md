@@ -1,6 +1,6 @@
-# Prove the unsupported spawn scheduler options
+# 0181: Prove the unsupported spawn scheduler options
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 Pinned musl 1.2.6 `src/process/posix_spawnattr_sched.c` returns ENOSYS
 from all four scheduler attribute getters and setters. It neither

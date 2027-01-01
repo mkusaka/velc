@@ -1,4 +1,6 @@
-# Hold the uniform-width UTF-8 speedups
+# 0188: Hold the uniform-width UTF-8 speedups
+
+**2027-01-01 · Trial not adopted**
 
 After the static startup hand-in, compare the remaining two- and
 four-byte cases with the full native conversion matrix. The three paired

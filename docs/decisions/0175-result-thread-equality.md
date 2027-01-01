@@ -1,6 +1,6 @@
-# Prove the two native thread identifier comparisons
+# 0175: Prove the two native thread identifier comparisons
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 musl `pthread_equal` compares the two identifier words, and `thrd_equal`
 uses the same entry. The C pointer and C++ `unsigned long` spellings

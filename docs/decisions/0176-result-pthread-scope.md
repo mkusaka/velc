@@ -1,6 +1,6 @@
-# Prove the thread attribute scope result
+# 0176: Prove the thread attribute scope result
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 POSIX permits an implementation to reject a valid contention scope it
 does not support. On musl 1.2.6 the only supported scope is SYSTEM. The

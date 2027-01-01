@@ -76,6 +76,9 @@ crates/velc-base/src/caller.rs:lend	pbt		not-executable	ghost: it returns only t
 crates/velc-base/src/caller.rs:lend_valued	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:own_string	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:prefix	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/caller.rs:ptr_add	pbt	velc-base/address_of_element	ok	
+crates/velc-base/src/caller.rs:read_volatile_byte	pbt	core/loaded_byte	ok	
+crates/velc-base/src/caller.rs:read_volatile_byte	pbt	velc-base/loaded_byte	ok	
 crates/velc-base/src/caller.rs:show	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:slice_of	pbt	velc-base/slices_and_cells	ok	
 crates/velc-base/src/environment.rs:Text	pbt		not-executable	a type: it has no body and no contract of its own
@@ -87,7 +90,7 @@ crates/velc-base/src/environment.rs:string	pbt		not-executable	ghost: it returns
 crates/velc-base/src/errno.rs:Mine	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-base/src/errno.rs:load	pbt	velc-base/entry_errno	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/errno.rs:place	pbt	velc-base/entry_errno	ok	
-crates/velc-base/src/errno.rs:store	pbt	velc-base/entry_errno	ok	no ensures; the check follows the words beside the function
+crates/velc-base/src/errno.rs:store	pbt	velc-base/entry_errno	ok	
 crates/velc-base/src/heap.rs:obtain	pbt	velc-base/blocks	ok	
 crates/velc-base/src/heap.rs:release	pbt	velc-base/blocks	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/heap.rs:resize	pbt	velc-base/blocks	ok	
@@ -144,7 +147,6 @@ crates/velc-dirfd/src/scan.rs:Choice::takes	pbt	dirfd/scandir_choice	ok	no ensur
 crates/velc-env/src/decisions.rs:enlarge	pbt	env/environment_grows	ok	
 crates/velc-env/src/decisions.rs:environment	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-execpath/src/standalone.rs:start	pbt	execpath/exec_attempt	ok	no ensures; the check follows the words beside the function
-crates/velc-ffi/src/extent.rs:element	pbt	core/address_of_element	ok	
 crates/velc-ftw/src/system.rs:Callback	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-ftw/src/system.rs:Callback::visit	pbt	ftw/caller_function	ok	no ensures; the check follows the words beside the function
 crates/velc-ftw/src/system.rs:Dir	pbt		not-executable	a type: it has no body and no contract of its own
@@ -515,7 +517,6 @@ crates/velc-strftime/src/standalone.rs:seconds_of	pbt	strftime/date_seconds	ok	n
 crates/velc-strftime/src/standalone.rs:words	pbt	strftime/date_words	ok	no ensures; the check follows the words beside the function
 crates/velc-strftime/src/wide.rs:parse	pbt	strftime/wide_width	ok	
 crates/velc-strftime/src/wide.rs:widen	pbt	strftime/wide_words	ok	
-crates/velc-string/src/length.rs:observe	pbt	core/loaded_byte	ok	
 crates/velc-string/src/length.rs:quiet_marks	pbt	core/zero_or_key	ok	
 crates/velc-string/src/verified_copy.rs:put	pbt	core/one_store	ok	
 crates/velc-string/src/verified_copy.rs:put_windows	pbt	core/copy_windows	ok	

@@ -187,3 +187,18 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0171 Prove the C categories and copied sign](0171-result-ieee-fields.md) | Adopted | The category and sign-copy functions are proved from the fields of the number. |
 | 2027-01-01 | [0172 Prove the pinned null record results](0172-result-utmp-null.md) | Adopted | The utmp functions that musl leaves empty are proved to give null. |
 | 2027-01-01 | [0173 Use musl's floating ring as the general-path design](0173-musl-floating-ring.md) | Adopted | Long double text on x86-64 is read with the ring and the final steps of musl: 8 KB smaller, equal in every rounding mode. |
+| 2027-01-01 | [0174 Prove the representable signed decimal result](0174-result-atoi.md) | Adopted | `atoi`, `atol` and `atoll` return the value of the text wherever C defines it. |
+| 2027-01-01 | [0175 Prove the two native thread identifier comparisons](0175-result-thread-equality.md) | Adopted | `pthread_equal` and `thrd_equal` return whether the two identifiers are the same. |
+| 2027-01-01 | [0176 Prove the thread attribute scope result](0176-result-pthread-scope.md) | Adopted | The scope attribute accepts only the system scope, as in musl. |
+| 2027-01-01 | [0177 Check the errno results of four pinned stubs](0177-result-errno-stubs.md) | Adopted | `pathconf`, `fpathconf` and the two utmp pathname names return the value and the error number of musl. |
+| 2027-01-01 | [0178 Credit the pinned legacy database dispositions](0178-result-empty-databases.md) | Adopted | Functions of databases that musl keeps empty return its fixed answers. |
+| 2027-01-01 | [0179 Credit the complete unlocked stdio observations](0179-result-stdio-observations.md) | Adopted | Nine queries of a stream return its state; they say nothing about later calls. |
+| 2027-01-01 | [0180 Credit by-value legacy IPv4 class results](0180-result-legacy-ipv4-classes.md) | Adopted | Three class operations on IPv4 addresses are proved in full. |
+| 2027-01-01 | [0181 Prove the unsupported spawn scheduler options](0181-result-spawn-scheduler.md) | Adopted | The scheduler options of spawn attributes are refused, as in musl. |
+| 2027-01-01 | [0182 Credit the proved spawn attribute results](0182-result-spawn-attributes.md) | Adopted | The setters and getters of spawn attributes are proved on x86-64. |
+| 2027-01-01 | [0183 Credit the scalar pthread attribute readers](0183-result-pthread-scalar-reads.md) | Adopted | Six scalar getters of thread attributes write the stored value and return zero. |
+| 2027-01-01 | [0184 Credit pthread scalar attribute observations](0184-result-pthread-word-observations.md) | Adopted | Getters of the packed attribute words return the field asked for. |
+| 2027-01-01 | [0185 Prove the array index before native pointer addition](0185-in-bounds-pointer-add.md) | Adopted | An index into a borrowed extent is proved in bounds before the pointer moves. |
+| 2027-01-01 | [0186 Verify the scalar address and permission before the volatile string read](0186-scalar-string-read.md) | Adopted | The address and the permission of a string byte are proved before the read. |
+| 2027-01-01 | [0187 Reuse one direct page for aligned allocation](0187-one-page-aligned-reuse.md) | Adopted | One freed page is kept for the next aligned allocation: from 32 to 45 times the time of musl to less than musl. |
+| 2027-01-01 | [0188 Hold the uniform-width UTF-8 speedups](0188-utf8-uniform-prefix.md) | Trial not adopted | Faster two- and four-byte UTF-8 output made short mixed text slower. |

@@ -1,6 +1,6 @@
-# Credit by-value legacy IPv4 class results
+# 0180: Credit by-value legacy IPv4 class results
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 The three checked entries use a single native `struct in_addr` word on
 both supported ABIs. Pinned musl `inet_lnaof` and `inet_netof` select the

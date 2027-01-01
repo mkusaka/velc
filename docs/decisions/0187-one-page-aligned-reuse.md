@@ -1,4 +1,6 @@
-# Reuse one direct page for aligned allocation
+# 0187: Reuse one direct page for aligned allocation
+
+**2027-01-01 · Adopted**
 
 Step 122 survey 53184945235 found `posix_memalign(64,512)` followed by
 `free` at 32× static musl on Arm and 45× on x86-64. The alignment request

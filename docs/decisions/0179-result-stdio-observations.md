@@ -1,6 +1,6 @@
-# Credit the complete unlocked stdio observations
+# 0179: Credit the complete unlocked stdio observations
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 The checked bodies already state each pinned musl query's result: the
 read/write access flags, line buffering, capacity, pending output, unread

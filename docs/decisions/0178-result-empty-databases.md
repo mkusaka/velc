@@ -1,6 +1,6 @@
-# Credit the pinned legacy database dispositions
+# 0178: Credit the pinned legacy database dispositions
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 The native musl 1.2.6 fixtures distinguish these calls from DNS, actual
 shadow database access, host identification, password locking and Ethernet

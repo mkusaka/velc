@@ -1,6 +1,6 @@
-# Credit the proved spawn attribute results
+# 0182: Credit the proved spawn attribute results
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 The checked `posix_spawnattr_init` writes the complete zero value of the
 native record. Destroy is a constant success that does not access it. The

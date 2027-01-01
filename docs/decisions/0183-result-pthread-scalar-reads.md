@@ -1,6 +1,6 @@
-# Credit the scalar pthread attribute readers
+# 0183: Credit the scalar pthread attribute readers
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 The six scalar getters write the full reported C field and return zero.
 The caller lends a live initialized attribute and the separate output

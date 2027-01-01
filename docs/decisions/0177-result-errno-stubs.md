@@ -1,6 +1,6 @@
-# Check the errno results of four pinned stubs
+# 0177: Check the errno results of four pinned stubs
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 Pinned musl 1.2.6 `pathconf` and `fpathconf` use the same selector table.
 A known selector does not set `errno`, even when the table returns -1.
