@@ -177,6 +177,10 @@ POST_ONLY = [
       for part, field, wrong in (("real", "re", "im"), ("imag", "im", "re")) for suffix in ("", "f")),
     *(("accounts", "utmp.rs", name, "ptr::null_mut()", "ptr::null_mut::<u8>().with_addr(1)")
       for name in ("getutxent", "getutxid", "getutxline", "pututxline")),
+    ("core", EXTENT, "element", "ptr_add(p, i)", "ptr_add(p, 0)"),
+    ("core", "velc-string/src/length.rs", "observe",
+     "ptr_add(s as *mut u8, i) };\n    let tracked cell = mv.tracked_borrow(i as int);\n    proof { assert(*cell == mv[i as int]); }",
+     "ptr_add(s as *mut u8, 0) };\n    let tracked cell = mv.tracked_borrow(0);\n    proof { assert(*cell == mv[0]); }"),
     ("velc-base", "raw.rs", "errno_pointer", "tc.addr() + checks::ERRNO_OFFSET",
      "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
     *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")

@@ -5,7 +5,9 @@ use super::buffer::{Buffer, Bytes, at, given, lent, store, wanted};
 use super::buffer::{Contents, part, reachable, there};
 use super::caller::{Cells, Room, cells_of, string};
 #[cfg(verus_keep_ghost)]
-use super::caller::{content, ends, holds, layouts, lendable, place, pointing, width};
+use super::caller::{
+    content, ends, holds, in_allocation, layouts, lendable, place, pointing, width,
+};
 #[cfg(target_arch = "aarch64")]
 use super::caller::{head, tail};
 use super::length;
@@ -165,7 +167,7 @@ fn take(f: &mut Stream<'_>, to: *mut u8, n: usize, Tracked(bytes): Tracked<Bytes
 /// Borrow just the bytes through the first zero. As for strlen, an aligned
 /// vector may extend beyond them in the same page (I16), not the view.
 proof fn scan_view(p: *const u8, n: int, tracked cells: &Cells<u8>) -> (view: Seq<u8>)
-    requires holds(*cells, p as *mut u8, n + 1), ends(*cells, n),
+    requires holds(*cells, p as *mut u8, n + 1), ends(*cells, n), in_allocation(p as *mut u8, n + 1),
     ensures length::scan_right(cells.map, p, view), length::covers(view, usize::MAX),
         view.len() == n + 1, forall|i: int| 0 <= i <= n ==> (#[trigger] view[i] == 0 <==> i == n),
 {
@@ -184,6 +186,7 @@ proof fn scan_view(p: *const u8, n: int, tracked cells: &Cells<u8>) -> (view: Se
 #[inline(always)]
 fn string_length(p: *const u8, Ghost(n): Ghost<int>, Tracked(cells): Tracked<&Cells<u8>>) -> (r: usize)
     requires holds(*cells, p as *mut u8, n + 1), ends(*cells, n), n < isize::MAX,
+        in_allocation(p as *mut u8, n + 1),
     ensures r == n,
 {
     let ghost view = scan_view(p, n, cells);
@@ -540,12 +543,12 @@ impl Stream<'_> {
         ensures r == 0 || r == -1,
     {
         let (end, cells) = unsafe { string(p) };
-        let n = string_length(p, end, cells);
         proof {
             layouts();
             assert((end@ + 1) * width::<u8>() == end@ + 1) by (nonlinear_arith)
                 requires width::<u8>() == 1;
         }
+        let n = string_length(p, end, cells);
         // SAFETY: exactly the bytes before the zero.
         if self.output(p, n, unsafe { given(p, n) }) == n { 0 } else { -1 }
     }

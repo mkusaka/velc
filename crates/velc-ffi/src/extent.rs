@@ -8,6 +8,9 @@
 #[cfg(not(verus_keep_ghost))]
 use core::marker::PhantomData;
 #[cfg(verus_keep_ghost)]
+use velc_base::caller::in_allocation;
+use velc_base::caller::ptr_add;
+#[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::{ptr_mut_from_data, MemContents, PtrData};
 use vstd::{
     prelude::*,
@@ -50,6 +53,7 @@ impl<T> Extent<T> {
     #[verifier::type_invariant]
     spec fn valid(self) -> bool {
         &&& self.base@.addr + self.n * width_of::<T>() <= usize::MAX
+        &&& in_allocation(self.base, self.n * width_of::<T>())
         &&& forall|i: int| #![trigger self.cells.dom().contains(i)] #![trigger self.cells[i]]
             0 <= i < self.n ==> self.cells.dom().contains(i) && self.cells[i].ptr() == place(self.base, i)
     }
@@ -105,11 +109,15 @@ impl<T> Extent<T> {
         let all = self.cells;
         let base = self.base;
         inside::<T>(base@.addr as int, k, n as int);
+        vstd::arithmetic::mul::lemma_mul_inequality(k, n as int, width_of::<T>());
+        assert(in_allocation(base, k * width_of::<T>()));
         self.n = k as nat;
         let tracked back = self.cells.tracked_remove_keys(vstd::set_lib::set_int_range(k, n as int));
         let tracked cells = Map::tracked_map_keys(back,
             Map::new(vstd::set_lib::set_int_range(0, n - k), |i: int| i + k));
         assert((n - k) * width_of::<T>() + k * width_of::<T>() == n * width_of::<T>()) by (nonlinear_arith);
+        vstd::arithmetic::mul::lemma_mul_nonnegative(n - k, width_of::<T>());
+        assert(in_allocation(place(base, k), (n - k) * width_of::<T>()));
         assert forall|i: int| 0 <= i < n - k implies cells.dom().contains(i)
             && (#[trigger] cells[i]).ptr() == place(place(base, k), i) by {
             assert(all.dom().contains(i + k));
@@ -137,6 +145,12 @@ impl<T> Extent<T> {
         let m = tail.n as int;
         let base = self.base;
         let front = self.cells;
+        let w = width_of::<T>();
+        inside::<T>(base@.addr as int, k as int, k as int);
+        vstd::arithmetic::mul::lemma_mul_nonnegative(k as int, w);
+        vstd::arithmetic::mul::lemma_mul_nonnegative(m as int, w);
+        assert((k + m) * w == k * w + m * w) by (nonlinear_arith);
+        assert(in_allocation(base, (k + m) * w));
         let tracked Extent { cells, .. } = tail;
         let tracked moved = Map::tracked_map_keys(cells,
             Map::new(vstd::set_lib::set_int_range(k, k + m), |i: int| i - k));
@@ -170,6 +184,10 @@ impl Extent<u8> {
         use_type_invariant(self);
         assert(p@.addr == self.start()@.addr);
         assert(p@.addr + view.len() <= usize::MAX);
+        assert(width_of::<u8>() == 1) by { broadcast use vstd::layout::layout_of_primitives; }
+        assert(self.n * width_of::<u8>() == self.n) by (nonlinear_arith)
+            requires width_of::<u8>() == 1;
+        assert(in_allocation(p as *mut u8, view.len() as int));
         assert forall|i: int| 0 <= i < view.len() implies self.cells.dom().contains(i) &&
             self.cells[i].ptr() == crate::caller::place(p as *mut u8, i) &&
             self.cells[i].is_init() && (#[trigger] self.cells[i]).value() == view[i] by {
@@ -199,12 +217,7 @@ impl Extent<u8> {
     }
 }
 
-/// The address of element `i`.
-///
-/// Trusted: `add` computes it. The array is one object, and the address is inside. It can
-/// be proven with `with_addr`, the only one that the pinned Verus knows, but then `load`
-/// is slower: the loop of wcsrchr has 8 instructions for an element on AArch64 and not 7.
-#[verifier::external_body]
+/// The address of element `i` in the borrowed array.
 #[inline(always)]
 pub(crate) fn element<T>(p: *mut T, i: usize, Tracked(mem): Tracked<&Extent<T>>) -> (r: *mut T)
     requires mem.start() == p, i < mem.image().len(),
@@ -212,8 +225,13 @@ pub(crate) fn element<T>(p: *mut T, i: usize, Tracked(mem): Tracked<&Extent<T>>)
     opens_invariants none
     no_unwind
 {
-    // SAFETY: the precondition.
-    unsafe { p.add(i) }
+    proof {
+        use_type_invariant(mem);
+        inside::<T>(p@.addr as int, i as int, mem.n as int);
+        vstd::arithmetic::mul::lemma_mul_inequality(i as int, mem.n as int, width_of::<T>());
+    }
+    // SAFETY: the offset stays inside the borrowed array.
+    unsafe { ptr_add(p, i) }
 }
 
 /// Element `i`.

@@ -2,7 +2,8 @@
 //! an Extent or caller Cells; neither the map nor its permissions are copied.
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
 #[cfg(verus_keep_ghost)]
-use crate::caller::place;
+use crate::caller::{in_allocation, place};
+use crate::caller::{ptr_add, read_volatile_byte};
 #[cfg(verus_keep_ghost)]
 use crate::lanes::byte_mark;
 use crate::lanes::{first_byte, first_byte_from};
@@ -15,8 +16,9 @@ pub(crate) type Rights = Map<int, vstd::raw_ptr::PointsTo<u8>>;
 
 verus! {
 pub(crate) open spec fn scan_right(m: Rights, p: *const u8, view: Seq<u8>) -> bool {
-    &&& p@.addr + view.len() <= usize::MAX
-    &&& forall|i: int| 0 <= i < view.len() ==> m.dom().contains(i) &&
+    &&& p@.addr + view.len() <= usize::MAX && in_allocation(p as *mut u8, view.len() as int)
+    &&& forall|i: int| #![trigger m.dom().contains(i)] #![trigger m[i]]
+        0 <= i < view.len() ==> m.dom().contains(i) &&
         m[i].ptr() == place(p as *mut u8, i) && m[i].is_init() && m[i].value() == #[trigger] view[i]
 }
 
@@ -40,17 +42,18 @@ pub(super) proof fn within(view: Seq<u8>, limit: usize, i: usize)
     }
 }
 
-/// Byte `i`.
-///
-/// Trusted: one volatile load, for which vstd has nothing.
-#[verifier::external_body]
+/// Byte `i`, read with its actual address and read permission.
 #[inline(always)]
 pub(super) unsafe fn observe(s: *const u8, i: usize, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (b: u8)
     requires scan_right(*mv, s, view), i < view.len()
     ensures b == view[i as int]
 {
-    // SAFETY: the right to read the bytes of view, and i is one of them.
-    unsafe { s.add(i).read_volatile() }
+    proof { crate::caller::layouts(); }
+    let at = unsafe { ptr_add(s as *mut u8, i) };
+    let tracked cell = mv.tracked_borrow(i as int);
+    proof { assert(*cell == mv[i as int]); }
+    // SAFETY: this is the initialized byte at the proven address.
+    unsafe { read_volatile_byte(at as *const u8, Tracked(cell)) }
 }
 
 /// Bytes of a 16-byte aligned block from an address to the end of the block.

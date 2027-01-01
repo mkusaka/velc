@@ -153,6 +153,7 @@ spec fn dirname_result(s:*mut u8,a:Seq<u8>,r:*mut u8)->bool{
 #[inline(always)]
 fn dirname_of(s:*mut u8,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked<Cells<u8>>)->(r:*mut u8)
     requires scans::text(cells,s as *const u8,a),a.len()<=isize::MAX,scans::terminated(a),
+        crate::caller::in_allocation(s, a.len() as int),
     ensures dirname_result(s,a,r),
 {
     #[cfg(target_arch = "aarch64")]
@@ -193,6 +194,11 @@ pub unsafe extern "C" fn dirname(s:*mut u8)->(r:*mut u8)
     let (Ghost(n),Tracked(cells))=unsafe{own_string(s)};
     let ghost a=scans::characters(cells,n+1);
     proof{assert(a[n]==cells.map[n].value());}
+    proof {
+        crate::caller::layouts();
+        assert((n + 1) * crate::caller::width::<u8>() == n + 1) by (nonlinear_arith)
+            requires crate::caller::width::<u8>() == 1;
+    }
     dirname_of(s,Ghost(a),Tracked(cells))
 }
 }

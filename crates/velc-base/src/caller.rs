@@ -829,7 +829,7 @@ pub open spec fn bounded<T: End>(cells: Cells<T>, at: *const T, most: int, n: in
 #[inline(always)]
 pub unsafe fn prefix<'a, T: End>(at: *const T, most: usize) -> (r: (Ghost<int>, Tracked<&'a Cells<T>>))
     requires most == 0 || pointing(at as *mut T),
-    ensures bounded(*r.1@, at, most as int, r.0@), seen(most as int, r.0@) <= isize::MAX,
+    ensures bounded(*r.1@, at, most as int, r.0@), seen(most as int, r.0@) <= isize::MAX, in_allocation(at as *mut T, seen(most as int, r.0@) * width::<T>()),
 {
     let _ = (at, most);
     (Ghost::assume_new(), Tracked::assume_new())
@@ -1000,7 +1000,7 @@ impl<'a> Span<'a, i32> {
 #[inline(always)]
 pub unsafe fn own_string<T: End>(at: *mut T) -> (r: (Ghost<int>, Tracked<Cells<T>>))
     requires pointing(at),
-    ensures 0 <= r.0@ < isize::MAX, holds(r.1@, at, r.0@ + 1), ends(r.1@, r.0@),
+    ensures 0 <= r.0@ < isize::MAX, holds(r.1@, at, r.0@ + 1), ends(r.1@, r.0@), in_allocation(at, (r.0@ + 1) * width::<T>()),
 {
     let _ = at;
     (Ghost::assume_new(), Tracked::assume_new())
@@ -1025,7 +1025,7 @@ proof fn first_end<T: End>(cells: Cells<T>, k: int, n: int) -> (r: int)
 #[inline(always)]
 pub unsafe fn string<'a, T: End>(at: *const T) -> (r: (Ghost<int>, Tracked<&'a Cells<T>>))
     requires pointing(at as *mut T),
-    ensures holds(*r.1@, at as *mut T, r.0@ + 1), ends(*r.1@, r.0@), r.0@ < isize::MAX,
+    ensures holds(*r.1@, at as *mut T, r.0@ + 1), ends(*r.1@, r.0@), r.0@ < isize::MAX, in_allocation(at as *mut T, (r.0@ + 1) * width::<T>()),
 {
     // SAFETY: the contract.
     unsafe { prefix(at, usize::MAX) }
@@ -1181,6 +1181,49 @@ pub fn tail_mut<T>(s: &mut [T], k: usize) -> (r: &mut [T])
 {
     // SAFETY: the precondition.
     unsafe { s.get_unchecked_mut(k..) }
+}
+
+/// Bounds of the live allocation named by a borrowed pointer's provenance.
+#[cfg(verus_keep_ghost)]
+#[inline(always)]
+pub uninterp spec fn allocation_bounds(provenance: Provenance) -> (int, int);
+
+/// A nonzero range lies in one live allocation; its end may be one past.
+#[inline(always)]
+pub open spec fn in_allocation<T>(p: *mut T, bytes: int) -> bool {
+    let (lo, hi) = allocation_bounds(p@.provenance);
+    bytes == 0 || (0 <= lo <= p@.addr && 0 < bytes
+        && p@.addr + bytes <= hi <= usize::MAX && hi - lo <= isize::MAX)
+}
+
+/// Rust's in-bounds pointer addition, without reading or writing the allocation.
+///
+/// # Safety
+/// A nonzero offset must stay within the live allocation of `p`.
+#[verifier::external_body]
+#[inline(always)]
+pub unsafe fn ptr_add<T>(p: *mut T, i: usize) -> (r: *mut T)
+    requires in_allocation(p, i * width::<T>()),
+    ensures r == place(p, i as int),
+    opens_invariants none
+    no_unwind
+{
+    // SAFETY: the offset is either zero or fits in one allocation.
+    unsafe { p.add(i) }
+}
+
+/// # Safety
+/// `p` points to the initialized byte lent by `cell` and remains readable for this call.
+#[verifier::external_body]
+#[inline(always)]
+pub unsafe fn read_volatile_byte(p: *const u8, Tracked(cell): Tracked<&PointsTo<u8>>) -> (r: u8)
+    requires cell.ptr() == p as *mut u8, cell.is_init(),
+    ensures r == cell.value(),
+    opens_invariants none
+    no_unwind
+{
+    // SAFETY: the initialized byte is borrowed for the read.
+    unsafe { p.read_volatile() }
 }
 
 }

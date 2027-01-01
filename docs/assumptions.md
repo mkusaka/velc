@@ -305,11 +305,13 @@ call once, the caller assumes it and the definition is proved against the same t
 | U7 | An optional function is loaded whenever it is needed. The check follows the names from the state of the function and from a list of the functions that need it (`NEEDS`). That the list is complete is only read from the source | `exit`, `close`, `fork`, `gettext` and all text that a locale translates | `hooks.py`, `needs.py` in `tests/archive`, whose [README](../tests/archive/README.md) has the reason for each function |
 | U8 | What the program's own functions do is not counted in the proof map. They can call any C function, whose premises are not transferred into the calling entry's row. This is a scope marker, not an assumption about a callback's behavior | Rows with a reachable emitted `!pointer-call` marker | `verification/proof_map.py --test` checks indirect and direct entries |
 
-## Rust option dispatch
+## Rust option dispatch and pointer operations
 
 | | assumption | used by | test |
 |---|---|---|---|
 | O1 | The pinned Rust `Option::map_or` calls the supplied closure once on the row for `Some` and returns its result. For `None` it returns the supplied default without calling the closure. The case closures themselves are verified. | `map_or_case` in `crates/velc-wctype/src/standalone.rs` | `tests/wctype/smoke.c` checks both directions and out-of-range defaults against musl |
+| O2 | For the pinned Rust `*mut T::add`, a zero byte offset keeps the pointer. Otherwise a byte offset that fits `isize` and stays within its live allocation, including one past, produces that address with the same provenance. The allocation bounds in a borrowed array describe its actual single C object (I1/I14), not a new requirement on the C caller; Verus proves the offset inside that range. The addition does not read or write the array. | `ptr_add` in `crates/velc-base/src/caller.rs`; `Extent::element` in `crates/velc-ffi/src/extent.rs` | `address_of_element` uses real native arrays; the wrong version changes the offset given to the primitive |
+| O3 | The pinned Rust `read_volatile` of a single initialized `u8` returns the value at the supplied pointer. A shared read permission for that exact byte permits the read and records its value; the operation does not change any byte. It does not model volatile device memory or concurrent modification. | `read_volatile_byte` in `crates/velc-base/src/caller.rs` | `loaded_byte` and string guards check the C data path and a wrong read result |
 
 ## Floating-point instructions and representation
 
