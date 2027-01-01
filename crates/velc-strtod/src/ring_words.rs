@@ -265,6 +265,8 @@ pub(super) struct ScaleState {
     pub(super) point: i32,
     pub(super) exponent: i32,
     pub(super) sticky: bool,
+    // Whether scaling, rather than lexical clipping, has replaced a low cell.
+    pub(super) merged: Ghost<bool>,
 }
 
 pub(super) open spec fn bounded_span(words: Seq<MaybeUninit<u32>>, head: int, len: int) -> bool {
@@ -383,16 +385,35 @@ fn trim_low_zeros(words: &Words, head: usize, len: usize) -> (n: usize)
     n
 }
 
-/// Binary80 uses three base-10^9 cells before the point. This pass proves
-/// span safety and termination; composing omitted digits at the cut is separate.
+/// Rebase the exact product by the zero cells removed by the sweep.
+proof fn double_value(a: int, b: int, p: int, e: int, trim: nat)
+    requires p >= -40_000, e >= -999_971, a*536870912 == b*pow(10, trim),
+    ensures binary_magnitude(a, p, e) == binary_magnitude(b, p+trim, e-29),
+{
+    decimal_rebase(a*536870912, b, p, trim);
+    let d = pow(10, (40_000+p) as nat);
+    let x = decimal_magnitude(a, p);
+    let y = decimal_magnitude(b, p+trim);
+    assert(y == x*536870912) by (nonlinear_arith)
+        requires x == a*d, y == (a*536870912)*d;
+    let k = (1_000_000+e-29) as nat;
+    let f = pow(2,k);
+    assert(pow(2,29) == 536870912) by { reveal_with_fuel(pow, 30); }
+    lemma_pow_adds(2,k,29);
+    assert(x*(f*536870912) == y*f) by (nonlinear_arith) requires y == x*536870912;
+}
+
+/// Binary80 uses three base-10^9 cells before the point. The scale is exact
+/// until the full ring has to replace its low cell.
 pub(super) fn scale_up(words: &mut Words, mut s: ScaleState, scan: bool) -> (r: ScaleState)
     requires bounded_span(old(words)@, s.head as int, s.len as int),
         s.len > 0, word(old(words)@, s.head as int, 0) > 0,
-        -16600 <= s.point <= 4950, s.point % 9 == 0, s.exponent == 0,
+        -16600 <= s.point <= 8235, s.point % 9 == 0, s.exponent == 0,
     ensures bounded_span(final(words)@, r.head as int, r.len as int),
         r.len > 0, word(final(words)@, r.head as int, 0) > 0,
-        27 <= r.point <= 4950, r.point % 9 == 0,
+        27 <= r.point <= 8235, r.point % 9 == 0,
         (s.sticky ==> r.sticky), (scan ==> r.sticky == s.sticky),
+        !r.merged@ ==> !s.merged@ && magnitude(final(words)@, r) == magnitude(old(words)@, s),
         r.point == 27 ==> word(final(words)@, r.head as int, 0) >= 18,
         -1_000_000 <= r.exponent <= 0,
 {
@@ -401,10 +422,13 @@ pub(super) fn scale_up(words: &mut Words, mut s: ScaleState, scan: bool) -> (r: 
     assert(word(words@, s.head as int, 0) == head_word);
     let ghost budget = up_rank(s.point as int, head_word as int);
     let ghost sticky = s.sticky;
+    let ghost original = magnitude(words@, s);
+    let ghost merged = s.merged@;
     while s.point < 27 || s.point == 27 && head_word < 18
         invariant bounded_span(words@, s.head as int, s.len as int), s.len > 0,
             head_word > 0, head_word == word(words@, s.head as int, 0),
             sticky ==> s.sticky, scan ==> s.sticky == sticky,
+            !s.merged@ ==> !merged && magnitude(words@, s) == original,
             -16600 <= s.point <= 36, s.point % 9 == 0,
             0 <= up_rank(s.point as int, head_word as int) <= budget <= 33273,
             0 <= -(s.exponent as int) <= 29*(budget-up_rank(s.point as int, head_word as int)),
@@ -413,13 +437,19 @@ pub(super) fn scale_up(words: &mut Words, mut s: ScaleState, scan: bool) -> (r: 
         let ghost earlier = s.point;
         let ghost earlier_word = head_word;
         let h = s.head;
+        let ghost n = s.len as int;
+        let ghost a = value(words@, h as int, 0, n);
         let carry = mul29(words, h, s.len, scan);
         assert(bounded_span(words@, h as int, s.len as int));
+        let ghost product = value(words@, h as int, 0, n);
         s.len = trim_low_zeros(words, h, s.len);
+        let ghost short = s.len as int;
+        let ghost b = value(words@, h as int, 0, short);
         if carry != 0 {
             if s.len == LIMBS-1 {
                 s.sticky |= drop_low(words, h, s.len, scan);
                 s.len -= 1;
+                s.merged = Ghost(true);
             }
             s.head = prepend(words, h, Ghost(s.len as int), carry);
             s.len += 1;
@@ -428,7 +458,24 @@ pub(super) fn scale_up(words: &mut Words, mut s: ScaleState, scan: bool) -> (r: 
         } else {
             head_word = load(words, h, 0, Ghost(s.len as int));
         }
-        proof { up_progress(earlier as int, earlier_word as int, s.point as int, head_word as int); }
+        proof {
+            up_progress(earlier as int, earlier_word as int, s.point as int, head_word as int);
+            if !s.merged@ {
+                let base = 1_000_000_000int;
+                let delta = (n-short) as nat;
+                let q = value(words@, s.head as int, 0, s.len as int);
+                let f = pow(base, delta);
+                let g = pow(base, short as nat);
+                lemma_pow_adds(base, short as nat, delta);
+                assert(pow(10,9) == base) by { reveal_with_fuel(pow, 10); }
+                vstd::arithmetic::power::lemma_pow_multiplies(10, 9, delta);
+                assert(q == b + carry*g);
+                assert(a*536870912 == q*f) by (nonlinear_arith)
+                    requires a*536870912 == product + carry*(g*f), product == b*f, q == b+carry*g;
+                double_value(a, q, earlier as int-9*n, s.exponent as int, 9*delta);
+                assert(s.point as int-9*s.len == earlier as int-9*n+9*delta);
+            }
+        }
         s.exponent -= 29;
     }
     s
@@ -565,10 +612,10 @@ proof fn decimal_rebase(a: int, b: int, exponent: int, shift: nat)
 pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, sticky: bool) -> (r: ScaleState)
     requires filling(old(words)@, full as int, partial as int),
         full > 0 || partial > 0, word(old(words)@, 0, 0) > 0,
-        -16573 <= point <= 4934,
+        -16573 <= point <= 8222,
     ensures bounded_span(final(words)@, r.head as int, r.len as int),
         r.len > 0, word(final(words)@, r.head as int, 0) > 0,
-        -16600 <= r.point <= 4950, r.point % 9 == 0, r.exponent == 0, r.sticky == sticky,
+        -16600 <= r.point <= 8235, r.point % 9 == 0, r.exponent == 0, r.sticky == sticky, !r.merged@,
         decimal_magnitude(value(final(words)@, r.head as int, 0, r.len as int), r.point as int - 9*r.len)
             == decimal_magnitude(coefficient(old(words)@, full as int, partial as int), point as int - 9*full - partial),
 {
@@ -627,7 +674,7 @@ pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, st
             decimal_rebase(q, start_q, point as int-9*len, (9-partial) as nat);
         }
     }
-    let mut s = ScaleState { head: 0, len: trim_low_zeros(words, 0, len), point, exponent: 0, sticky };
+    let mut s = ScaleState { head: 0, len: trim_low_zeros(words, 0, len), point, exponent: 0, sticky, merged: Ghost(false) };
     proof {
         assert(pow(10,9) == 1_000_000_000) by { reveal_with_fuel(pow, 10); }
         vstd::arithmetic::power::lemma_pow_multiplies(10, 9, (len-s.len) as nat);
@@ -681,11 +728,61 @@ pub(super) open spec fn mantissa80(words: Seq<MaybeUninit<u32>>, head: int, len:
         + padding(words, head, len, 2)
 }
 
+/// A common rational grid for the two independent scale factors.
+pub(super) open spec fn binary_magnitude(q: int, place: int, exponent: int) -> int {
+    decimal_magnitude(q, place) * pow(2, (1_000_000 + exponent) as nat)
+}
+
+pub(super) open spec fn magnitude(words: Seq<MaybeUninit<u32>>, s: ScaleState) -> int {
+    binary_magnitude(value(words, s.head as int, 0, s.len as int), s.point as int - 9*s.len, s.exponent as int)
+}
+
+/// Shift the binary factor and, if a carry was appended, one decimal cell.
+proof fn halve_value(a: int, b: int, p: int, e: int, shift: nat, extended: bool)
+    requires p >= -39_991, e >= -1_000_000,
+        b * pow(2, shift) == a * (if extended { 1_000_000_000int } else { 1int }),
+    ensures binary_magnitude(a, p, e) ==
+        binary_magnitude(b, p - if extended { 9int } else { 0int }, e + shift),
+{
+    let delta = if extended { 9int } else { 0int };
+    let f = pow(2, shift);
+    if extended {
+        assert(pow(10,9) == 1_000_000_000) by { reveal_with_fuel(pow, 10); }
+        decimal_rebase(b*f, a, p-delta, 9);
+    } else { assert(b*f == a); }
+    let d = pow(10, (40_000+p-delta) as nat);
+    let u = decimal_magnitude(a, p);
+    let v = decimal_magnitude(b, p-delta);
+    assert(u == v*f) by (nonlinear_arith) requires u == (b*f)*d, v == b*d;
+    let g = pow(2, (1_000_000+e) as nat);
+    lemma_pow_adds(2, (1_000_000+e) as nat, shift);
+    assert(u*g == v*(g*f)) by (nonlinear_arith) requires u == v*f;
+}
+
+proof fn exact_half_pass(a: int, q: int, b: int, c: int, p: int, e: int, shift: nat, power: int, unit: int)
+    requires p >= -39_991, e >= -1_000_000,
+        shift == 1 && power == 2 || shift == 9 && power == 512,
+        unit > 0, power * unit == 1_000_000_000, a * unit == q * 1_000_000_000 + c,
+        b == (if c == 0 { q } else { q * 1_000_000_000 + c }),
+    ensures binary_magnitude(a, p, e) ==
+        binary_magnitude(b, p - if c == 0 { 0int } else { 9int }, e+shift),
+{
+    assert(pow(2,1) == 2 && pow(2,9) == 512) by { reveal_with_fuel(pow, 10); }
+    if c == 0 {
+        assert(b*power == a) by (nonlinear_arith)
+            requires a*unit == q*1_000_000_000, b == q, power*unit == 1_000_000_000, unit > 0;
+    } else {
+        assert(b*power == a*1_000_000_000) by (nonlinear_arith)
+            requires b == a*unit, unit*power == 1_000_000_000;
+    }
+    halve_value(a, b, p, e, shift, c != 0);
+}
+
 /// Downscale to three whole cells whose integer fits in a binary80 mantissa.
 pub(super) fn scale_down(words: &mut Words, initial: ScaleState, scan: bool) -> (r: ScaleState)
     requires bounded_span(old(words)@, initial.head as int, initial.len as int),
         initial.len > 0, word(old(words)@, initial.head as int, 0) > 0,
-        27 <= initial.point <= 4950, initial.point % 9 == 0, -1_000_000 <= initial.exponent <= 0,
+        27 <= initial.point <= 8235, initial.point % 9 == 0, -1_000_000 <= initial.exponent <= 0,
     ensures bounded_span(final(words)@, r.head as int, r.len as int),
         r.point == 27, r.len > 0, word(final(words)@, r.head as int, 0) > 0,
         (initial.sticky ==> r.sticky), (scan ==> r.sticky == initial.sticky),
@@ -693,23 +790,26 @@ pub(super) fn scale_down(words: &mut Words, initial: ScaleState, scan: bool) -> 
             padding(final(words)@, r.head as int, r.len as int, 1),
             padding(final(words)@, r.head as int, r.len as int, 2)),
         -1_000_000 <= r.exponent <= 1_400_000,
+        !r.merged@ ==> !initial.merged@ && magnitude(final(words)@, r) == magnitude(old(words)@, initial),
 {
+    let ghost initial_value = magnitude(words@, initial);
     let mut s = initial;
     let mut head_word = prefix_cell(words, s.head, s.len, 0);
     let ghost mut bits = 30nat;
     proof { assert(pow(2, 30) == 0x40000000) by { reveal_with_fuel(pow, 31); } }
-    let ghost budget = (s.point as int - 27)*31 + bits;
+    let ghost budget = (s.point as int - 27)*4 + bits;
     let ghost start_exp = s.exponent as int;
     loop
         invariant bounded_span(words@, s.head as int, s.len as int), s.len > 0,
             head_word > 0, head_word == word(words@, s.head as int, 0),
-            27 <= s.point <= 4950, s.point % 9 == 0,
+            27 <= s.point <= 8235, s.point % 9 == 0,
             initial.sticky ==> s.sticky, scan ==> s.sticky == initial.sticky,
+            !s.merged@ ==> !initial.merged@ && magnitude(words@, s) == initial_value,
             1 <= bits <= 30, head_word < pow(2,bits), pow(2, 30) == 0x40000000,
             -1_000_000 <= start_exp <= 0, start_exp <= s.exponent,
-            0 <= (s.point as int - 27)*31 + bits <= budget <= 152643,
-            s.exponent as int <= start_exp + 9*(budget - ((s.point as int - 27)*31+bits)),
-        decreases (s.point as int - 27)*31 + bits,
+            0 <= (s.point as int - 27)*4 + bits <= budget <= 32862,
+            s.exponent as int <= start_exp + 9*(budget - ((s.point as int - 27)*4+bits)),
+        decreases (s.point as int - 27)*4 + bits,
     {
         if s.point == 27 {
             let b = prefix_cell(words, s.head, s.len, 1);
@@ -720,14 +820,14 @@ pub(super) fn scale_down(words: &mut Words, initial: ScaleState, scan: bool) -> 
         }
         let ghost old_point = s.point;
         let ghost old_word = head_word;
+        let ghost place = s.point as int - 9*s.len;
+        let ghost dividend = value(words@, s.head as int, 0, s.len as int);
         let h = s.head;
-        // Near the cut, group nine halves only if none of the first eight
-        // would remove the head or finish and their carries fit.
-        let (power, unit, shift) = if s.point > 36 || s.len <= LIMBS-10 &&
-            (s.point == 36 && head_word >= 512 || s.point == 27 && head_word >= 9216) {
+        let (power, unit, shift) = if s.point > 36 {
             (512u32, 1953125u32, 9i32)
         } else { (2, 500000000, 1) };
         let carry = div_pass(words, h, s.len, power, unit, shift);
+        let ghost quotient = value(words@, h as int, 0, s.len as int);
         let first = prefix_cell(words, h, s.len, 0);
         if first == 0 {
             assert(s.point > 27);
@@ -746,11 +846,23 @@ pub(super) fn scale_down(words: &mut Words, initial: ScaleState, scan: bool) -> 
                 bits = (bits - 1) as nat;
             }
         }
+        assert(value(words@, s.head as int, 0, s.len as int) == quotient);
+        let ghost next_merged = s.merged@ || s.len == LIMBS-1 && carry != 0;
         let (len, dropped) = append_carry(words, s.head, s.len, carry, scan);
         s.len = len;
         s.sticky |= dropped;
         head_word = prefix_cell(words, s.head, s.len, 0);
-        proof { down_progress(old_point as int, old_word as int, s.point as int, head_word as int); }
+        proof {
+            down_progress(old_point as int, old_word as int, s.point as int, head_word as int);
+            if !next_merged {
+                let q = value(words@, s.head as int, 0, s.len as int);
+                assert(q == if carry == 0 { quotient } else { quotient*1_000_000_000+carry });
+                assert(s.point as int-9*s.len == place - if carry == 0 { 0int } else { 9int });
+                exact_half_pass(dividend, quotient, q, carry as int, place, s.exponent as int, shift as nat,
+                    power as int, unit as int);
+            }
+        }
+        s.merged = Ghost(next_merged);
         s.exponent += shift;
     }
 }
@@ -901,7 +1013,7 @@ fn pack80(words: &mut Words, src: CompactSource<'_>, sticky: bool, scan: bool) -
 pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan: bool) -> (r: Option<(u64, u64, i32)>)
     ensures r.is_some() ==> r.unwrap().0 > 0 && r.unwrap().1 <= 3,
 {
-    if !matches!(point, -16573..=4934) { return None; }
+    if !matches!(point, -16573..=8222) { return None; }
     let mut words = [MaybeUninit::uninit(); LIMBS];
     if let Some((full, partial, omitted)) = pack80(&mut words, src, sticky, scan) {
         let aligned = align(&mut words, full, partial, point, omitted);
