@@ -422,7 +422,7 @@
       "strings::length::observe"
     ],
     "property": "Bounded prefix, first terminator or truncation and unrolled length scan bounds. The scalar read uses the proved address and permission for the selected byte.",
-    "trust": "Caller-owned prefix, in-bounds pointer addition (O2), one volatile read (O3), and the vector mask boundary. On x86-64 the aligned mask consumes the actual borrowed bytes under I16 and V5.",
+    "trust": "Caller-owned prefix, in-bounds pointer addition (O2), one volatile read (O3), and the vector mask boundary. On x86-64 the aligned mask consumes the actual borrowed bytes under I16 and V6.",
     "remaining": "Refine the C-to-view attachment and the AArch64 zero-mask adapter."
   },
   {
@@ -478,7 +478,7 @@
       "strings::length::observe"
     ],
     "property": "First or last occurrence and terminator option, modeled pointer selection. The returned pointer uses pinned with_addr; scalar observations prove the read address and permission.",
-    "trust": "Caller-owned readable view, alias and wrapper forwarding, scalar primitives O2/O3, and vector masks. The aligned x86-64 mask is scoped to the actual borrowed bytes under I16 and V5.",
+    "trust": "Caller-owned readable view, alias and wrapper forwarding, scalar primitives O2/O3, and vector masks. The aligned x86-64 mask is scoped to the actual borrowed bytes under I16 and V6.",
     "remaining": "Prove all external aliases dispatch to the intended implementation and preserve pointer validity."
   },
   {
@@ -507,7 +507,7 @@
       "strings::length::observe"
     ],
     "property": "Membership bitmap and length of the maximal prefix excluding all rejected bytes.",
-    "trust": "Caller-owned input and set, erased arguments, one-byte primitives O2/O3 and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V5.",
+    "trust": "Caller-owned input and set, erased arguments, one-byte primitives O2/O3 and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V6.",
     "remaining": "Connect the readable views to concrete C arrays and machine loads."
   },
   {
@@ -524,7 +524,7 @@
       "strings::length::observe"
     ],
     "property": "First matching byte with source provenance and exact offset, or null at the terminator.",
-    "trust": "Caller-owned input and set, erased arguments, scalar primitives O2/O3, result pointer materialization and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V5.",
+    "trust": "Caller-owned input and set, erased arguments, scalar primitives O2/O3, result pointer materialization and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V6.",
     "remaining": "Connect the readable views and derived pointer to concrete C arrays and machine loads."
   },
   {
@@ -550,13 +550,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "strings::verified_copy::copy",
-      "strings::verified_copy::copy_return",
+      "strings::strncpy", "strings::stpncpy", "strings::verified_copy::copy",
+      "strings::verified_copy::copy_return", "strings::verified_copy::put", "strings::verified_copy::put_zeros",
       "strings::verified_scan::byte_position"
     ],
-    "property": "Bounded and terminated copying, optional exact zero padding, unchanged frame and returned endpoint. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
-    "trust": "Input/destination association, raw stores and bulk zero-pad contract. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
-    "remaining": "Prove bulk writes and pointer lifetime refinement."
+    "property": "Copies up to n bytes or through the first NUL, then pads the remainder of n with zero and preserves later bytes. Returns the destination, or its first written NUL/end of the n-byte window for stpncpy, with destination provenance.",
+    "trust": "I14 for disjoint writable and initialized source extents (no bytes for n=0), U3 for erasure, O2/O3 for scalar addresses and reads, O6 for the exact volatile store, V4 for native zero padding. The AArch64 scan also uses I16 for its page-local source loads.",
+    "remaining": "None for x86-64; AArch64 still needs its source mask and two-window copy refinement."
   },
   {
     "symbols": [
@@ -3807,11 +3807,10 @@
     "anchors": [
       "strings::wide::wcslen",
       "strings::wide::forward",
-      "strings::wide::zero_marks",
       "extent::element"
     ],
     "property": "Index of the first NUL in wide words; each scalar element address is proved in bounds with the caller pointer's provenance.",
-    "trust": "Caller-owned word view, Rust pointer addition (O2), and the AArch64 aligned word mask for the visible lanes (I16 and V4).",
+    "trust": "Caller-owned word view, Rust pointer addition (O2), and the AArch64 aligned word mask for the visible lanes (I16 and V5).",
     "remaining": "Refine the abstract word view to the native C buffer without inferring any value for lanes outside it."
   },
   {
@@ -8436,7 +8435,7 @@
     "classification": "checked-logic",
     "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm", "extent::copy_prefix", "extent::element"],
     "property": "The entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
-    "trust": "The caller lends the initialized source and disjoint destination prefix, Rust pointer addition follows O2, and the AArch64 source length uses an aligned mask under I16 and V4.",
+    "trust": "The caller lends the initialized source and disjoint destination prefix, Rust pointer addition follows O2, and the AArch64 source length uses an aligned mask under I16 and V5.",
     "remaining": "No separate raw-buffer refinement. Truncation describes the implementation, not a portable result when the destination is too small."
   },
   {
@@ -8444,7 +8443,7 @@
     "classification": "checked-logic",
     "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm_l", "extent::copy_prefix", "extent::element"],
     "property": "The shared locale entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
-    "trust": "Caller-owned source and disjoint output prefix, Rust pointer addition (O2), and the AArch64 aligned word mask for the visible lanes (I16 and V4). The aliases share one entry, which does not read the locale.",
+    "trust": "Caller-owned source and disjoint output prefix, Rust pointer addition (O2), and the AArch64 aligned word mask for the visible lanes (I16 and V5). The aliases share one entry, which does not read the locale.",
     "remaining": "Non-built-in locale keys are not proved, and truncation is implementation-specific."
   },
   {

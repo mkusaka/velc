@@ -6,6 +6,7 @@ lib=${2:?expected library output directory}
 z3=${3:?expected pinned Z3 executable}
 time -p python3 -B verification/asm/inventory.py "$arch" --wrong >/dev/null
 time -p python3 -B verification/asm/pages.py --z3 "$z3"
+time -p python3 -B verification/asm/string_pad.py --z3 "$z3"
 case "$arch" in
     x86_64)
         archive=$lib/velc/libvelc.a
@@ -15,6 +16,7 @@ case "$arch" in
         time -p python3 -B verification/asm/wctype_aliases.py "$archive" "${dsos[0]}"
         time -p python3 -B verification/asm/wctype_aliases.py --legacy "$archive" "${dsos[0]}"
         time -p python3 -B verification/asm/wctype_aliases.py --collation "$archive" "${dsos[1]}"
+        time -p python3 -B verification/asm/wctype_aliases.py --copy "$archive" "${dsos[1]}"
         memset=() stdio=()
         for profile in velc sse2 avx2 direct; do
             out=$lib/$profile

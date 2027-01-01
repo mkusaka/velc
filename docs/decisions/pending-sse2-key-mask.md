@@ -3,7 +3,7 @@
 **2027-01-01 · Trial**
 
 The string scanner now proves the aligned load address and supplies the
-byte permissions and values for the visible lanes. I16 and V5 describe the
+byte permissions and values for the visible lanes. I16 and V6 describe the
 one SSE2 load and the key/zero mask. There is no proposition about the
 value of any other lane. AArch64 keeps its existing quiet-mask boundary.
 
@@ -29,9 +29,10 @@ versions passed on both CPUs (53204689517); changing only the shared
 instruction template also fails the assembly source pin. Cargo and
 global negatives passed (53204680693, 53204685063).
 
-The step-126 base (`a78aff6d`) already uses V3 for emitted memory proofs
-and V4 for the wide zero mask. This group therefore uses V5. The full
-product matches that base: 112 Arm unit objects and 13 packaged paths
+The initial step-126 base (`a78aff6d`) used V3 for emitted memory proofs
+and V4 for the wide zero mask. The current base (`6263c8bb`) uses V4 for
+string padding and V5 for the wide mask, so this group now uses V6. The
+full product matched the initial step-126 base: 112 Arm unit objects and 13 packaged paths
 (53208845107), and 222 paths in each of the four x86-64 profiles
 (53208848968). Focused contracts and wrong versions passed on the
 applicable targets, independent assembly passed on both CPUs
@@ -39,7 +40,8 @@ applicable targets, independent assembly passed on both CPUs
 
 The x86-64 core proved and matched the rustc object, but the later coverage
 gate refused the already integrated Arm-only `zero_marks` anchor in the
-common `wcslen` row (53208848968). Repair that metadata separately. Both
+common `wcslen` row (53208848968). Include the separate metadata-only
+repair (`b3f8e96d`) when merging the current base. Both
 the clean base and this candidate stop `--contracts-only` at
 `velc-base/errno::store`.
 The clean base also refuses the native-table receipts for `search::kept`,

@@ -40,4 +40,7 @@ six weak spellings against their real archive and DSO entries. Signed
 and unsigned tests cover exact limits, bad bases, trailing input and an
 absent end slot; they compare current-thread errno with pinned musl.
 Wide conversion and `confstr` need their own physical bridges and are
-not promoted by this trial.
+not promoted by this trial. The whole verifier run also checks
+`wintparse`, which includes the same scanner: both of its existing pure
+`to_byte` projections retain the empty mask without using a frame or
+changing the wide behavior.

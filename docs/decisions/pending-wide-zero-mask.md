@@ -6,7 +6,7 @@ The ranked SSE2 key mask is shared by the typed string loan and the
 separate byte-range memory model. Leave that bridge for a shared witness
 rather than add a second machine body or an unverifiable loan. This slice
 uses the existing wide-string extent to prove `zero_marks` passes the
-actual aligned, page-local operand with its provenance. V4 describes only
+actual aligned, page-local operand with its provenance. V5 describes only
 the word lanes in the view; I16 supplies the same load boundary as before.
 `zero_words` keeps the exact LDR/CMEQ/XTN/FMOV instruction template.
 
@@ -38,3 +38,9 @@ profile, and assembly passed (53202251451). Plain Cargo and global
 negatives passed (53202255225, 53202258870). Only four AArch64 safety rows
 move to `proven by Verus`: `wcslen`, `wcsxfrm`, `wcsxfrm_l` and
 `__wcsxfrm_l`. Results and termination are unchanged.
+
+`zero_marks` is compiled only on AArch64. The common coverage row uses
+`wide::forward` and the public entry as its cross-target witnesses. The
+Arm proof of `zero_marks` and the mask assumption stay in the target
+proof map. The x86-64 coverage gate refused the earlier common
+`zero_marks` anchor on step 126 (53208848968).
