@@ -51,7 +51,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-c/src/fenv_x86_entry.rs": "fesetenv",
     "crates/velc-cpuclock/src/standalone.rs": "difftime",
-    "crates/velc-c/src/math.rs": "nan nanf scalbn scalbnf",
+    "crates/velc-c/src/math.rs": "nan nanf scalbn scalbnf ldexp ldexpf scalbln scalblnf",
     "crates/velc-math/src/decomp.rs": "modf modff frexp frexpf nextafter nextafterf logb logbf",
     "crates/velc-math/src/core.rs": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf",
     "crates/velc-c/src/pthread.rs": ("pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy "
