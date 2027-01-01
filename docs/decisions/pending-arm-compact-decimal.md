@@ -20,3 +20,7 @@ also improved; neighboring and extreme exponents and the binary64
 control showed no two-layout regression. The compact ABI differential
 checks both dispatch edges, rounding modes, formatting, destination
 truncation and status on static and owned PIE links against musl.
+The first exact attempt (53215948740) found the selector's workspace
+constants were outside `verus!`; keep the same constants inside it. The
+initial base also had unrelated contract-table drift on x86-64 and a
+stale derived trust ledger; neither is a change to this slice.

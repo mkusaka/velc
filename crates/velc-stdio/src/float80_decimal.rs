@@ -16,16 +16,16 @@ use vstd::prelude::*;
 const SLOTS: usize = 1284;
 #[cfg(target_arch = "aarch64")]
 const SLOTS: usize = 1286;
+const SLOTS64: usize = 90;
+const EOVERFLOW: i32 = 75;
+
+verus! {
 #[cfg(target_arch = "aarch64")]
 const COMPACT_SLOTS: usize = 24;
-const SLOTS64: usize = 90;
 /// Limbs from the radix point on that a seed can take, and one to spare.
 const SEEDS: usize = 12;
 /// Bits in front of the radix point of a seed, less one.
 const LEAD: i32 = 28;
-const EOVERFLOW: i32 = 75;
-
-verus! {
 const BASE: u32 = 1_000_000_000;
 #[cfg(target_arch = "x86_64")]
 const MANTISSA: usize = 64;
