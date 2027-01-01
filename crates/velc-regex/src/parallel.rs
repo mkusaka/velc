@@ -69,7 +69,7 @@ pub fn run(
     let width = best.len();
     let best = Cell::from_mut(best).as_slice_of_cells();
     let (path_count, rows) = scratch(states, width).ok_or(SPACE)?;
-    let mut local = [UNSET; 16];
+    let mut local = [UNSET; 96];
     let mut heap;
     let offsets = if let Some(small) = local.get_mut(..rows) {
         small
@@ -88,7 +88,7 @@ pub fn run(
         leaving: &[],
         row: spare,
     };
-    let mut local_paths = [idle; 8];
+    let mut local_paths = [idle; 20];
     let mut heap_paths;
     let both = if let Some(small) = local_paths.get_mut(..path_count) {
         small
@@ -101,7 +101,7 @@ pub fn run(
     }
     let (mut paths, mut next) = both.split_at_mut_checked(states).ok_or(SPACE)?;
     let empty = Mark { pos: -1, path: 0 };
-    let mut local_marks = [empty; 8];
+    let mut local_marks = [empty; 10];
     let mut heap_marks;
     let marks = if let Some(small) = local_marks.get_mut(..states) {
         small
