@@ -48,4 +48,6 @@ The 160-case matrix (53126337691) found 47 generic Arm losses: 24 for
 of those cases and leaves the worst 16-word case about 902 μs behind
 musl. Refuse the specialization and retain the fixture. Trial one general
 last-word screen: check the prefix only after the last word matches, and
-validate the initial window without reading through NUL.
+validate the initial window without reading through NUL. The first runner
+(53127242253) stopped before timing: the generated Arm archive named the
+new private callee, but the checked entry list still named the old one.
