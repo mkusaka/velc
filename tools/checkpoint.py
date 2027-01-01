@@ -244,29 +244,31 @@ def record():
             and "PASS live shadow nondigit-prefix mutation rejected" in log
             and "PASS live syncfs-only syscall selector mutation rejected" in log,
             "native open marshaling, caller stream decimal and filesystem selector witnesses")
-    require("Eight near-minimum conversions under separate read-only input guards" in log,
-            "bounded binary80 minimum-normal transition witness")
+    require("Eight near-minimum conversions under separate read-only input guards" in log
+            and "PASS near-minimum prior: five identical streams rejected" in log,
+            "bounded binary80 minimum-normal transition and distinct optional prior")
     require("Eight deeper-subnormal conversions under separate read-only input guards" in log
             and "PASS rejects wrong address and member without changing actual ELF" in log
             and "In-memory network-order integers: 196,608 exact checked records" in log,
             "binary80 deeper subnormal and exact linked resolver integer ownership witnesses")
-    require(log.count("3200 x87 deeper-subnormal and 7552 other records match raw musl") == 4,
-            "all 25 additional signed-division exponent strata at midpoint and independent edges")
+    require(all(log.count(f"{dataset}: 10,752 result, end, errno and hardware exception bank records match pinned musl") == 1
+                for dataset in ("full-divisor", "full-divisor-edges"))
+            and "Eight deeper-subnormal conversions match under read-only input guards and a protected 16 KiB stack" in log,
+            "distinct native full-divisor matrices and guarded stack")
     require("PASS wide divisor binary80: 1536 focused and 3168 other records match raw musl" in log
-            and "PASS wide binary80 scope and true divisor mutations rejected before object" in log,
-            "32 further native x87 divide bands with exact input and range refusal")
+            and "PASS live binary80 ring divisor: extra halving rejected at stored quotient assertion" in log
+            and "PASS native binary80 half-tail: even at PC64 nearest; three-quarters mutation rejected" in log,
+            "wide divide bands and wrong operations on the shipped ring and x87 stage")
     require("PASS native gamma: 480000 raw observations each on static and same-PIE runtimes" in log
             and "PASS independent moderate finite gamma oracle" in log
             and "PASS gamma native threshold and factorial-bound mutations rejected before object" in log,
             "pinned native Gamma values and checked classification with separately sampled ideal results")
     require("PASS zero/one-bit binary80: 1152 focused and 3840 other records match raw musl" in log
-            and "PASS zero/one-bit binary80 scope and exact extended divisor mutations rejected before object" in log
             and "Sixteen binary80 floor conversions" in log,
-            "native x87 zero/one-bit cases and signed divisor-image controls")
+            "native x87 zero/one-bit cases and guarded stack")
     require(log.count("1280 x87 workspace-overflow rows exact; 9472 excluded") == 2,
             "admitted workspace-derived binary80 saturation and explicit exclusions")
-    require("PASS early binary80 underflow: 1280 pinned exact; 8704 excluded from the pinned parity claim" in log
-            and "PASS early binary80 underflow scope and min-normal operand mutations rejected before object" in log,
+    require("PASS early binary80 underflow: 1280 pinned exact; 8704 excluded from the pinned parity claim" in log,
             "ambient reduced-PC early decimal underflow and preserved excluded classes")
     require(log.count("1536 x87 early-overflow rows exact; 3840 excluded") == 2,
             "admitted early binary80 saturation and explicit excluded rows")

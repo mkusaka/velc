@@ -27,5 +27,6 @@ through both loaders. They check output images, both sticky flag
 banks, public fenv, controls, consumption and errno; an optional
 prior core locks excluded results. The guarded fixture covers e =
 −16412 and −16388 with independent read-only input pages and a
-protected 16 KiB stack. Admitting e = −16413 and an incorrect
-divisor both fail the actual proof in deeper-min-dec80-negative.sh.
+protected 16 KiB stack. The former admission and divisor controls targeted
+retired stages; `s64-divisor-negative.sh` now checks a wrong quotient stored
+by the shipped ring.

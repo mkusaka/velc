@@ -21,9 +21,12 @@ exact-quotient theorem of the retired compact plan. The [assumptions]
 record names the admitted post-replacement equality; general lexical
 composition and the native x87 effects are not covered by these proofs.
 
-**Benefit.** The final [paired x86-64 run][pair] saved 8,427 B per scanner
-(8,404/8,420 B against the alternate-layout base) and 5,668 B for `strtold` in the
-default layout. Short, 19-digit, and wide binary80 calls took respectively
+**Benefit.** Before the repair, the [paired x86-64 run][pair] saved 8,427 B
+per scanner (alternate `fscanf`/`sscanf`: 8,404/8,420 B) and 5,668 B in default
+`strtold`. Separately, the [repair pair][repair] grew default `fscanf`/`sscanf`
+by 344/360 B and alternate by 360/360 B, without changing `strtod`/`strtold`
+text sizes. The pairs have different layouts; do not combine them. Before
+repair, short, 19-digit, and wide binary80 calls took respectively
 0.7652/0.7611, 0.2463/0.2409, and 0.7473/0.7550 of main's time in the two
 layouts. `%lf` stayed within the identical-binary controls. The [Arm
 object and link comparison][arm] found no change.
@@ -34,21 +37,22 @@ round even a string spelling `1` with trailing zeros. The native
 window matrix matches 792 result/position/errno/flag records at all
 PC/RC settings (53197504618). At the separate hexadecimal policy edge,
 musl and default produce two subnormal units; the IEEE override produces
-one, and the fixture checks each result and its flags.
+one, and the fixture checks each result and its flags. Live controls now
+reject an extra halving in the ring divisor and a three-quarter x87 tail.
+Retire the old bounded-PC, early and normal overflow, early underflow,
+near/deeper minimum and floor-stage mutations; keep their native matrices.
 
 **Drawback.** The `e-300` case took 1.0307/1.0486 of main's time but
 0.8153/0.8165 of musl's. Direct binary80 hex remains about twice musl's
 cost. The [native behavior run][behavior] checked 56,312 default and
 reduced-PC records, 2,880 range/trap outcomes, and over 4.4 million
 directed nearest cases; the guarded stack threshold remained 12 KiB.
-These checks do not prove equality for every input or x87 state.
 
-**Revisit if** a shared route for binary64 or binary32 independently
-shrinks the affected native links without costing speed or losing
-established properties, or a smaller workspace preserves the literal
-cut and passes the same native boundary checks.
+**Revisit if** a shared binary32/64 route or smaller workspace reduces size
+without losing speed, established properties, or native boundary parity.
 
 [assumptions]: ../assumptions.md
 [pair]: https://github.com/mkusaka/velc/actions/runs/53180376733
+[repair]: https://github.com/mkusaka/velc/actions/runs/53198213848
 [arm]: https://github.com/mkusaka/velc/actions/runs/53180683852
 [behavior]: https://github.com/mkusaka/velc/actions/runs/53180376719

@@ -27,8 +27,9 @@ or long tokens and the pre-existing early-overflow branch all keep the
 prior implementation. Explicit IEEE build remains byte-identical and
 PC64 results are locked to the prior in the native tests.
 
-Run tests/strtod/normal-dec80-overflow.sh NATIVE_CORE [PRIOR_CORE] and
-tests/strtod/normal-dec80-overflow-negative.sh with the pinned local tools.
+Run `tests/strtod/normal-dec80-overflow.sh NATIVE_CORE [PRIOR_CORE]` with the
+pinned local tools. The old scope and PC-mask mutations targeted the retired
+stage, not the shared ring.
 The same C object drives static musl/velc and a single PIE via both
 interpreters. It compares result bytes, count/end, errno, fenv and the
 x87/SSE status banks across locales C and C.UTF-8, all valid PC/RC modes,
