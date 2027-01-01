@@ -17,4 +17,8 @@ step, including the overlapping last ARM vector. Change a stored byte,
 the padding count, a C return, the weak alias and a real tail instruction
 in the corresponding controls. Compare native poisoned outputs with
 musl. Do not count the AArch64 result until its copy windows and input
-mask also have a checked bridge.
+mask also have a checked bridge. The first combined run found that the
+shared scanner's wide byte adapter needed the same invariant mask; the
+next Arm trial rejected only the source import ordering, not the copy
+proof. O6 is used for the volatile-store premise because step 125 already
+names O5 for static path literals.

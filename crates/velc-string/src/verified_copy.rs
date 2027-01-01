@@ -7,7 +7,7 @@ use super::verified_scan::{covers, nonnul_prefix, selected, span_result, termina
 use super::verified_scan::{length, observe, scan_reject, scan_set, skip_quiet};
 #[cfg(verus_keep_ghost)]
 use crate::extent::place;
-use crate::extent::{Extent, element, load, store};
+use crate::extent::{element, load, store, Extent};
 use vstd::prelude::*;
 
 verus! {
