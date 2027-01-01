@@ -1,6 +1,6 @@
-# Carry the C output right into floating-point decomposition
+# Prove the selected floating-point decomposition entries
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 `modf` and `modff` now take the exclusive right to the one C output object.
 They use the existing H1 bit casts and the checked integer split, and carry
@@ -42,3 +42,12 @@ Initial assembly jobs stopped at the old ledger's line locations, before
 checking instructions (Arm 53123985335, x86-64 53123749586). The work task
 now regenerates derived tables on the runner; the inventory still compares
 the complete current ledger and source and checks its wrong inputs.
+
+The Arm and x86-64 proofs pass (53125754735, 53125760150), including
+`modf[f]` on both and `frexp[f]`, `nextafter[f]`, `logb[f]` on x86-64.
+The combined controls pass (53126113523, 53125777742). Whole core objects
+match step 113 (53126451525, 53125772030); assembly checks pass (53124769818,
+53124779241), as do native math and ABI suites (53124787862, 53123756697,
+53125314232). No emitted-object or verdict loss; the only new categories
+are two Arm and eight x86-64 safety proofs. Revisit if the native sequences
+change or their environment is modeled. Landing CI and review remain.

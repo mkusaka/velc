@@ -52,4 +52,6 @@ termination category changes and no verdict is lost. The value contracts
 explain exact encoding and classification; flags and traps are outside the
 model. No timing claim is made from identical objects. Revisit if the ABI or
 representation operations change. Independent landing review and full
-integration CI remain.
+integration CI remain. On the repaired source, the combined controls
+passed without repeats (53126113523, 53125777742), and the required core
+files matched (53126451525, 53125772030). FEAT_AFP was not tested on hardware.
