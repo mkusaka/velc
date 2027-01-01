@@ -5299,6 +5299,9 @@
     ],
     "property": "Executable exponent and limb bounds, candidate rounding and x87 compatibility guard branch selection. The integer path proves maximal bounded decimal span, rejection of exponent/radix/point continuations, and exact binary32/64 exponent, fraction, and sign decomposition for its integer range. On x86-64 only, the scaled window proves the three-word input cut and the shift and sticky bit for omitted whole words given the active length. The scaled path proves the increment decision given the rounding cut and normal encoding given the rounded significand and exponent, not that scaling delivers those inputs.",
     "trust": "C string validity, locale ABI pointers, x87 control status, BigInt refinement, and actual fenv hook implementation.",
+    "remaining_by_target": {
+      "aarch64": "Compose the native text lexer and end pointer with software binary128 scaling and destination rounding. Prove the range, rounding-mode and FPSR effects of the selected path."
+    },
     "remaining": "On x86-64 only, the low-bit walk identifies the least set bit of a nonzero coefficient; AArch64 does not compile it. The full append loop proves carry propagation, exact little-endian value, untouched suffix and exact discarded carry only when full. Live subtract-and-trim proves the exact radix-width difference with borrow and the untouched suffix. Live comparison proves exact three-way order of active limb values, even with redundant top zeros. Live left shift proves each retained limb, zero padding, canonical length and whole non-clipping integer value. The actual quotient alignment proves identical shifted value when the canonical source product fits the numerical limb capacity. The executed quotient iteration proves exact conditional subtraction (including equality), no borrow, Euclidean denominator halving, and the correct quotient-mask update. The executed bit lengths establish actual input ordering, aligned divisor capacity and the first-step residual bound. The composed small quotient proves Euclidean quotient and remainder for canonical operands with a positive divisor and representable u64 quotient (including an initially rejected index-64 trial). Remaining: prove external converter stages establish these conditions and the full rounding specification; prove universal caller capacity and empirical x87 refinement."
   },
   {
@@ -7552,6 +7555,9 @@
     ],
     "property": "Default x86-64 binary80: exact lexical coefficient and exponent on the one-word front, and exact quotient, remainder class, three radix seed cells and binary scale on a certified cut (scale -27 through 27). The decimal fallback checks packed cells of the supplied projection, initialized spans, scaling loop measures, exact retained value before replacement, the terminal three cells, scale and occupied-tail class, and short-operation operand bounds. The physical cut is not an exact quotient of the original decimal for noncanonical cells (M112). The hex window checks the supplied bit cut.",
     "trust": "Raw C input and endptr provenance, the general lexer supplying the projection and clipping state, native x87 ABI/assembly and fenv effects, and M111 only after an actual full-ring replacement.",
+    "remaining_by_target": {
+      "aarch64": "Compose the native long-double lexer and end pointer with the software binary128 conversion, range rules and FPSR effects."
+    },
     "remaining": "Compose the general lexer and entry with the checked projection and scaling, refine the same clipped recurrence to musl without the replacement premise, and prove x87 transport and effects. The old broader compact exact-quotient theorem is not claimed for the default ring."
   },
   {
@@ -8241,6 +8247,9 @@
     ],
     "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent, original wchar_t end offset and the binary32/64 rounding increment decision. On x86-64 only, the scaled decimal coefficient cut is checked given the active length.",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, hardware fenv/x87 staging and machine ABI.",
+    "remaining_by_target": {
+      "aarch64": "Compose the wchar_t projection and end pointer with the software binary128 intermediate, rounding to the destination, and FPSR effects."
+    },
     "remaining": "Prove full wide lexical and numeric composition; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
   },
   {
@@ -8270,6 +8279,9 @@
     ],
     "property": "Source-backed wide ASCII projection, keyword/exponent primitives and original wchar_t end offset. Default x86-64 binary80 shares the one-word exact cut certificate and the occupied-ring contracts with strtold: packing, value preservation without a scaling replacement, loop measures, exact terminal cells, scale and occupied-tail class, not a general exact quotient of the original number (M112).",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, the general lexical join, x87 staging and machine ABI, and M111 only after an actual full-ring replacement.",
+    "remaining_by_target": {
+      "aarch64": "Compose the wchar_t projection and end pointer with the software binary128 conversion, range rules and FPSR effects."
+    },
     "remaining": "Prove full wide lexical and numeric composition and x87 effects; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
   },
   {
@@ -13071,11 +13083,12 @@
       "scan::scanner::scan",
       "scan::scanner::space",
       "scan::scanner::width_digit",
+      "strtod::limbs::words::prepacked_short80",
       "strtod::limbs::words::scale80",
       "strtod::limbs::words::cut80",
       "strtod::scaled::exact_cut80::certify"
     ],
-    "property": "The byte scanner starting at zero counts at most half the format length for formats up to UINT32_MAX bytes. Without a percent sign it preserves the count and argument cursor. An empty format succeeds with the input item unchanged. The final input-failure rule is checked separately. For default x86-64 binary80, the shared ring checks scaling of admitted occupied cells, its termination and the exact physical cut; the admitted one-word front certifies the exact quotient and half cell.",
+    "property": "The byte scanner starting at zero counts at most half the format length for formats up to UINT32_MAX bytes. Without a percent sign it preserves the count and argument cursor. An empty format succeeds with the input item unchanged. The final input-failure rule is checked separately. For default x86-64 binary80, the shared ring checks prepacked small-integer admission, scaling of admitted occupied cells, its termination and the exact physical cut; the admitted one-word front certifies the exact quotient and half cell.",
     "trust": "Pointers, memory, system calls, locks and the composition of the steps; the cross-unit input shape, x87 ABI and effects, and M111 only after an actual binary80 scaling replacement.",
     "remaining": "A contract for the whole function."
   },
@@ -13867,6 +13880,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strtod::limbs::words::prepacked_short80",
       "strtod::limbs::words::scale80",
       "strtod::limbs::words::cut80",
       "strtod::scaled::exact_cut80::certify",

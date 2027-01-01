@@ -30,9 +30,12 @@ int main(void){
         if(fesetround(FE_UPWARD)||feclearexcept(FE_ALL_EXCEPT))return 2;
         errno=91;
         const int got=kind?fscanf(file,"%Lf%n",&out,&n):sscanf(edge,"%Lf%n",&out,&n);
-        if(got!=1||n!=(int)sizeof(edge)-2||!cell(&out,1,0)) return 3;
+        // The native bias sequence advances by two subnormal units here;
+        // the exact value is just below the first unit and rounds up to it.
+        if(got!=1||n!=(int)sizeof(edge)-2||!cell(&out,EXACT_POLICY?1:2,0)) return 3;
         for(unsigned j=10;j<16;j++)if(bytes[j]!=0x58)return 4;
-        if(errno!=(EXACT_POLICY?ERANGE:91))return 5;
+        if(errno!=(EXACT_POLICY?ERANGE:91) ||
+           fetestexcept(FE_ALL_EXCEPT)!=(FE_INEXACT|(EXACT_POLICY?FE_UNDERFLOW:0)))return 5;
         if(kind && (fgetc(file)!='!'||fclose(file)))return 6;
     }
     long double out=7.0L;
