@@ -32,9 +32,8 @@ env -i LC_ALL=C "$d/musl-stack" >"$d/stack-reference"
 env -i LC_ALL=C "$d/velc-stack" >"$d/stack-native"
 env -i LC_ALL=C "$d/pair-stack" >"$d/stack-owned"
 env -i LC_ALL=C "$M/libc.so" "$d/pair-stack" >"$d/stack-pinned"
-python3 tests/strtod/underflow_errno.py 1 2 3 4 <"$d/stack-reference" >"$d/stack-expected"
-cmp "$d/stack-expected" "$d/stack-native"
-cmp "$d/stack-expected" "$d/stack-owned"
+cmp "$d/stack-reference" "$d/stack-native"
+cmp "$d/stack-reference" "$d/stack-owned"
 cmp "$d/stack-reference" "$d/stack-pinned"
 [[ $(wc -l <"$d/stack-native") == 8 ]]
 echo 'Eight near-minimum conversions under separate read-only input guards and a protected 16 KiB stack'

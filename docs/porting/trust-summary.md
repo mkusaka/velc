@@ -13,24 +13,24 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | external-body | 530 | 30 | 19 | 560 | 549 |
 | external-spec | 1 | 0 | 0 | 1 | 1 |
 | ghost-assume-new | 52 | 0 | 0 | 52 | 52 |
-| global-asm | 137 | 23 | 72 | 160 | 209 |
+| global-asm | 137 | 23 | 73 | 160 | 210 |
 | naked-asm | 0 | 1 | 0 | 1 | 0 |
 | no-decreases | 45 | 0 | 0 | 45 | 45 |
 | tracked-assume-new | 166 | 0 | 1 | 166 | 167 |
 | unchecked-attribute | 359 | 18 | 12 | 377 | 371 |
-| unsafe-block | 2959 | 189 | 312 | 3148 | 3271 |
-| unsafe-extern | 162 | 11 | 6 | 173 | 168 |
+| unsafe-block | 2959 | 189 | 317 | 3148 | 3276 |
+| unsafe-extern | 162 | 11 | 7 | 173 | 169 |
 | unsafe-fn | 1608 | 100 | 72 | 1708 | 1680 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 6037 | 441 | 779 | 6478 | 6816 |
+| **all** | 6037 | 441 | 786 | 6478 | 6823 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| unsafe-block | 2959 | 189 | 312 | 3148 | 3271 |
-| unsafe-extern | 162 | 11 | 6 | 173 | 168 |
+| unsafe-block | 2959 | 189 | 317 | 3148 | 3276 |
+| unsafe-extern | 162 | 11 | 7 | 173 | 169 |
 | unsafe-fn | 1608 | 100 | 72 | 1708 | 1680 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 4739 | 300 | 390 | 5039 | 5129 |
+| **all** | 4739 | 300 | 396 | 5039 | 5135 |
 
 Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; ghost, no-decreases: 1; ghost, unchecked-attribute: 1; ghost, unsafe-block: 2; ghost, unsafe-fn: 1; test, unsafe-block: 8.
 
@@ -62,35 +62,35 @@ Provable with Verus and not proven: 191.
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | body proven | 431 | 33 | 0 | 1 | 26 | 55 | 0 | 0 | 27 | 2 | 2 | 6 | 509 | 20 | 1112 |
-| partly | 5 | 1 | 0 | 0 | 2 | 9 | 0 | 0 | 2 | 11 | 4 | 0 | 161 | 8 | 203 |
+| partly | 6 | 1 | 0 | 0 | 2 | 9 | 0 | 0 | 2 | 11 | 4 | 0 | 161 | 8 | 204 |
 | model only | 0 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 5 |
 | external_body trusted | 6 | 1 | 0 | 2 | 29 | 85 | 0 | 0 | 9 | 13 | 2 | 5 | 323 | 1 | 476 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| unverified | 0 | 0 | 1 | 0 | 22 | 499 | 38 | 2 | 36 | 197 | 132 | 2 | 2332 | 72 | 3333 |
-| **all** | 442 | 37 | 1 | 3 | 80 | 648 | 38 | 2 | 74 | 223 | 140 | 13 | 3327 | 101 | 5129 |
+| unverified | 0 | 0 | 1 | 0 | 22 | 501 | 38 | 2 | 36 | 197 | 132 | 2 | 2335 | 72 | 3338 |
+| **all** | 443 | 37 | 1 | 3 | 80 | 650 | 38 | 2 | 74 | 223 | 140 | 13 | 3330 | 101 | 5135 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 578 | 11 | 0 | 48 | 0 | 120 | 757 |
-| other | 4 | 14 | 3 | 83 | 0 | 750 | 854 |
-| boundary | 530 | 170 | 2 | 344 | 0 | 2385 | 3431 |
+| other | 4 | 15 | 3 | 83 | 0 | 753 | 858 |
+| boundary | 530 | 170 | 2 | 344 | 0 | 2387 | 3433 |
 | unknown | 0 | 8 | 0 | 1 | 0 | 78 | 87 |
 
 Provable with Verus and not proven: 179.
 
 ## Quality of the ledger
 
-Classes of shipped unsafe code: 1711 by machine (103 of them unknown), 3668 by reading, 50 after an attempted proof.
+Classes of shipped unsafe code: 1712 by machine (103 of them unknown), 3673 by reading, 50 after an attempted proof.
 
-No safety condition is written: unsafe-block 962, unsafe-extern 177, unsafe-fn 372, unsafe-impl 3.
+No safety condition is written: unsafe-block 964, unsafe-extern 178, unsafe-fn 372, unsafe-impl 3.
 
-Every `unsafe` keyword in `crates/`: attribute 1640, function type 56, unsafe-block 3470, unsafe-extern 179, unsafe-fn 1781, unsafe-impl 10; 7136 in all.
+Every `unsafe` keyword in `crates/`: attribute 1640, function type 56, unsafe-block 3475, unsafe-extern 180, unsafe-fn 1781, unsafe-impl 10; 7142 in all.
 
 Rust files in no unit: none.
 
-Assembly files: 67. 63 are included by a `global_asm!` row. These are assembled alone and have no row: `crates/velc-boot/src/Scrt1_aarch64.S`, `crates/velc-boot/src/Scrt1_x86_64.S`, `crates/velc-boot/src/crt1.S`, `crates/velc-boot/src/crt1_aarch64.S`.
+Assembly files: 68. 64 are included by a `global_asm!` row. These are assembled alone and have no row: `crates/velc-boot/src/Scrt1_aarch64.S`, `crates/velc-boot/src/Scrt1_x86_64.S`, `crates/velc-boot/src/crt1.S`, `crates/velc-boot/src/crt1_aarch64.S`.
 
 ## Checks at run time
 

@@ -22,7 +22,7 @@ for seed in 1949997793 3630849299; do
         env -i LC_ALL=C "$d/before" "$seed" | gzip -n -1 >"$d/prior.gz"
         args+=("$d/prior.gz")
     fi
-    python3 tests/strtod/full-divisor-edges.py "${args[@]}"
+    python3 tests/strtod/full-divisor.py "${args[@]}"
 done
 cc -nostdinc -isystem abi/musl/include -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -c tests/strtod/full-divisor-stack.c -o "$d/stack.o"
 ld -static -z noexecstack -o "$d/musl-stack" "$M/crt1.o" "$d/stack.o" "$M/libc.a"

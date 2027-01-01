@@ -326,6 +326,23 @@ call once, the caller assumes it and the definition is proved against the same t
 | H8 | On return, scalar SSE2 CVTSD2SI and CVTSS2SI convert in one MXCSR rounding mode; DAZ can make a subnormal input zero. With a masked invalid operation the result is the signed 64-bit indefinite integer. The contract does not read MXCSR or state flag or trap behavior. musl uses the same hardware conversions. | `mx_round64` and `mx_round32` in `crates/velc-math/src/rounding.rs` (x86-64 only) | Native rounding and edge checks |
 | H9 | An AArch64 scalar FMAXNM or FMINNM with two normal operands or infinities returns the operand bits selected by numerical order. The value claim does not cover zeros, subnormals or NaNs. No claim about flags or trap delivery is made. The instructions remain the same as the musl paths. | `max64`, `max32`, `min64`, `min32` in `crates/velc-base/src/arch/fp.rs` (AArch64 only) | Native math-edge comparisons |
 
+M111 (`FP80-RING-CUT`) is the compatibility premise for the default x86-64
+binary80 decimal fallback. For identical admitted clipped coefficients and
+radix positions, the three whole cells, binary scale and occupied-tail class
+at the final cut agree with musl 1.2.6 after a full-ring replacement. It applies
+only if scaling actually replaces a cell: a nonzero multiplication carry
+into 2,047 occupied cells **after low-zero trimming**, or a nonzero division
+carry into 2,047 occupied cells **after any leading-zero removal**. The ring
+tracks those events independently of lexical clipping. Merely reaching the
+capacity or clipping a decimal digit does not qualify. The no-replacement
+value and the retained-cell extraction are checked separately. The premise
+says nothing about correct rounding of the original decimal, transcription
+of the input, storage safety, termination, the fast front or x87 effects.
+`tests/strtold/portable-check.sh` compares the pinned musl public results on
+both sides of the first replacement in each direction, the noncanonical OR
+case and the M110 midpoint neighbors. These tests do not prove equality of
+the internal tuples for every input.
+
 ## Crates that import each other
 
 | | assumption | used by | test |

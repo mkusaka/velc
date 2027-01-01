@@ -157,6 +157,7 @@ ENDLESS = {
 OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
                 "crates/velc-net_unit/src/wire_comp.rs": ("chain",),
                 "crates/velc-random/src/standalone.rs": ("lcg64_spec",),
+                "crates/velc-strtod/src/ring_words.rs": ("upward_carry", "divided_words"),
                 "crates/velc-wctype/src/standalone.rs": ("packed_rows",)}
 # Types whose content only trusted bodies know: ghost ones, and a C function.
 OPAQUE_TYPES = {"crates/velc-aio/src/standalone.rs": "pub struct Aiocb",

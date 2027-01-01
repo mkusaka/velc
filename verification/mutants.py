@@ -1470,6 +1470,8 @@ ROWS = [
     ("strtod", "limbs.rs", "double_step", "+carry as u64;", ";"),
     ("strtod", "limbs.rs", "double_step", "if v>1000000000{", "if v>1000000001{"),
     ("strtod", "limbs.rs", "halve_step", "(1u32<<s)-1", "(1u32<<s)-2"),
+    ("strtod", "limbs.rs", "rest", "core::cmp::Ordering::Equal => if last {2}else{3},", "core::cmp::Ordering::Equal => 2,"),
+    ("strtod", "limbs.rs", "double_step", "if v>1000000000", "if v>=1000000000"),
     ("intparse", "scanner.rs", "digit_in", "as u64 + 10", "as u64"),
     ("intparse", "scanner.rs", "digit_in", "base <= 10 || d < 10", "d < 100"),
     ("intparse", "scanner.rs", "leading", "v = v * base + d;", "v = v * base;"),
@@ -3436,6 +3438,23 @@ ROWS += [
 ]
 X86_64_ROWS = [
     X86_RECORD_HEAD,
+    # The binary80 ring is compiled only on default x86-64. The shared
+    # arithmetic in limbs.rs still gets its controls on both targets.
+    ("strtod", "ring_words.rs", "merge_tail", "let r=a|b;", "let r=a|(b&1);"),
+    ("strtod", "ring_words.rs", "push", "let v = merge_tail(a, 1);", "let v = a;"),
+    ("strtod", "ring_words.rs", "mul29", "store(words, head, k, next.0);", "store(words, head, k, next.1);"),
+    ("strtod", "ring_words.rs", "div_pass", "carry = next.1;", "carry = 0;"),
+    ("strtod", "ring_words.rs", "drop_low", "let v = merge_tail(a, b);", "let v = a;"),
+    ("strtod", "ring_words.rs", "carry_merges", "len == LIMBS-1 && carry != 0\n}", "len == LIMBS-2 && carry != 0\n}"),
+    ("strtod", "ring_words.rs", "carry_merges", "len == LIMBS-1 && carry != 0\n}", "len == LIMBS-1\n}"),
+    ("strtod", "ring_words.rs", "trim_low_zeros", "while n > 1 && prefix_cell", "while n > 2 && prefix_cell"),
+    ("strtod", "ring_words.rs", "pack80", "nz = 9*full + partial as usize + if full == CAP { 0 } else { 1 };", "nz = 9*full + partial as usize;"),
+    ("strtod", "ring_words.rs", "decimal_shift", "2 => (10_000_000, 100),", "2 => (100, 10_000_000),"),
+    ("strtod", "ring_words.rs", "scale_up", "s.point += 9;", "s.point += 0;"),
+    ("strtod", "ring_words.rs", "scale_down", "s.point -= 9;", "s.point += 9;"),
+    ("strtod", "ring_words.rs", "cut80", "t == 500_000_000 && !more", "t == 500_000_000"),
+    ("strtod", "ring_words.rs", "cut80", "cells: [a, b, c]", "cells: [a, c, b]"),
+    ("strtod", "ring_words.rs", "normalize80", "Decimal80::Short(first, power, 1)", "Decimal80::Short(first, power, 2)"),
     ("core", STRING + "verified_find.rs", "right", "agree(hay,pos+j,needle,j,m-j,", "agree(hay,pos+j,needle,j,m-j-1,"),
     ("core", STRING + "verified_find.rs", "left", "let all=run.value==k-memo;", "let all=run.value<=k-memo;"),
     ("core", STRING + "verified_find.rs", "plan_step", "if run.value==w.k {", "if run.value<=w.k {"),
@@ -3753,7 +3772,11 @@ POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *ARM_
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS + ARM_INTEGER + ARM_SELECTION + ARM_SCALING
 else:
-    ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER + X86_ENV + [X86_THREAD_SELF] + X86_SELECTION
+    ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER + X86_ENV + [X86_THREAD_SELF] + X86_SELECTION + [
+        ("strtod", "scaled.rs", "certify", "if rem >= d {", "if rem > d {"),
+        ("strtod", "scaled.rs", "certify", "else if rem < d - rem", "else if rem <= d - rem"),
+        ("strtod", "scaled.rs", "certify", "exponent: e - 63", "exponent: e - 62"),
+    ]
 # Z3's stream can put its "WARNING: " in front of a line of Verus.
 REJECTED = re.compile(r"^(?:WARNING: )?error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)

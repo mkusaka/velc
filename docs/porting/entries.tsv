@@ -694,6 +694,8 @@ __velc_relocate	aarch64	velc_boot	code	-	!system-call
 __velc_relocate	x86_64	velc_boot	code	-	!system-call
 __velc_reverse_name	aarch64	resolver	code	-	!pointer-call !system-call <velc_resolver::conf::Lines>::next __errno_location __velc_close_plain __velc_open_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
 __velc_reverse_name	x86_64	resolver	code	-	!pointer-call !system-call <velc_resolver::conf::Lines>::next __errno_location __velc_close_plain __velc_open_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
+__velc_ring_hex80	x86_64	strtod	code	-	__errno_location __velc_dec80_early_overflow scalbnl
+__velc_ring_round80	x86_64	strtod	code	-	__errno_location scalbnl
 __velc_robust_cleanup	aarch64	thread	code	-	-
 __velc_robust_cleanup	aarch64	wait	code	-	!system-call velc_lock::vm::WORDS
 __velc_robust_cleanup	x86_64	thread	code	-	-
@@ -709,7 +711,7 @@ __velc_scan_float	x86_64	strtod	code	-	velc_strtod::float_parse::conversion::<[u
 __velc_scan_float80	aarch64	strtod	code	-	velc_strtod::floatscan::floatscan::<velc_strtod::numeral::Window>
 __velc_scan_float80	x86_64	strtod	code	-	__errno_location feraiseexcept velc_strtod::float_parse::binary80::convert80
 __velc_scan_limbs	aarch64	strtod	code	-	<velc_strtod::soft::Qascore::ops::arith::Mul>::mul __errno_location velc_strtod::floatscan::round
-__velc_scan_limbs	x86_64	strtod	code	-	__errno_location feraiseexcept velc_strtod::float_parse::binary80::far velc_strtod::float_parse::binary80::native_dec_parts
+__velc_scan_limbs	x86_64	strtod	code	-	__errno_location __velc_dec80_early_overflow __velc_ring_round80 velc_strtod::limbs::words::align velc_strtod::limbs::words::scale_down velc_strtod::limbs::words::scale_up
 __velc_scan_refill	aarch64	stdio	code	-	!pointer-call velc_stdio::streams::underflow
 __velc_scan_refill	x86_64	stdio	code	-	!pointer-call velc_stdio::streams::underflow
 __velc_scan_wide_number	aarch64	scan	code	-	<velc_scan::scanner::Reader>::refill __velc_wscan_lock __velc_wscan_start __velc_wscan_unlock velc_scan::scanner::number::<velc_scan::scanner::Reader>
@@ -857,7 +859,7 @@ __velc_vmon_l	aarch64	stdio	code	-	!pointer-call velc_stdio::stdio::monetary::di
 __velc_vmon_l	x86_64	stdio	code	-	!pointer-call velc_stdio::stdio::monetary::dispatch
 __velc_vsyslog	aarch64	stdio	code	vsyslog	!pointer-call !system-call __asctime_r __errno_location __velc_cancel_mode_metadata close connect dprintf getpid gmtime_r memset open send snprintf socket time velc_stdio::stdio::plan velc_stdio::stdio::render velc_stdio::syslog::ADDRESS velc_stdio::syslog::LOCK velc_stdio::syslog::STATE
 __velc_vsyslog	x86_64	stdio	code	vsyslog	!pointer-call !system-call __asctime_r __errno_location __velc_cancel_mode_metadata close connect dprintf getpid gmtime_r memset open send snprintf socket time velc_stdio::stdio::plan velc_stdio::stdio::render velc_stdio::syslog::ADDRESS velc_stdio::syslog::LOCK velc_stdio::syslog::STATE
-__velc_wcstold80	x86_64	strtod	code	-	__errno_location feraiseexcept iswspace velc_strtod::float_parse::binary80::convert80_bounded::<[i32]> velc_strtod::float_parse::binary80::convert80_compact::<[i32]> wcslen
+__velc_wcstold80	x86_64	strtod	code	-	__errno_location feraiseexcept iswspace velc_strtod::float_parse::binary80::ring::bounded::<[i32]> velc_strtod::float_parse::binary80::ring::compact wcslen
 __velc_write_plain	aarch64	velc_c	code	-	!system-call
 __velc_write_plain	x86_64	velc_c	code	-	!system-call
 __velc_writev_plain	aarch64	vector	code	-	!system-call __errno_location

@@ -54,7 +54,6 @@ for suite in s65-floor s65-floor-stack;do
  PYTHONPATH=tests/strtod python3 - "$W" <<'PY'
 import gzip,sys
 from itertools import zip_longest
-from underflow_errno import expected
 from pathlib import Path
 p=Path(sys.argv[1])
 old=(p/'old.gz').is_file()
@@ -66,15 +65,14 @@ for row in zip_longest(*(gzip.open(p/(f+'.gz'),'rt') for f in tags)):
  if r.startswith('rows='): assert all(r==v for v in row); continue
  t=r.split(':'); i=int(t[4]); new_selection=int(t[1]) in (0,2) and i<32 and i%16 in (0,12,13)
  selected=new_selection or (int(t[1]) in (0,2) and i<32 and i%16 in (2,3,5,6,8,9))
- if selected:
-    assert expected(r)==c,(r,c); x+=1; new+=new_selection
-    if old:fix+=c!=row[2]
- else:
-    if old:assert c==row[2],(c,row[2])
-    y+=1
+ assert r==c,(r,c)
+ x+=selected; y+=not selected; new+=new_selection
+ if old:
+    assert row[2].split(':')[:8]==t[:8]
+    fix+=r!=row[2]
 assert x==1152 and new==384 and y==3840
 if old:assert fix
-print(f'PASS zero/one-bit binary80: {x} pinned exact (768 original, {new} newly admitted); {y} excluded from the pinned parity claim'
-      +(f'; excluded prior-locked, {fix} prior differences repaired' if old else ''))
+print(f'PASS zero/one-bit binary80: {x} focused and {y} other records match raw musl'
+      +(f'; {fix} move from prior policy' if old else ''))
 PY
 done

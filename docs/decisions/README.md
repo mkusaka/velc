@@ -186,3 +186,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0170 Prove the C complex infinity projection](0170-result-complex-infinity.md) | Adopted | cproj is proved to send every value with an infinite part to the one infinity of C. |
 | 2027-01-01 | [0171 Prove the C categories and copied sign](0171-result-ieee-fields.md) | Adopted | The category and sign-copy functions are proved from the fields of the number. |
 | 2027-01-01 | [0172 Prove the pinned null record results](0172-result-utmp-null.md) | Adopted | The utmp functions that musl leaves empty are proved to give null. |
+| 2027-01-01 | [0173 Use musl's floating ring as the general-path design](0173-musl-floating-ring.md) | Adopted | Long double text on x86-64 is read with the ring and the final steps of musl: 8 KB smaller, equal in every rounding mode. |

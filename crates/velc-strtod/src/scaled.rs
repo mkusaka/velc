@@ -456,6 +456,198 @@ pub(super) fn normal(
     Some((bits, p.inexact))
 }
 
+#[cfg(all(target_arch = "x86_64", not(velc_fp_exact_ieee)))]
+#[inline(always)]
+fn candidate80(word: u64, scale: i64) -> Option<(u64, i32)> {
+    // Truncate at the halfway place; x87 still performs the rounding.
+    let p = parts(
+        u128::from(word),
+        scale,
+        0,
+        false,
+        false,
+        Format {
+            bits: 65,
+            emin: -16446,
+        },
+        3,
+    )?;
+    if p.bits != 65 || p.carried && p.inexact {
+        return None;
+    }
+    let kept = p.kept >> u32::from(p.carried);
+    Some(((kept >> 1) as u64, p.exponent))
+}
+
+#[cfg(all(target_arch = "x86_64", not(velc_fp_exact_ieee)))]
+mod exact_cut80 {
+    use crate::{float_parse::radix_seed_cells, limbs::words::Cut80};
+    #[cfg(verus_keep_ghost)]
+    use vstd::arithmetic::{
+        power::{lemma_pow_adds, lemma_pow0, lemma_pow1, pow},
+        power2::{lemma_pow2_pos, pow2},
+    };
+    use vstd::prelude::*;
+
+    verus! {
+    // Only the certificate is used as a proof of the answer. The shared scaled
+    // kernel proposes a candidate without changing the binary32/64 route.
+    #[inline(always)]
+    fn pow5(n: u32) -> (r: u64)
+        requires n <= 27,
+        ensures r == pow(5, n as nat), r > 0,
+    {
+        let mut i = 0u32;
+        let mut p = 1u64;
+        proof { lemma_pow0(5); }
+        while i < n
+            invariant i <= n <= 27, p == pow(5, i as nat), p > 0,
+            decreases n - i,
+        {
+            let step = if n-i >= 9 { 9u32 } else { 1u32 };
+            let factor = if step == 9 { 1953125u64 } else { 5u64 };
+            proof {
+                assert(pow(5,9) == 1953125) by { reveal_with_fuel(pow, 10); }
+                lemma_pow1(5);
+                lemma_pow_adds(5, i as nat, step as nat);
+                if i+step < 27 {
+                    vstd::arithmetic::power::lemma_pow_increases(5, (i+step) as nat, 27);
+                }
+                assert(pow(5,27) == 7450580596923828125) by { reveal_with_fuel(pow, 28); }
+            }
+            p *= factor;
+            i += step;
+        }
+        p
+    }
+
+    #[inline(always)]
+    fn shifted(v: u128, shift: u32) -> (r: Option<u128>)
+        ensures r.is_some() ==> r.unwrap() == v * pow2(shift as nat),
+    {
+        if shift >= 128 || v > u128::MAX >> shift { return None; }
+        proof {
+            let s = shift as u128;
+            assert(v <= u128::MAX >> s) by(bit_vector)
+                requires shift < 128, v <= u128::MAX >> shift, s == shift as u128;
+            vstd::bits::lemma_u128_mul_pow2_le_max_iff_max_shr(v, s, u128::MAX);
+            vstd::bits::lemma_u128_shl_is_mul(v, s);
+            assert(v << s == v << shift) by(bit_vector) requires s == shift as u128;
+        }
+        Some(v << shift)
+    }
+
+    pub(crate) open spec fn exact_num(w: u64, s: i64, e: i32) -> int {
+        let k = s as int + 63 - e;
+        w * pow(5, (if s >= 0 { s as int } else { 0 }) as nat) *
+            (pow2((if k >= 0 { k } else { 0 }) as nat) as int)
+    }
+
+    pub(crate) open spec fn exact_den(s: i64, e: i32) -> int {
+        let k = s as int + 63 - e;
+        pow(5, (if s < 0 { -(s as int) } else { 0 }) as nat) *
+            (pow2((if k < 0 { -k } else { 0 }) as nat) as int)
+    }
+
+    pub(crate) open spec fn exact80(w: u64, s: i64, q: u64, tail: u64, e: i32) -> bool {
+        let n = exact_num(w, s, e);
+        let d = exact_den(s, e);
+        let rem = n % d;
+        q >= 0x8000000000000000 && d > 0 && q == n / d &&
+            tail == if rem == 0 { 0int } else if 2*rem < d { 1 }
+                else if 2*rem == d { 2 } else { 3 }
+    }
+
+    #[inline(always)]
+    fn product64(a: u64, b: u64) -> (r: u128)
+        ensures r == a * b,
+    {
+        assert(a*b <= u128::MAX) by(nonlinear_arith)
+            requires 0 <= a <= u64::MAX, 0 <= b <= u64::MAX;
+        (a as u128) * (b as u128)
+    }
+
+    #[allow(clippy::question_mark)] // Verus uses the explicit Some branch.
+    #[inline(always)]
+    pub(super) fn certify(word: u64, scale: i64, q: u64, e: i32) -> (r: Option<Cut80>)
+        ensures r.is_some() ==> {
+            let cut = r.unwrap();
+            let tail = if cut.tail == 0 { 0 } else { (cut.tail - 4) as u64 };
+            cut.cells@[0] * 1_000_000_000int * 1_000_000_000int +
+                cut.cells@[1] * 1_000_000_000int + cut.cells@[2] == q &&
+            (cut.tail == 0 || 5 <= cut.tail <= 7) && cut.exponent == e as int - 63 &&
+                exact80(word, scale, q, tail, e)
+        },
+    {
+        if !matches!(scale, -27..=27) || q < 0x8000000000000000 { return None; }
+        let f = pow5(if scale < 0 { (-scale) as u32 } else { scale as u32 });
+        let shift = scale + 63 - e as i64;
+        if !matches!(shift, -127..=127) { return None; }
+        let mut n = if scale >= 0 { product64(word, f) } else { word as u128 };
+        let mut d = if scale < 0 { f as u128 } else { 1u128 };
+        proof {
+            assert(pow2(0) == 1) by(compute);
+            lemma_pow0(5);
+            assert(n == word * pow(5, (if scale >= 0 { scale as int } else { 0 }) as nat));
+            assert(d == pow(5, (if scale < 0 { -(scale as int) } else { 0 }) as nat));
+        }
+        if shift >= 0 {
+            match shifted(n, shift as u32) { Some(x) => n = x, None => return None }
+            assert(n == exact_num(word, scale, e) && d == exact_den(scale, e));
+        } else {
+            let ghost old_d = d as int;
+            let down = (-shift) as u32;
+            match shifted(d, down) { Some(x) => d = x, None => return None }
+            proof {
+                lemma_pow2_pos(down as nat);
+                let p = pow2(down as nat) as int;
+                assert(d == old_d*p);
+                assert(d > 0) by(nonlinear_arith) requires d == old_d*p, old_d > 0, p > 0;
+                assert(shift == scale as int + 63 - e);
+                assert(down as int == -(scale as int + 63 - e));
+                let p5 = pow(5, (if scale >= 0 { scale as int } else { 0 }) as nat);
+                assert(n == word*p5);
+                let x = word*p5;
+                let y = exact_num(word, scale, e);
+                assert(y == x*(pow2(0) as int));
+                assert(n == y) by(nonlinear_arith)
+                    requires n == x, y == x*(pow2(0) as int), pow2(0) == 1;
+                assert(d == exact_den(scale, e));
+            }
+        }
+        // A normalized 64-bit quotient and a bounded remainder certify both
+        // the binade and the half cell. Never ask the x87 to check a candidate.
+        if d > u64::MAX as u128 { return None; }
+        let product = product64(q, d as u64);
+        if product > n { return None; }
+        let rem = n - product;
+        if rem >= d { return None; }
+        proof {
+            vstd::arithmetic::mul::lemma_mul_is_commutative(q as int, d as int);
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(n as int,d as int,q as int,rem as int);
+            assert(rem == exact_num(word,scale,e) % exact_den(scale,e));
+            assert(q == exact_num(word,scale,e) / exact_den(scale,e));
+        }
+        let tail = if rem == 0 { 0 } else if rem < d - rem { 1 }
+            else if rem == d - rem { 2 } else { 3 };
+        let (a, b, c) = radix_seed_cells(q);
+        let marker = if tail == 0 { 0 } else { tail + 4 };
+        Some(Cut80 { cells: [a, b, c], tail: marker, exponent: e - 63 })
+    }
+
+    }
+}
+
+#[cfg(all(target_arch = "x86_64", not(velc_fp_exact_ieee)))]
+#[inline(never)]
+pub(super) fn normal_cut80(word: u64, scale: i64) -> Option<crate::limbs::words::Cut80> {
+    if !(-27..=27).contains(&scale) {
+        return None;
+    }
+    let (q, e) = candidate80(word, scale)?;
+    exact_cut80::certify(word, scale, q, e)
+}
+
 #[cfg(kani)]
 #[path = "../../../verification/bounded/strtod.rs"]
 mod bounded;

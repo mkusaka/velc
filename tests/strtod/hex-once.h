@@ -17,7 +17,8 @@
  *
  * With this header strtof and its relatives take the other number in a library that
  * rounds twice, and set ERANGE in one that leaves errno alone. tests/musl-bugs shows
- * that velc is not such a library. A test that knows its library defines
+ * the remaining differences. Default x86-64 binary80 is compared without this
+ * normalization. A test that knows its library defines
  * HEX_ONCE(changed) to say whether the other number is used, and HEX_RANGE(silent),
  * HEX_TINY(underflow) and DEC_TINY(underflow) to say whether errno is set. */
 #ifndef HEX_ONCE_H
@@ -255,14 +256,16 @@ static __attribute__((unused)) type once_##name(const wchar_t *s, wchar_t **end)
 }
 HEX_ONCE_ONE(float, strtof, FLT_MANT_DIG, FLT_MIN_EXP - FLT_MANT_DIG)
 HEX_ONCE_ONE(double, strtod, DBL_MANT_DIG, DBL_MIN_EXP - DBL_MANT_DIG)
-HEX_ONCE_ONE(long double, strtold, LDBL_MANT_DIG, LDBL_MIN_EXP - LDBL_MANT_DIG)
 HEX_ONCE_WIDE(float, wcstof, FLT_MANT_DIG, FLT_MIN_EXP - FLT_MANT_DIG)
 HEX_ONCE_WIDE(double, wcstod, DBL_MANT_DIG, DBL_MIN_EXP - DBL_MANT_DIG)
-HEX_ONCE_WIDE(long double, wcstold, LDBL_MANT_DIG, LDBL_MIN_EXP - LDBL_MANT_DIG)
 #define strtof(s, end) once_strtof(s, end)
 #define strtod(s, end) once_strtod(s, end)
-#define strtold(s, end) once_strtold(s, end)
 #define wcstof(s, end) once_wcstof(s, end)
 #define wcstod(s, end) once_wcstod(s, end)
+#if LDBL_MANT_DIG != 64
+HEX_ONCE_ONE(long double, strtold, LDBL_MANT_DIG, LDBL_MIN_EXP - LDBL_MANT_DIG)
+HEX_ONCE_WIDE(long double, wcstold, LDBL_MANT_DIG, LDBL_MIN_EXP - LDBL_MANT_DIG)
+#define strtold(s, end) once_strtold(s, end)
 #define wcstold(s, end) once_wcstold(s, end)
+#endif
 #endif

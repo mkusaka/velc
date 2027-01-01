@@ -6,8 +6,11 @@
 //! crates/velc-quad/LICENSE-MUSL.
 use vstd::prelude::*;
 
-pub(super) const LIMBS: usize = 2048;
-pub(super) const MASK: usize = LIMBS - 1;
+#[cfg(all(target_arch = "x86_64", not(velc_fp_exact_ieee)))]
+#[path = "ring_words.rs"]
+#[allow(dead_code)] // Used when the binary80 ring replaces the current workspace.
+pub(crate) mod words;
+
 const BILLION: u32 = 1_000_000_000;
 const P10S: [u32; 8] = [
     10,
@@ -21,13 +24,17 @@ const P10S: [u32; 8] = [
 ];
 
 verus! {
+pub(super) const LIMBS: usize = 2048;
+pub(super) const MASK: usize = LIMBS - 1;
+
 /// One step of a division by 10^k from the highest limb down. `carry` is what
 /// the limb above left over. `unit` limbs of the quotient make up 10^9.
 #[inline(always)]
 fn divide_step(limb:u32,power:u32,unit:u32,carry:u32)->(r:(u32,u32))
     requires power>0,unit>0,power*unit==1000000000,limb<=1000000000,carry<=1000000000-unit
     ensures limb*unit+carry*1000000000==r.0*1000000000+r.1,
-        r.0<=1000000000,limb<1000000000 ==> r.0<1000000000,r.1<=1000000000-unit
+        r.0 as int == limb as int / power as int + carry, r.1 as int == unit * (limb as int % power as int),
+        carry<=r.0<=1000000000,limb<1000000000 ==> r.0<1000000000,r.1<=1000000000-unit
 {
     let ghost (l,p,u,q,m)=(limb as int,power as int,unit as int,limb as int/power as int,limb as int%power as int);
     proof{
@@ -40,38 +47,66 @@ fn divide_step(limb:u32,power:u32,unit:u32,carry:u32)->(r:(u32,u32))
     }
     (limb/power+carry,unit*(limb%power))
 }
-/// One step of a multiplication by 2^29 from the lowest limb up. As in musl a
-/// limb may become 10^9 itself.
+/// One step of a multiplication by 2^29 from the lowest limb up. A cell
+/// merged at the end of a full ring can exceed the ordinary radix bound.
 #[inline(always)]
 fn double_step(limb:u32,carry:u32)->(r:(u32,u32))
-    requires limb<=1000000000,carry<=536870912
-    ensures limb*536870912+carry==r.1*1000000000+r.0,r.0<=1000000000,r.1<=536870912
+    requires limb<0x40000000,carry<0x40000000
+    ensures limb*536870912+carry==r.1*1000000000+r.0,r.0<=1000000000,r.1<0x40000000,
+        ({ let v = limb*536870912int+carry;
+            if v > 1_000_000_000 { r.0 as int == v % 1_000_000_000 && r.1 as int == v / 1_000_000_000 }
+            else { r.0 as int == v && r.1 == 0 } }),
+        r.0==1000000000 ==> r.1==0,
+        limb<=1000000000 && carry<=536870912 ==> r.1<=536870912,
 {
-    assert((limb as u64)<<29==limb as u64*536870912) by(bit_vector) requires limb<=1000000000;
+    assert((limb as u64)<<29==limb as u64*536870912) by(bit_vector) requires limb<0x40000000;
     let v=((limb as u64)<<29)+carry as u64;
     if v>1000000000{((v%1000000000) as u32,(v/1000000000) as u32)}else{(v as u32,0)}
 }
 /// One step of a division by two or by 2^9 from the highest limb down.
 #[inline(always)]
 fn halve_step(limb:u32,shift:i32,carry:u32)->(r:(u32,u32))
-    requires shift==1||shift==9,limb<=1000000000,
+    requires shift==1||shift==9,limb<0x40000000,
         carry<=1000000000-(if shift==1{500000000int}else{1953125})
     ensures ({let unit=if shift==1{500000000int}else{1953125};
         limb*unit+carry*1000000000==r.0*1000000000+r.1&&r.1<=1000000000-unit}),
-        r.0<=1000000000,limb<1000000000 ==> r.0<1000000000
+        r.0 as int == limb as int / (if shift==1 {2int}else{512}) + carry as int,
+        r.1 as int == (if shift==1 {500000000int}else{1953125}) * (limb as int % (if shift==1 {2int}else{512})),
+        r.0<0x40000000,
+        limb<=1000000000 ==> r.0<=1000000000,limb<1000000000 ==> r.0<1000000000
 {
     assert(shift==1 ==> limb>>1u32==limb/2&&limb&1u32==limb%2) by(bit_vector);
     assert(limb>>9u32==limb/512&&limb&511u32==limb%512) by(bit_vector);
     assert(1u32<<1u32==2&&1u32<<9u32==512&&1000000000u32>>1u32==500000000&&1000000000u32>>9u32==1953125) by(bit_vector);
     let s=shift as u32;
-    let rest=limb&((1u32<<s)-1);
+    let mask=(1u32<<s)-1;
+    let rest=limb&mask;
     let unit=1000000000u32>>s;
+    let q=limb>>s;
     proof{
-        if shift==1{assert(rest==limb%2&&unit==500000000&&unit*rest<=500000000);}
-        else{assert(rest==limb%512&&unit==1953125&&unit*rest<=1953125*511);}
+        if shift==1 {
+            assert(mask==1);
+            assert(rest==(limb&1) && unit==500000000 && q==limb>>1u32) by(bit_vector)
+                requires s==1,mask==1,rest==limb&mask,unit==1000000000u32>>s,q==limb>>s;
+            assert(rest<=1) by(bit_vector) requires rest==limb&1;
+            assert(2*(q as int)+rest==limb);
+        } else {
+            assert(mask==511);
+            assert(rest==(limb&511) && unit==1953125 && q==limb>>9u32) by(bit_vector)
+                requires s==9,mask==511,rest==limb&mask,unit==1000000000u32>>s,q==limb>>s;
+            assert(rest<=511) by(bit_vector) requires rest==limb&511;
+            assert(512*(q as int)+rest==limb);
+        }
+        let base=if shift==1 {2int}else{512};
+        assert(unit*base==1000000000 && rest<base);
+        assert(unit*rest<=1000000000-unit) by(nonlinear_arith)
+            requires unit*base==1000000000,0<=rest<base,unit>0;
+        assert(limb*unit+carry*1000000000==(q as int+carry)*1000000000+unit*rest)
+            by(nonlinear_arith) requires limb==q*base+rest,unit*base==1000000000;
     }
-    ((limb>>s)+carry,unit*rest)
+    (q+carry,unit*rest)
 }
+
 }
 
 /// Digits in the ring, from the first one that is not zero.
@@ -81,12 +116,14 @@ pub(super) struct Ring<'a> {
     limbs: usize,
     digits: u32,
 }
+verus! {
 /// The ring from `first` to `end` holds a number whose radix point is after
 /// `D` limbs, times 2^exponent.
 pub(super) struct Scaled {
     pub(super) first: usize,
     pub(super) end: usize,
     pub(super) exponent: i32,
+}
 }
 impl<'a> Ring<'a> {
     /// `x` is zero, or the caller filled it by the rule of `push`.
@@ -226,24 +263,34 @@ impl<'a> Ring<'a> {
         }
     }
 }
+verus! {
 /// What follows the integer part in quarters of its unit, where one also
-/// stands for less than a half and three for more.
-pub(super) fn rest<const D: usize>(x: &[u32; LIMBS], s: &Scaled) -> u32 {
-    let tail = (s.first + D) & MASK;
-    if tail == s.end {
-        return 0;
-    }
-    let t = x[tail];
-    let last = (s.first + D + 1) & MASK == s.end;
+/// stands for less than a half and three for more. The occupied ring is a
+/// premise here; the classification does not prove normalization.
+pub(super) fn rest<const D:usize>(x:&[u32;LIMBS],s:&Scaled)->(r:u32)
+    requires s.first<LIMBS,s.end<LIMBS,D<=LIMBS
+    ensures ({
+        let tail=(s.first as int + D as int)%(LIMBS as int);
+        let last=(tail+1)%(LIMBS as int)==s.end;
+        let t=x@[tail];
+        r==if tail==s.end {0u32} else if t<500_000_000 {
+            if t!=0 || !last {1u32}else{0u32}
+        }else if t==500_000_000 && last {2u32}else{3u32}
+    })
+{
+    let at=s.first+D;
+    let tail=at&MASK;
+    assert(tail==at%2048 && tail<2048) by(bit_vector) requires tail==at&2047;
+    if tail==s.end {return 0;}
+    let t=x[tail];
+    let next=at+1;
+    let last=next&MASK==s.end;
+    assert(next&2047==tail.wrapping_add(1)%2048) by(bit_vector)
+        requires tail==at&2047,next==at.wrapping_add(1);
     match t.cmp(&500_000_000) {
-        core::cmp::Ordering::Less => u32::from(t != 0 || !last),
+        core::cmp::Ordering::Less => (t!=0 || !last) as u32,
         core::cmp::Ordering::Greater => 3,
-        core::cmp::Ordering::Equal => {
-            if last {
-                2
-            } else {
-                3
-            }
-        }
+        core::cmp::Ordering::Equal => if last {2}else{3},
     }
+}
 }

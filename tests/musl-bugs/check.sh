@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Every case is wrong in musl and right in velc. Its prefix identifies the row of
-# docs/porting/musl-differences.tsv, which has the reason why musl is wrong.
+# Each prefix identifies a difference-table row. The x86-64 binary80 variants
+# which now follow musl must pass for both providers.
 # usage: check.sh VELC_CC MUSL_PREFIX
 set -euo pipefail
 velc=$(realpath -- "$1")
@@ -24,7 +24,13 @@ cases+=(M105 M105_double M105_long M105_wide M106 M106_double M106_flags M106_sc
         M57 M64 M65 M67 M72 M75 M77 M79 M80 M93 M99 M99_valid M101 M104 M108 M108_behind
         M100_repeat M100_end M98_0 M98_1 M98_2 M98_3 M98_4 M98_5)
 printf '%s right\n' "${cases[@]}" | diff -u - velc.txt
-printf '%s wrong\n' "${cases[@]}" >expected.txt
+for variant in "${cases[@]}"; do
+    if [[ $(uname -m) == x86_64 && $variant =~ ^(M27_long|M105_long|M106_long)$ ]]; then
+        printf '%s right\n' "$variant"
+    else
+        printf '%s wrong\n' "$variant"
+    fi
+done >expected.txt
 sed -E 's/ wrong signal [0-9]+$/ wrong/' musl.txt | diff -u expected.txt -
 while read -r variant _; do
     id=${variant%%_*}

@@ -1,11 +1,14 @@
 //! SysV x86-64 binary80 scanner, independent of binary64 narrowing.
 use super::{
-    __errno_location, Big, Compact80Plan, MUSL_COMPAT, Num, Parsed, Units, compact_binary80_plan,
-    compact_pow5, compact_scale_numerator, exception_policy, fast_start, feraiseexcept, norm_int,
-    parse, reference80_cells, rounding, small_decimal, up,
+    __errno_location, Big, MUSL_COMPAT, Num, Parsed, Units, compact_pow5, compact_scale_numerator,
+    exception_policy, fast_start, feraiseexcept, norm_int, parse, reference80_cells, rounding,
+    small_decimal, up,
 };
 use core::ffi::{CStr, c_char};
 use vstd::prelude::*;
+#[cfg(not(velc_fp_exact_ieee))]
+#[path = "binary80_ring.rs"]
+mod ring;
 #[path = "decimal_workspace.rs"]
 mod workspace;
 use super::super::limbs::{LIMBS, MASK, Ring, rest};
@@ -552,7 +555,7 @@ fn early_dec80_underflow(dpos:i64,digits:usize,end:usize,sticky:bool,negative:bo
 }
 
 #[inline(never)]
-fn radix_seed_cells(q:u64)->(r:(u32,u32,u32))
+pub(crate) fn radix_seed_cells(q:u64)->(r:(u32,u32,u32))
     ensures r.0<=18,r.1<1000000000,r.2<1000000000,
        q as int==((r.0 as int)*1000000000+r.1 as int)*1000000000+r.2 as int
 {
@@ -830,6 +833,13 @@ pub(super) fn convert_source80(
     bytes: &(impl Units + ?Sized),
     strict: bool,
 ) -> (Result80, i32, usize, i32) {
+    if MUSL_COMPAT {
+        #[cfg(not(velc_fp_exact_ieee))]
+        {
+            return ring::compact(bytes.compact_source(), strict)
+                .unwrap_or_else(|| ring::bounded(bytes, strict));
+        }
+    }
     if bytes.len_units() <= 100
         && let Some(result) = convert80_compact(bytes, strict)
     {
@@ -843,52 +853,6 @@ fn convert80_compact(
     bytes: &(impl Units + ?Sized),
     strict: bool,
 ) -> Option<(Result80, i32, usize, i32)> {
-    if MUSL_COMPAT {
-        let reduced = reduced_x87_precision();
-        // Only the short-cell shortcut depends on the precision, not the quotient.
-        let plan = compact_binary80_plan(bytes.compact_source(), strict, reduced, -315);
-        match plan {
-            // Non-decimals use the same hex and special-value reader at every length.
-            Compact80Plan::Other | Compact80Plan::Fallback => return None,
-            Compact80Plan::Invalid(err) => {
-                return Some((Result80::from_parts(0, 0, false), err, 0, 0));
-            }
-            Compact80Plan::Zero { negative, end, .. } => {
-                return Some((Result80::from_parts(0, 0, negative), 0, end, 0));
-            }
-            Compact80Plan::Short {
-                negative,
-                end,
-                cell,
-                ..
-            } => {
-                let sign = if negative { -1 } else { 1 };
-                // The checked shortcut restricts word and factor to
-                // positive signed 32-bit values and the operation selector.
-                let out =
-                    unsafe { __velc_dec80_short(cell.word, cell.factor, sign, cell.operation) };
-                return Some((out, 0, end, 0));
-            }
-            Compact80Plan::Ready {
-                negative,
-                end,
-                e,
-                q,
-                tail,
-                ..
-            } => {
-                let mut image = compact_dec_image(q, tail, e, negative);
-                if reduced {
-                    let (high, middle, low) = radix_seed_cells(q);
-                    // These are the exact bounded cells of the proved q.
-                    // Keep the existing RC and PC during x87 arithmetic.
-                    image.bulk = unsafe { __velc_dec80_radix_seed(high, middle, low, negative) };
-                }
-                let (ret, err, flags) = call_dec80_stage(&image, strict);
-                return Some((ret, err, end, flags));
-            }
-        }
-    }
     let mut parsed = parse::<16, 100, true>(bytes, strict);
     let a = match number_or_special(&mut parsed) {
         Ok(a) => a,
@@ -1231,6 +1195,19 @@ pub unsafe extern "C" fn __velc_scan_limbs(
     negative: bool,
     out: *mut Result80,
 ) {
+    if MUSL_COMPAT {
+        #[cfg(not(velc_fp_exact_ieee))]
+        {
+            // A fully initialized scanner array is also a valid MaybeUninit
+            // array. The scaler only writes initialized cells back to it.
+            let words = unsafe { &mut *x.cast() };
+            let r = ring::limbs(words, limbs, digits, point, negative);
+            unsafe {
+                out.write(r);
+            }
+            return;
+        }
+    }
     let ring = Ring::new(unsafe { &mut *x }, limbs, digits);
     let (r, e, flags) = convert_limbs(ring, point, negative);
     unsafe {
@@ -1247,3 +1224,5 @@ pub unsafe extern "C" fn __velc_scan_limbs(
 core::arch::global_asm!(".hidden __velc_scan_float80, __velc_scan_limbs");
 #[cfg(not(test))]
 core::arch::global_asm!(include_str!("binary80.S"), compat_early_overflow = const MUSL_COMPAT as u8);
+#[cfg(not(any(test, velc_fp_exact_ieee)))]
+core::arch::global_asm!(include_str!("binary80_ring.S"));

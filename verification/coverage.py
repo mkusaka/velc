@@ -76,6 +76,8 @@ def file_for(name):
         return "crates/velc-intparse/src/scanner.rs"
     if crate=="velc_scan" and path[:2]==["scanner","wide_bytes"]: path.pop(0)
     if crate=="velc_scan" and path[0]=="scanner": path[0]="lib"
+    if crate=="velc_strtod" and path[:2]==["limbs","words"]:
+        return "crates/velc-strtod/src/ring_words.rs"
     if crate=="velc_strtod" and path[:3]==["float_parse","binary80","workspace"]:
         return "crates/velc-strtod/src/decimal_workspace.rs"
     if crate=="velc_strtod" and path[:2]==["float_parse","binary80"]:
