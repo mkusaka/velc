@@ -2089,7 +2089,8 @@ proof fn sig63_bounds(a:int,d:int,e:int,cap:nat)
     assert(0<x) by(nonlinear_arith) requires x>=y*p63,y>0,p63>0;
 }
 
-#[inline(always)]
+// Share the quotient and residual calculation with the binary80 fallback.
+#[inline(never)]
 fn reference80_cells<const N:usize>(n:&[u64;N],nn:usize,d:&[u64;N],dn:usize,
     scale:i32,ceiling:i32,sticky:bool)->(r:(i32,i32,Option<(u64,u64)>))
     requires nn<=N,dn<=N,N<(i32::MAX as int/64)-2
