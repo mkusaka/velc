@@ -1,6 +1,6 @@
-# Credit the pinned pthread destruction stubs
+# 0193: Credit the pinned pthread destruction stubs
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 The attribute destructors and `pthread_rwlock_destroy` return zero and
 read or write no object bytes or errno in pinned musl. They have separately

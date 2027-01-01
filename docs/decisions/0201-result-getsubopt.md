@@ -1,6 +1,6 @@
-# Pending: Keep getsubopt partial for overlapping keys
+# 0201: Keep getsubopt partial for overlapping keys
 
-**2027-01-01 · Full result refused**
+**2027-01-01 · Refused**
 
 Pinned musl 1.2.6 cuts at the first comma, advances the cursor past it
 (or to the existing NUL), returns the first key matching the whole

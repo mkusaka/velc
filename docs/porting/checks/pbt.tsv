@@ -311,7 +311,7 @@ crates/velc-netdb/src/standalone.rs:look_up	pbt	netdb/numeric_address	ok	no ensu
 crates/velc-netdb/src/standalone.rs:reverse_name	pbt	netdb/loopback_name	ok	no ensures; the check follows the words beside the function
 crates/velc-netdb/src/standalone.rs:write_address	pbt	netdb/numeric_address	ok	no ensures; the check follows the words beside the function
 crates/velc-os/src/rng.rs:store_seed	pbt		not-executable	relaxed seed store; tests/rng/smoke.c checks the seeded stream and tests/aarch64/math/probe.c reseeds
-crates/velc-path/src/lib.rs:literal	pbt	core/literals	ok	
+crates/velc-path/src/lib.rs:literal_ptr	pbt	core/literals	ok	
 crates/velc-procfd/src/standalone.rs:places	pbt	procfd/descriptor_facts	ok	no ensures; the check follows the words beside the function
 crates/velc-procfd/src/standalone.rs:target	pbt	procfd/descriptor_facts	ok	
 crates/velc-procfd/src/standalone.rs:terminal	pbt	procfd/descriptor_facts	ok	no ensures; the check follows the words beside the function

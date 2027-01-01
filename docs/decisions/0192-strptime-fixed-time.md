@@ -1,4 +1,6 @@
-# Parse strptime's fixed time without recursive dispatch
+# 0192: Parse strptime's fixed time without recursive dispatch
+
+**2027-01-01 · Adopted**
 
 The step 122 ISO row spends time dispatching `%T` back through the generic
 format parser for `%H:%M:%S`. Parse those fields directly in the existing

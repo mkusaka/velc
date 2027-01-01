@@ -1,4 +1,6 @@
-# Reuse the realpath walk buffer for getcwd
+# 0191: Reuse the realpath walk buffer for getcwd
+
+**2027-01-01 · Adopted**
 
 Step 122's `realpath("files/../input", out)` lost in both layouts on both
 processors. After walking the path, Velc moved its entire 4,097-byte

@@ -1,6 +1,6 @@
-# Credit exact x86-64 complex conjugation
+# 0196: Credit exact x86-64 complex conjugation
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 On x86-64 `conj` and `conjf` preserve every real-component bit and flip
 only the imaginary sign bit, even for zeros and NaN payloads. Join the
