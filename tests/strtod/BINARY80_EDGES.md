@@ -17,13 +17,14 @@ exception flags and the control word, over the precision and rounding modes.
 | `near-min-dec80.sh` | exponents −16383 and −16382 | all | must differ in some row |
 | `full-divisor.sh` | exponents −16412 to −16384 | all | not accepted |
 | `s65-floor.sh` | exponents −16447 to −16445 | all | must differ in some row |
-| `deeper-min-dec80.sh` | exponents −16387 to −16384 | 1,280 chosen rows, with the errno rule of `underflow_errno.py` | chosen rows differ somewhere, the others are identical |
-| `normal-dec80-overflow.sh` | decimal positions 4933 and 4934 | 1,280 chosen rows | the same |
-| `early-dec80-overflow.sh` | decimal positions above 8222 | 1,536 chosen rows | the same |
-| `early-dec80-underflow.sh` | decimal positions below −16573 | 1,280 chosen rows | the same; some result bits must differ |
+| `deeper-min-dec80.sh` | exponents −16387 to −16384 | 1,280 chosen rows, with the errno rule of `underflow_errno.py` | chosen rows differ from raw musl somewhere, before that errno rule; the other rows equal the current core |
+| `normal-dec80-overflow.sh` | decimal positions 4933 and 4934 | 1,280 chosen rows | chosen rows differ from musl somewhere; the other rows equal the current core |
+| `early-dec80-overflow.sh` | decimal positions above 8222 | 1,536 chosen rows | as for `normal-dec80-overflow.sh` |
+| `early-dec80-underflow.sh` | decimal positions below −16573 | 1,280 chosen rows | the result bits of a chosen row differ from the current core; the other rows equal it |
 
-In the last four scripts the other rows are only counted when they differ from
-musl. No claim of equality is made for them there.
+The last four scripts do not require the other rows to equal musl. Three of
+them print how many differ; `early-dec80-underflow.sh` prints only how many
+rows it left out.
 
 Wrong versions of the shipped code: `x87-plan-negative.sh` changes the half
 constant of the ring, `s64-divisor-negative.sh` the quotient that the ring
