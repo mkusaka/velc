@@ -4426,7 +4426,7 @@
     "sha256": "c71c85f200a8279a0e06515e162813c7dbf7f64d73ad742c0700448ce67b3b37"
   },
   "crates/velc-thread/src/attributes.rs": {
-    "sha256": "4d6f6d84e9271500e3fffd59353178207d0960c998d846ad036e9b1cf93bb548"
+    "sha256": "857a71f8ff5e8c8e6c5e53d236d1e90459c823af8af687430122436f2ebcdb50"
   },
   "crates/velc-thread/src/cancel.rs": {
     "sha256": "36b7260dc9f9e3265e3bacdbb74c908b21cd4b2d2cc5606819dd8225ed203786"
@@ -9516,7 +9516,7 @@
     "sha256": "01f72154203fbe0703e7087be49a89e0cce92039c981081d8225e34df345018b"
   },
   "verification/asm/check.sh": {
-    "sha256": "a0c1b52af18507962d537563954470ea31b5c9f3724898a38afd921bb755e729"
+    "sha256": "f0e4a252e9b5b8caa7cdaf0046f2a2d583d80c47c2ad0b438651a279df76da7b"
   },
   "verification/asm/clone_raw.py": {
     "sha256": "14b099dbc188dc30cecd06eeffff6faa05533e37f72cc0baadfdd8c17358ceef"
@@ -9642,7 +9642,7 @@
     "sha256": "a1b76dfe23243c643ed286f383da93dc6eed0d7cb40611e5d569756d931bdfa2"
   },
   "verification/asm/wctype_aliases.py": {
-    "sha256": "4c4507dc67d0de0bba6c3b5b9ace03e19e7331246112cb920be2d804d27c949a"
+    "sha256": "32d537223ebf0a9c4a0da641aed87f9a35e5635676ff523444615817fc88c20a"
   },
   "verification/atomics.py": {
     "sha256": "689ae8b221368f444597bab447cf3a78821db2d90f2f25a5f5ac19fe1de852c8"
@@ -9651,7 +9651,7 @@
     "sha256": "46882963b4c408f5a27ad416005cc0a8fbfb3b5941fa1dc0b31eda24e3216d86"
   },
   "verification/bounded.py": {
-    "sha256": "1b19bc329976bc70cc4d10ebb1bee693e3c69c11d2a64058183c08f1e1394b24"
+    "sha256": "6aa588559c4d796c25be16e5623245e25a27ef65d65b279d06c33307e1231387"
   },
   "verification/bounded/aio.rs": {
     "erased_view_construction_sites": 2,
@@ -9928,7 +9928,7 @@
   "verification/bounded/velc-c.rs": {
     "erased_view_construction_sites": 13,
     "harness_conditions": 4,
-    "sha256": "84b43bba951ad7d64d15d09cb5a994da22eb698517a7dd8ef701df38da5e2cd7"
+    "sha256": "6ff3f17c828c6eb7dd693c467a0b2b9309e58098f335096aea63276c90d77f77"
   },
   "verification/bounded/wait.rs": {
     "erased_view_construction_sites": 4,
