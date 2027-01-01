@@ -4,16 +4,46 @@
 .type strtold,@function
 strtold:
 .cfi_startproc
-    // SysV function entry RSP%16=8. Preserve space for a ten-byte
-    // m80 operand, call the integer Rust result (RAX, RDX), load ST0.
-    sub rsp, 24
+    // The default textual hex plan returns ST0 directly from the shared stage.
+.if {compat_early_overflow}
+    sub rsp,56
+.cfi_adjust_cfa_offset 56
+    mov [rsp],rsi
+    lea rdx,[rsp+8]
+    call __velc_strtold80
+    test edx,0x10000
+    jnz .Ltext_hex80
+    mov [rsp],rax
+    mov [rsp+8],dx
+    fld tbyte ptr [rsp]
+    jmp .Ltext_return80
+.Ltext_hex80:
+    mov rsi,[rsp+8]
+    mov edi,[rsp+16]
+    mov edx,[rsp+20]
+    mov r8d,[rsp+24]
+    movzx ecx,byte ptr [rsp+28]
+    or ecx,0x24000
+    movzx r9d,byte ptr [rsp+40]
+    call __velc_hexfloat
+    mov rdi,[rsp]
+    test rdi,rdi
+    jz .Ltext_return80
+    mov rax,[rsp+32]
+    mov [rdi],rax
+.Ltext_return80:
+    add rsp,56
+.cfi_adjust_cfa_offset -56
+.else
+    sub rsp,24
 .cfi_adjust_cfa_offset 24
     call __velc_strtold80
-    mov [rsp], rax
-    mov [rsp+8], dx
+    mov [rsp],rax
+    mov [rsp+8],dx
     fld tbyte ptr [rsp]
-    add rsp, 24
+    add rsp,24
 .cfi_adjust_cfa_offset -24
+.endif
     ret
 .cfi_endproc
 .size strtold, .-strtold
