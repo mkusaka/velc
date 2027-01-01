@@ -479,27 +479,29 @@ fn hex_word(word:u64,digit:u32)->(r:u64)
 }
 
 #[inline(always)]
-fn append_words<const N:usize>(words:&mut [u64;N],used:usize,base:u64,digit:u64)->(r:(usize,u64))
-    requires used<=N
+fn append_words(words:&mut [u64],used:usize,base:u64,digit:u64)->(r:(usize,u64))
+    requires used<=old(words)@.len()
     ensures
-        used<=r.0<=N,r.0<=used as int+1,
+        final(words)@.len()==old(words)@.len(),
+        used<=r.0<=old(words)@.len(),r.0<=used as int+1,
         r.0==used || r.1==0,
         r.0>used ==> final(words)@[r.0 as int-1]!=0,
-        used<N ==> r.1==0,
+        used<old(words)@.len() ==> r.1==0,
         words_value(old(words)@.take(used as int))*base as int+digit as int==
             words_value(final(words)@.take(r.0 as int))+word_place(r.0 as nat)*r.1 as int,
-        forall|j:int|r.0<=j<N ==> #[trigger] final(words)@[j]==old(words)@[j],
+        forall|j:int|r.0<=j<old(words)@.len() ==> #[trigger] final(words)@[j]==old(words)@[j],
 {
+    let cap=words.len();
     let ghost original=words@;
     let mut carry=digit;
     let mut i=0usize;
     assert(words_value(original.take(0))==0);
     assert(word_place(0)==1) by(compute);
-    while i<used && i<N
-        invariant i<=used<=N,original.len()==N,
+    while i<used && i<words.len()
+        invariant i<=used<=cap,original.len()==cap,words@.len()==cap,
             words_value(original.take(i as int))*base as int+digit as int==
               words_value(words@.take(i as int))+word_place(i as nat)*carry as int,
-            forall|j:int|i<=j<N ==> #[trigger] words@[j]==original[j],
+            forall|j:int|i<=j<cap ==> #[trigger] words@[j]==original[j],
         decreases used-i
     {
         let ghost prior=words@;
@@ -532,7 +534,7 @@ fn append_words<const N:usize>(words:&mut [u64;N],used:usize,base:u64,digit:u64)
         i+=1;
     }
     assert(i==used);
-    if carry!=0 && used<N {
+    if carry!=0 && used<words.len() {
         let ghost prior=words@;
         words[used]=carry;
         proof {
@@ -3506,6 +3508,72 @@ struct Num<const N: usize = LIMBS> {
     first: usize,
     last: usize,
 }
+#[derive(Default)]
+struct DigitRun {
+    end: usize,
+    used: usize,
+    kept: usize,
+    removed: i64,
+    fraction: i64,
+    sticky: bool,
+    got: bool,
+    first: usize,
+    last: usize,
+}
+
+// The long-double and narrower callers differ in capacity and admission,
+// not in the digit loop.
+#[inline(never)]
+fn digit_run(
+    s: &(impl Units + ?Sized),
+    mut p: usize,
+    words: &mut [u64],
+    hex: bool,
+    max: usize,
+    build_decimal: bool,
+) -> DigitRun {
+    let mut r = DigitRun::default();
+    let base = if hex { 16 } else { 10 };
+    let mut decimal = false;
+    loop {
+        let c = at(s, p);
+        let d = digit(c);
+        if c == b'.' && !decimal {
+            decimal = true;
+            p += 1;
+            continue;
+        }
+        if d >= base {
+            break;
+        }
+        r.got = true;
+        r.fraction = lexer_fraction_digit(r.fraction, decimal);
+        if r.kept != 0 || d != 0 {
+            if r.kept < max {
+                if r.kept == 0 {
+                    r.first = lexer_first_nonzero(p, r.kept, d);
+                }
+                r.last = p + 1;
+                if !build_decimal && hex && r.kept < 16 {
+                    // Before digit sixteen at most 60 bits are occupied.
+                    if let Some(word) = words.first_mut() {
+                        *word = hex_word(*word, d);
+                        r.used = 1;
+                    }
+                } else if hex || build_decimal {
+                    r.used = append_words(words, r.used, u64::from(base), d as u64).0;
+                }
+                r.kept = lexer_generic_keep(r.kept, max, r.removed);
+            } else {
+                (r.removed, r.sticky) = lexer_drop_digit(r.removed, r.sticky, d, r.kept, max, p);
+            }
+        }
+        p += 1;
+    }
+    r.end = p;
+    r
+}
+
 fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     s: &(impl Units + ?Sized),
     strict: bool,
@@ -3542,72 +3610,38 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
     }
     let hex = at(s, p) == b'0' && lc(at(s, p + 1)) == b'x';
     let start = p;
-    let base = if hex { 16 } else { 10 };
     let max = if hex { HEX } else { DEC_LIMIT };
     if hex {
         p += 2;
     }
     let mut n = Big::zero();
-    let mut decimal = false;
-    let mut got = false;
-    let mut fraction = 0i64;
-    let mut kept = 0;
-    let mut removed = 0i64;
-    let mut sticky = false;
-    let mut first = 0usize;
-    let mut last = 0usize;
-    if N >= 16 && DEC_LIMIT == 100 && !hex && s.len_units() <= 100 && p <= s.len_units() {
-        let compact = compact_prefix(s.compact_source(), p, &mut n.d, false);
-        n.n = compact.used;
-        p = compact.p;
-        got = compact.got;
-        kept = compact.kept;
-        first = compact.first;
-        last = compact.last;
-        fraction = compact.fraction;
-    } else {
-        loop {
-            let c = at(s, p);
-            let d = digit(c);
-            if c == b'.' && !decimal {
-                decimal = true;
-                p += 1;
-                continue;
-            }
-            if d >= base {
-                break;
-            }
-            got = true;
-            fraction = lexer_fraction_digit(fraction, decimal);
-            if kept != 0 || d != 0 {
-                if kept < max {
-                    if kept == 0 {
-                        first = lexer_first_nonzero(p, kept, d);
-                    }
-                    last = p + 1;
-                    if !BUILD_DECIMAL && hex {
-                        // Before the sixteenth significant hex digit at most 60 bits are occupied.
-                        if kept < 16 {
-                            n.set(0, hex_word(n.word(0), d));
-                            n.n = 1;
-                        } else {
-                            n.append(16, d as u64);
-                        }
-                    } else if BUILD_DECIMAL {
-                        if n.n <= 1 {
-                            n.n = append_words(&mut n.d, n.n, u64::from(base), d as u64).0;
-                        } else {
-                            n.append(u64::from(base), d as u64);
-                        }
-                    }
-                    kept = lexer_generic_keep(kept, max, removed);
-                } else {
-                    (removed, sticky) = lexer_drop_digit(removed, sticky, d, kept, max, p);
-                }
-            }
-            p += 1;
+    let DigitRun {
+        end,
+        used,
+        kept,
+        removed,
+        fraction,
+        sticky,
+        got,
+        first,
+        last,
+    } = if N >= 16 && DEC_LIMIT == 100 && !hex && s.len_units() <= 100 && p <= s.len_units() {
+        let c = compact_prefix(s.compact_source(), p, &mut n.d, false);
+        DigitRun {
+            end: c.p,
+            used: c.used,
+            kept: c.kept,
+            fraction: c.fraction,
+            got: c.got,
+            first: c.first,
+            last: c.last,
+            ..DigitRun::default()
         }
-    }
+    } else {
+        digit_run(s, p, &mut n.d, hex, max, BUILD_DECIMAL)
+    };
+    n.n = used;
+    p = end;
     if !got {
         if !hex {
             return Parsed::Invalid(22);
