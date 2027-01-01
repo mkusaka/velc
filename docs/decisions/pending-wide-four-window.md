@@ -21,6 +21,9 @@ NULs at protected-page boundaries, and the separate `wcswcs` entry. The
 first paired job (53090393004) stopped in the Arm fixture's reference link:
 its printf needs libgcc's binary128 conversions. The fixed fixture names
 that archive on both static links and checks it in the link maps. The
+second Arm fixture run (53090944377) found an additional LOAD line; keep
+the map check and distinguish GNU ld's synthetic linker stubs from inputs.
+The
 x86-64 job ran the timings but failed on a stray Python trailer; it is
 not a passing run. The initial x86-64 assembly check (53090537001) caught
 the shifted line number of the unchanged alias assembly. Refresh the
