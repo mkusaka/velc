@@ -923,11 +923,13 @@
     "classification": "checked-logic",
     "anchors": [
       "runtime::startup_checks::tls_plan",
-      "runtime::startup_checks::tcb_place"
+      "runtime::startup_checks::tcb_place",
+      "base::raw::errno_pointer",
+      "c::errno::__errno_location"
     ],
-    "property": "Initial thread-control-block placement and errno field containment. The entry's result is the errno field of the record that the thread register names.",
-    "trust": "E14 and E15: one read of the thread register on a thread that native startup or clone made; its lifetime.",
-    "remaining": "Prove that the returned cell is live, unique to the thread and carries permission to write."
+    "property": "Initial thread-record placement and the actual C entry's address projection to the calling thread's byte-52 errno field.",
+    "trust": "E14/E15: one native TLS read on an installed thread. The compiler checks that the shared byte offset agrees with the Thread layout.",
+    "remaining": "The address gives no initialization, sharing or access guarantee; errno memory operations use a separate boundary."
   },
   {
     "symbols": [
@@ -4527,7 +4529,16 @@
   {
     "symbols": [
       "_pthread_cleanup_pop",
-      "_pthread_cleanup_push",
+      "_pthread_cleanup_push"
+    ],
+    "classification": "unverified",
+    "anchors": [],
+    "property": "The AArch64 per-target map checks the thread-record projection only; the cleanup entry bodies are not proved.",
+    "trust": "E14 covers the AArch64 TLS read. The current record, caller stack node and callback have separate unchecked memory obligations.",
+    "remaining": "Prove the cleanup chain accesses and callback boundary; no x86-64 cleanup claim."
+  },
+  {
+    "symbols": [
       "thrd_sleep",
       "thrd_yield"
     ],
@@ -4541,9 +4552,9 @@
     "symbols": ["pthread_self", "thrd_current"],
     "classification": "checked-logic",
     "anchors": ["thread_unit::__velc_self"],
-    "property": "On x86-64 both names reach one entry, which returns the word at FS:0: nonzero and eight-byte aligned.",
-    "trust": "E13: one load of the thread pointer on a thread that native startup or clone made.",
-    "remaining": "No permission to the record, no lifetime and nothing about another thread's address. Arm reads its own register and is not covered here."
+    "property": "On x86-64 both names reach one entry, which returns the word at FS:0: nonzero and eight-byte aligned. On AArch64 the per-target map checks the address projection from TPIDR_EL0 to the record, not the C adapter.",
+    "trust": "E13 for the x86-64 load and E14 for the AArch64 register value on a thread installed by startup or clone.",
+    "remaining": "No permission to the record, no lifetime and nothing about another thread's address; the AArch64 entry remains outside Verus."
   },
   {
     "symbols": ["pthread_equal", "thrd_equal"],
@@ -6993,11 +7004,12 @@
       "wintparse::skip",
       "wintparse::scanner::prefix",
       "wintparse::scanner::scan",
-      "wintparse::finish"
+      "wintparse::finish",
+      "base::raw::errno_pointer"
     ],
-    "property": "Verified wide whitespace and byte projection, full shared integer magnitude and maximal digit scan, first overflow digit with continued consumption, and wchar_t end-offset arithmetic.",
-    "trust": "Readable raw C wchar_t inputs and both slice/projection associations, writable end slot, and initialized C errno cell remain FFI boundary assumptions.",
-    "remaining": "Prove raw wchar_t pointer provenance and refinement of the projected view to the pinned native input stream for all wide representations."
+    "property": "Verified wide whitespace and byte projection, integer magnitude and maximal digit scan, continued consumption after overflow, end-offset arithmetic, and the linked errno address projection.",
+    "trust": "Readable raw wchar_t input and slice/projection associations, a writable end slot, TLS register meaning (E14/E15), and the separate errno write permission (A9).",
+    "remaining": "Refine native input provenance and end-slot effects; the checked errno address does not prove the memory write."
   },
   {
     "symbols": [
@@ -8245,18 +8257,18 @@
   {
     "symbols": ["pathconf"],
     "classification": "checked-logic",
-    "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value"],
-    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without reading the pathname.",
-    "trust": "Pinned musl constants and the thread's errno through the existing TLS bridge.",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno bridge is trusted."
+    "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
+    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without reading the pathname. The linked errno address calculation is checked.",
+    "trust": "Pinned musl constants, TLS register meaning (E14/E15), and the separate errno write boundary (A9).",
+    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno store remains trusted, not the address arithmetic."
   },
   {
     "symbols": ["fpathconf"],
     "classification": "checked-logic",
-    "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value"],
-    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without using the descriptor.",
-    "trust": "Pinned musl constants and the thread's errno through the existing TLS bridge.",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno bridge is trusted."
+    "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
+    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without using the descriptor. The linked errno address calculation is checked.",
+    "trust": "Pinned musl constants, TLS register meaning (E14/E15), and the separate errno write boundary (A9).",
+    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno store remains trusted, not the address arithmetic."
   },
   {
     "symbols": [

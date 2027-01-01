@@ -2,15 +2,15 @@
 #![allow(dead_code)]
 use crate::linked;
 #[cfg(verus_keep_ghost)]
-use crate::words::own_errno;
+use crate::words::errno_field;
 use vstd::prelude::*;
 
 linked! { __errno_location }
 
 verus! {
 
-/// The right of a thread to its own `errno`. The marker is the reason that it does not go
-/// to another thread. Only `place` makes one.
+/// A thread-local permission for initialized `errno` storage, minted only by `place`.
+/// Its memory premise (A9) is separate from the address contract. The marker keeps it local.
 #[verifier::external_body]
 tracked struct Mine { no_copy: NoCopy, thread: core::marker::PhantomData<*mut ()> }
 
@@ -18,8 +18,7 @@ impl Mine {
     uninterp spec fn at(self) -> *mut i32;
 }
 
-/// The `errno` of this thread, as the contract of `__errno_location` says, with the right to
-/// use it that this thread has.
+/// Combine the linked address with the separately trusted memory permission (A9).
 #[verifier::external_body]
 #[inline(always)]
 fn place() -> (r: (*mut i32, Tracked<Mine>))
