@@ -2907,9 +2907,9 @@
     "anchors": [
       "math::bits::sign_copy64"
     ],
-    "property": "Bit-level binary64 sign substitution preserving payload.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "copysign returns the IEEE magnitude and all payload bits of its first binary64 argument with the sign of its second.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -2943,9 +2943,9 @@
     "anchors": [
       "math::bits::classify64"
     ],
-    "property": "Bit-level binary64 zero, subnormal, normal, infinity and NaN classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__fpclassify returns the pinned C category for every binary64 encoding: zero, subnormal, normal, infinity or NaN.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -2967,9 +2967,9 @@
     "anchors": [
       "math::bits::sign_copy32"
     ],
-    "property": "Bit-level binary32 sign substitution preserving payload.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "copysignf returns the IEEE magnitude and all payload bits of its first binary32 argument with the sign of its second.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -3003,9 +3003,9 @@
     "anchors": [
       "math::bits::classify32"
     ],
-    "property": "Bit-level binary32 zero, subnormal, normal, infinity and NaN classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__fpclassifyf returns the pinned C category for every binary32 encoding: zero, subnormal, normal, infinity or NaN.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [

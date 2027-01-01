@@ -86,6 +86,7 @@ htons ntohs htonl ntohl
 wmemchr wmemcmp a64l
 getutent getutid getutline pututline getutxent getutxid getutxline pututxline
 creal crealf cimag cimagf
+__fpclassify __fpclassifyf copysign copysignf
 iswctype iswalnum iswalpha iswblank iswcntrl iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit
 __iswctype_l __iswalnum_l __iswalpha_l __iswblank_l __iswcntrl_l __iswdigit_l __iswgraph_l __iswlower_l
 __iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l

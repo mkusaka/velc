@@ -89,12 +89,12 @@ FLOAT_ENTRIES = [
         ("copysign", "encode_binary64(x), encode_binary64(y)", "encode_binary64(y), encode_binary64(x)"),
         ("__signbit", "sign64(encode_binary64(x))", "sign64(encode_binary64(x) ^ (1u64 << 63))"),
         ("finite", "finite64(encode_binary64(x))", "finite64(encode_binary64(x) & !(1u64 << 52))"),
-        ("__fpclassify", "classify64(encode_binary64(x))", "finite64(encode_binary64(x))"),
+        ("__fpclassify", "classify64(encode_binary64(x))", "classify64(encode_binary64(x) & !(1u64 << 52))"),
         ("fabsf", "abs32(encode_binary32(x))", "encode_binary32(x)"),
         ("copysignf", "encode_binary32(x), encode_binary32(y)", "encode_binary32(y), encode_binary32(x)"),
         ("__signbitf", "sign32(encode_binary32(x))", "sign32(encode_binary32(x) ^ (1u32 << 31))"),
         ("finitef", "finite32(encode_binary32(x))", "finite32(encode_binary32(x) & !(1u32 << 23))"),
-        ("__fpclassifyf", "classify32(encode_binary32(x))", "finite32(encode_binary32(x))"),
+        ("__fpclassifyf", "classify32(encode_binary32(x))", "classify32(encode_binary32(x) & !(1u32 << 23))"),
     )
 ]
 X86_DECOMP = [

@@ -8,6 +8,8 @@ use velc_math::representation::{
     decode_binary32, decode_binary64, encode_binary32, encode_binary64,
 };
 #[cfg(verus_keep_ghost)]
+use velc_math::representation::{ieee_fields32, ieee_fields64};
+#[cfg(verus_keep_ghost)]
 use vstd::float::FloatBitsProperties;
 use vstd::prelude::*;
 
@@ -28,10 +30,12 @@ pub extern "C" fn fabs(x: f64) -> (r: f64)
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn copysign(x: f64, y: f64) -> (r: f64)
-    ensures f64_to_bits(r) >> 63 == f64_to_bits(y) >> 63,
-        f64_to_bits(r) % 9223372036854775808 == f64_to_bits(x) % 9223372036854775808,
+    ensures r.is_sign_negative_spec() == y.is_sign_negative_spec(),
+        r.to_bits_abs_spec() == x.to_bits_abs_spec(),
 {
-    decode_binary64(sign_copy64(encode_binary64(x), encode_binary64(y)))
+    let r = decode_binary64(sign_copy64(encode_binary64(x), encode_binary64(y)));
+    proof { ieee_fields64(r); ieee_fields64(x); ieee_fields64(y); }
+    r
 }
 
 #[verifier::assume_unsupported_attributes]
@@ -63,12 +67,23 @@ pub extern "C" fn finite(x: f64) -> (r: i32)
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __fpclassify(x: f64) -> (r: i32)
-    ensures r == if (f64_to_bits(x) >> 52) % 2048 == 0 {
-        if f64_to_bits(x) % 4503599627370496 == 0 { 2i32 } else { 3i32 }
-    } else if (f64_to_bits(x) >> 52) % 2048 == 2047 {
-        if f64_to_bits(x) % 4503599627370496 == 0 { 1i32 } else { 0i32 }
-    } else { 4i32 },
+    ensures r == if x.is_nan_spec() { 0i32 } else if x.is_infinite_spec() { 1i32 }
+        else if x.to_bits_abs_spec() == 0 { 2i32 }
+        else if x.to_bits_abs_spec() < 0x0010_0000_0000_0000u64 { 3i32 } else { 4i32 },
 {
+    proof {
+        ieee_fields64(x);
+        let b = f64_to_bits(x);
+        assert({
+            let magnitude = b % 0x8000_0000_0000_0000u64;
+            let exponent = (b >> 52) % 2048u64;
+            let fraction_zero = b % 0x0010_0000_0000_0000u64 == 0;
+            &&& (exponent == 0) == (magnitude < 0x0010_0000_0000_0000u64)
+            &&& (exponent == 0 && fraction_zero) == (magnitude == 0)
+            &&& (exponent == 2047) == (magnitude >= 0x7ff0_0000_0000_0000u64)
+            &&& (exponent == 2047 && fraction_zero) == (magnitude == 0x7ff0_0000_0000_0000u64)
+        }) by(bit_vector);
+    }
     classify64(encode_binary64(x))
 }
 
@@ -85,10 +100,12 @@ pub extern "C" fn fabsf(x: f32) -> (r: f32)
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn copysignf(x: f32, y: f32) -> (r: f32)
-    ensures f32_to_bits(r) >> 31 == f32_to_bits(y) >> 31,
-        f32_to_bits(r) % 2147483648 == f32_to_bits(x) % 2147483648,
+    ensures r.is_sign_negative_spec() == y.is_sign_negative_spec(),
+        r.to_bits_abs_spec() == x.to_bits_abs_spec(),
 {
-    decode_binary32(sign_copy32(encode_binary32(x), encode_binary32(y)))
+    let r = decode_binary32(sign_copy32(encode_binary32(x), encode_binary32(y)));
+    proof { ieee_fields32(r); ieee_fields32(x); ieee_fields32(y); }
+    r
 }
 
 #[verifier::assume_unsupported_attributes]
@@ -119,12 +136,23 @@ pub extern "C" fn finitef(x: f32) -> (r: i32)
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __fpclassifyf(x: f32) -> (r: i32)
-    ensures r == if (f32_to_bits(x) >> 23) % 256 == 0 {
-        if f32_to_bits(x) % 8388608 == 0 { 2i32 } else { 3i32 }
-    } else if (f32_to_bits(x) >> 23) % 256 == 255 {
-        if f32_to_bits(x) % 8388608 == 0 { 1i32 } else { 0i32 }
-    } else { 4i32 },
+    ensures r == if x.is_nan_spec() { 0i32 } else if x.is_infinite_spec() { 1i32 }
+        else if x.to_bits_abs_spec() == 0 { 2i32 }
+        else if x.to_bits_abs_spec() < 0x0080_0000u32 { 3i32 } else { 4i32 },
 {
+    proof {
+        ieee_fields32(x);
+        let b = f32_to_bits(x);
+        assert({
+            let magnitude = b % 0x8000_0000u32;
+            let exponent = (b >> 23) % 256u32;
+            let fraction_zero = b % 0x0080_0000u32 == 0;
+            &&& (exponent == 0) == (magnitude < 0x0080_0000u32)
+            &&& (exponent == 0 && fraction_zero) == (magnitude == 0)
+            &&& (exponent == 255) == (magnitude >= 0x7f80_0000u32)
+            &&& (exponent == 255 && fraction_zero) == (magnitude == 0x7f80_0000u32)
+        }) by(bit_vector);
+    }
     classify32(encode_binary32(x))
 }
 
