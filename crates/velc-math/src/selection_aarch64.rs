@@ -3,20 +3,36 @@
 //! `fmaxnm` and `fminnm` implement IEEE maxNum/minNum: a quiet NaN loses to a
 //! number, a signalling NaN raises invalid, and the zeros are ordered.
 use super::fp;
+use vstd::prelude::*;
+
+verus! {
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn fmax(x: f64, y: f64) -> (r: f64)
+    ensures fp::select64(x, y, r, true),
+{ fp::max64(x, y) }
+
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn fmin(x: f64, y: f64) -> (r: f64)
+    ensures fp::select64(x, y, r, false),
+{ fp::min64(x, y) }
+
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn fmaxf(x: f32, y: f32) -> (r: f32)
+    ensures fp::select32(x, y, r, true),
+{ fp::max32(x, y) }
+
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn fminf(x: f32, y: f32) -> (r: f32)
+    ensures fp::select32(x, y, r, false),
+{ fp::min32(x, y) }
+}
 
 macro_rules! selection {
-    ($t:ty, $max:ident, $max_op:ident, $min:ident, $min_op:ident,
-     $dim:ident, $gt:ident, $sub:ident) => {
-        #[cfg_attr(not(test), unsafe(no_mangle))]
-        pub extern "C" fn $max(x: $t, y: $t) -> $t {
-            fp::$max_op(x, y)
-        }
-
-        #[cfg_attr(not(test), unsafe(no_mangle))]
-        pub extern "C" fn $min(x: $t, y: $t) -> $t {
-            fp::$min_op(x, y)
-        }
-
+    ($t:ty, $dim:ident, $gt:ident, $sub:ident) => {
         #[cfg_attr(not(test), unsafe(no_mangle))]
         pub extern "C" fn $dim(x: $t, y: $t) -> $t {
             // NaN operands are returned unchanged, without touching FPSR.
@@ -32,5 +48,5 @@ macro_rules! selection {
         }
     };
 }
-selection!(f64, fmax, max64, fmin, min64, fdim, gt64, sub64);
-selection!(f32, fmaxf, max32, fminf, min32, fdimf, gt32, sub32);
+selection!(f64, fdim, gt64, sub64);
+selection!(f32, fdimf, gt32, sub32);

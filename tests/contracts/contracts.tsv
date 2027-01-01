@@ -35,6 +35,10 @@ crates/velc-base/src/alone.rs:Alone::claim	common	1043c6193609	velc-base/settled
 crates/velc-base/src/alone.rs:Settled::get	common	a1713327f340	velc-base/settled_value	
 crates/velc-base/src/alone.rs:Settled::new	common	6fec4051db4e	velc-base/settled_value	
 crates/velc-base/src/alone.rs:Settled::set	common	420d09c22bfb	velc-base/settled_value	
+crates/velc-base/src/arch/fp.rs:max32	aarch64	ef006aaa6dce		inlined FMAXNM; the C adapters are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:max64	aarch64	1b7f25863265		inlined FMAXNM; the C adapters are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:min32	aarch64	080bd086d8ec		inlined FMINNM; the C adapters are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:min64	aarch64	83b6c74e9487		inlined FMINNM; the C adapters are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:rint32	aarch64	ac8a654cb685		inlined FRINTX; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:rint64	aarch64	5910aa2ea80c		inlined FRINTX; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:round_i64_32	aarch64	2c7639e25a2a		inlined FCVTAS; the C conversions are exercised by tests/math-edges

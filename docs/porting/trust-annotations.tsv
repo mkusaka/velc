@@ -3596,6 +3596,10 @@ crates/velc-postimer/src/standalone.rs:timer_settime:unsafe-block:3220f5b4f1	3cb
 crates/velc-postimer/src/standalone.rs:timer_gettime:unsafe-block:3220f5b4f1	c6bcd697df	D	boundary: C caller, whose promise the contract states			high	reading	a timer that the C caller made and did not delete
 crates/velc-postimer/src/standalone.rs:timer_getoverrun:unsafe-block:3220f5b4f1	37635489bc	D	boundary: C caller, whose promise the contract states			high	reading	a timer that the C caller made and did not delete
 crates/velc-postimer/src/standalone.rs:timer_delete:unsafe-block:42c750f68e	92d669a904	D	boundary: C caller, whose promise the contract states			high	reading	a timer that the C caller made and did not delete
+crates/velc-base/src/arch/fp.rs:max64:external-body:82632cef15	82632cef15	D	boundary: AArch64 numerical selection; H9 of docs/assumptions.md	none		high	reading	one FMAXNM; greater normal or infinity
+crates/velc-base/src/arch/fp.rs:max32:external-body:d9de341546	d9de341546	D	boundary: AArch64 numerical selection; H9 of docs/assumptions.md	none		high	reading	one FMAXNM; greater normal or infinity
+crates/velc-base/src/arch/fp.rs:min64:external-body:eb8293f868	eb8293f868	D	boundary: AArch64 numerical selection; H9 of docs/assumptions.md	none		high	reading	one FMINNM; lesser normal or infinity
+crates/velc-base/src/arch/fp.rs:min32:external-body:cc036466cd	cc036466cd	D	boundary: AArch64 numerical selection; H9 of docs/assumptions.md	none		high	reading	one FMINNM; lesser normal or infinity
 crates/velc-base/src/arch/fp.rs:rint64:external-body:2c60f219ad	2c60f219ad	D	boundary: AArch64 scalar rounding; H7 of docs/assumptions.md	none		high	reading	one FRINTX; value in the active FPCR mode
 crates/velc-base/src/arch/fp.rs:rint32:external-body:d168b8e12e	d168b8e12e	D	boundary: AArch64 scalar rounding; H7 of docs/assumptions.md	none		high	reading	one FRINTX; value in the active FPCR mode
 crates/velc-base/src/arch/fp.rs:to_i64_64:external-body:96b70d693f	96b70d693f	D	boundary: AArch64 scalar rounding; H7 of docs/assumptions.md	none		high	reading	one FCVTZS; signed truncation and saturation

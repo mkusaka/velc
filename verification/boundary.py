@@ -37,6 +37,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-civil/src/standalone.rs": "__month_to_secs __year_to_secs",
     "crates/velc-net_unit/src/wire.rs": "ns_put16 ns_put32",
     "crates/velc-c/src/complex.rs": "crealf creal cimagf cimag conj conjf cproj cprojf",
+    "crates/velc-math/src/selection_aarch64.rs": "fmax fmaxf fmin fminf",
     "crates/velc-math/src/rounding.rs": "lrint lrintf llrint llrintf",
     "crates/velc-math/src/rounding_aarch64.rs": "lrint lrintf llrint llrintf lround lroundf llround llroundf",
     "crates/velc-net_unit/src/ip.rs": "htons ntohs htonl ntohl",
