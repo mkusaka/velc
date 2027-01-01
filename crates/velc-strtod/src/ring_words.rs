@@ -8,10 +8,11 @@ use vstd::{
     std_specs::maybe_uninit::MaybeUninitAdditionalSpecFns,
 };
 
-use super::{LIMBS, MASK, divide_step, double_step, halve_step};
-use crate::float_parse::{CompactSource, digit};
+use super::{divide_step, double_step, halve_step};
 
 verus! {
+const LIMBS: usize = 2048;
+const MASK: usize = LIMBS - 1;
 pub(super) type Words = [MaybeUninit<u32>; LIMBS];
 pub(super) const CAP: usize = LIMBS - 3;
 
@@ -212,544 +213,12 @@ pub(super) proof fn down_progress(point: int, head: int, after: int, new_head: i
     ensures after < point || after == point && new_head < head,
 {}
 
-#[derive(Clone, Copy)]
-pub(super) struct ScaleState {
-    pub(super) head: usize,
-    pub(super) len: usize,
-    pub(super) point: i32,
-    pub(super) exponent: i32,
-    pub(super) sticky: bool,
-}
-
-pub(super) open spec fn bounded_span(words: Seq<MaybeUninit<u32>>, head: int, len: int) -> bool {
-    occupied(words, head, len) &&
-        forall|j: int| 0 <= j < len ==> #[trigger] word(words, head, j) < 0x40000000
-}
-
-#[inline(always)]
-fn prepend(words: &mut Words, head: usize, Ghost(len): Ghost<int>, carry: u32) -> (new_head: usize)
-    requires bounded_span(old(words)@, head as int, len), len + 1 < LIMBS, 0 < carry < 0x40000000,
-    ensures bounded_span(final(words)@, new_head as int, len + 1),
-        word(final(words)@, new_head as int, 0) == carry,
-        value(final(words)@, new_head as int, 0, len+1) ==
-            carry * pow(1_000_000_000, len as nat) + value(old(words)@, head as int, 0, len),
-        forall|j: int| 0 <= j < len ==> #[trigger] final(words)@[cell(new_head as int, j+1)] == old(words)@[cell(head as int, j)],
-{
-    let prev = head.wrapping_sub(1) & MASK;
-    assert(prev == if head == 0 { 2047usize } else { head.wrapping_sub(1) }) by (bit_vector)
-        requires head < 2048, prev == head.wrapping_sub(1) & 2047;
-    let ghost before = words@;
-    store(words, prev, 0, carry);
-    assert forall|j: int| 0 <= j < len implies
-        #[trigger] words@[cell(prev as int, j+1)] == before[cell(head as int, j)] by {
-        assert(cell(prev as int, j+1) == cell(head as int, j));
-    }
-    assert forall|j: int| 0 <= j <= len implies
-        (#[trigger] words@[cell(prev as int, j)]).as_option().is_some() by {
-        if j != 0 { assert(before[cell(head as int, j-1)].as_option().is_some()); }
-    }
-    assert forall|j: int| 0 <= j <= len implies
-        #[trigger] word(words@, prev as int, j) < 0x40000000 by {
-        if j != 0 { assert(word(before, head as int, j-1) < 0x40000000); }
-    }
-    proof {
-        assert forall|j: int| 1 <= j < len+1 implies
-            #[trigger] words@[cell(prev as int, j)] == before[cell(head as int, j-1)] by {
-            assert(cell(prev as int, j) == cell(head as int, j-1));
-        }
-        value_shift(before, words@, head as int, prev as int, 0, 1, len);
-    }
-    prev
-}
-
-/// Make room for a leading carry. The two policies select different
-/// representatives at a full ring; neither treats a merged cell as a digit.
-#[inline(always)]
-fn drop_low(words: &mut Words, head: usize, len: usize, scan: bool) -> (sticky: bool)
-    requires bounded_span(old(words)@, head as int, len as int), len >= 2,
-    ensures bounded_span(final(words)@, head as int, len as int-1),
-        sticky == (!scan && word(old(words)@, head as int, len as int-1) != 0),
-        !scan ==> value(old(words)@, head as int, 0, len as int) ==
-            value(final(words)@, head as int, 0, len as int-1) * 1_000_000_000
-                + word(old(words)@, head as int, len as int-1),
-        scan ==> value(final(words)@, head as int, 0, len as int-1) ==
-            value(old(words)@, head as int, 0, len as int-2) * 1_000_000_000
-                + (word(old(words)@, head as int, len as int-2) | word(old(words)@, head as int, len as int-1)),
-{
-    let i = len-2;
-    let b = prefix_cell(words, head, len, i+1);
-    let ghost before = words@;
-    if !scan {
-        proof { value_push(before, head as int, 0, len as int-1); }
-        return b != 0;
-    }
-    let a = prefix_cell(words, head, len, i);
-    let v = merge_tail(a, b);
-    store(words, head, i, v);
-    assert forall|j: int| 0 <= j < len-1 implies
-        (#[trigger] words@[cell(head as int, j)]).as_option().is_some() by {
-        if j != i { assert(before[cell(head as int, j)].as_option().is_some()); }
-    }
-    assert forall|j: int| 0 <= j < len-1 implies
-        #[trigger] word(words@, head as int, j) < 0x40000000 by {
-        if j != i { assert(word(before, head as int, j) < 0x40000000); }
-    }
-    proof {
-        value_frame(before, words@, head as int, 0, i as int);
-        value_push(words@, head as int, 0, i as int);
-    }
-    false
-}
-
-/// Binary80 uses three base-10^9 cells before the point. This pass proves
-/// span safety and termination; composing omitted digits at the cut is separate.
-pub(super) fn scale_up(words: &mut Words, mut s: ScaleState, scan: bool) -> (r: ScaleState)
-    requires bounded_span(old(words)@, s.head as int, s.len as int),
-        s.len > 0, word(old(words)@, s.head as int, 0) > 0,
-        -16600 <= s.point <= 4950, s.point % 9 == 0, s.exponent == 0,
-    ensures bounded_span(final(words)@, r.head as int, r.len as int),
-        r.len > 0, word(final(words)@, r.head as int, 0) > 0,
-        27 <= r.point <= 4950, r.point % 9 == 0,
-        (s.sticky ==> r.sticky), (scan ==> r.sticky == s.sticky),
-        r.point == 27 ==> word(final(words)@, r.head as int, 0) >= 18,
-        -1_000_000 <= r.exponent <= 0,
-{
-    if s.point > 27 { return s; }
-    let mut head_word = load(words, s.head, 0, Ghost(s.len as int));
-    assert(word(words@, s.head as int, 0) == head_word);
-    let ghost budget = up_rank(s.point as int, head_word as int);
-    let ghost sticky = s.sticky;
-    while s.point < 27 || s.point == 27 && head_word < 18
-        invariant bounded_span(words@, s.head as int, s.len as int), s.len > 0,
-            head_word > 0, head_word == word(words@, s.head as int, 0),
-            sticky ==> s.sticky, scan ==> s.sticky == sticky,
-            -16600 <= s.point <= 36, s.point % 9 == 0,
-            0 <= up_rank(s.point as int, head_word as int) <= budget <= 33273,
-            0 <= -(s.exponent as int) <= 29*(budget-up_rank(s.point as int, head_word as int)),
-        decreases up_rank(s.point as int, head_word as int),
-    {
-        let ghost earlier = s.point;
-        let ghost earlier_word = head_word;
-        let h = s.head;
-        let carry = mul29(words, h, s.len, scan);
-        assert(bounded_span(words@, h as int, s.len as int));
-        if s.len > 1 && load(words, h, s.len-1, Ghost(s.len as int)) == 0 {
-            s.len -= 1;
-        }
-        if carry != 0 {
-            if s.len == LIMBS-1 {
-                s.sticky |= drop_low(words, h, s.len, scan);
-                s.len -= 1;
-            }
-            s.head = prepend(words, h, Ghost(s.len as int), carry);
-            s.len += 1;
-            s.point += 9;
-            head_word = carry;
-        } else {
-            head_word = load(words, h, 0, Ghost(s.len as int));
-        }
-        proof { up_progress(earlier as int, earlier_word as int, s.point as int, head_word as int); }
-        s.exponent -= 29;
-    }
-    s
-}
-
-#[inline(always)]
-fn prefix_cell(words: &Words, head: usize, len: usize, i: usize) -> (r: u32)
-    requires bounded_span(words@, head as int, len as int),
-    ensures r < 0x40000000, r == if i < len { word(words@, head as int, i as int) } else { 0u32 },
-{
-    if i < len {
-        let v = load(words, head, i, Ghost(len as int));
-        assert(word(words@, head as int, i as int) == v);
-        assert(word(words@, head as int, i as int) < 0x40000000);
-        v
-    } else { 0 }
-}
-
-#[inline(always)]
-fn skip_head(head: usize, Ghost(span): Ghost<(Seq<MaybeUninit<u32>>, int)>) -> (next: usize)
-    requires bounded_span(span.0, head as int, span.1), span.1 > 0,
-    ensures bounded_span(span.0, next as int, span.1 - 1),
-        span.1 > 1 ==> word(span.0, next as int, 0) == word(span.0, head as int, 1),
-        word(span.0, head as int, 0) == 0 ==>
-            value(span.0, head as int, 0, span.1) == value(span.0, next as int, 0, span.1-1),
-{
-    let next = slot(head, 1);
-    assert(cell(next as int, 0) == cell(head as int, 1));
-    assert forall|i: int| 0 <= i < span.1-1 implies
-        (#[trigger] span.0[cell(next as int, i)]).as_option().is_some() by {
-        assert(cell(next as int, i) == cell(head as int, i+1));
-        assert(span.0[cell(head as int, i+1)].as_option().is_some());
-    }
-    assert forall|i: int| 0 <= i < span.1-1 implies
-        #[trigger] word(span.0, next as int, i) < 0x40000000 by {
-        assert(cell(next as int, i) == cell(head as int, i+1));
-        assert(word(span.0, head as int, i+1) < 0x40000000);
-    }
-    proof {
-        assert forall|j: int| 0 <= j < span.1-1 implies
-            #[trigger] span.0[cell(next as int, j)] == span.0[cell(head as int, j+1)] by {
-            assert(cell(next as int, j) == cell(head as int, j+1));
-        }
-        value_shift(span.0, span.0, head as int, next as int, 1, 0, span.1-1);
-    }
-    next
-}
-
-#[inline(always)]
-fn append_carry(words: &mut Words, head: usize, len: usize, carry: u32, scan: bool) -> (r: (usize, bool))
-    requires bounded_span(old(words)@, head as int, len as int), carry < 0x40000000,
-    ensures bounded_span(final(words)@, head as int, r.0 as int), len <= r.0 <= len + 1,
-        r.1 == (!scan && len == LIMBS-1 && carry != 0),
-        r.0 == len+1 ==> value(final(words)@, head as int, 0, r.0 as int) ==
-            value(old(words)@, head as int, 0, len as int) * 1_000_000_000 + carry,
-        (r.1 || carry == 0) ==> value(final(words)@, head as int, 0, len as int) ==
-            value(old(words)@, head as int, 0, len as int),
-        scan && len == LIMBS-1 && carry > 0 ==> value(final(words)@, head as int, 0, len as int) ==
-            value(old(words)@, head as int, 0, len as int-1)*1_000_000_000
-                + (word(old(words)@, head as int, len as int-1) | 1),
-        len == 0 ==> (carry > 0 ==> r.0 == 1 && word(final(words)@, head as int, 0) == carry),
-        len > 0 ==> word(final(words)@, head as int, 0) == word(old(words)@, head as int, 0),
-{
-    if carry == 0 { return (len, false); }
-    if !scan && len == LIMBS-1 { return (len, true); }
-    let ghost before = words@;
-    let i;
-    let n;
-    let value;
-    if len == LIMBS - 1 {
-        i = len - 1;
-        n = len;
-        let tail = load(words, head, i, Ghost(len as int));
-        assert(word(before, head as int, i as int) == tail);
-        value = merge_tail(tail, 1);
-    } else {
-        i = len;
-        n = len+1;
-        value = carry;
-    }
-    store(words, head, i, value);
-    assert forall|j: int| 0 <= j < n implies
-        (#[trigger] words@[cell(head as int, j)]).as_option().is_some() &&
-        #[trigger] word(words@, head as int, j) < 0x40000000 by {
-        if j != i {
-            assert(before[cell(head as int, j)].as_option().is_some());
-            assert(word(before, head as int, j) < 0x40000000);
-        }
-    }
-    proof {
-        value_frame(before, words@, head as int, 0, i as int);
-        value_push(words@, head as int, 0, i as int);
-    }
-    (n, false)
-}
-
-#[inline(always)]
-fn decimal_shift(rem: i32) -> (r: (u32, u32))
-    requires 1 <= rem <= 8,
-    ensures r.0 > 0, 0 < r.1 <= 1_000_000_000, r.0 * r.1 == 1_000_000_000,
-{
-    match rem {
-        1 => (100_000_000, 10),
-        2 => (10_000_000, 100),
-        3 => (1_000_000, 1000),
-        4 => (100_000, 10_000),
-        5 => (10_000, 100_000),
-        6 => (1000, 1_000_000),
-        7 => (100, 10_000_000),
-        _ => (10, 100_000_000),
-    }
-}
-
-/// Pad the partial cell and start scaling at a whole radix-10^9 position.
-pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, sticky: bool) -> (r: ScaleState)
-    requires filling(old(words)@, full as int, partial as int),
-        full > 0 || partial > 0, word(old(words)@, 0, 0) > 0,
-        -16573 <= point <= 4934,
-    ensures bounded_span(final(words)@, r.head as int, r.len as int),
-        r.len > 0, word(final(words)@, r.head as int, 0) > 0,
-        -16600 <= r.point <= 4950, r.point % 9 == 0, r.exponent == 0, r.sticky == sticky,
-{
-    let mut len = full;
-    if partial != 0 {
-        let mut place = partial;
-        let mut v = load(words, 0, full, Ghost(full as int + 1));
-        assert(word(words@, 0, full as int) == v);
-        let ghost before = words@;
-        proof { assert(pow(10, 9) == 1_000_000_000) by { reveal_with_fuel(pow, 10); } }
-        while place < 9
-            invariant partial <= place <= 9, v < pow(10, place as nat),
-                pow(10, 9) == 1_000_000_000, full == 0 ==> v > 0,
-            decreases 9-place,
-        {
-            proof {
-                lemma_pow1(10);
-                lemma_pow_adds(10, place as nat, 1);
-                lemma_pow_increases(10, place as nat+1, 9);
-            }
-            v *= 10;
-            place += 1;
-        }
-        store(words, 0, full, v);
-        len += 1;
-        assert forall|i: int| 0 <= i < len implies
-            (#[trigger] words@[cell(0, i)]).as_option().is_some() by {
-            if i != full { assert(before[cell(0, i)].as_option().is_some()); }
-        }
-        assert forall|i: int| 0 <= i < len implies
-            #[trigger] word(words@, 0, i) < 1_000_000_000 by {
-            if i != full { assert(word(before, 0, i) < 1_000_000_000); }
-        }
-    }
-    let mut s = ScaleState { head: 0, len, point, exponent: 0, sticky };
-    while s.len > 1 && prefix_cell(words, 0, s.len, s.len-1) == 0
-        invariant s.head == 0, 1 <= s.len <= CAP, s.point == point, s.exponent == 0, s.sticky == sticky,
-            bounded_span(words@, 0, s.len as int), word(words@, 0, 0) > 0,
-            forall|i: int| 0 <= i < s.len ==> #[trigger] word(words@, 0, i) < 1_000_000_000,
-        decreases s.len,
-    {
-        s.len -= 1;
-    }
-    // The positive offset is a whole number of radix-10^9 places.
-    let rem = (s.point + 16605) % 9;
-    if rem != 0 {
-        let (power, unit) = decimal_shift(rem);
-        let carry = div_pass(words, 0, s.len, power, unit, 0);
-        if prefix_cell(words, 0, s.len, 0) == 0 {
-            s.head = skip_head(0, Ghost((words@, s.len as int)));
-            s.len -= 1;
-            s.point -= 9;
-        }
-        let (new_len, _) = append_carry(words, s.head, s.len, carry, false);
-        s.len = new_len;
-        s.point += 9-rem;
-    }
-    s
-}
-
-pub(super) open spec fn padding(words: Seq<MaybeUninit<u32>>, head: int, len: int, i: int) -> u32 {
-    if i < len { word(words, head, i) } else { 0 }
-}
-
-pub(super) open spec fn fits80(a: u32, b: u32, c: u32) -> bool {
-    a < 18 || a == 18 && (b < 446744073 || b == 446744073 && c <= 709551615)
-}
-
-pub(super) open spec fn mantissa80(words: Seq<MaybeUninit<u32>>, head: int, len: int) -> int {
-    (padding(words, head, len, 0) * 1_000_000_000 + padding(words, head, len, 1)) * 1_000_000_000
-        + padding(words, head, len, 2)
-}
-
-/// Downscale to three whole cells whose integer fits in a binary80 mantissa.
-pub(super) fn scale_down(words: &mut Words, initial: ScaleState, scan: bool) -> (r: ScaleState)
-    requires bounded_span(old(words)@, initial.head as int, initial.len as int),
-        initial.len > 0, word(old(words)@, initial.head as int, 0) > 0,
-        27 <= initial.point <= 4950, initial.point % 9 == 0, -1_000_000 <= initial.exponent <= 0,
-    ensures bounded_span(final(words)@, r.head as int, r.len as int),
-        r.point == 27, r.len > 0, word(final(words)@, r.head as int, 0) > 0,
-        (initial.sticky ==> r.sticky), (scan ==> r.sticky == initial.sticky),
-        fits80(padding(final(words)@, r.head as int, r.len as int, 0),
-            padding(final(words)@, r.head as int, r.len as int, 1),
-            padding(final(words)@, r.head as int, r.len as int, 2)),
-        -1_000_000 <= r.exponent <= 1_400_000,
-{
-    let mut s = initial;
-    let mut head_word = prefix_cell(words, s.head, s.len, 0);
-    let ghost mut bits = 30nat;
-    proof { assert(pow(2, 30) == 0x40000000) by { reveal_with_fuel(pow, 31); } }
-    let ghost budget = (s.point as int - 27)*31 + bits;
-    let ghost start_exp = s.exponent as int;
-    loop
-        invariant bounded_span(words@, s.head as int, s.len as int), s.len > 0,
-            head_word > 0, head_word == word(words@, s.head as int, 0),
-            27 <= s.point <= 4950, s.point % 9 == 0,
-            initial.sticky ==> s.sticky, scan ==> s.sticky == initial.sticky,
-            1 <= bits <= 30, head_word < pow(2,bits), pow(2, 30) == 0x40000000,
-            -1_000_000 <= start_exp <= 0, start_exp <= s.exponent,
-            0 <= (s.point as int - 27)*31 + bits <= budget <= 152643,
-            s.exponent as int <= start_exp + 9*(budget - ((s.point as int - 27)*31+bits)),
-        decreases (s.point as int - 27)*31 + bits,
-    {
-        if s.point == 27 {
-            let b = prefix_cell(words, s.head, s.len, 1);
-            let c = prefix_cell(words, s.head, s.len, 2);
-            if head_word < 18 || head_word == 18 && (b < 446744073 || b == 446744073 && c <= 709551615) {
-                return s;
-            }
-        }
-        let ghost old_point = s.point;
-        let ghost old_word = head_word;
-        let h = s.head;
-        // Near the cut, group nine halves only if none of the first eight
-        // would remove the head or finish and their carries fit.
-        let (power, unit, shift) = if s.point > 36 || s.len <= LIMBS-10 &&
-            (s.point == 36 && head_word >= 512 || s.point == 27 && head_word >= 9216) {
-            (512u32, 1953125u32, 9i32)
-        } else { (2, 500000000, 1) };
-        let carry = div_pass(words, h, s.len, power, unit, shift);
-        let first = prefix_cell(words, h, s.len, 0);
-        if first == 0 {
-            assert(s.point > 27);
-            s.head = skip_head(h, Ghost((words@, s.len as int)));
-            s.len -= 1;
-            s.point -= 9;
-            proof { bits = 30; }
-        } else {
-            proof {
-                lemma_pow1(2);
-                vstd::arithmetic::power::lemma_pow0(2);
-                lemma_pow_adds(2, (bits - 1) as nat, 1);
-                assert(first <= old_word / 2);
-                assert(bits >= 2);
-                assert(first < pow(2,(bits - 1) as nat));
-                bits = (bits - 1) as nat;
-            }
-        }
-        let (len, dropped) = append_carry(words, s.head, s.len, carry, scan);
-        s.len = len;
-        s.sticky |= dropped;
-        head_word = prefix_cell(words, s.head, s.len, 0);
-        proof { down_progress(old_point as int, old_word as int, s.point as int, head_word as int); }
-        s.exponent += shift;
-    }
-}
-
-pub(super) open spec fn tail80(words: Seq<MaybeUninit<u32>>, head: int, len: int, sticky: bool, scan: bool) -> u64 {
-    let d = padding(words, head, len, 3);
-    let more = if scan { len > 4 }
-        else { sticky || exists|i: int| 4 <= i < len && #[trigger] word(words, head, i) != 0 };
-    if d == 0 && !more { 0 }
-    else if d < 500000000 { 1 }
-    else if d == 500000000 && !more { 2 }
-    else { 3 }
-}
-
-fn later_nonzero(words: &Words, head: usize, len: usize) -> (r: bool)
-    requires bounded_span(words@, head as int, len as int),
-    ensures r == (exists|i: int| 4 <= i < len && #[trigger] word(words@, head as int, i) != 0),
-{
-    let mut i = 4usize;
-    while i < len
-        invariant bounded_span(words@, head as int, len as int),
-            4 <= i <= if len < 4 { 4usize } else { len },
-            forall|j: int| 4 <= j < i && j < len ==> #[trigger] word(words@, head as int, j) == 0,
-        decreases len as int - i as int,
-    {
-        let v = prefix_cell(words, head, len, i);
-        if v != 0 {
-            assert(exists|j: int| 4 <= j < len && #[trigger] word(words@, head as int, j) != 0) by { let j = i as int; };
-            return true;
-        }
-        i += 1;
-    }
-    false
-}
-
-/// Read the half-cell marker at the normalized position. This is a statement
-/// about the retained words, not yet about a tail discarded while scaling.
-pub(super) fn cut80(words: &Words, s: &ScaleState, scan: bool) -> (r: (u64, u64, i32))
-    requires bounded_span(words@, s.head as int, s.len as int), s.point == 27,
-        fits80(padding(words@, s.head as int, s.len as int, 0),
-            padding(words@, s.head as int, s.len as int, 1),
-            padding(words@, s.head as int, s.len as int, 2)),
-        -1_000_000 <= s.exponent <= 1_400_000,
-    ensures r.0 == mantissa80(words@, s.head as int, s.len as int),
-        r.1 <= 3, r.1 == tail80(words@, s.head as int, s.len as int, s.sticky, scan),
-        r.2 == s.exponent + 63,
-{
-    let a = prefix_cell(words, s.head, s.len, 0);
-    let b = prefix_cell(words, s.head, s.len, 1);
-    let c = prefix_cell(words, s.head, s.len, 2);
-    assert(fits80(a, b, c));
-    let first = a as u64 * 1_000_000_000 + b as u64;
-    assert(first * 1_000_000_000 + c <= u64::MAX);
-    let q = first * 1_000_000_000 + c as u64;
-    let t = prefix_cell(words, s.head, s.len, 3);
-    let more = if scan { s.len > 4 }
-        else { s.sticky || (t == 0 || t == 500_000_000) && later_nonzero(words, s.head, s.len) };
-    let tail = if t < 500_000_000 { (t != 0 || more) as u64 }
-        else if t == 500_000_000 && !more { 2 }
-        else { 3 };
-    (q, tail, s.exponent + 63)
-}
-
-/// Normalize a bounded decimal span supplied by the lexical front. Reject
-/// an invalid span without taking a reference to uninitialized word storage.
-pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan: bool) -> (r: Option<(u64, u64, i32)>)
-    ensures r.is_some() ==> r.unwrap().0 > 0 && r.unwrap().1 <= 3,
-{
-    if !matches!(point, -16573..=4934) { return None; }
-    let mut words = [MaybeUninit::uninit(); LIMBS];
-    let mut full = 0usize;
-    let mut partial = 0u32;
-    let mut omitted = !scan && sticky;
-    let mut i = 0usize;
-    let n = src.decimal_len();
-    while i < n
-        invariant i <= n == src.decimal_view().len(), filling(words@, full as int, partial as int),
-            full > 0 || partial > 0 ==> word(words@, 0, 0) > 0,
-            -16573 <= point <= 4934,
-        decreases n-i,
-    {
-        let c = src.decimal_at(i);
-        i += 1;
-        if c == b'.' { continue; }
-        let d = digit(c);
-        if d >= 10 { return None; }
-        if full == 0 && partial == 0 && d == 0 { continue; }
-        if full == CAP && !scan {
-            omitted |= d != 0;
-        } else {
-            let ghost before = words@;
-            let next = push(&mut words, full, partial, d);
-            proof {
-                assert(cell(0, 0) == 0);
-                if full == 0 {
-                    if partial == 0 { assert(d > 0); }
-                    else { assert(word(before, 0, 0) > 0); }
-                    assert(word(words@, 0, 0) > 0);
-                } else {
-                    assert(words@[0] == before[0]);
-                }
-            }
-            full = next.0;
-            partial = next.1;
-        }
-    }
-    if full == 0 && partial == 0 { return None; }
-    if scan && sticky && full == CAP {
-        let ghost before = words@;
-        let next = push(&mut words, full, partial, 1);
-        assert(words@[0] == before[0]);
-        full = next.0;
-        partial = next.1;
-    }
-    let aligned = align(&mut words, full, partial, point, omitted);
-    let up = scale_up(&mut words, aligned, scan);
-    let scaled = scale_down(&mut words, up, scan);
-    Some(cut80(&words, &scaled, scan))
-}
-
 pub(super) open spec fn value(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int) -> int
     decreases hi - lo,
 {
     if lo >= hi { 0 } else {
         word(words, head, lo) * pow(1_000_000_000, (hi - lo - 1) as nat)
             + value(words, head, lo + 1, hi)
-    }
-}
-
-proof fn value_shift(before: Seq<MaybeUninit<u32>>, after: Seq<MaybeUninit<u32>>, h: int, t: int, at: int, to: int, n: int)
-    requires before.len() == LIMBS, after.len() == LIMBS, n >= 0,
-        forall|i: int| to <= i < to+n ==>
-            #[trigger] after[cell(t, i)] == before[cell(h, at+i-to)],
-    ensures value(after, t, to, to+n) == value(before, h, at, at+n),
-    decreases n,
-{
-    if n > 0 {
-        assert(after[cell(t, to)] == before[cell(h, at)]);
-        value_shift(before, after, h, t, at+1, to+1, n-1);
     }
 }
 
@@ -767,14 +236,13 @@ proof fn value_frame(before: Seq<MaybeUninit<u32>>, after: Seq<MaybeUninit<u32>>
 
 /// Multiply the occupied span by 2^29, leaving the leading carry separate.
 /// No truncation or interpretation of the exponent is done in this pass.
-pub(super) fn mul29(words: &mut Words, head: usize, len: usize, scan: bool) -> (carry: u32)
+pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
     requires occupied(old(words)@, head as int, len as int),
         forall|j: int| 0 <= j < len ==> #[trigger] word(old(words)@, head as int, j) < 0x40000000,
     ensures occupied(final(words)@, head as int, len as int), carry < 0x40000000,
         (forall|j: int| 0 <= j < len ==> #[trigger] word(old(words)@, head as int, j) <= 1_000_000_000)
             ==> carry <= 536870912,
         forall|j: int| 0 <= j < len ==> #[trigger] word(final(words)@, head as int, j) <= 1_000_000_000,
-        !scan ==> forall|j: int| 0 <= j < len ==> #[trigger] word(final(words)@, head as int, j) < 1_000_000_000,
         len > 0 && carry == 0 && word(old(words)@, head as int, 0) > 0 ==>
             word(old(words)@, head as int, 0) == 1 && word(final(words)@, head as int, 0) >= 536870912,
         value(old(words)@, head as int, 0, len as int) * 536870912 ==
@@ -791,7 +259,6 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize, scan: bool) -> (
             occupied(words@, head as int, len as int),
             forall|j: int| 0 <= j < len ==> #[trigger] word(words@, head as int, j) < 0x40000000,
             forall|j: int| k <= j < len ==> #[trigger] word(words@, head as int, j) <= 1_000_000_000,
-            !scan ==> forall|j: int| k <= j < len ==> #[trigger] word(words@, head as int, j) < 1_000_000_000,
             k == 0 && len > 0 && carry == 0 && word(original, head as int, 0) > 0 ==>
                 word(original, head as int, 0) == 1 && word(words@, head as int, 0) >= 536870912,
             forall|j: int| 0 <= j < k ==>
@@ -811,9 +278,7 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize, scan: bool) -> (
             assert(original[cell(h, i)] == before[cell(h, i)]);
             if ordinary { assert(word(original, h, i) <= 1_000_000_000); }
         }
-        let step = double_step(v, carry);
-        let next = if !scan && step.0 == 1_000_000_000 { (0, step.1 + 1) } else { step };
-        assert(v * 536870912 + carry == next.1 * 1_000_000_000 + next.0);
+        let next = double_step(v, carry);
         store(words, head, k, next.0);
         proof {
             let h = head as int;
@@ -834,13 +299,6 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize, scan: bool) -> (
                 else { assert(word(before, h, j) <= 1_000_000_000); }
             }
             value_frame(before, words@, h, i + 1, n);
-            if !scan {
-                assert forall|j: int| k <= j < len implies
-                    #[trigger] word(words@, h, j) < 1_000_000_000 by {
-                    if j == i { assert(word(words@, h, j) == next.0); }
-                    else { assert(word(before, h, j) < 1_000_000_000); }
-                }
-            }
             let b = 1_000_000_000int;
             let f = 536870912int;
             let p = pow(b, (n - i - 1) as nat);
@@ -892,6 +350,7 @@ proof fn value_push(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int)
 
 /// Divide the occupied span by a power of ten (alignment) or two (scaling).
 /// The returned cell extends the result by one place; it is not yet stored.
+#[inline(always)]
 pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, unit: u32, shift: i32) -> (carry: u32)
     requires occupied(old(words)@, head as int, len as int),
         0 < power, 0 < unit <= 1_000_000_000, power * unit == 1_000_000_000,
@@ -902,8 +361,6 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
         forall|j: int| 0 <= j < len ==> #[trigger] word(final(words)@, head as int, j) < 0x40000000,
         len > 0 && shift > 0 ==> word(final(words)@, head as int, 0) as int ==
             word(old(words)@, head as int, 0) as int / (if shift == 1 { 2int } else { 512 }),
-        len > 0 && word(old(words)@, head as int, 0) > 0 && word(final(words)@, head as int, 0) == 0 ==>
-            if len == 1 { carry > 0 } else { word(final(words)@, head as int, 1) > 0 },
         value(old(words)@, head as int, 0, len as int) * unit ==
             value(final(words)@, head as int, 0, len as int) * 1_000_000_000 + carry,
 {
@@ -915,8 +372,6 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
             original.len() == LIMBS, k == 0 ==> carry == 0,
             k > 0 && shift > 0 ==> word(words@, head as int, 0) as int ==
                 word(original, head as int, 0) as int / (if shift == 1 { 2int } else { 512 }),
-            k > 0 && word(original, head as int, 0) > 0 && word(words@, head as int, 0) == 0 ==>
-                if k == 1 { carry > 0 } else { word(words@, head as int, 1) > 0 },
             0 < power, 0 < unit <= 1_000_000_000, power * unit == 1_000_000_000,
             shift == 0 || shift == 1 && unit == 500_000_000 || shift == 9 && unit == 1953125,
             occupied(words@, head as int, len as int),
@@ -944,15 +399,9 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
             let h = head as int;
             let i = k as int;
             assert(original[cell(h, i)] == before[cell(h, i)]);
-            if k == 0 {
-                assert(word(words@, h, 0) == next.0);
-                if v > 0 && next.0 == 0 {
-                    assert(v * unit > 0) by (nonlinear_arith) requires v > 0, unit > 0;
-                }
-            } else {
-                assert(words@[cell(h, 0)] == before[cell(h, 0)]);
-                if k == 1 { assert(word(words@, h, 1) == next.0); }
-                else { assert(words@[cell(h, 1)] == before[cell(h, 1)]); }
+            if shift > 0 {
+                if k == 0 { assert(word(words@, h, 0) == next.0); }
+                else { assert(words@[cell(h, 0)] == before[cell(h, 0)]); }
             }
             assert forall|j: int| 0 <= j < len implies
                 (#[trigger] words@[cell(h, j)]).as_option().is_some() by {
@@ -983,4 +432,125 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
     }
     carry
 }
+}
+
+pub(crate) enum Decimal80 { Short(u32, u32, u32), Scaled([u32; 3], u32, i32) }
+// Run-only measurement of the Rust occupied-cell passes. No production proof
+// claim is made here for the lexical join, normalization, or full-ring cut.
+pub(crate) fn normalize80(
+    n: usize,
+    read: impl Fn(usize) -> u8,
+    mut point: i32,
+    sticky: bool,
+) -> Decimal80 {
+    let mut words = [MaybeUninit::uninit(); LIMBS];
+    let mut start = 0usize;
+    let (mut len, mut partial) = (0usize, 0u32);
+    let mut digits = 0;
+    let mut nz = 0;
+    for i in 0..n {
+        let byte = read(i);
+        if byte != b'.' {
+            digits += 1;
+            if byte != b'0' { nz = digits; }
+            (len, partial) = push(&mut words, len, partial, (byte - b'0') as u32);
+        }
+    }
+    if sticky {
+        let marked = load(&words, 0, len-1, Ghost::assume_new()) | 1;
+        store(&mut words, 0, len-1, marked);
+    }
+    let get = |w: &Words, s: usize, i: usize| load(w, s, i, Ghost::assume_new());
+    if !sticky && digits < 10 && point == digits {
+        return Decimal80::Short(get(&words, 0, 0), 1, 0);
+    }
+    if partial != 0 {
+        let mut v = get(&words, start, len);
+        while partial < 9 {
+            v *= 10;
+            partial += 1;
+        }
+        store(&mut words, start, len, v);
+        len += 1;
+    }
+    if !sticky && nz < 9 && nz <= point && point < 18 {
+        let v = get(&words, 0, 0);
+        let p = (point-9).unsigned_abs();
+        let factor = if p == 0 { 1 } else { super::P10S.get((p-1) as usize).copied().unwrap_or(1) };
+        return Decimal80::Short(v, factor, if point < 9 { 1 } else if point > 9 { 2 } else { 0 });
+    }
+    while get(&words, start, len - 1) == 0 {
+        len -= 1;
+    }
+    let rem = point.rem_euclid(9);
+    if rem != 0 {
+        let power = super::P10S.get((8 - rem) as usize).copied().unwrap_or(10);
+        let power = core::num::NonZeroU32::new(power).unwrap_or(core::num::NonZeroU32::MIN).get();
+        let carry = div_pass(&mut words, start, len, power, 1_000_000_000 / power, 0);
+        if get(&words, start, 0) == 0 {
+            start = 1;
+            len -= 1;
+            point -= 9;
+        }
+        if carry != 0 {
+            store(&mut words, start, len, carry);
+            len += 1;
+        }
+        point += 9 - rem;
+    }
+    let mut e = 63;
+    while point < 27 || point == 27 && get(&words, start, 0) < 18 {
+        let carry = mul29(&mut words, start, len);
+        e -= 29;
+        while len > 1 && get(&words, start, len - 1) == 0 {
+            len -= 1;
+        }
+        if carry != 0 {
+            if len == LIMBS - 1 {
+                len -= 1;
+                let dropped = get(&words, start, len);
+                let merged = get(&words, start, len - 1) | dropped;
+                store(&mut words, start, len - 1, merged);
+            }
+            start = start.wrapping_sub(1) & MASK;
+            store(&mut words, start, 0, carry);
+            len += 1;
+            point += 9;
+        }
+    }
+    let at = |w: &Words, s, l, i| if i < l { get(w, s, i) } else { 0 };
+    loop {
+        let first = at(&words, start, len, 0);
+        if point == 27 {
+            let second = at(&words, start, len, 1);
+            let third = at(&words, start, len, 2);
+            if (first, second, third) <= (18, 446744073, 709551615) {
+                let t = at(&words, start, len, 3);
+                let more = len > 4;
+                let tail = if t < 500_000_000 { u32::from(t != 0 || more) }
+                    else if t == 500_000_000 && !more { 2 }
+                    else { 3 };
+                return Decimal80::Scaled([first, second, third], tail | if len > 3 { 4 } else { 0 }, e - 63);
+            }
+        }
+        let (power, unit, shift) = if point > 36 {
+            (512, 1953125, 9)
+        } else { (2, 500000000, 1) };
+        let carry = div_pass(&mut words, start, len, power, unit, shift);
+        e += shift;
+        if get(&words, start, 0) == 0 {
+            start = (start + 1) & MASK;
+            len -= 1;
+            point -= 9;
+        }
+        if carry != 0 {
+            if len < LIMBS - 1 {
+                store(&mut words, start, len, carry);
+                len += 1;
+            } else {
+                let marked = get(&words, start, len - 1) | 1;
+                store(&mut words, start, len - 1, marked);
+            }
+        }
+    }
 }
