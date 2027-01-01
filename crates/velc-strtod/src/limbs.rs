@@ -253,8 +253,10 @@ pub(super) fn rest<const D:usize>(x:&[u32;LIMBS],s:&Scaled)->(r:u32)
     let last=next&MASK==s.end;
     assert(next&2047==tail.wrapping_add(1)%2048) by(bit_vector)
         requires tail==at&2047,next==at.wrapping_add(1);
-    if t<500_000_000 {(t!=0 || !last) as u32}
-    else if t==500_000_000 && last {2}
-    else {3}
+    match t.cmp(&500_000_000) {
+        core::cmp::Ordering::Less => (t!=0 || !last) as u32,
+        core::cmp::Ordering::Greater => 3,
+        core::cmp::Ordering::Equal => if last {2}else{3},
+    }
 }
 }
