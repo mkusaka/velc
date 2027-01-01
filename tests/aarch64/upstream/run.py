@@ -171,16 +171,15 @@ def one(job):
         failure, observe = runner(name, path, args, common, obj, extra, work)
         if failure:
             return name, {**row, **failure}
-        for again in (True, False):
-            sides = {"musl": observe("musl"), "velc": observe("velc")}
-            if None in (sides["musl"][0], sides["velc"][0]) or sides["musl"] == sides["velc"]:
-                break
-            if all(observe("musl") == sides["musl"] for _ in range(REPEAT)):
-                break
-            # musl fails now and then, as ipc_msg does where a second begins. Take one more
-            # pair, but only if velc passed: its own failure must not go away by a repeat.
-            if not again or sides["velc"][0] != 0:
-                return name, {**row, **sides, "category": "undetermined", "detail": "musl output varies"}
+        sides = {"musl": observe("musl"), "velc": observe("velc")}
+        if None not in (sides["musl"][0], sides["velc"][0]) and sides["musl"] != sides["velc"]:
+            repeated = [observe("musl") for _ in range(REPEAT)]
+            if any(r != sides["musl"] for r in repeated):
+                # musl fails now and then, as ipc_msg does where a second begins. If it failed
+                # and velc passed, a repeated musl must show what velc showed. velc runs once.
+                if sides["musl"][0] == 0 or sides["velc"][0] != 0 or sides["velc"] not in repeated:
+                    return name, {**row, **sides, "category": "undetermined", "detail": "musl output varies"}
+                row["first musl"], sides["musl"] = sides["musl"], sides["velc"]
     row.update(sides)
     if None in (sides["musl"][0], sides["velc"][0]):
         row["category"] = "undetermined"
