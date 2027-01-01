@@ -65,6 +65,15 @@ static void boundaries(int mode){
        "%Y/%Y","%Y %F","%F %Y","%C %D","%D %y","%H %r", "%I %p?"};
     for(unsigned j=0;j<sizeof(values)/sizeof(*values);j++)
         for(unsigned k=0;k<sizeof(formats)/sizeof(*formats);k++) row(values[j],formats[k],mode);
+    /* %T updates each field before testing its range or following separator. */
+    row("8:2:60!", "%T", mode);
+    row("24:2:3", "%T", mode);
+    row("8:60:3", "%T", mode);
+    row("8:2:61", "%T", mode);
+    row("08.02:03", "%T", mode);
+    row("08:02", "%T", mode);
+    row("08:02:", "%T", mode);
+    row("8:2:6 PM!", "%2T %p", mode);
     char zone[16];
     for(int h=0;h<=99;h+=3)for(int m=0;m<=99;m+=4)for(int n=0;n<2;n++){
         snprintf(zone,sizeof zone,"%c%02d%02d!",n?'-':'+',h,m);
