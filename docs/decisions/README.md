@@ -216,3 +216,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0200 Record the exact x86-64 rand_r result](0200-result-rand-r.md) | Adopted | `rand_r` is proved on x86-64: the seed step and the returned number. |
 | 2027-01-01 | [0201 Keep getsubopt partial for overlapping keys](0201-result-getsubopt.md) | Refused | `getsubopt` stays partial: the proof does not cover a key that shares memory with the input. |
 | 2027-01-01 | [0202 Run bounded Kani checks on the native target they cover](0202-bounded-x86-64.md) | Adopted | Kani compares functions with musl on x86-64 too; the earlier limit to AArch64 was a choice, not a limit of the tool. |
+| 2027-01-01 | [0203 Prove the stored integer end pointer stays in the input loan](0203-integer-end-safety.md) | Adopted | The end pointer that `strtol` and its eleven relatives store is proved to lie in the input. |
