@@ -860,6 +860,19 @@ fn substring_pointer(p:*const i32,found:Option<usize>,
 }
 
 #[cfg(target_arch="x86_64")]
+#[inline(never)]
+fn substring_short(p:*const i32,q:*const i32,m:usize,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:*mut i32)
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX),first_nul(b,m as int),2<=m<8
+    ensures substring_answer(p,a,b,r)
+{
+    let ghost n:int;
+    proof{n=known_end(a,0);}
+    let found=unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
+    substring_pointer(p,found,Tracked(ma),Ghost(a),Ghost(b),Ghost(n),Ghost(m as int))
+}
+
+#[cfg(target_arch="x86_64")]
 #[cold]
 #[inline(never)]
 fn substring_long(p:*const i32,q:*const i32,m:usize,
@@ -912,25 +925,27 @@ unsafe fn substring(p:*const i32,q:*const i32,
         };
     }
     #[cfg(target_arch="x86_64")]
-    if m>=8 {
-        return substring_long(p,q,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
-    }
-    let ghost n:int;
-    proof{n=known_end(a,0);}
-    // Reuse the bounded legacy entry for an empty haystack as well; its
-    // first load already returns before any length-dependent setup.
-    let found=if cfg!(target_arch="aarch64") && (m<=3||read(p,0,Tracked(ma),Ghost(a))==0) {
-        let immediate=if read(p,0,Tracked(ma),Ghost(a))==read(q,0,Tracked(mb),Ghost(b)) {
-            proof{assert(b[0]!=0);assert(n>0);assert(segment(a,b,0,1));}
-            unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
-        } else {false};
-        if immediate {Some(0)} else {first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
-    } else if cfg!(target_arch="x86_64") {
-        unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+    return if m>=8 {
+        substring_long(p,q,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
     } else {
-        first_tail_budget(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
+        substring_short(p,q,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
     };
-    substring_pointer(p,found,Tracked(ma),Ghost(a),Ghost(b),Ghost(n),Ghost(m as int))
+    #[cfg(not(target_arch="x86_64"))]
+    {
+        let ghost n:int;
+        proof{n=known_end(a,0);}
+        // The legacy entry returns early for an empty haystack.
+        let found=if cfg!(target_arch="aarch64") && (m<=3||read(p,0,Tracked(ma),Ghost(a))==0) {
+            let immediate=if read(p,0,Tracked(ma),Ghost(a))==read(q,0,Tracked(mb),Ghost(b)) {
+                proof{assert(b[0]!=0);assert(n>0);assert(segment(a,b,0,1));}
+                unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+            } else {false};
+            if immediate {Some(0)} else {first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+        } else {
+            first_tail_budget(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
+        };
+        substring_pointer(p,found,Tracked(ma),Ghost(a),Ghost(b),Ghost(n),Ghost(m as int))
+    }
 }
 
 #[inline(always)]
