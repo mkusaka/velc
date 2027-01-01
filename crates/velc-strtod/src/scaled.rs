@@ -290,12 +290,13 @@ struct Parts {
     bits: i32,
     carried: bool,
     inexact: bool,
+    tail: u64,
 }
 
 /// `w * 2^shift * 10^q`, or a little more if `more` (w >= 10^37).
 /// No exception on an uncertain result or a range exit: the fallback owns it.
 #[inline(always)]
-fn parts(
+fn parts<const CUT: bool>(
     w: u128,
     q: i64,
     shift: u32,
@@ -385,6 +386,10 @@ fn parts(
         }
     }
 
+    if CUT {
+        let tail = if !inexact { 0 } else if order.is_lt() { 1 } else if order.is_eq() { 2 } else { 3 };
+        return Some(Parts { kept, exponent, bits, carried: false, inexact, tail });
+    }
     let away = increment(
         mode,
         negative,
@@ -405,6 +410,7 @@ fn parts(
         bits,
         carried: carried != 0,
         inexact,
+        tail: 0,
     })
 }
 
@@ -417,7 +423,8 @@ pub(super) fn scaled(w: u128, q: i64, more: bool, negative: bool, to: Format) ->
         bits,
         carried,
         inexact,
-    } = parts(w, q, 0, more, negative, to, rounding())?;
+        ..
+    } = parts::<false>(w, q, 0, more, negative, to, rounding())?;
     let least = to.emin + to.bits - 1;
     if inexact {
         raise(INEXACT);
@@ -447,7 +454,7 @@ pub(super) fn normal(
     to: Format,
     mode: u32,
 ) -> Option<(u64, bool)> {
-    let p = parts(w, q, shift, more, negative, to, mode)?;
+    let p = parts::<false>(w, q, shift, more, negative, to, mode)?;
     // Leave even a carry from the subnormal binade to the x87 range policy.
     if p.bits != to.bits {
         return None;
@@ -468,4 +475,13 @@ fn is_ratio(x: u128, w: u128, q: i32) -> bool {
     };
     let odd = |v: u128| v >> (v.trailing_zeros() & 127);
     wide(odd(x), odd(*fine)) == (odd(w), 0)
+}
+
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(never)]
+pub(super) fn normal_cut80(word: u64, scale: i64) -> Option<(u64, u64, i32)> {
+    let p = parts::<true>(u128::from(word), scale, 0, false, false,
+        Format { bits: 64, emin: -16445 }, 0)?;
+    if p.bits != 64 { return None; }
+    Some((p.kept as u64, p.tail, p.exponent))
 }
