@@ -8525,6 +8525,9 @@
   "tests/strtod/APPEND.md": {
     "sha256": "4d93db631b7e56413d118d956ca57076cb666152c12bdb7d6dff83d1aaddc88d"
   },
+  "tests/strtod/BINARY80_EDGES.md": {
+    "sha256": "6d682df776362204d4aaa6895bace681ff884823f511db55a9a1fc2f6129aea2"
+  },
   "tests/strtod/BITLENGTH.md": {
     "sha256": "5baf48e6a307c86231df109e2e7b005728c54abdddda7d4a82262eaa7edc9b5e"
   },
@@ -8537,17 +8540,8 @@
   "tests/strtod/COMPARE.md": {
     "sha256": "8b41e877066a74806c433c11924e0caf83e597311e87a9f452116ef1dcadacbd"
   },
-  "tests/strtod/DEEPER_MIN_DEC80.md": {
-    "sha256": "5e975dcbe98273b75fb3e6f212fcb7d714d6039dfb712019b10d6782845d2748"
-  },
   "tests/strtod/DIVFIVE.md": {
     "sha256": "5a046be5661f62a2f3c4c90f439bf08557cb4d67be08a17cb588b91f7721bf1a"
-  },
-  "tests/strtod/FULL_DIVISOR_DEC80.md": {
-    "sha256": "d875decc29b43cee9d8a8c39e69f78c8496e22f26901dc4cda46c05f11b9bf8b"
-  },
-  "tests/strtod/NEAR_MIN_DEC80.md": {
-    "sha256": "0f89c11931c0a4da688c73f92310120f660bc08264991f0f73e53f4152d15755"
   },
   "tests/strtod/QUOTIENT_LOOP.md": {
     "sha256": "ce00e73cfb6b9f8918c0b7531bc42c1da3ebde483316525413df600f4bdb639e"
@@ -8559,7 +8553,7 @@
     "sha256": "5a5657fcbb7c013caaf4861a0bc1279bcce2904a4ba8906f42188cd76bb026d4"
   },
   "tests/strtod/REDUCED_PC.md": {
-    "sha256": "15f0eb7c56cda035276e9f73f46828929574e49ca0e5d5171077c81a2c37fc3c"
+    "sha256": "5d01dbb772ce439edc032f64be1130613008e36c87169b6da5ae485a9614c2ae"
   },
   "tests/strtod/SHIFT.md": {
     "sha256": "d0d0b53b2f1e58f7c8acde44cf8205926e6c4a549a4d1f9aa38ae0347f4f335e"
@@ -8568,7 +8562,7 @@
     "sha256": "e8f91c0041030e29621521cd89c41c04cc1cc92cda1709e5575c80170bd8399c"
   },
   "tests/strtod/X87_PLAN.md": {
-    "sha256": "1c6a37746936cdc3e6e6d0e752a6d4da3c32165bc6ac7fddbd1134a2d8218f40"
+    "sha256": "4411025ed7b951de3a39fcd7933cc2a6e6942476a8b0e375a3ad5734ffc89df0"
   },
   "tests/strtod/abi.py": {
     "sha256": "6cfaa0fbcf47888241941ab557ab98bc392ba70eb3cc949afebec986cc7e0f58"
@@ -9657,7 +9651,7 @@
     "sha256": "689ae8b221368f444597bab447cf3a78821db2d90f2f25a5f5ac19fe1de852c8"
   },
   "verification/boundary.py": {
-    "sha256": "47e984f7f4df269f8994fffcce81682cd6abf6b29e57d6a5f97723003b2589d8"
+    "sha256": "9dba7feb193fad7c80d15c708a36f79e4bdae681b8dbaf7e73da3541216dede7"
   },
   "verification/bounded.py": {
     "sha256": "fd5d337284a222e38015bcb90f2644bf38d26291955b44c7a6d05e19df5d8e3f"
