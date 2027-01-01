@@ -38,7 +38,7 @@ jobs:
       contents: read
     if: (github.event_name == 'push' && !github.event.deleted) || inputs.task == 'herd'
     # Work for one target must not wait for the machines of the other one.
-    runs-on: ${{ (startsWith(github.event.head_commit.message, 'aarch64') || inputs.arch == 'aarch64') && (vars.WORK_ARM_RUNNER || 'ubuntu-24.04-arm') || vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ (startsWith(github.event.head_commit.message, 'aarch64') || inputs.arch == 'aarch64') && (vars.WORK_ARM_RUNNER || 'ubuntu-24.04-arm') || 'ubuntu-24.04' }}
     timeout-minutes: 2
     outputs:
       arch: ${{ steps.parse.outputs.arch }}
@@ -94,7 +94,7 @@ jobs:
   herd:
     needs: request
     if: needs.request.outputs.task == 'herd'
-    runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -205,7 +205,7 @@ jobs:
     if: ${{ !cancelled() && needs.request.outputs.task != 'herd' && (needs.request.outputs.arch == 'x86_64' || inputs.arch == 'x86_64' || inputs.arch == 'both') }}
     name: x86_64 ${{ matrix.part }}
     # The variable names a machine outside the shared job limit; without it GitHub's own is used.
-    runs-on: ${{ vars.WORK_X86_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ 'ubuntu-24.04' }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
