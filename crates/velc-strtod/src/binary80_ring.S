@@ -145,17 +145,18 @@ __velc_ring_round80:
 .Lring_quarters:
 .long 0,0x3e800000,0x3f000000,0x3f400000
 
-// x87 hexfloat operation order. first, following nibbles (high first),
-// count, sticky, e2 before leading-bit normalization, negative.
-.section .text.__velc_ring_hex80,"ax",@progbits
-.hidden __velc_ring_hex80
-.type __velc_ring_hex80,@function
-__velc_ring_hex80:
+// musl hexfloat: first word, nine high-first nibble slots, digit count,
+// sticky | precision << 8 | suppress-store << 16, e2, negative.
+.section .text.__velc_hexfloat,"ax",@progbits
+.hidden __velc_hexfloat
+.type __velc_hexfloat,@function
+__velc_hexfloat:
 .cfi_startproc
     sub rsp,72
 .cfi_adjust_cfa_offset 72
     mov r10d,edi
     mov [rsp+32],r8d
+    mov [rsp+60],ecx
     mov eax,1
     test r9b,r9b
     jz .Lrh_sign
@@ -165,33 +166,20 @@ __velc_ring_hex80:
     fldz
     test edx,edx
     jz .Lrh_no_next
-    // The lexical fraction has at most 37 bits, so this fold is exact at PC53/64.
-    fnstcw word ptr [rsp+56]
-    test byte ptr [rsp+57],2
-    jz .Lrh_seed
-    fstp st(0)
-    lea rax,[rsi+rsi]
-    movzx ecx,cl
-    or rax,rcx
-    mov [rsp+40],rax
-    fild qword ptr [rsp+40]
-    fmul dword ptr [rip+.Lrh_frac_unit]
-    jmp .Lrh_no_next
-.Lrh_seed:
     fld1
+    lea rdi,[rip+.Lrh_digits]
 .Lrh_digit:
     mov rax,rsi
     shr rax,32
     and eax,15
     shl rsi,4
-    mov [rsp+40],eax
     fmul dword ptr [rip+.Lrh_sixteenth]
     fld st(0)
-    fimul dword ptr [rsp+40]
+    fmul dword ptr [rdi+rax*4]
     faddp st(2),st(0)
     dec edx
     jnz .Lrh_digit
-    test ecx,ecx
+    test cl,1
     jz .Lrh_no_sticky
     fmul dword ptr [rip+.Lrh_half]
     faddp st(1),st(0)
@@ -199,17 +187,28 @@ __velc_ring_hex80:
 .Lrh_no_sticky:
     fstp st(0)
 .Lrh_no_next:
-    cmp r8d,16445
+    movzx ecx,byte ptr [rsp+61]
+    mov eax,16445
+    mov esi,1074
+    cmp ecx,53
+    cmove eax,esi
+    mov esi,149
+    cmp ecx,24
+    cmove eax,esi
+    mov [rsp+64],eax
+    cmp r8d,eax
     jg .Lrh_large
-    cmp r8d,-16573
+    neg eax
+    sub eax,128
+    cmp r8d,eax
     jl .Lrh_tiny
     test r10d,r10d
     js .Lrh_normalized
+    fld dword ptr [rip+.Lrh_half]
+    fxch st(1)
 .Lrh_normalize:
-    fcom dword ptr [rip+.Lrh_half]
-    fnstsw ax
-    test ah,1
-    jnz .Lrh_lower
+    fcomi st(0),st(1)
+    jb .Lrh_lower
     fld st(0)
     fsub dword ptr [rip+.Lrh_one]
     faddp st(1),st(0)
@@ -222,11 +221,16 @@ __velc_ring_hex80:
     dec dword ptr [rsp+32]
     test r10d,r10d
     jns .Lrh_normalize
+    fstp st(1)
 .Lrh_normalized:
     xor ecx,ecx
     mov eax,[rsp+32]
-    add eax,16477
+    add eax,[rsp+64]
+    add eax,32
     cmovs eax,ecx
+    movzx edx,byte ptr [rsp+61]
+    cmp eax,edx
+    cmovg eax,edx
     cmp eax,32
     jae .Lrh_bias
     test r10b,1
@@ -262,17 +266,40 @@ __velc_ring_hex80:
     faddp st(1),st(0)
     fld tbyte ptr [rsp+16]
     fsubp st(1),st(0)
+    fldz
+    fucomi st(0),st(1)
+    fstp st(0)
     fstp tbyte ptr [rsp]
-    cmp qword ptr [rsp],0
-    jnz .Lrh_scale
+    jne .Lrh_scale
     call __errno_location
     mov dword ptr [rax],34
 .Lrh_scale:
     mov edi,[rsp+32]
     call scalbnl
+.Lrh_store:
+    cmp byte ptr [rsp+62],0
+    jne .Lrh_suppressed
+    cmp byte ptr [rsp+61],24
+    je .Lrh_float
+    cmp byte ptr [rsp+61],53
+    je .Lrh_double
     fstp tbyte ptr [rsp]
     mov rax,[rsp]
     movzx edx,word ptr [rsp+8]
+    jmp .Lrh_return
+.Lrh_suppressed:
+    fstp st(0)
+    xor eax,eax
+    jmp .Lrh_narrow_return
+.Lrh_float:
+    fstp dword ptr [rsp]
+    mov eax,[rsp]
+    jmp .Lrh_narrow_return
+.Lrh_double:
+    fstp qword ptr [rsp]
+    mov rax,[rsp]
+.Lrh_narrow_return:
+    xor edx,edx
     jmp .Lrh_return
 .Lrh_large:
     lea rsi,[rip+.Lrh_max]
@@ -284,21 +311,25 @@ __velc_ring_hex80:
     mov [rsp+48],rsi
     call __errno_location
     mov dword ptr [rax],34
-    mov edi,[rsp+36]
     mov rsi,[rsp+48]
-    call __velc_dec80_early_overflow
+    fild dword ptr [rsp+36]
+    fld tbyte ptr [rsi]
+    fmul st(1),st(0)
+    fmulp st(1),st(0)
+    jmp .Lrh_store
 .Lrh_return:
     add rsp,72
 .cfi_adjust_cfa_offset -72
     ret
 .cfi_endproc
-.size __velc_ring_hex80,.-__velc_ring_hex80
-.section .rodata.ring_hex80,"a",@progbits
+.size __velc_hexfloat,.-__velc_hexfloat
+.section .rodata.hexfloat,"a",@progbits
 .p2align 2
 .Lrh_sixteenth: .long 0x3d800000
 .Lrh_half: .long 0x3f000000
-.Lrh_frac_unit: .long 0x2d000000
 .Lrh_one: .long 0x3f800000
+.Lrh_digits:
+.float 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 .Lrh_max: .quad -1
 .short 0x7ffe
 .Lrh_min: .quad 0x8000000000000000

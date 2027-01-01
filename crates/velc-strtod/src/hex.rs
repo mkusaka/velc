@@ -1,0 +1,217 @@
+//! The `hexfloat` path of musl 1.2.6, with a bounded input in place of FILE.
+//! Copyright (c) 2005-2020 Rich Felker, et al. MIT; see crates/velc-quad/LICENSE-MUSL.
+use super::{Units, at, binary80::Result80, digit, lc, space};
+use vstd::prelude::*;
+
+unsafe extern "C" {
+    fn __velc_hexfloat(
+        first: u32,
+        next: u64,
+        count: u32,
+        mode: u32,
+        scale: i32,
+        negative: bool,
+    ) -> Result80;
+}
+
+#[inline(always)]
+pub(super) fn start(s: &(impl Units + ?Sized)) -> Option<(usize, bool)> {
+    let mut i = 0;
+    let mut c = at(s, i);
+    while space(c) {
+        i += 1;
+        c = at(s, i);
+    }
+    let negative = c == b'-';
+    if negative || c == b'+' {
+        i += 1;
+    }
+    if prefixed(s, i) {
+        Some((i + 2, negative))
+    } else {
+        None
+    }
+}
+
+#[inline(always)]
+pub(super) fn prefixed(s: &(impl Units + ?Sized), i: usize) -> bool {
+    at(s, i) == b'0' && lc(at(s, i + 1)) == b'x'
+}
+
+verus! {
+#[inline(always)]
+fn head_digit(x:u32,d:u32)->(r:u32)
+    requires x<=0x0fff_ffff,d<16
+    ensures r as int==16*x+d
+{ x*16+d }
+
+#[inline(always)]
+fn tail_digit(x:u64,d:u32)->(r:u64)
+    requires x<0x1_0000_0000,d<16
+    ensures r as int==16*x+d
+{ x*16+d as u64 }
+
+#[inline(always)]
+fn stage_scale(exponent:i64, point:i64)->(r:i32)
+    requires -0x1000_0000_0000_0000i64<=exponent<=0x1000_0000_0000_0000i64
+    ensures r as int=={
+        let e=exponent as int+4*point-32;
+        if e < -16574 {-16574} else if e > 16446 {16446} else {e}
+    }
+{
+    let bound=0x1000_0000_0000_0000i64;
+    let p=if point < -bound {-bound} else if point > bound {bound} else {point};
+    let e=exponent+4*p-32;
+    if e < -16574 {-16574} else if e > 16446 {16446} else {e as i32}
+}
+
+// Beyond this threshold the reference consumes but does not add exponent digits.
+#[inline(always)]
+fn push_exp(e:i64,d:u8)->(r:i64)
+    requires 0<=e<=i64::MAX/10,d<10
+    ensures 0<=r<=i64::MAX/10,
+        r==if e<i64::MAX/100 {10*e+d as int} else {e as int}
+{
+    if e<i64::MAX/100 { 10*e+d as i64 } else { e }
+}
+
+#[inline(always)]
+fn head_slots(first:u32, digits:i64)->(r:u32)
+    requires digits>0
+    ensures r==if digits<8 {first << (4*(8-digits) as u32)} else {first}
+{
+    if digits < 8 { first << (4*(8-digits) as u32) } else { first }
+}
+
+#[inline(always)]
+fn tail_slots(next:u64, digits:i64)->(r:(u64,u32))
+    requires digits>0
+    ensures r.1<=9,
+        r.1 as int==if digits<=8 {0} else if digits>=17 {9} else {digits-8},
+        r.0==next << (4*(9-r.1))
+{
+    let n=if digits<=8 {0u32} else if digits>=17 {9} else {(digits-8) as u32};
+    (next << (4*(9-n)),n)
+}
+}
+
+// Beyond the reference's long-long threshold, digits only advance the cursor.
+fn exponent(s: &(impl Units + ?Sized), marker: usize) -> Option<(i64, usize)> {
+    let mut p = marker + 1;
+    let sign = at(s, p);
+    if sign == b'-' || sign == b'+' {
+        p += 1;
+    }
+    let start = p;
+    let mut e = 0;
+    loop {
+        let d = at(s, p).wrapping_sub(b'0');
+        if d >= 10 {
+            break;
+        }
+        e = push_exp(e, d);
+        p += 1;
+    }
+    (p != start).then_some((if sign == b'-' { -e } else { e }, p))
+}
+
+/// `p` is immediately past `0x`; the bounded caller does not read a terminator.
+#[inline(never)]
+pub(super) fn read(
+    s: &(impl Units + ?Sized),
+    mut p: usize,
+    negative: bool,
+    strict: bool,
+    bits: u32,
+    narrow: bool,
+) -> (Result80, usize) {
+    let fallback = p - 1;
+    let mut got = false;
+    while at(s, p) == b'0' {
+        got = true;
+        p += 1;
+    }
+    let mut rad = at(s, p) == b'.';
+    let mut point = 0;
+    if rad {
+        p += 1;
+        while at(s, p) == b'0' {
+            got = true;
+            point -= 1;
+            p += 1;
+        }
+    }
+    let mut dc = 0i64;
+    let mut first = 0;
+    let mut next = 0;
+    let mut sticky = false;
+    loop {
+        let c = at(s, p);
+        let d = digit(c);
+        if d < 16 {
+            got = true;
+            if dc < 8 {
+                first = head_digit(first, d);
+            } else if dc < 17 {
+                next = tail_digit(next, d);
+            } else if d != 0 {
+                sticky = true;
+            }
+            dc += 1;
+        } else if c == b'.' && !rad {
+            point = dc;
+            rad = true;
+        } else {
+            break;
+        }
+        p += 1;
+    }
+    let signed_zero = || {
+        let n = u64::from(negative);
+        match bits {
+            24 => Result80::from_parts(n << 31, 0, false),
+            53 => Result80::from_parts(n << 63, 0, false),
+            _ => Result80::from_parts(0, 0, negative),
+        }
+    };
+    if !got {
+        return if strict {
+            (signed_zero(), 0)
+        } else {
+            (signed_zero(), fallback)
+        };
+    }
+    if !rad {
+        point = dc;
+    }
+    let e = if lc(at(s, p)) == b'p' {
+        match exponent(s, p) {
+            Some((e, end)) => {
+                p = end;
+                e
+            }
+            None if strict => return (signed_zero(), 0),
+            None => 0,
+        }
+    } else {
+        0
+    };
+    if first == 0 {
+        return (signed_zero(), p);
+    }
+    let first = head_slots(first, dc);
+    let (next, count) = tail_slots(next, dc);
+    let mode = (bits << 8) | u32::from(sticky) | (u32::from(!narrow) << 16);
+    // The first word is nonzero; only these `count` nibbles and the suffix bit reach x87.
+    let result = unsafe {
+        __velc_hexfloat(
+            first,
+            next,
+            count,
+            mode,
+            stage_scale(e, point),
+            negative,
+        )
+    };
+    (result, p)
+}
