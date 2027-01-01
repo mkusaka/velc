@@ -42,6 +42,11 @@ python3 "$here/corpus.py"
 ./compatible <corpus.txt >compat.bin
 ./mathematical <corpus.txt >ieee.bin
 python3 "$here/compare.py" --strict
+"$cc" -O2 -fno-builtin -Wall -Wextra -Werror -c "$here/x87-traps.c" -o x87-traps.o
+"$cc" -static x87-traps.o -o x87-traps-ref
+ld -static -z noexecstack -o x87-traps "$elf/crt1.o" x87-traps.o "${objs[@]}" "$elf/libvelc.a"
+./x87-traps-ref
+./x87-traps
 test "$(git -C "$tests/.." rev-parse HEAD)" = 18e28496adee3d84fefdda6efcb9c5b8996a2398
 git -C "$tests/.." diff --quiet HEAD -- src/functional/strtold.c src/functional/sscanf_long.c src/common
 "$cc" -O2 -c -I"$tests/common" "$tests/common/print.c" -o upstream-print.o

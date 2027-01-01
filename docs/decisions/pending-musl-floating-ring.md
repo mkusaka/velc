@@ -76,3 +76,7 @@ separate build. The default production path still needs explicit
 preservation of M27 (one hex rounding), M105–M107 (range reporting), and
 the current x87 exception and precision-control policy. The diagnostic
 uses the unmodified upstream policy and is not evidence for those deltas.
+The native binary80 suite checks masked flags and unmasked precision traps
+at all three x87 precisions and four rounding modes, with exact hexadecimal
+and inexact decimal and hexadecimal inputs. Range traps and the timing of
+errno relative to an unmasked exception still need separate coverage.
