@@ -6546,7 +6546,7 @@
     "classification": "checked-logic",
     "anchors": ["accounts::utmp::__velc_utmpxname"],
     "property": "Both names share the checked body: return -1 after storing ENOTSUP to this thread's errno. The pathname is not read.",
-    "trust": "A9 for the TLS slot and store operand, with E14 (Arm) or E15 (x86-64) for slot identity; native ELF checks both weak spellings against their owner.",
+    "trust": "A9 for the TLS slot and store operand, with E14 and E16 (AArch64) or E15 (x86-64) for slot identity; native ELF checks both weak spellings against their owner.",
     "remaining": "None for the pinned musl stub. This does not claim a record store."
   },
   {
@@ -8170,17 +8170,17 @@
     "symbols": ["pathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
-    "property": "Returns the pinned selector value without an errno store, including valid minus-one selectors. Unsupported selectors store EINVAL and return minus one. The pathname is not read.",
-    "trust": "Pinned musl selector values, A9 for the store operand, and E14 and E16 (Arm) or E15 (x86-64) for slot identity.",
-    "remaining": "None for the pinned musl behavior; pathname-specific limits are not queried."
+    "property": "Proves the pinned selector result and the EINVAL operand on the unsupported branch. The executing source and native checks show that supported selectors do not store errno, including valid minus-one results. The pathname is unused.",
+    "trust": "Pinned musl selector values, A9 for the store operand, and E14 and E16 (AArch64) or E15 (x86-64) for slot identity.",
+    "remaining": "No proof of errno preservation for supported selectors. Pathname-specific limits are not queried."
   },
   {
     "symbols": ["fpathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
-    "property": "Returns the pinned selector value without an errno store, including valid minus-one selectors. Unsupported selectors store EINVAL and return minus one. The descriptor is not used.",
-    "trust": "Pinned musl selector values, A9 for the store operand, and E14 and E16 (Arm) or E15 (x86-64) for slot identity.",
-    "remaining": "None for the pinned musl behavior; descriptor-specific limits are not queried."
+    "property": "Proves the pinned selector result and the EINVAL operand on the unsupported branch. The executing source and native checks show that supported selectors do not store errno, including valid minus-one results. The descriptor is unused.",
+    "trust": "Pinned musl selector values, A9 for the store operand, and E14 and E16 (AArch64) or E15 (x86-64) for slot identity.",
+    "remaining": "No proof of errno preservation for supported selectors. Descriptor-specific limits are not queried."
   },
   {
     "symbols": [
