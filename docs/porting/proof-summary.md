@@ -14,11 +14,11 @@ and any additional premises they need, are not counted here. An indirect marker 
 
 | target | question | proven by Verus | checked completely by Kani | by form | checked within limits by Kani | partly | not proven | not applicable |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| aarch64 | safety | 301 | 0 | 0 | 0 | 1268 | 52 | 36 |
-| aarch64 | result | 82 | 265 | 0 | 66 | 1147 | 61 | 36 |
+| aarch64 | safety | 305 | 0 | 0 | 0 | 1268 | 48 | 36 |
+| aarch64 | result | 82 | 265 | 0 | 66 | 1151 | 57 | 36 |
 | aarch64 | termination | 256 | 0 | 337 | 0 | 1003 | 8 | 53 |
-| x86_64 | safety | 298 | 0 | 0 | 0 | 1278 | 48 | 33 |
-| x86_64 | result | 82 | 0 | 0 | 0 | 1480 | 62 | 33 |
+| x86_64 | safety | 300 | 0 | 0 | 0 | 1278 | 46 | 33 |
+| x86_64 | result | 82 | 0 | 0 | 0 | 1482 | 60 | 33 |
 | x86_64 | termination | 256 | 0 | 321 | 0 | 1001 | 29 | 50 |
 
 ## What is missing alone
