@@ -619,7 +619,7 @@ crate_words = {
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
     # malloc, and the string that is written into its block
     "velc-bytes/src/dup.rs": {"unsafe": 8, "extern": 1, "verifier::external_body": 1, "assume_new": 1},
-    "velc-bytes/src/fenv.rs": {"unsafe": 20, "asm!": 8, "verifier::external_body": 1, "uninterp": 1},
+    "velc-bytes/src/fenv.rs": {"unsafe": 20, "asm!": 8, "verifier::external_body": 1},
     "velc-bytes/src/fenv_aarch64.rs": {"unsafe": 12},
     "velc-bytes/src/scale.rs": {"unsafe": 4, "asm!": 4, "verifier::external_body": 2, "uninterp": 2},
     "velc-bytes/src/scans.rs": {"unsafe": 2},

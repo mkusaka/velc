@@ -191,14 +191,11 @@ pub unsafe fn fesetenv(env: *const Env) -> i32 {
 
 verus! {
 
-uninterp spec fn valid_capture_x86(words: [u32; 8]) -> bool;
-
 spec fn reset_words_x86() -> [u32; 8] { [0x37f, 0, 0xffff, 0, 0, 0, 0, 0x1f80] }
 
 #[inline(always)]
 pub closed spec fn fenv_input_x86(env: *const Env, slot: Option<&PointsTo<Env>>) -> bool {
     env@.addr != usize::MAX ==> slot is Some && slot->0.ptr() == env as *mut Env && slot->0.is_init()
-        && valid_capture_x86(slot->0.value().words)
 }
 
 #[inline(always)]
@@ -209,16 +206,15 @@ pub closed spec fn fenv_image_x86(env: *const Env, slot: Option<&PointsTo<Env>>)
 #[verifier::external_body]
 #[inline(always)]
 fn install_fenv_image_x86(input: &Env) -> (image: Ghost<[u32; 8]>)
-    requires input.words == reset_words_x86() || valid_capture_x86(input.words),
     ensures image@ == input.words,
 {
-    // SAFETY: the selected image provides all eight readable words.
+    // The reference covers both loads; this does not rule out a hardware fault.
     unsafe { load_environment!(input as *const Env); }
     Ghost(input.words)
 }
 
 /// # Safety
-/// A non-default argument is a valid captured environment.
+/// A non-default argument points to one readable, initialized `Env`.
 #[inline]
 pub unsafe fn checked_fesetenv_x86(env: *const Env, Tracked(slot): Tracked<Option<&PointsTo<Env>>>) -> (r: (i32, Ghost<[u32; 8]>))
     requires fenv_input_x86(env, slot),

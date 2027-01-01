@@ -9,7 +9,8 @@ including saturation from `long` to `int`. On both CPUs, `srand` checks the
 checks the wrapping signed difference supplied to conversion; `l64a` checks
 the store loop's encoded prefix through its NUL and a nonnull buffer return,
 not concurrent publication. On x86-64, `fesetenv` selects the captured or
-sentinel-default image; I34/U3 supplies a read loan only for a capture.
+sentinel-default image. I34/U3 supplies an initialized read loan only for a
+non-sentinel argument. No uninterpreted premise excludes those arguments.
 The safety census is empty; `srand` also gains proved termination. No new
 result verdict, FP rounding/flags/traps proof, or Arm environment proof.
 

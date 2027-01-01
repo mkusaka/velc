@@ -82,7 +82,7 @@ crates/velc-boot/src/lib.rs:publish	common	e622420c02a4	velc-boot/pie_stores
 crates/velc-boot/src/lib.rs:relocation	common	c685335e4b96	velc-boot/pie_loads	
 crates/velc-boot/src/lib.rs:seal	common	83ef52fd0083	velc-boot/pie_seal	
 crates/velc-bytes/src/dup.rs:allocate	common	7162b49e3cbe	velc-bytes/dup_allocate	
-crates/velc-bytes/src/fenv.rs:install_fenv_image_x86	x86_64	75e72f4239d8		inlined environment loading exercised by captured and default cases in tests/fenv/smoke.c
+crates/velc-bytes/src/fenv.rs:install_fenv_image_x86	x86_64	0ab71012ea84		inlined environment loading exercised by captured and default cases in tests/fenv/smoke.c
 crates/velc-bytes/src/scale.rs:arm_scale_step32	aarch64	624ef1b79cf6		inlined Arm multiply exercised through scalbnf in tests/math-edges and tests/aarch64/math/probe.c
 crates/velc-bytes/src/scale.rs:arm_scale_step64	aarch64	b3104551ad1f		inlined Arm multiply exercised through scalbn in tests/math-edges and tests/aarch64/math/probe.c
 crates/velc-cat/src/gettext.rs:Block::bytes	common	2ff33352b794	cat/owned_block	
