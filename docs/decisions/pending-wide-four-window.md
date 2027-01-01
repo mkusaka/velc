@@ -1,6 +1,6 @@
 # Count equal-word runs for four-word wide needles on Arm
 
-**2027-01-01 · Adopted**
+**2027-01-01 · Shape-specific trial refused; general replacement under test**
 
 The step 111 survey (53089213827) found Arm `wcsstr` 13.6% slower on
 late, overlapping four-word needles. The generic search screens by the
@@ -8,7 +8,7 @@ first word and compares the same suffix again at each overlapping start.
 musl 1.2.6 (`src/string/wcsstr.c`) checks the right half first using its
 critical factorization.
 
-Keep the run counter in `crates/velc-string/src/wide.rs`: for three equal
+The held run counter in `crates/velc-string/src/wide.rs` worked as follows: for three equal
 words followed by a different word, count the current equal-word suffix
 and test the following word. The invariant gives the exact preceding run,
 proves that earlier starts failed, and stops at the first NUL. Other needles
@@ -42,3 +42,10 @@ static and PIE fixture passed on both targets in 53124504712. The fixture
 uses four nonzero letters even when `WCHAR_MIN` is NUL and names Arm's
 binary128 compiler helpers in the static link maps. GNU linker stubs are
 not counted as a provider.
+
+The 160-case matrix (53126337691) found 47 generic Arm losses: 24 for
+`a..ab`, eight for `ab..b` and 15 for `abab..c`. The held change fixes four
+of those cases and leaves the worst 16-word case about 902 μs behind
+musl. Refuse the specialization and retain the fixture. Trial one general
+last-word screen: check the prefix only after the last word matches, and
+validate the initial window without reading through NUL.
