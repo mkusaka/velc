@@ -50,12 +50,9 @@ an inverted interval because that chunk's checked assertion evaluated to
 false. The first script (53142741909) saw the same diagnostic but expected
 a different spelling.
 
-The first full work negative run with candidate pins (53148193057) reached
-stale controls for the removed raw table and packing loop. Keep both
-independent checks: corrupt a packed interval and require its Verus
-certificate to fail without an object; corrupt a valid property index and
-require regeneration from the pinned musl oracle to reject the table.
-The release evidence checker requires both controls. The `compute_only`
-rejection occurs before SMT and does not qualify for an SMT receipt
-(53149839703). It has its own exact compiler status and diagnostic checks;
-the existing SMT receipt gate is unchanged.
+Work negatives 53148193057 exposed stale raw-table edits. Check the
+shipped representation instead: inverted ends must fail plain Rust's
+independent const check and Verus's certificate, without an object. The
+`compute_only` refusal has its own exact diagnostic/status gate because it
+occurs before SMT (53149839703). The pinned musl oracle must independently
+reject a wrong property slot. Release evidence requires all three checks.

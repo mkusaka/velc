@@ -411,6 +411,16 @@ fn l64a_buffer_address() -> (r: *mut c_char)
     L64_RESULT[0].as_ptr().cast()
 }
 
+// M11 records the byte written at this relaxed store, not the published buffer.
+#[verifier::external_body]
+#[inline(always)]
+fn store_digit(slot: &AtomicU8, byte: u8) -> (receipt: Ghost<u8>)
+    ensures receipt@ == byte,
+{
+    slot.store(byte, Ordering::Relaxed);
+    Ghost(byte)
+}
+
 /// The seven-byte buffer is reused. Callers must copy before another call or
 /// externally synchronize any concurrent use of the returned C buffer.
 #[verifier::assume_unsupported_attributes]
@@ -429,8 +439,9 @@ pub extern "C" fn l64a(x: c_long) -> (r: *mut c_char)
             forall |j:int| 0 <= j < pairs.len() ==> *#[trigger] pairs[j].1 == encoded[j],
             forall |j:int| 0 <= j < written.len() ==> #[trigger] written[j] == *pairs[j].1,
     {
-        slot.store(byte, Ordering::Relaxed);
-        proof { written = written.push(byte); }
+        let _receipt = store_digit(slot, byte);
+        assert(_receipt@ == byte);
+        proof { written = written.push(_receipt@); }
     }
     assert(written.len() == n + 1 && written[n as int] == 0);
     l64a_buffer_address()

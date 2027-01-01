@@ -170,6 +170,7 @@ crates/velc-glob/src/system.rs:Pattern::new	pbt	glob/glob_pattern	ok	no ensures;
 crates/velc-glob/src/system.rs:mode	pbt	glob/glob_status	ok	no ensures; the check follows the words beside the function
 crates/velc-glob/src/system.rs:there	pbt	glob/glob_status	ok	no ensures; the check follows the words beside the function
 crates/velc-intparse/src/standalone.rs:l64a_buffer_address	pbt		not-executable	inlined projection exercised by the l64a calls in tests/printable-long/fixture.c and tests/aarch64/gaps/texts.c
+crates/velc-intparse/src/standalone.rs:store_digit	pbt		not-executable	relaxed byte store; native l64a strings checked by tests/printable-long/fixture.c and tests/aarch64/gaps/texts.c
 crates/velc-ldso/src/audit.rs:Memory	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-ldso/src/audit.rs:Memory::row	pbt		not-executable	a proof function: there is no code
 crates/velc-ldso/src/audit.rs:memory	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
@@ -301,6 +302,7 @@ crates/velc-netdb/src/standalone.rs:interface	pbt	netdb/interface_name	ok	no ens
 crates/velc-netdb/src/standalone.rs:look_up	pbt	netdb/numeric_address	ok	no ensures; the check follows the words beside the function
 crates/velc-netdb/src/standalone.rs:reverse_name	pbt	netdb/loopback_name	ok	no ensures; the check follows the words beside the function
 crates/velc-netdb/src/standalone.rs:write_address	pbt	netdb/numeric_address	ok	no ensures; the check follows the words beside the function
+crates/velc-os/src/rng.rs:store_seed	pbt		not-executable	relaxed seed store; tests/rng/smoke.c checks the seeded stream and tests/aarch64/math/probe.c reseeds
 crates/velc-path/src/lib.rs:literal	pbt	core/literals	ok	
 crates/velc-procfd/src/standalone.rs:places	pbt	procfd/descriptor_facts	ok	no ensures; the check follows the words beside the function
 crates/velc-procfd/src/standalone.rs:target	pbt	procfd/descriptor_facts	ok	

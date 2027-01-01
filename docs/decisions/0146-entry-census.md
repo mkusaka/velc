@@ -1,4 +1,4 @@
-# 0146: Close the remaining entry-only safety gaps
+# 0146: Close the selected entry-only safety gaps
 
 **2027-01-01 · Adopted**
 
@@ -9,9 +9,11 @@ including saturation from `long` to `int`. On both CPUs, `srand` checks the
 checks the wrapping signed difference supplied to conversion; `l64a` checks
 the store loop's encoded prefix through its NUL and a nonnull buffer return,
 not concurrent publication. On x86-64, `fesetenv` selects the captured or
-sentinel-default image; I34/U3 supplies a read loan only for a capture.
-The safety census is empty; `srand` also gains proved termination. No new
-result verdict, FP rounding/flags/traps proof, or Arm environment proof.
+sentinel-default image. I34/U3 supplies an initialized read loan only for a
+non-sentinel argument. No uninterpreted premise excludes those arguments.
+These named entries close this slice, not the repository-wide census.
+`srand` also gains proved termination. No new result verdict, FP
+rounding/flags/traps proof, or Arm environment proof is claimed.
 
 | Trust | Why no applicable vstd specification |
 |---|---|
@@ -19,6 +21,12 @@ result verdict, FP rounding/flags/traps proof, or Arm environment proof.
 | H4: `convert_elapsed` | vstd's Rust `as` cast relation does not specify the retained `SCVTF`/`CVTSI2SD` under the caller's FPCR/MXCSR. |
 | H5: `install_fenv_image_x86` | vstd does not model the x87 and MXCSR state written by `FLDENV`/`LDMXCSR` from the readable image. |
 | H6: `l64a_buffer_address` | vstd specifies atomic load/store but not `AtomicU8::as_ptr` on the first static cell; neither `ptr::from_ref` nor `slice::as_ptr` supplies that projection. |
+| M11: `store_seed`, `store_digit` | vstd's relaxed stores do not return a store-operand receipt. The reviewed inlined boundaries perform the one store and return only its operand in ghost state. |
+
+Review found the original receipts could survive a changed store argument.
+The caller now consumes the receipt from the boundary that performs the
+store. Both operand controls pass zero to that boundary; `l64a` still
+checks the prefix and the skipped-terminator control separately.
 
 Checked the latest Verus release `0.2026.12.27.fb52791` and upstream
 `7ade77e070e831c5eeea3ce601da23b229a44777` for matching specifications.
@@ -49,8 +57,6 @@ The captured environment spec initially emitted a stub (53132242407);
 sharing a reference-taking adapter rescheduled `feupdateenv` (53132943181).
 Keep that ordinary raw-pointer path and share only the instruction template.
 
-Plain Cargo test 4/6 and global negatives ran (53135065793, 53137299799,
-53137815875): Cargo is blocked by the shared `velc-ffi` float imports, and
-the last negative run stopped at the unreviewed-source gate before controls.
-Do not repin here. Rerun both after integration; focused passes do not
-replace full CI or independent landing review.
+Early Cargo and negative runs hit shared float imports or old review pins
+(53135065793, 53137299799, 53137815875). Later Cargo and staged-pin work
+negatives passed (53150589460, 53150581600); these did not approve pins.

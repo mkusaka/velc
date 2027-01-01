@@ -335,6 +335,19 @@ done
 cp -R crates/velc-wctype/src "$temp/wctype-gap"
 sed -i 's/0x0000800, 0x0000901,/0x0000a00, 0x0000901,/' "$temp/wctype-gap/table.rs"
 ! cmp -s "$temp/wctype-gap/table.rs" crates/velc-wctype/src/table.rs
+status=0
+velc-with rustc --crate-name velc_wctype --crate-type lib --edition 2024 -Cpanic=abort --emit=obj \
+   --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" "$temp/wctype-gap/standalone.rs" \
+   -o "$temp/wctype-gap-rustc.o" >"$temp/wctype-gap-rustc.log" 2>&1 || status=$?
+test "$status" -eq 1
+test ! -e "$temp/wctype-gap-rustc.o"
+if ! grep -Fq 'E0080' "$temp/wctype-gap-rustc.log" ||
+   ! grep -Fq 'next <= hi && hi <= 0x10ffff' "$temp/wctype-gap-rustc.log"; then
+    head -30 "$temp/wctype-gap-rustc.log" >&2
+    exit 1
+fi
+echo 'PASS wide table partition: plain rustc rejected the inverted ends; no emitted object'
+
 # compute_only rejects in Verus's evaluator, before the SMT receipt stage.
 status=0
 "$real_verus" --output-json --compile --crate-name velc_wctype --crate-type lib --edition 2024 \

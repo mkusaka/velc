@@ -77,7 +77,8 @@ FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_ta
 INITIAL_BORROW = ("wait", "gate_state.rs", "open_gate", "At::initial(content, word)", "At::initial(content, *(&word))")
 SRAND_INPUT = ("velc-c", "stdlib.rs", "srand", "rng::srand(seed)", "rng::srand(seed ^ 1)")
 L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", ".take(n + 1)", ".take(n)")
-ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR]
+L64A_STORE = ("intparse", "standalone.rs", "l64a", "store_digit(slot, byte)", "store_digit(slot, 0)")
+ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
     ("core", "velc-math/src/core.rs", name, right, wrong)
@@ -126,7 +127,7 @@ POST_ONLY = [
       for tag, kind in enumerate("alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split(), 1)),
     *(("wctype", "standalone.rs", f"__isw{kind}_l", f"isw{kind}(c)", f"isw{kind}(c) ^ 1")
       for kind in "alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split()),
-    ("velc-os", "rng.rs", "srand", "let value = initial(seed);", "let value = initial(seed ^ 1);"),
+    ("velc-os", "rng.rs", "srand", "store_seed(&STATE, initial(seed))", "store_seed(&STATE, 0)"),
     ("cpuclock", "standalone.rs", "difftime", "seconds_difference(t, base)", "seconds_difference(base, t)"),
     ("intparse", "standalone.rs", "l64a", "l64a_buffer_address()", "core::ptr::null_mut()"),
     ("velc-math", "complex.rs", "conj", "im: decode_binary64(flip64(encode_binary64(a.im)))", "im: a.im"),
@@ -4252,7 +4253,7 @@ def test():
             for code, data, want in ((1, result, not prefix or error != ownership), (-9, "", False),
                                      (-9, result, False), (1, success, False), (0, result, False)):
                 run = subprocess.CompletedProcess([], code, data, log)
-                for row, eligible in ((None, True), (SRAND_INPUT, error == proof), (L64A_TERMINATOR, error == proof),
+                for row, eligible in ((None, True), *((r, error == proof) for r in ASSERT_ONLY),
                                       (ARM_SCALING[0], error == post), (X86_ENV[0], error == post)):
                     if refused(run, path, row, 12, 12, cwd) != (want and eligible):
                         raise SystemExit(f"wrong refusal for {row}: {prefix}{error} at exit {code} with {data!r}")

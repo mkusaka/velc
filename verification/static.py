@@ -485,7 +485,8 @@ trust = {
     ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
     ("bytes", "scale"): {"arm_scale_step32", "arm_scale_step64"},  # H3
     ("cpuclock", "standalone"): {"convert_elapsed"},  # H4
-    ("intparse", "standalone"): {"l64a_buffer_address"},  # H6
+    ("intparse", "standalone"): {"l64a_buffer_address", "store_digit"},  # H6, M11
+    ("os", "rng"): {"store_seed"},  # M11
     ("bytes", "fenv"): {"install_fenv_image_x86"},  # H5
     # The rounding of the floating point unit, and the exceptions that it records.
     ("stdio", "float_fmt"): {"rounding", "raise_hex_flags_masked", "wide_signaling_load", "raise80_invalid"},
@@ -580,7 +581,7 @@ crate_words = {
     "velc-thread/src/mask.rs": {"unsafe": 41, "asm!": 1},
     "velc-thread/src/sigwait.rs": {"unsafe": 8},
     "velc-thread/src/process.rs": {"unsafe": 4, "extern": 1, "global_asm!": 1, "export_name": 1},
-    "velc-os/src/rng.rs": {"unsafe": 22, "asm!": 1, "verifier::exec_allows_no_decreases_clause": 1},
+    "velc-os/src/rng.rs": {"unsafe": 22, "asm!": 1, "verifier::exec_allows_no_decreases_clause": 1, "verifier::external_body": 1},
     "velc-thread/src/jump.rs": {"verifier::external_body": 2, "unsafe": 5, "asm!": 1, "extern": 1},
     "velc-c/src/setjmp.rs": {"unsafe": 6, "extern": 2, "no_mangle": 2, "verifier::assume_unsupported_attributes": 2, "global_asm!": 2, "include_str!": 2},
     "velc-thread/src/signal.rs": {"unsafe": 31, "extern": 2, "global_asm!": 2, "asm!": 5, "no_mangle": 3, "assume_init": 1},
@@ -620,7 +621,7 @@ crate_words = {
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
     # malloc, and the string that is written into its block
     "velc-bytes/src/dup.rs": {"unsafe": 8, "extern": 1, "verifier::external_body": 1, "assume_new": 1},
-    "velc-bytes/src/fenv.rs": {"unsafe": 20, "asm!": 8, "verifier::external_body": 1, "uninterp": 1},
+    "velc-bytes/src/fenv.rs": {"unsafe": 20, "asm!": 8, "verifier::external_body": 1},
     "velc-bytes/src/fenv_aarch64.rs": {"unsafe": 12},
     "velc-bytes/src/scale.rs": {"unsafe": 4, "asm!": 4, "verifier::external_body": 2, "uninterp": 2},
     "velc-bytes/src/scans.rs": {"unsafe": 2},

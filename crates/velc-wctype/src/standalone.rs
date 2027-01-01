@@ -9,6 +9,28 @@ use vstd::prelude::*;
 unsafe extern "C" {
     fn __ctype_get_mb_cur_max() -> usize;
 }
+
+// Ordinary builds independently validate the table checked by Verus.
+#[cfg(not(verus_keep_ghost))]
+const _: () = {
+    let ends = table::ENDS;
+    let properties = table::PROPERTIES;
+    let mut next = 0u32;
+    let mut i = 0;
+    while i < ends.len() {
+        let word = ends[i];
+        let hi = word >> 8;
+        let (mask, lower, upper) = properties[(word & 255) as usize];
+        assert!(next <= hi && hi <= 0x10ffff);
+        assert!(mask <= 0x0fff);
+        assert!(0 <= next as i64 + lower as i64 && hi as i64 + lower as i64 <= 0x10ffff);
+        assert!(0 <= next as i64 + upper as i64 && hi as i64 + upper as i64 <= 0x10ffff);
+        next = hi + 1;
+        i += 1;
+    }
+    assert!(next == 0x110000);
+};
+
 verus! {
 type Row = (u32, u32, u32, i32, i32);
 type Properties = (u32, i32, i32);
