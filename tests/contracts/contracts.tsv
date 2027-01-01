@@ -35,6 +35,12 @@ crates/velc-base/src/alone.rs:Alone::claim	common	1043c6193609	velc-base/settled
 crates/velc-base/src/alone.rs:Settled::get	common	a1713327f340	velc-base/settled_value	
 crates/velc-base/src/alone.rs:Settled::new	common	6fec4051db4e	velc-base/settled_value	
 crates/velc-base/src/alone.rs:Settled::set	common	420d09c22bfb	velc-base/settled_value	
+crates/velc-base/src/arch/fp.rs:rint32	aarch64	bc5471a8d3cf		inlined FRINTX; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:rint64	aarch64	f641cd4e7663		inlined FRINTX; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:round_i64_32	aarch64	b97797a7208f		inlined FCVTAS; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:round_i64_64	aarch64	b25ff0cdf1cc		inlined FCVTAS; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:to_i64_32	aarch64	72f330931cb2		inlined FCVTZS; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:to_i64_64	aarch64	4fbc9ed680fb		inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/auxv.rs:pairs	common	638981694c82		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/auxv.rs:present	common	92f0d78a503b	velc-base/start_vectors	
 crates/velc-base/src/auxv.rs:read_pair	common	37e0d6158bc0	velc-base/start_vectors	
@@ -197,6 +203,8 @@ crates/velc-math/src/representation.rs:decode_binary32	common	180346f56b5e		inli
 crates/velc-math/src/representation.rs:decode_binary64	common	3800f6925103		inlined representation conversion; tested through the C entries by tests/math-edges
 crates/velc-math/src/representation.rs:encode_binary32	common	e0f7bccbce4e		inlined representation conversion; tested through the C entries by tests/math-edges
 crates/velc-math/src/representation.rs:encode_binary64	common	61ed9d687dcb		inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/rounding.rs:mx_round32	x86_64	d40cfc77c65f		inlined CVTSS2SI; the C conversions are exercised by tests/math-edges
+crates/velc-math/src/rounding.rs:mx_round64	x86_64	9d2d3af6ff0b		inlined CVTSD2SI; the C conversions are exercised by tests/math-edges
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	aarch64	931687cdf0bb	mb/marks_of_odd_bytes	
 crates/velc-mb/src/wide16_aarch64.rs:widen	aarch64	2588db1ba5dc	mb/widen_16	
 crates/velc-mb/src/wide16_aarch64.rs:widen4	aarch64	94c3b8d975f1	mb/widen_two_4	

@@ -10,9 +10,9 @@
 //! The first operand of each helper is the first source register, which
 //! decides NaN propagation when both operands are quiet NaNs.
 #![allow(dead_code)]
-use core::arch::asm;
 #[cfg(verus_keep_ghost)]
 use crate::fp_round::{arm_i64, arm_rint};
+use core::arch::asm;
 use vstd::prelude::*;
 
 /// The same table, at an address that the compiler does not see through. It
