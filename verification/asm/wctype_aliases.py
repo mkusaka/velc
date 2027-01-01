@@ -18,6 +18,7 @@ LEGACY = {
     'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l',
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
 }
+LEGACY.update({f'__{name}_internal': name for name in 'strtol strtoll strtoimax strtoul strtoull strtoumax'.split()})
 
 
 def read_symbols(path, table, names):

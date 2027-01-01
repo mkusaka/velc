@@ -313,7 +313,7 @@ units = {
     "wintparse": (43, {"scanner": "observe space decode digit_in leading prefix sign_bits scan", "":"space to_byte associate skip characters associate_projected finish store_end convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
     "intparse": (55, {
         "scanner": "observe space decode digit_in leading prefix sign_bits scan",
-        "": "associate store_end report a64l l64a a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+        "": "store_end report a64l l64a a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
     }),
 }
 # A permission may only appear from nothing where a trusted body says so.
