@@ -50,7 +50,12 @@ fn early(overflow: bool, negative: bool) -> Result80 {
 }
 
 #[inline(never)]
-fn hex(a: &Num<24>) -> Result80 {
+fn hex(a: &Num<2>) -> Result80 {
+    let bits = a.n.bits();
+    let exp = a.scale.saturating_add(i64::from(bits) + 16382);
+    if bits <= 24 && !a.sticky && (1..0x7fff).contains(&exp) {
+        return Result80::from_parts(a.n.word(0) << (64 - bits), exp as u16, a.negative);
+    }
     let scale = a
         .scale
         .saturating_add(4 * a.digits as i64)
@@ -73,7 +78,7 @@ fn hex(a: &Num<24>) -> Result80 {
 }
 
 #[inline(never)]
-fn decimal(bytes: &(impl Units + ?Sized), a: &Num<24>) -> Result80 {
+fn decimal(bytes: &(impl Units + ?Sized), a: &Num<2>) -> Result80 {
     let point = a.scale.saturating_add(a.digits as i64);
     if !(-16573..=8222).contains(&point) {
         return early(point > 8222, a.negative);
@@ -91,7 +96,7 @@ fn decimal(bytes: &(impl Units + ?Sized), a: &Num<24>) -> Result80 {
 #[inline(never)]
 #[cold]
 pub(super) fn bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
-    let mut parsed = parse::<24, { (LIMBS - 3) * 9 }, false>(bytes, strict);
+    let mut parsed = parse::<2, { (LIMBS - 3) * 9 }, false, 17>(bytes, strict);
     let a = match number_or_special(&mut parsed) {
         Ok(a) => a,
         Err(done) => return done,
