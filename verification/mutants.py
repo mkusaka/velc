@@ -3708,10 +3708,10 @@ def module(root, path):
         if len(name) > 6 or not file.exists():
             return
         # Only what stands at the begin of a line: a module inside braces is not looked for.
-        for place, child in re.findall(r'^(?:#\[path ?= ?"([^"]+)"\]\n)?(?:#\[[^\n]*\]\n)*(?:pub(?:\([^)]*\))? )?mod (\w+);',
+        for attrs, child in re.findall(r'^((?:#\[[^\n]*\]\n)*)(?:pub(?:\([^)]*\))? )?mod (\w+);',
                                        file.read_text(), re.M):
-            if place:
-                there = (file.parent / place).resolve()
+            if place := re.search(r'#\[path ?= ?"([^"]+)"\]', attrs):
+                there = (file.parent / place[1]).resolve()
                 visit(there, [*name, child], there.parent)
             else:
                 here = beside if file == root or beside == file.parent else file.parent / file.stem
@@ -3817,7 +3817,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             at = text.index(right, start)
             path.write_text(text[:at] + wrong + text[at + len(right):])
             first, last = text.count("\n", 0, start) + 1, text.count("\n", 0, end) + 1
-        if (crate := file.partition("/")[0]) in (below.below(unit) if whole else below.uses):
+        inside = module(root.resolve(), path.resolve())
+        if inside is None and (crate := file.partition("/")[0]) in (below.below(unit) if whole else below.uses):
             # Prove the changed dependency and the other imports with it. The
             # caller of the macro must fail, not one of its dependencies.
             wrongly = crates.Crates(below.uses, pathlib.Path(scratch), pathlib.Path(scratch) / "made", below.verus, below.machine, below.shared)
@@ -3831,7 +3832,7 @@ def check(row, command, below, run_wrong=subprocess.run):
         # First the changed function alone, which is the same question to the solver as in
         # the whole unit and takes a fraction of the time. Only a refusal in the right place
         # counts; after anything else the whole unit decides.
-        if name and name != "const" and not WHOLE and (inside := module(root.resolve(), path.resolve())) is not None:
+        if name and name != "const" and not WHOLE and inside is not None:
             def alone(source, where, *more):
                 return (run_wrong if more else subprocess.run)(
                     [*command, *more, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",

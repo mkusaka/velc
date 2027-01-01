@@ -8,7 +8,7 @@ use vstd::prelude::*;
 
 verus! {
 
-// FP2: the Rust conversions only reinterpret the representation.
+// H1: the Rust conversions only reinterpret the representation.
 #[verifier::external_body]
 #[inline(always)]
 fn encode_binary64(x: f64) -> (r: u64)
