@@ -79,7 +79,24 @@ with TemporaryDirectory() as scratch:
         rejects(table.read, "duplicate contract: place common")
     checks_dir = directory / "checks"
     checks_dir.mkdir()
-    (checks_dir / "check.rs").write_text("//! hooks: unit standalone\ncheck!(twice, A);\ncheck!(twice, B);\n")
+    file = checks_dir / "check.rs"
+    header = "//! hooks: unit standalone\n"
+    file.write_text(header + "check!(twice, A);\ncheck!(twice, B);\n")
     with patch.object(table, "HERE", directory):
         rejects(table.written, "unit/twice: twice")
-print("duplicate contract row and same-file check rejected")
+        check = "unit/slot"
+        place = "crate.rs:slot"
+        assigned = {(place, "common"): ["digest", check, ""]}
+        aarch64 = '#[cfg(target_arch = "aarch64")]\ncheck!(slot, A);\n'
+        x86_64 = '#[cfg(all(target_arch = "x86_64", not(velc_sse2)))]\ncheck!(slot, B);\n'
+        file.write_text(header + aarch64 + x86_64)
+        both = table.written()
+        assert set(both) == {(check, "aarch64"), (check, "x86_64")}, both
+        assert not table.coverage_errors(assigned, both)
+        file.write_text(header + aarch64 + x86_64.replace("slot", "other"))
+        errors = table.coverage_errors(assigned, table.written())
+        assert f"{place}: {check} is not run on x86_64" in errors, errors
+        assert not any("aarch64" in error for error in errors), errors
+        file.write_text(header.replace("standalone", "hooks_aarch64.rs") + "check!(slot, A);\n")
+        assert set(table.written()) == {(check, "aarch64")}
+print("duplicate assignments rejected; renaming one CPU's check leaves the other alone")
