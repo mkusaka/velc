@@ -21,5 +21,6 @@ result address and a comparison with swapped live inputs must fail the
 result conditions. The native fixture covers guarded endpoints, first
 matches, both orders of shifted overlapping input, and self-comparison.
 The first combined verifier trial stopped at rustfmt's import order
-(53172078711); restore the expected order without changing the proof.
+(53172078711). The next refused a trigger on the locally bound address
+(53172615307); trigger on the explicit address projection instead.
 Validate both targets on the combined result-C tip.

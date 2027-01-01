@@ -26,9 +26,10 @@ pub open spec fn active(n: usize) -> bool { 0 < n && 4 * n <= isize::MAX }
 #[inline(always)]
 pub open spec fn readable(words: Words<'_>, data: *const i32, n: int) -> bool {
     &&& lendable(data as *mut i32, n)
-    &&& forall |i: int| 0 <= i < n ==> {
+    &&& forall |i: int| #![trigger words.cells.dom().contains(place(data as *mut i32, i))]
+        0 <= i < n ==> {
         let at = place(data as *mut i32, i);
-        &&& #[trigger] words.cells.dom().contains(at)
+        &&& words.cells.dom().contains(at)
         &&& words.cells[at].ptr() == at && words.cells[at].is_init()
     }
 }
