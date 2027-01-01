@@ -2500,6 +2500,7 @@
     "anchors": [
       "path::basename",
       "path::dirname",
+      "path::literal",
       "path::scans::width",
       "path::scans::reverse",
       "path::scans::offset",
@@ -2508,8 +2509,8 @@
       "path::scans::clear_tail"
     ],
     "property": "Checked exact dot/root versus same-input pointer selection from the first C terminator and maximal non-slash component. For nonempty paths the executable workers prove complete returned modeled byte image: basename zeros precisely the trailing slash interval; dirname either keeps all bytes and returns the selected literal, or zeroes exactly one parent separator and returns the original pointer. Includes all-slash paths and correct source provenance.",
-    "trust": "Per-call raw C memory observation, individual byte reads/store image update, actual read-only literal address/content and availability of writable input and lifetime; no OS path access or cross-call memory model.",
-    "remaining": "Independently connect the primitive C memory and literal observations to the compiler and hardware memory model."
+    "trust": "Per-call C memory observation, byte reads and stores, writable input and lifetime. O5 projects the actual immutable static pair without a write loan; it does not guarantee address identity across calls.",
+    "remaining": "No whole public result proof. The AArch64 dirname scan separately depends on its quiet block mask."
   },
   {
     "symbols": [

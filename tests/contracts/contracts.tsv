@@ -266,7 +266,7 @@ crates/velc-netdb/src/standalone.rs:look_up	common	68fa2e613161	netdb/numeric_ad
 crates/velc-netdb/src/standalone.rs:reverse_name	common	9433d594a05d	netdb/loopback_name	
 crates/velc-netdb/src/standalone.rs:write_address	common	a5e00d7c378b	netdb/numeric_address	
 crates/velc-os/src/rng.rs:store_seed	common	67a0db00d7af		relaxed seed store; tests/rng/smoke.c checks the seeded stream and tests/aarch64/math/probe.c reseeds
-crates/velc-path/src/lib.rs:literal	common	bc46886374b4	core/literals	
+crates/velc-path/src/lib.rs:literal_ptr	common	4ae348708687	core/literals	
 crates/velc-procfd/src/standalone.rs:places	common	10f66fc26809	procfd/descriptor_facts	
 crates/velc-procfd/src/standalone.rs:target	common	59870871d33c	procfd/descriptor_facts	
 crates/velc-procfd/src/standalone.rs:terminal	common	6a14376b942c	procfd/descriptor_facts	
