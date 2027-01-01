@@ -123,6 +123,8 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    *(("intparse", "standalone.rs", name, f"\n    word as {ty}\n", f"\n    (word ^ 1) as {ty}\n")
+      for name, ty in (("atoi", "c_int"), ("atol", "c_long"), ("atoll", "c_longlong"))),
     *(("velc-math", "complex.rs", f"c{part}{suffix}", f"    a.{field}\n", f"    a.{wrong}\n")
       for part, field, wrong in (("real", "re", "im"), ("imag", "im", "re")) for suffix in ("", "f")),
     *(("accounts", "utmp.rs", name, "ptr::null_mut()", "ptr::null_mut::<u8>().with_addr(1)")
@@ -1476,9 +1478,6 @@ ROWS = [
     ("intparse", "scanner.rs", "leading", "return (i,v,true)", "return (i,v,false)"),
     ("intparse", "scanner.rs", "observe", "s.addr() + i * size_of::<CodeUnit>()", "s.addr() + i * size_of::<CodeUnit>() + 1"),
     ("intparse", "scanner.rs", "observe", "    requires i < view.len(), units", "    requires i <= view.len(), units"),
-    ("intparse", "standalone.rs", "atoi", "simple(s, Ghost(view), Tracked(bytes)) as c_int", "(simple(s, Ghost(view), Tracked(bytes)) ^ 1) as c_int"),
-    ("intparse", "standalone.rs", "atol", "simple(s, Ghost(view), Tracked(bytes)) as c_long", "(simple(s, Ghost(view), Tracked(bytes)) ^ 1) as c_long"),
-    ("intparse", "standalone.rs", "atoll", "simple(s, Ghost(view), Tracked(bytes)) as c_longlong", "(simple(s, Ghost(view), Tracked(bytes)) ^ 1) as c_longlong"),
     ("intparse", "standalone.rs", "store_end", "Room::new(end,1)", "Room::new(end,2)"),
     ("wintparse", "standalone.rs", "characters", "Seq::new((k-i+1) as nat", "Seq::new((k-i) as nat"),
     ("wintparse", "standalone.rs", "characters", "characters(view,i,k+1)", "characters(view,i+1,k+1)"),

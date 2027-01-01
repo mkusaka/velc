@@ -84,6 +84,7 @@ ns_put16 ns_put32
 __sched_cpucount
 htons ntohs htonl ntohl
 wmemchr wmemcmp a64l
+atoi atol atoll
 getutent getutid getutline pututline getutxent getutxid getutxline pututxline
 creal crealf cimag cimagf cproj cprojf
 __fpclassify __fpclassifyf copysign copysignf

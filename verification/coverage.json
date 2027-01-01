@@ -743,25 +743,25 @@
     "symbols": ["atoi"],
     "classification": "checked-logic",
     "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atoi"],
-    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed 32-bit result of narrowing the modulo word.",
+    "property": "Returns the mathematical value of the maximal signed decimal subject sequence whenever it fits C int, including zero for no conversion. The shipped narrowing is unchanged outside that range.",
     "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
-    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+    "remaining": "None for the C-defined result."
   },
   {
     "symbols": ["atol"],
     "classification": "checked-logic",
     "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atol"],
-    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed LP64 long result of narrowing the modulo word.",
+    "property": "Returns the mathematical value of the maximal signed decimal subject sequence whenever it fits LP64 long, including zero for no conversion. The shipped narrowing is unchanged outside that range.",
     "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
-    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+    "remaining": "None for the C-defined result."
   },
   {
     "symbols": ["atoll"],
     "classification": "checked-logic",
     "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atoll"],
-    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed long long result of narrowing the modulo word.",
+    "property": "Returns the mathematical value of the maximal signed decimal subject sequence whenever it fits C long long, including zero for no conversion. The shipped narrowing is unchanged outside that range.",
     "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
-    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+    "remaining": "None for the C-defined result."
   },
   {
     "symbols": [

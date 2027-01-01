@@ -105,21 +105,64 @@ pub closed spec fn decimal_input(s: *const c_char, view: Seq<u8>, cells: Cells<u
         forall|i: int| 0 <= i < view.len() ==> #[trigger] view[i] == cells.map[i].value()
 }
 
-spec fn decimal_bits(view: Seq<u8>, word: u64) -> bool {
-    exists|p: scanner::Prefix, stop: int|
-        scanner::prefix_ok(view, 10, p) && p.first <= stop < view.len() &&
-        #[trigger] scanner::good(view, p.first as int, stop, p.base) && scanner::digit(view[stop]) >= p.base &&
-        word == if stop == p.first { 0int } else {
-            let mag = scanner::magnitude(view, p.first as int, stop, p.base) % scanner::modulus();
-            if p.neg { scanner::negative_bits(mag) } else { mag }
-        }
+spec fn decimal_word(view: Seq<u8>, p: scanner::Prefix, stop: int, word: u64) -> bool {
+    &&& scanner::prefix_ok(view, 10, p) && p.first <= stop < view.len()
+    &&& scanner::good(view, p.first as int, stop, p.base) && scanner::digit(view[stop]) >= p.base
+    &&& word == if stop == p.first { 0int } else {
+        let mag = scanner::magnitude(view, p.first as int, stop, p.base) % scanner::modulus();
+        if p.neg { scanner::negative_bits(mag) } else { mag }
+    }
 }
 
-/// Decimal subject sequence (zero if absent), narrowed like the Linux LP64 entry.
+spec fn decimal_bits(view: Seq<u8>, word: u64) -> bool {
+    exists |p: scanner::Prefix, stop: int| #[trigger] decimal_word(view, p, stop, word)
+}
+
+spec fn signed_decimal(view: Seq<u8>, p: scanner::Prefix, stop: int) -> int {
+    let mag = scanner::magnitude(view, p.first as int, stop, 10);
+    if p.neg { -mag } else { mag }
+}
+
+spec fn representable(v: int, narrow: bool) -> bool {
+    if narrow { i32::MIN as int <= v <= i32::MAX as int }
+    else { i64::MIN as int <= v <= i64::MAX as int }
+}
+
+/// Exact signed value in the C-defined range, with the pinned narrowing elsewhere.
 #[inline(always)]
 pub closed spec fn decimal_result(view: Seq<u8>, r: i64, narrow: bool) -> bool {
-    exists|word: u64| #[trigger] decimal_bits(view, word) &&
-        r == if narrow { word as i32 as i64 } else { word as i64 }
+    exists |p: scanner::Prefix, stop: int, word: u64| #[trigger] decimal_word(view, p, stop, word) && {
+        let v = signed_decimal(view, p, stop);
+        &&& r == if narrow { word as i32 as i64 } else { word as i64 }
+        &&& representable(v, narrow) ==> r as int == v
+    }
+}
+
+proof fn decimal_exact(view: Seq<u8>, word: u64, narrow: bool)
+    requires decimal_bits(view, word),
+    ensures decimal_result(view, if narrow { word as i32 as i64 } else { word as i64 }, narrow),
+{
+    let (p, stop) = choose |p: scanner::Prefix, stop: int| #[trigger] decimal_word(view, p, stop, word);
+    assert(p.base == 10);
+    let v = signed_decimal(view, p, stop);
+    if representable(v, narrow) {
+        let mag = scanner::magnitude(view, p.first as int, stop, 10);
+        if stop == p.first {
+            assert(mag == 0);
+        } else {
+            assert(-0x8000_0000_0000_0000int <= mag <= 0x8000_0000_0000_0000int);
+            if mag >= 0 {
+                vstd::arithmetic::div_mod::lemma_small_mod(mag as nat, 0x1_0000_0000_0000_0000nat);
+            } else {
+                vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(
+                    mag, 0x1_0000_0000_0000_0000int, -1, mag + 0x1_0000_0000_0000_0000int,
+                );
+            }
+        }
+        assert(word as int == if v < 0 { v + 0x1_0000_0000_0000_0000int } else { v });
+        assert(word as i64 as int == v);
+        assert(word as i64 as i32 == word as i32) by(bit_vector);
+    }
 }
 
 #[allow(improper_ctypes_definitions)]
@@ -132,7 +175,9 @@ pub unsafe extern "C" fn atoi(s: *const c_char, Ghost(view): Ghost<Seq<u8>>, Tra
     requires decimal_input(s, view, *bytes),
     ensures decimal_result(view, r as i64, true),
 {
-    simple(s, Ghost(view), Tracked(bytes)) as c_int
+    let word = simple(s, Ghost(view), Tracked(bytes));
+    proof { decimal_exact(view, word, true); }
+    word as c_int
 }
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
@@ -144,7 +189,9 @@ pub unsafe extern "C" fn atol(s: *const c_char, Ghost(view): Ghost<Seq<u8>>, Tra
     requires decimal_input(s, view, *bytes),
     ensures decimal_result(view, r as i64, false),
 {
-    simple(s, Ghost(view), Tracked(bytes)) as c_long
+    let word = simple(s, Ghost(view), Tracked(bytes));
+    proof { decimal_exact(view, word, false); }
+    word as c_long
 }
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
@@ -156,7 +203,9 @@ pub unsafe extern "C" fn atoll(s: *const c_char, Ghost(view): Ghost<Seq<u8>>, Tr
     requires decimal_input(s, view, *bytes),
     ensures decimal_result(view, r as i64, false),
 {
-    simple(s, Ghost(view), Tracked(bytes)) as c_longlong
+    let word = simple(s, Ghost(view), Tracked(bytes));
+    proof { decimal_exact(view, word, false); }
+    word as c_longlong
 }
 
 /// The string of the C caller, and the right to read it.
