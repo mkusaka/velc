@@ -1322,9 +1322,9 @@ crates/velc-string/src/wide.rs:first_short:unsafe-block:3a7a00cf38	e533782254	A	
 crates/velc-string/src/wide.rs:first_short:unsafe-fn:10d5160adb	e533782254	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_substring:unsafe-block:f8180217e3	7d938ae300	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_substring:unsafe-fn:154cfa8bed	7d938ae300	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:first_tail:unsafe-block:15ccfa392b	da9b53e341	A	verus: proven here			high	reading	the same terminated haystack before the bounded fallback
-crates/velc-string/src/wide.rs:first_tail:unsafe-block:35ea7b03a5	da9b53e341	A	verus: proven here			high	reading	the next candidate lies at or before the first NUL
-crates/velc-string/src/wide.rs:first_tail:unsafe-block:da8bf37738	da9b53e341	A	verus: proven here			high	reading	the last word is inside the extent, so the preceding window is readable
+crates/velc-string/src/wide.rs:first_tail:unsafe-block:15ccfa392b	e64de10c84	A	verus: proven here			high	reading	the same terminated haystack before the bounded fallback
+crates/velc-string/src/wide.rs:first_tail:unsafe-block:35ea7b03a5	e64de10c84	A	verus: proven here			high	reading	the next candidate lies at or before the first NUL
+crates/velc-string/src/wide.rs:first_tail:unsafe-block:da8bf37738	e64de10c84	A	verus: proven here			high	reading	the last word is inside the extent, so the preceding window is readable
 crates/velc-string/src/wide.rs:in_source:unsafe-fn:9fc73c018d	ab45e59085	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:length:unsafe-block:9a073721eb	e56ccfa6bb	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:length:unsafe-fn:9d69f6ad98	e56ccfa6bb	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
