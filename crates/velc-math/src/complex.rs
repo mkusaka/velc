@@ -81,6 +81,7 @@ pub fn cimag(a: C64) -> (r: f64)
 }
 
 // On Arm a NaN may keep its sign under alternate handling (FPCR.AH).
+#[inline(always)]
 pub open spec fn conjugation32(a: C32, r: C32) -> bool {
     let i = f32_to_bits(a.im);
     let j = f32_to_bits(r.im);
@@ -88,6 +89,7 @@ pub open spec fn conjugation32(a: C32, r: C32) -> bool {
         (j >> 31 == 1 - (i >> 31) ||
          (cfg!(target_arch = "aarch64") && i % 0x8000_0000 > 0x7f80_0000 && j == i))
 }
+#[inline(always)]
 pub open spec fn conjugation64(a: C64, r: C64) -> bool {
     let i = f64_to_bits(a.im);
     let j = f64_to_bits(r.im);
@@ -95,6 +97,7 @@ pub open spec fn conjugation64(a: C64, r: C64) -> bool {
         (j >> 63 == 1 - (i >> 63) || (cfg!(target_arch = "aarch64") &&
          i % 0x8000_0000_0000_0000 > 0x7ff0_0000_0000_0000 && j == i))
 }
+#[inline(always)]
 pub open spec fn projection32(a: C32, r: C32) -> bool {
     let x = f32_to_bits(a.re);
     let y = f32_to_bits(a.im);
@@ -103,6 +106,7 @@ pub open spec fn projection32(a: C32, r: C32) -> bool {
             (0x7f80_0000u32, y & 0x8000_0000)
         } else { (x, y) }
 }
+#[inline(always)]
 pub open spec fn projection64(a: C64, r: C64) -> bool {
     let x = f64_to_bits(a.re);
     let y = f64_to_bits(a.im);

@@ -16,3 +16,9 @@ contracts are unchanged; there are no new trusted bodies or caller premises.
 The object-pair work job now checks the core and both affected lower crates,
 so a call, extra code or a provider change cannot hide in a lower object.
 The two layers each have a postcondition-only wrong version per contract.
+
+The first plain object comparisons already matched (Arm 53127358178,
+x86-64 53127374107), but the Verus-compiled math crates emitted panic stubs
+for the public specs and did not match rustc (53127352356, 53127364266).
+The specs use the existing `inline(always)` ghost-spec pattern instead;
+the comparison and the proofs remain required.
