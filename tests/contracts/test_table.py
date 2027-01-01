@@ -99,4 +99,6 @@ with TemporaryDirectory() as scratch:
         assert not any("aarch64" in error for error in errors), errors
         file.write_text(header.replace("standalone", "hooks_aarch64.rs") + "check!(slot, A);\n")
         assert set(table.written()) == {(check, "aarch64")}
+        file.write_text(header + '#[cfg(target_arch = "x86_64")]\nmod gated {\n    check!(slot, A);\n}\n')
+        rejects(table.written, "check! must be a top-level declaration")
 print("duplicate assignments rejected; renaming one CPU's check leaves the other alone")

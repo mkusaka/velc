@@ -64,7 +64,17 @@ def written():
         text = mask(text, literals=False)
         code = mask(text)
         inner = text[:re.match(r"(?:\s*#!\[[^\]]*\])*", code).end()]
-        for match in check.finditer(code):
+        declarations = list(check.finditer(code))
+        starts = {m.start(2) - len("check!(") for m in declarations}
+        depth = 0
+        for token in re.finditer(r"\bcheck\s*!\s*\(|[(){}\[\]]", code):
+            if token[0].startswith("check"):
+                if depth or token.start() not in starts:
+                    raise SystemExit(f"{path.name}: check! must be a top-level declaration")
+                depth += 1
+            else:
+                depth += (token[0] in "({[") - (token[0] in ")}]")
+        for match in declarations:
             key = f"{unit}/{match[2]}"
             attrs = text[match.start(1):match.end(1)]
             preds = [ledger.parse(p) for p in cfg.findall(inner + attrs)]

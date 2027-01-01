@@ -1336,7 +1336,7 @@ pub extern "C" fn logb(x: f64) -> (r: f64)
     ensures logb_result64(x, r),
 {
     let (kind, exp) = logb_bits64(encode_binary64(x));
-    let r = if kind >= 3 {
+    if kind >= 3 {
         fp_effect64::<SQUARE>(x, 0.0).0
     } else if kind == 0 {
         exp as f64
@@ -1345,8 +1345,7 @@ pub extern "C" fn logb(x: f64) -> (r: f64)
         let (_, zero) = fp_effect64::<ZERO_TEST>(x, 0.0);
         if zero != 0 { fp_effect64::<NEG_RECIP_SQUARE>(x, 0.0).0 }
         else { exp as f64 }
-    };
-    r
+    }
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -1356,7 +1355,7 @@ pub extern "C" fn logbf(x: f32) -> (r: f32)
     ensures logb_result32(x, r),
 {
     let (kind, exp) = logb_bits32(encode_binary32(x));
-    let r = if kind >= 3 {
+    if kind >= 3 {
         fp_effect32::<SQUARE>(x, 0.0).0
     } else if kind == 0 {
         exp as f32
@@ -1364,8 +1363,7 @@ pub extern "C" fn logbf(x: f32) -> (r: f32)
         let (_, zero) = fp_effect32::<ZERO_TEST>(x, 0.0);
         if zero != 0 { fp_effect32::<NEG_RECIP_SQUARE>(x, 0.0).0 }
         else { exp as f32 }
-    };
-    r
+    }
 }
 
 }

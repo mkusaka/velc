@@ -132,16 +132,20 @@ POST_ONLY = [
 ]
 X86_RECORD_HEAD = ("rt", "startup_checks.rs", "new_record", "head:tp+ROBUST_HEAD", "head:tp+(ROBUST_HEAD+8)")
 ARM_RECORD_HEAD = ("rt", "tls_above.rs", "place", "head: record + ROBUST_HEAD", "head: record + (ROBUST_HEAD + 8)")
+# The generated comparison checks a promise against its definition. Each edit
+# names the symbol and the obligation the comparison must fail to establish.
+ENTRY_OBLIGATIONS = {
+    ("velc-alloc", ENTRY, None, "at@.addr % 16 == 0", "at@.addr % 32 == 0"): ("malloc", "postcondition"),
+    ("velc-alloc", ENTRY, None, "requires { at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()) }",
+     "requires { at@.addr != 0 ==> own is Some }"): ("free", "precondition"),
+    ("velc-c", ENTRY, None, "requires { terminated(path) }", "requires { true }"): ("__velc_open_plain", "precondition"),
+}
 ROWS = [
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
-    # An entry says more than the definition does, or the definition less.
-    ("velc-alloc", ENTRY, None, "at@.addr % 16 == 0", "at@.addr % 32 == 0"),
-    ("velc-alloc", ENTRY, None, "requires { at@.addr != 0 ==> own is Some && owns(own, at, own->0.size()) }",
-     "requires { at@.addr != 0 ==> own is Some }"),
+    *ENTRY_OBLIGATIONS,
     ("velc-alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
     ("velc-c", "errno.rs", None, "    ensures own_errno(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
     # A path of which nobody knows that it ends.
-    ("velc-c", ENTRY, None, "requires { terminated(path) }", "requires { true }"),
     ("velc-base", "plain.rs", None, "", "fn anywhere(path: *const c_char) -> c_int { unsafe { open_path(path, 0, 0) } }"),
     # Another call than the one that reads the path, a descriptor for an error.
     ("velc-base", "plain.rs", "open_path", "open_args(None, path as usize, flags", "open_args(Some(0), path as usize, flags"),
@@ -3900,7 +3904,7 @@ def macro_sites(home, macro, entry):
         invocation = "defined" if entry else macro
         for m in re.finditer(rf"^[ \t]*{re.escape(invocation)}!\s*([{{(\[])", code, re.M):
             end = block_end(code, m.end() - 1)
-            if end is not None and (not entry or macro in code[m.end():end - 1].split()):
+            if end is not None and (not entry or code[m.end():end - 1].split() == [macro]):
                 yield path.resolve(), code.count("\n", 0, m.start()) + 1
 
 
@@ -3962,7 +3966,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             command = [*plain, *wrongly.imports("verus", unit if whole else None)]
             if at is not None:
                 macro = enclosing_macro(text, at)
-        if file == ENTRY and macro is None:
+        expected = ENTRY_OBLIGATIONS.get(row)
+        if file == ENTRY and (expected is None or macro != expected[0]):
             return label, "the edited entry has no changed import and matching comparison macro"
         target = pathlib.Path(scratch) / "mutant.o"
         crate = {"rt": "velc_runtime", "core": "velc"}.get(unit, folder.replace("-", "_"))
@@ -3997,7 +4002,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "expected a move out of a borrow at At::initial: " + run.stderr[:500]
         if not result or not result.get("errors"):
             return label, "accepted or not compiled: " + run.stderr[:300]
-        places = [(diagnostic_path(p, scratch), int(n)) for _, p, n in REJECTED.findall(run.stderr)]
+        places = [(diagnostic_path(p, scratch), int(n)) for kind, p, n in REJECTED.findall(run.stderr)
+                  if expected is None or kind == expected[1]]
         if macro:
             # The verifier names the line where the unit calls the macro.
             if not set(macro_sites(root.parent, macro, file == ENTRY)).intersection(places):
@@ -4036,6 +4042,8 @@ def asked(units, rows):
     """Select whole units or unit:function, refusing requests without a row."""
     def labels(row):
         unit, _, name, *_ = row
+        if row in ENTRY_OBLIGATIONS:
+            return {unit, f"{unit}:entry:{ENTRY_OBLIGATIONS[row][0]}"}
         return {unit, f"{unit}:{name.partition('/')[0]}"} if name else {unit}
 
     if duplicate := next((r for r, count in collections.Counter(rows).items() if count > 1), None):
@@ -4098,12 +4106,15 @@ def test_mounts():
         dormant = dormant.replace(str(imported), "../../velc-base/src/lib.rs")
         (tree / ENTRY).write_text(original)
         inline = 'mod dormant {\n    #![cfg(test)]\n    #[path = "../../../velc-base/src/lib.rs"] mod local;\n}\n'
-        for relative, name, uses, line, accepted in (
-                (relative, "const", "witness!();\n", 1, True),
-                (relative, "const", dormant + "witness!();\n", 3, True),
-                (relative, "const", inline + "witness!();\n", 5, True),
-                (ENTRY, None, "defined! { other }\ndefined! { witness }\n", 2, True),
-                (ENTRY, None, "defined! { other }\ndefined! { witness }\n", 1, False)):
+        for relative, name, uses, line, kind, accepted in (
+                (relative, "const", "witness!();\n", 1, "postcondition", True),
+                (relative, "const", dormant + "witness!();\n", 3, "postcondition", True),
+                (relative, "const", inline + "witness!();\n", 5, "postcondition", True),
+                (ENTRY, None, "defined! { other }\ndefined! { witness }\n", 2, "postcondition", True),
+                (ENTRY, None, "defined! { other }\ndefined! { witness }\n", 1, "postcondition", False),
+                (ENTRY, None, "defined! { witness other }\n", 1, "postcondition", False),
+                (ENTRY, None, "defined! { witness }\n", 1, "precondition", False),
+                (ENTRY, None, "defined! { witness }\n", 1, "assertion", False)):
             caller.write_text(uses)
             assert module(caller, (tree / relative), "aarch64") == (False, None)
             order = []
@@ -4121,10 +4132,12 @@ def test_mounts():
                 assert order == ["velc-base"] and "changed-imports" in args and "original-imports" not in args
                 file = pathlib.Path(args[-1])
                 result = json.dumps({"verification-results": {"success": False, "errors": 1}})
-                return subprocess.CompletedProcess(args, 1, result, f"error: postcondition not satisfied\n --> {file}:{line}:")
+                return subprocess.CompletedProcess(args, 1, result, f"error: {kind} not satisfied\n --> {file}:{line}:")
 
-            with patch.dict(globals(), source_tree=copied), patch.object(crates, "Crates", changed):
-                _, failure = check(("fixture", relative, name, "true", "false"), [], lower, diagnostic)
+            row = "fixture", relative, name, "true", "false"
+            with patch.dict(globals(), source_tree=copied), patch.object(crates, "Crates", changed), \
+                    patch.dict(ENTRY_OBLIGATIONS, {row: ("witness", "postcondition")} if relative == ENTRY else {}):
+                _, failure = check(row, [], lower, diagnostic)
                 assert (failure is None if accepted else failure.startswith("rejected elsewhere")), failure
     math = ROOT / "crates/velc-math/src"
     core = ROOT / "crates/velc-ffi/src/lib.rs"
@@ -4151,6 +4164,9 @@ def test():
             bad += 1
             print(f"wrong: {units}: {got}")
     asked((), ROWS)
+    for row, (symbol, _) in ENTRY_OBLIGATIONS.items():
+        if asked((f"{row[0]}:entry:{symbol}",), ROWS) != [row]:
+            raise SystemExit(f"entry selection did not isolate {symbol}")
     try:
         asked(("two",), [*rows, rows[0]])
     except SystemExit as error:
