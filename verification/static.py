@@ -475,6 +475,8 @@ trust = {
     ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
     ("math", "representation"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
+    ("base", "fp"): {"rint64", "rint32", "to_i64_64", "to_i64_32", "round_i64_64", "round_i64_32"},  # H7
+    ("math", "rounding"): {"mx_round64", "mx_round32"},  # H8
     ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
     # The rounding of the floating point unit, and the exceptions that it records.
     ("stdio", "float_fmt"): {"rounding", "raise_hex_flags_masked", "wide_signaling_load", "raise80_invalid"},
@@ -604,7 +606,7 @@ crate_words = {
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
     "velc-base/src/translate.rs": {"unsafe": 3, "extern": 1, "global_asm!": 2},  # the hook of the locales, and its default
     "velc-base/src/arch/mod.rs": {"unsafe": 3, "asm!": 2},
-    "velc-base/src/arch/fp.rs": {"unsafe": 17, "asm!": 17},  # includes the fused residual (FP1)
+    "velc-base/src/arch/fp.rs": {"unsafe": 18, "asm!": 18, "verifier::external_body": 6},
     "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
     # malloc, and the string that is written into its block
@@ -667,8 +669,10 @@ crate_words = {
     "velc-math/src/inverse32.rs": {"unsafe": 8, "asm!": 6, "no_mangle": 2, "extern": 2},
     "velc-math/src/logbase.rs": {"unsafe": 9, "asm!": 5, "no_mangle": 4, "extern": 4},
     "velc-math/src/near.rs": {"unsafe": 10, "asm!": 6, "no_mangle": 4, "extern": 4},
-    "velc-math/src/rounding.rs": {"unsafe": 28, "asm!": 8, "no_mangle": 16, "extern": 16, "link_section": 4},
-    "velc-math/src/rounding_aarch64.rs": {"unsafe": 3, "no_mangle": 2, "extern": 2, "link_section": 1},
+    "velc-math/src/rounding.rs": {"unsafe": 34, "asm!": 10, "no_mangle": 18, "extern": 18, "link_section": 6,
+                                 "verifier::external_body": 2, "verifier::assume_unsupported_attributes": 4},
+    "velc-math/src/rounding_aarch64.rs": {"unsafe": 17, "no_mangle": 9, "extern": 9, "link_section": 8,
+                                         "verifier::assume_unsupported_attributes": 8},
     "velc-math/src/atan.rs": {"unsafe": 2, "asm!": 2},
     "velc-math/src/atan32.rs": {"unsafe": 2, "asm!": 2},
     "velc-math/src/complex.rs": {"extern": 1},
@@ -960,6 +964,9 @@ def check_file(owner, path, prefix, home):
         if (owner, path.stem) == ("math", "core"):
             funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
                                 r'pub extern "C" fn (\w+)', source)
+        if owner == "math" and path.stem in ("rounding", "rounding_aarch64"):
+            funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
+                               r'#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*pub extern "C" fn \1\b', source)
         if (owner, path.stem) == ("mb", "locale_ext"):
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
                                 r'extern "C" fn (localeconv)\b', source)
@@ -1027,6 +1034,10 @@ def check_file(owner, path, prefix, home):
             "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_barrier_destroy pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
         }.get("math" if prefix == "velc-math" else prefix, "").split()
+        if owner == "math" and path.stem in ("rounding", "rounding_aarch64"):
+            exports = "lrint lrintf llrint llrintf".split()
+            if path.stem == "rounding_aarch64":
+                exports += "lround lroundf llround llroundf".split()
         if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
             raise SystemExit(f"review linker-only attributes in {path}")
 
