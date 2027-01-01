@@ -140,6 +140,7 @@ crates/velc-glob/src/system.rs:Pattern::new	common	0abadd8235ff	glob/glob_patter
 crates/velc-glob/src/system.rs:mode	common	b94f1eb9d5c9	glob/glob_status	
 crates/velc-glob/src/system.rs:there	common	8d7bc8152f4d	glob/glob_status	
 crates/velc-intparse/src/standalone.rs:l64a_buffer_address	common	9d2c682d7820		inlined projection exercised by the l64a calls in tests/printable-long/fixture.c and tests/aarch64/gaps/texts.c
+crates/velc-intparse/src/standalone.rs:store_digit	common	c00d427ef278		relaxed byte store; native l64a strings checked by tests/printable-long/fixture.c and tests/aarch64/gaps/texts.c
 crates/velc-ldso/src/audit.rs:Memory::row	x86_64	e8cce1b18c17		a proof function: there is no code
 crates/velc-ldso/src/audit.rs:memory	x86_64	9d33fed418e0		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/mapping.rs:clear	common	39f71f531e54	ldso/loader_pages	
@@ -258,6 +259,7 @@ crates/velc-netdb/src/standalone.rs:interface	common	9d60ea8145a3	netdb/interfac
 crates/velc-netdb/src/standalone.rs:look_up	common	68fa2e613161	netdb/numeric_address	
 crates/velc-netdb/src/standalone.rs:reverse_name	common	9433d594a05d	netdb/loopback_name	
 crates/velc-netdb/src/standalone.rs:write_address	common	a5e00d7c378b	netdb/numeric_address	
+crates/velc-os/src/rng.rs:store_seed	common	67a0db00d7af		relaxed seed store; tests/rng/smoke.c checks the seeded stream and tests/aarch64/math/probe.c reseeds
 crates/velc-path/src/lib.rs:literal	common	bc46886374b4	core/literals	
 crates/velc-procfd/src/standalone.rs:places	common	10f66fc26809	procfd/descriptor_facts	
 crates/velc-procfd/src/standalone.rs:target	common	59870871d33c	procfd/descriptor_facts	

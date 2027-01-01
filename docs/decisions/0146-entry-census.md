@@ -19,6 +19,12 @@ result verdict, FP rounding/flags/traps proof, or Arm environment proof.
 | H4: `convert_elapsed` | vstd's Rust `as` cast relation does not specify the retained `SCVTF`/`CVTSI2SD` under the caller's FPCR/MXCSR. |
 | H5: `install_fenv_image_x86` | vstd does not model the x87 and MXCSR state written by `FLDENV`/`LDMXCSR` from the readable image. |
 | H6: `l64a_buffer_address` | vstd specifies atomic load/store but not `AtomicU8::as_ptr` on the first static cell; neither `ptr::from_ref` nor `slice::as_ptr` supplies that projection. |
+| M11: `store_seed`, `store_digit` | vstd's relaxed stores do not return a store-operand receipt. The reviewed inlined boundaries perform the one store and return only its operand in ghost state. |
+
+Review found the original receipts could survive a changed store argument.
+The caller now consumes the receipt from the boundary that performs the
+store. Both operand controls pass zero to that boundary; `l64a` still
+checks the prefix and the skipped-terminator control separately.
 
 Checked the latest Verus release `0.2026.12.27.fb52791` and upstream
 `7ade77e070e831c5eeea3ce601da23b229a44777` for matching specifications.

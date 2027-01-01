@@ -62,14 +62,21 @@ fn output_r(s:u32)->(r:i32) ensures 0<=r<=i32::MAX, r==tempered(s) as int / 2 {
     (t/2) as i32
 }
 
-// The receipt records the operand passed to the atomic store, not a later load.
+// M11 records this write, not a later load of the shared word.
+#[verifier::external_body]
+#[inline(always)]
+fn store_seed(slot: &AtomicU64, value: u64) -> (receipt: Ghost<u64>)
+    ensures receipt@ == value,
+{
+    slot.store(value, Ordering::Relaxed);
+    Ghost(value)
+}
+
 #[inline]
 pub fn srand(seed: u32) -> (receipt: Ghost<u64>)
     ensures receipt@ as int == (seed as int - 1) % 0x100000000,
 {
-    let value = initial(seed);
-    STATE.store(value, Ordering::Relaxed);
-    Ghost(value)
+    store_seed(&STATE, initial(seed))
 }
 
 #[inline]
