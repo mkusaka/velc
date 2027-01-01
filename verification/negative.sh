@@ -568,8 +568,8 @@ echo 'PASS remquo intentional proof failure, no emitted object'
 
 # Flip the first-NaN result for both precision selection routes.
 mkdir -p "$temp/selection"
-cp crates/velc-math/src/selection.rs "$temp/selection/"
-printf '#![no_std]\nmod selection;\n' > "$temp/selection/standalone.rs"
+cp crates/velc-math/src/{selection,representation}.rs "$temp/selection/"
+printf '#![no_std]\nextern crate self as velc_math;\nmod representation;\nmod selection;\n' > "$temp/selection/standalone.rs"
 sed -i 's/if op==2{0}else{1}/if op==2{1}else{0}/' "$temp/selection/selection.rs"
 ! cmp -s crates/velc-math/src/selection.rs "$temp/selection/selection.rs"
 if verus --output-json --compile --crate-name velc_sel --crate-type lib \

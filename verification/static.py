@@ -479,7 +479,7 @@ trust = {
     # The array of a printf, memset, the stream behind it, and errno.
     ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
-    ("math", "representation"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
+    ("math", "representation"): {"encode_transport32", "decode_binary32", "encode_transport64", "decode_binary64"},  # H1
     ("base", "fp"): {"rint64", "rint32", "to_i64_64", "to_i64_32", "round_i64_64", "round_i64_32"},  # H7
     ("math", "rounding"): {"mx_round64", "mx_round32"},  # H8
     ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
@@ -672,7 +672,7 @@ crate_words = {
     "velc-math/src/adjacent80.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 2, "no_mangle": 2, "extern": 2},
     "velc-math/src/cbrt.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
     "velc-math/src/core.rs": {"verifier::assume_unsupported_attributes": 10, "unsafe": 10, "no_mangle": 10, "extern": 10},
-    "velc-math/src/representation.rs": {"verifier::external_body": 4},
+    "velc-math/src/representation.rs": {"verifier::external_body": 4, "unsafe": 2, "asm!": 2},
     "velc-math/src/decomp.rs": {"verifier::assume_unsupported_attributes": 8, "unsafe": 24, "no_mangle": 15, "extern": 15, "asm!": 1},
     "velc-math/src/decomp_sse.rs": {"uninterp": 2, "verifier::external_body": 2, "unsafe": 2, "asm!": 16},
     "velc-math/src/hypot.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
@@ -706,7 +706,7 @@ crate_words = {
     "velc-math/src/trig32/tanf.rs": {"unsafe": 1, "asm!": 1},
     "velc-math/src/sqrt.rs": {"unsafe": 2, "asm!": 2},
     "velc-math/src/scalb.rs": {"unsafe": 5, "asm!": 5},
-    "velc-math/src/selection.rs": {"unsafe": 14, "asm!": 8, "no_mangle": 6, "extern": 6},
+    "velc-math/src/selection.rs": {"unsafe": 12, "asm!": 6, "no_mangle": 6, "extern": 6},
     "velc-math/src/selection_aarch64.rs": {"unsafe": 3, "no_mangle": 3, "extern": 3},
     "velc-math/src/toward.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 9, "no_mangle": 1, "extern": 1, "asm!": 6},
     "velc-lock/src/view.rs": {"uninterp": 1},  # the first write of an RMW suffix

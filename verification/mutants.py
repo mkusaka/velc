@@ -112,6 +112,9 @@ ARM_INTEGER = [("core", "velc-math/src/rounding_aarch64.rs", prefix + name, expr
                for prefix in ("", "l")]
 X86_INTEGER = [("core", "velc-math/src/rounding.rs", prefix + name, expr, "0")
                for name, expr in (("lrint", "mx_round64(x)"), ("lrintf", "mx_round32(x)")) for prefix in ("", "l")]
+X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
+                  f"encode_transport{width}::<true>(x)", f"encode_transport{width}::<true>(x) ^ 1")
+                 for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     *FLOAT_ENTRIES,
@@ -3723,11 +3726,11 @@ X86_ENV = [
     ("velc-bytes", "fenv.rs", "checked_fesetenv_x86", "if env.addr() == usize::MAX", "if true"),
     ("velc-c", "fenv_x86_entry.rs", "fesetenv", "\n    r\n", "\n    r ^ 1\n"),
 ]
-POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *X86_INTEGER, *ARM_SCALING, *X86_ENV]
+POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *X86_INTEGER, *ARM_SCALING, *X86_ENV, *X86_SELECTION]
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS + ARM_INTEGER + ARM_SCALING
 else:
-    ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER + X86_ENV
+    ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER + X86_ENV + X86_SELECTION
 # Z3's stream can put its "WARNING: " in front of a line of Verus.
 REJECTED = re.compile(r"^(?:WARNING: )?error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
@@ -3963,7 +3966,7 @@ def source_file(unit, file, folder):
 def check_anchors():
     import bounded
     bounded.check_anchors()
-    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP + ARM_INTEGER + X86_INTEGER):
+    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP + ARM_INTEGER + X86_INTEGER + X86_SELECTION):
         if name is None and not right:
             continue  # appended control
         relative = source_file(unit, file, unit if unit.startswith("velc-") else f"velc-{unit}")
