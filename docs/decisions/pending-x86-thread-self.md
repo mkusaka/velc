@@ -1,6 +1,6 @@
 # Verify the x86-64 current-thread accessor, not the cleanup stack
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted for the two identity aliases**
 
 `pthread_self` and `thrd_current` remain aliases of `__velc_self`. Verify
 that this entry returns a nonzero aligned address under E13. The only new
@@ -27,3 +27,10 @@ contents or callback effects. Leave these entries unmodified and do not
 change their verdicts. A later proof needs to connect the current-thread
 record's permission to those actual field accesses, separately from the
 C caller's node and callback contracts.
+
+Native verification passed on x86-64 (53157801292) and AArch64
+(53157818621). The x86-64 null-return control failed in `__velc_self`
+(53158167835). Thread objects matched the group-3 tip `f13339c2` on both
+CPUs (53157841832, 53159510646). Assembly checks passed (53157812554,
+53159510646), as did the five native x86-64 thread link/provider modes
+(53157988891), plain Cargo (53157848201) and negative controls (53157853056).
