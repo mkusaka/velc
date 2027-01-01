@@ -3096,8 +3096,10 @@ fn compact_binary80_plan(src:CompactSource<'_>,strict:bool,track:bool,min_scale:
                 assert(words_value(n@.take(used as int))==v*vstd::arithmetic::power::pow(5,scale as nat));
             }else{
                 assert(used==digits.used && words_value(n@.take(used as int))==v);
-                assert(vstd::arithmetic::power::pow(5,0)==1) by(compute);
-                assert(a==v);
+                let one=vstd::arithmetic::power::pow(5,0);
+                vstd::arithmetic::power::lemma_pow0(5);
+                assert(a==v*one);
+                assert(a==v) by(nonlinear_arith) requires a==v*one,one==1;
             }
         }
         assert(words_value(den@.take(dn as int))==d);
