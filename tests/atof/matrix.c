@@ -14,9 +14,12 @@ static uint32_t next(void){seq^=seq<<13; seq^=seq>>17; return seq^=seq<<5;}
  * below the smallest normal number (M107). A library that does so gets ERANGE here in just these
  * rows; the rows of any other library are written as they are. */
 static int silent;
-static int expected(uint64_t x,int q,int flags) {
+static int expected(const char *s,uint64_t x,int q,int flags) {
     uint64_t m=x<<1;
-    return silent && q==93 && (flags&FE_INEXACT) && m && m<UINT64_C(1)<<53 && !(m&(m-1)) ? ERANGE : q;
+    if(!silent || q!=93 || !(flags&FE_INEXACT) || !m || m>=UINT64_C(1)<<53 || (m&(m-1)))return q;
+    s+=strspn(s," \t\n\r\v\f");
+    if(*s=='+' || *s=='-')s++;
+    return s[0]=='0' && (s[1]=='x' || s[1]=='X') ? q : ERANGE;
 }
 static int row(const char *s) {
     const int clear_mask=FE_ALL_EXCEPT;
@@ -31,7 +34,7 @@ static int row(const char *s) {
     uint64_t x,y;
     memcpy(&x,&a,sizeof x);memcpy(&y,&b,sizeof y);
     if(x!=y||q!=r||fa!=fb)return 0;
-    q=expected(x,q,fa);
+    q=expected(s,x,q,fa);
     return fwrite(&x,sizeof x,1,stdout)==1 &&
         fwrite(&q,sizeof q,1,stdout)==1 &&
         fwrite(&fa,sizeof fa,1,stdout)==1;
