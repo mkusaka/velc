@@ -497,6 +497,7 @@ crates/velc-thread_sync_extra/src/standalone.rs:live_spin	common	0cb284ff9530	th
 crates/velc-thread_sync_extra/src/standalone.rs:name_of	common	5ee303bed5fc	thread_sync_extra/extra_objects	
 crates/velc-thread_sync_extra/src/standalone.rs:relax	common	9c76b4d296eb		a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	common	4e9b5251295d	thread_sync_extra/extra_objects thread_sync_extra/dozing_process	
+crates/velc-thread_unit/src/standalone.rs:current_record	x86_64	f4c20797e331		inlined FS:0; native thread tests call its pthread_self adapter
 crates/velc-wait/src/cond.rs:store_at	common	ab80c29eed42	wait/words_of_a_waiter	
 crates/velc-wait/src/cond.rs:subtract_at	common	4186e649fa6f	wait/words_of_a_waiter	
 crates/velc-wait/src/gate.rs:live	common	e9094bc83753	wait/condition_edges	

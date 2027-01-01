@@ -236,18 +236,30 @@ fn raw(sys: usize, args: [usize; 6]) -> usize {
     }
     result
 }
+verus! {
+#[cfg(target_arch = "x86_64")]
+#[verifier::external_body]
+#[inline(always)]
+fn current_record() -> (p: *mut u8)
+    ensures p@.addr > 0, p@.addr % 8 == 0,
+{
+    let p;
+    // SAFETY: startup and clone install FS before exposing a thread to callers.
+    unsafe { asm!("mov {}, fs:[0]",out(reg)p,options(nostack,readonly,preserves_flags)); }
+    p
+}
+}
+
 #[inline(always)]
 fn current() -> *mut Thread {
-    let p;
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        asm!("mov {}, fs:[0]",out(reg)p,options(nostack,readonly,preserves_flags));
-        #[cfg(target_arch = "aarch64")]
-        {
-            p = crate::arch::thread_record().cast();
-        }
+    #[cfg(target_arch = "x86_64")]
+    {
+        current_record().cast()
     }
-    p
+    #[cfg(target_arch = "aarch64")]
+    {
+        unsafe { crate::arch::thread_record().cast() }
+    }
 }
 #[inline(never)]
 fn block(old: *mut u64) -> i32 {
@@ -378,11 +390,21 @@ fn owned_stack_base(stack: Plan, tls: usize) -> (range: Option<(usize, usize)>)
 }
 }
 
+#[cfg(target_arch = "aarch64")]
 #[unsafe(no_mangle)]
 extern "C" fn __velc_self() -> *mut Thread {
     current()
 }
 verus! {
+#[cfg(target_arch = "x86_64")]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+extern "C" fn __velc_self() -> (p: *mut u8)
+    ensures p@.addr > 0, p@.addr % 8 == 0,
+{
+    current_record()
+}
+
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 extern "C" fn __velc_equal(a: *mut u8, b: *mut u8) -> (r: i32)

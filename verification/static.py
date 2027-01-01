@@ -481,6 +481,7 @@ trust = {
     ("base", "fp"): {"rint64", "rint32", "to_i64_64", "to_i64_32", "round_i64_64", "round_i64_32",
                        "max64", "min64", "max32", "min32"},  # H7, H9
     ("math", "rounding"): {"mx_round64", "mx_round32"},  # H8
+    ("thread_unit", "standalone"): {"current_record"},  # E13
     ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
     ("bytes", "scale"): {"arm_scale_step32", "arm_scale_step64"},  # H3
     ("cpuclock", "standalone"): {"convert_elapsed"},  # H4
@@ -981,7 +982,7 @@ def check_file(owner, path, prefix, home):
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
                                 r'extern "C" fn (localeconv)\b', source)
         if owner in ("thread_sync_extra", "thread_unit"):
-            funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*extern "C" fn (pthread_spin_unlock|__velc_equal)\b', source)
+            funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*extern "C" fn (pthread_spin_unlock|__velc_equal|__velc_self)\b', source)
         if (owner, path.stem) == ("avl", "standalone"):
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'unsafe extern "C" fn (tsearch)\b', source)
@@ -1041,7 +1042,7 @@ def check_file(owner, path, prefix, home):
             "wait": {"c11": "mtx_destroy cnd_destroy mtx_init mtx_unlock",
                      "standalone": "pthread_mutex_destroy pthread_mutex_init __pthread_mutex_unlock"}.get(path.stem, ""),
             "stdio": {"stdio": "vsnprintf vsprintf", "stdio_ext": "__fsetlocking __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
-            "thread_unit": "__velc_equal",
+            "thread_unit": "__velc_equal __velc_self",
             "aio": "aio_error aio_return",
             "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_barrier_destroy pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
