@@ -255,8 +255,14 @@ fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32, pok: bool
     // The 22 trailing hex digits and the half-unit for a nonzero rest
     // take only 89 bits, so both the sum and the scaling are exact in Q.
     const { assert!(4 * super::numeral::TAIL < MANT_DIG as u32) };
-    let tail = (number.next << 1) | u128::from(number.more);
-    let bits_after = 4 * number.used as i32 + 1;
+    let literal = bits == MANT_DIG;
+    let (next, used, more) = if literal && number.used > 21 {
+        (number.next >> 4, 21, number.more || number.next & 15 != 0)
+    } else {
+        (number.next, number.used, number.more)
+    };
+    let tail = (next << 1) | u128::from(more);
+    let bits_after = 4 * used as i32 + 1;
     let hi = Q::from_u64((tail >> 64) as u64);
     let lo = Q::from_u64(tail as u64);
     let mut y = (hi * Q::pow2(64) + lo) * Q::pow2(-bits_after);
@@ -279,9 +285,13 @@ fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32, pok: bool
     if bits < MANT_DIG {
         bias = Q::pow2(32 + MANT_DIG - bits - 1).copysign(unit);
     }
+    if literal && bits < 32 && !y.is_zero() && x & 1 == 0 {
+        x += 1;
+        y = Q::ZERO;
+    }
     let whole = unit * Q::from_u64(u64::from(x));
     let tail = unit * y;
-    y = if bits < 32 && !y.is_zero() {
+    y = if !literal && bits < 32 && !y.is_zero() {
         // The wanted bit is above those of `y`, so for the rounding `y` is like one
         // half. musl adds `x` and `y` one after the other, and rounds twice.
         bias + (whole + unit * HALF)
@@ -292,8 +302,10 @@ fn hexfloat(number: &Hexadecimal, mut bits: i32, emin: i32, sign: i32, pok: bool
     // musl looks at the exponent before the shift and at a result of zero, and so leaves
     // errno alone for numbers that are a little too large (M105) and for other results
     // that are too small to be exact (M106). `scanf` does as musl.
-    let top = e2 + 31 + i32::from(y.abs() >= Q::pow2(32));
-    if y.is_zero() || pok && (top >= emax || top < normal && y - whole != tail) {
+    if y.is_zero() || !literal && pok && {
+        let top = e2 + 31 + i32::from(y.abs() >= Q::pow2(32));
+        top >= emax || top < normal && y - whole != tail
+    } {
         set_errno(ERANGE);
     }
     y.scalbn(e2)
