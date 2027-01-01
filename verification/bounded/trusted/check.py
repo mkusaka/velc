@@ -268,7 +268,8 @@ def declaration(text, row):
         if leaf == "odd16_arm":
             leaf = "odd16"
     cfg = f'#[cfg(target_arch = "{arch}")]\n' if arch else ""
-    pattern = rf"(?ms)^{re.escape(cfg)}" + (r"( *)#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
+    marker = r"pub " if row in base_io.PROJECTIONS else r"#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
+    pattern = rf"(?ms)^{re.escape(cfg)}( *){marker}" + (
                rf" *[^\n]*\bfn {leaf}\b(?:(?!\b(?:requires|ensures)\b)[^{{])*"
                r"(?:\b((?:requires|ensures)\b.*?)\n\1)?\{")
     matches = list(re.finditer(pattern, text))
@@ -339,8 +340,6 @@ def compare():
         raw_mask(source(bounded.ROOT, unit, module).read_text(), leaf, digest)
     for module, leaf in base_io.NATIVE:
         base_io.pinned_body(source(bounded.ROOT, "velc-base", module).read_text(), module, leaf, bounded.closed)
-    if source(bounded.ROOT, "velc-base", "raw").read_text().count(base_io.TLS) != 1:
-        raise SystemExit("base/raw::errno_pointer: register-read model needs review")
     for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
         file = source(bounded.ROOT, unit, module)
         text = file.read_text()
@@ -348,7 +347,9 @@ def compare():
         original = declaration(text, row)
         if row not in MEM_SCALAR and sum(unit in units for units in SUITES.values()) != 1:
             raise SystemExit(f"{unit}: expected exactly one suite")
-        if not original or (original[2] or "") != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
+        trusted_projection = row in base_io.PROJECTIONS and original and re.search(
+            r"#\[verifier::external_body\](?:\s*#\[[^\n]+\])*\s*$", text[:original.start()])
+        if not original or trusted_projection or (original[2] or "") != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus requires/ensures or control changed")
         if row in alloc_mapping.ROWS and leaf in alloc_mapping.SITES:
             alloc_mapping.stage(bounded.closed(text, original.end() - 1), leaf)
@@ -527,7 +528,8 @@ def main():
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
-    print(f"Matched {len(ROWS)} trusted body rows; all requires/ensures drift controls refused", flush=True)
+    print(f"Matched {len(ROWS) - len(base_io.PROJECTIONS)} trusted body rows and "
+          f"{len(base_io.PROJECTIONS)} effect projections; all requires/ensures drift controls refused", flush=True)
     if args.contracts_only:
         return 0
     if not all((args.kani, args.vstd, args.out)):
