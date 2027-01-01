@@ -1,6 +1,6 @@
 # Prove the shared wide-character classification path
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted with refusals**
 
 Generate the existing packed interval bytes directly from the pinned musl
 1.2.6 oracle. Check every interval's bounds, adjacency, mask, and case
@@ -32,4 +32,20 @@ concrete out-of-range codepoint, where the contract demands `None`.
 Decoding all 3,179 regenerated rows matches the previous intervals and the
 published oracle digest. Native object baseline:
 `efe97b03abf6192d9d05a0ecf033b388c887292fd716f6fa1491b3b64e09a5c3`.
-`tests/wctype/smoke.c` and `tests/aarch64/gaps/characters.c` call `iswctype`.
+`tests/wctype/smoke.c` calls `iswctype` across the full codepoint domain and
+both built-in locales. The static x86-64 comparison passed (53142694345).
+
+| Check | AArch64 | x86-64 |
+|---|---|---|
+| Native verifier, Verus and rustc objects equal | 53143112498 | 53142670304 |
+| Whole objects byte-identical to the baseline | 53143119219 | 53142688759 |
+| Lookup and classification wrong versions | 53143462360 (2/2) | 53142676149 (2/2) |
+| Assembly audit | 53143731988 | 53142683121 |
+
+Arm 53143731988 also passed the exhaustive static fixture against musl.
+
+The pinned oracle regenerated the identical packed source in 53143165453.
+That job also proved the first certificate chunk unchanged, then rejected
+an inverted interval because that chunk's checked assertion evaluated to
+false. The first script (53142741909) saw the same diagnostic but expected
+a different spelling.
