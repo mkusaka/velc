@@ -9455,9 +9455,9 @@
       "c::complex::cimag",
       "c::complex::cimagf"
     ],
-    "property": "Each entry returns the exact real or imaginary field, including signed zeros and NaN payloads.",
-    "trust": "Native C complex argument and scalar result transport.",
-    "remaining": "Mechanize SysV and AAPCS64 register transport."
+    "property": "Each entry returns its specified real or imaginary component bit for bit, including signed zeros and NaN payloads.",
+    "trust": "The complex-to-scalar C ABI transport on both CPUs, checked by the native complex fixture.",
+    "remaining": "None for the C result under the supported native ABIs."
   },
   {
     "symbols": [

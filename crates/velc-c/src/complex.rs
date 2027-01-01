@@ -18,28 +18,28 @@ verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn crealf(a: C32) -> (r: f32)
-    ensures r == a.re,
+    ensures f32_to_bits(r) == f32_to_bits(a.re),
 {
     complex::crealf(a)
 }
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn creal(a: C64) -> (r: f64)
-    ensures r == a.re,
+    ensures f64_to_bits(r) == f64_to_bits(a.re),
 {
     complex::creal(a)
 }
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn cimagf(a: C32) -> (r: f32)
-    ensures r == a.im,
+    ensures f32_to_bits(r) == f32_to_bits(a.im),
 {
     complex::cimagf(a)
 }
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn cimag(a: C64) -> (r: f64)
-    ensures r == a.im,
+    ensures f64_to_bits(r) == f64_to_bits(a.im),
 {
     complex::cimag(a)
 }
