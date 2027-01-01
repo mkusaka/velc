@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # A review tripwire, not a proof that unannotated code is verified. In
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
+    "length": {"block_rewind"},
+    "lanes_x86_64": {"key_mask"},
     "block_aarch64": {"stop_mask", "quiet_mask"},
     "block_x86_64": {"stop_mask", "quiet_mask"},
     "verified_find": {"observe"},

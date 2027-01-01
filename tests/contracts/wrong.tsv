@@ -3,7 +3,7 @@ core/literals	crates/velc-path/src/lib.rs	bytes.as_ptr().cast_mut()	bytes.as_ptr
 velc-base/address_of_element	crates/velc-base/src/caller.rs	unsafe { p.add(i) }	{ let _ = i; p }	both
 velc-base/loaded_byte	crates/velc-base/src/caller.rs	unsafe { p.read_volatile() }	unsafe { p.read_volatile() ^ 1 }	both
 core/aligned_key	crates/velc-mem/src/compare.rs	key_mask::<false>(block, byte)	key_mask::<false>(block, byte ^ 1)	x86_64
-core/zero_or_key	crates/velc-string/src/block_x86_64.rs	"por {v}, {keys}"	"pand {v}, {keys}"	x86_64
+core/zero_or_key	crates/velc-ffi/src/lanes_x86_64.rs	"por {v}, {keys}"	"pand {v}, {keys}"	x86_64
 core/zero_or_key	crates/velc-string/src/block_aarch64.rs	"orr v0.16b, v0.16b, v1.16b"	"and v0.16b, v0.16b, v1.16b"	aarch64
 core/stop	crates/velc-string/src/block_x86_64.rs	"pand {b}, {a}"	"por {b}, {a}"	x86_64
 core/stop	crates/velc-string/src/block_x86_64.rs	p = in(reg) p, q = in(reg) q, a = out(xmm_reg) _	p = in(reg) p, q = in(reg) { let _ = q; p }, a = out(xmm_reg) _	x86_64

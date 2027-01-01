@@ -478,7 +478,7 @@
       "strings::length::observe"
     ],
     "property": "First or last occurrence and terminator option, modeled pointer selection. The returned pointer uses pinned with_addr; scalar observations prove the read address and permission.",
-    "trust": "I14 lends the initialized prefix through NUL, I16 covers the page-local vector load, U3 erases the loans, O2/O3 justify scalar address and read, V5 relates the actual native zero/key mask to the readable lanes. ELF binds the weak strchrnul spelling to its private checked body.",
+    "trust": "I14 lends the initialized prefix through NUL, I16 covers the page-local vector load, U3 erases the loans, O2/O3 justify scalar address and read, O7 preserves the block rewind, and V5 relates the actual native zero/key mask to the readable lanes. ELF binds the weak strchrnul spelling to its private checked body.",
     "remaining": "AArch64 reverse search still needs the separate key-only full-block bridge. The first-occurrence entries on both CPUs and x86-64 reverse entries have exact results under these premises."
   },
   {
@@ -492,7 +492,7 @@
       "strings::length::observe"
     ],
     "property": "Returns the length of the maximal initial run of nonzero bytes in the acceptance string, including zero for an empty set.",
-    "trust": "I14 for the stable terminated strings, U3 for erasure, O2/O3 for scalar reads; Arm also reaches the I16/V5 page-local vector path.",
+    "trust": "I14 for the stable terminated strings, U3 for erasure, O2/O3 for scalar reads; Arm also reaches the I16/O7/V5 page-local vector path.",
     "remaining": "None for the pinned accepted-prefix result."
   },
   {
@@ -507,7 +507,7 @@
       "strings::length::observe"
     ],
     "property": "Membership bitmap and length of the maximal prefix excluding all rejected bytes.",
-    "trust": "I14 for the stable terminated string and set, U3 for erasure, O2/O3 for scalar reads, and I16/V5 for the page-local zero/key mask.",
+    "trust": "I14 for the stable terminated string and set, U3 for erasure, O2/O3 for scalar reads, and I16/O7/V5 for the page-local zero/key mask.",
     "remaining": "None for the pinned rejected-prefix result."
   },
   {
@@ -524,7 +524,7 @@
       "strings::length::observe"
     ],
     "property": "First matching byte with source provenance and exact offset, or null at the terminator.",
-    "trust": "I14 for the stable terminated string and set, U3 for erasure, O2/O3 for scalar reads, and I16/V5 for the page-local zero/key mask.",
+    "trust": "I14 for the stable terminated string and set, U3 for erasure, O2/O3 for scalar reads, and I16/O7/V5 for the page-local zero/key mask.",
     "remaining": "None for the pinned first-match or null result."
   },
   {
@@ -540,7 +540,7 @@
       "strings::verified_scan::byte_position"
     ],
     "property": "Copy through the first zero, preserve every later byte and return the destination or its zero with destination provenance.",
-    "trust": "I14/I16, U3, O2/O3 for the source address and value, O6 for the exact volatile store and V5 for native zero masks. ELF binds the stpcpy spelling to its private checked body.",
+    "trust": "I14/I16, U3, O2/O3 for the source address and value, O6 for the exact volatile store, O7 for the block rewind and V5 for native zero masks. ELF binds the stpcpy spelling to its private checked body.",
     "remaining": "AArch64 still needs its two-window copy refinement."
   },
   {

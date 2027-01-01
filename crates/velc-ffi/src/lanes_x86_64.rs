@@ -64,9 +64,14 @@ pub(crate) fn first_byte(mask: u64) -> (r: usize)
 }
 }
 
+verus! {
 /// Mark a key, optionally also marking zero bytes. With key zero one comparison suffices.
+#[verifier::external_body]
 #[inline(always)]
-pub(crate) unsafe fn key_mask<const ZERO: bool>(p: *const u8, key: u8) -> u64 {
+pub(crate) unsafe fn key_mask<const ZERO: bool>(p: *const u8, key: u8) -> (mask: u64)
+    requires p@.addr % 16 == 0,
+    ensures mask <= 0xffff,
+{
     let mask: u32;
     // SAFETY: the caller supplies an aligned block under I16. SSE2 is baseline.
     unsafe {
@@ -83,4 +88,5 @@ pub(crate) unsafe fn key_mask<const ZERO: bool>(p: *const u8, key: u8) -> u64 {
         }
     }
     u64::from(mask)
+}
 }

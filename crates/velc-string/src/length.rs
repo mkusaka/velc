@@ -83,6 +83,16 @@ pub(crate) open spec fn quiet_bits(mask: u64, first: int, view: Seq<u8>, c: u8, 
         #[trigger] byte_mark(mask, j) == (view[first + j] == 0 || (keyed && view[first + j] == c))
 }
 
+/// Preserve the native wrapping pointer subtraction when the block starts before the view.
+#[verifier::external_body]
+#[inline(always)]
+fn block_rewind(at: *const u8, left: usize) -> (p: *const u8)
+    requires left <= at@.addr,
+    ensures p@.addr == at@.addr - left, p@.provenance == at@.provenance,
+{
+    at.wrapping_sub(left)
+}
+
 /// Transport the checked page-local operand to the native byte mask.
 #[inline(always)]
 pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, c: u8, Ghost(s): Ghost<*const u8>,
@@ -93,7 +103,7 @@ pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, 
     ensures quiet_bits(mask, i - left, view, c, KEYED),
 {
     // The block may start before the object, but not before its mapped page.
-    let block = at.with_addr(at.addr().wrapping_sub(left));
+    let block = block_rewind(at, left);
     let key = c;
     unsafe { super::block::quiet_mask::<KEYED>(block, key, Ghost(s), Ghost(i as int - left as int), Tracked(mv), Ghost(view)) }
 }

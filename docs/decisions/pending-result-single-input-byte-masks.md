@@ -24,7 +24,11 @@ unchanged. The first x86-64 trial put the typed wrapper beside the
 shared SSE2 helper, but stdio also includes that module and has no
 string module. Keep the checked leaf in the string block module and
 mount that same x86-64 block beside the scanner in stdio, as on Arm.
-The raw helper shared with memory remains unchanged.
+The first working x86-64 proof changed `memmem`, `strnlen`, `copy_string`
+and `quiet_end` bytes in both copies of the core object in every profile.
+Keep the original wrapping subtraction (O7) and original SSE2 dispatch
+and instructions. The string-specific contract binds those operations to
+the actual borrowed view without changing the raw memory route.
 
 On x86-64 the zero-only mask also completes the source scan used by
 `strcpy` and `stpcpy`, with the N byte-store premise O6. AArch64 reverse
