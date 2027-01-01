@@ -14,8 +14,10 @@ This replaces the existential encoded array in the entry contract. Keep
 the native scan, join and sign extension, with no new caller condition
 or trusted code.
 
-The real join control zeroes the sixth operand and the return control
-zero-extends instead of sign-extending. The printable-long fixture
+The real join control zeroes the sixth operand and must fail the lane
+assertion; the return control zero-extends and must fail the C
+postcondition. Trial 53173508087 showed both refusals, but the join
+control was incorrectly registered as postcondition-only. The fixture
 checks signed and sixth-digit cases against musl; its standalone kernel
 control still rejects a misplaced sixth digit. Run the combined result-C
 gates on both targets.

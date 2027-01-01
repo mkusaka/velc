@@ -79,7 +79,8 @@ SRAND_INPUT = ("velc-c", "stdlib.rs", "srand", "rng::srand(seed)", "rng::srand(s
 L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", ".take(n + 1)", ".take(n)")
 L64A_STORE = ("intparse", "standalone.rs", "l64a", "store_digit(slot, byte)", "store_digit(slot, 0)")
 CPU_COUNT_BYTE = ("thread_meta", "standalone.rs", "count_step", "count_byte(byte)", "count_byte(byte ^ 1)")
-ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE]
+A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q[3], q[4], q[5])", "a64_join(q[0], q[1], q[2], q[3], q[4], 0)")
+ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
     ("core", "velc-math/src/core.rs", name, right, wrong)
@@ -124,7 +125,6 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
 POST_ONLY = [
     *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")
       for name in "isalnum isalpha isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper".split()),
-    ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q[3], q[4], q[5])", "a64_join(q[0], q[1], q[2], q[3], q[4], 0)"),
     ("intparse", "standalone.rs", "a64l", "\n    w as i32 as i64\n", "\n    w as i64\n"),
     ("velc-bytes", "wmem.rs", "wmemchr", "source.addr() + i * 4", "source.addr() + i * 0"),
     ("velc-bytes", "wmem.rs", "wmemcmp", "cmp(a, b, n, Tracked(words))", "cmp(b, a, n, Tracked(words))"),
