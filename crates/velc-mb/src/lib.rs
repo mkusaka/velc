@@ -480,8 +480,10 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             let plain=1;
             #[cfg(target_arch = "aarch64")]
             let mut plain=1;
+            // An isolated ASCII byte in mixed UTF-8 cannot use the block stores.
             #[cfg(target_arch = "aarch64")]
-            if bytes-used>=16&&room-made>=16&&src.address(used).addr()%4096<=4080 {
+            if bytes-used>=16&&room-made>=16&&(!utf || src.item(used+1)<128)
+                &&src.address(used).addr()%4096<=4080 {
                 plain=if utf {wide16::ascii(src,used)} else {wide16::text(src,used)};
                 if plain==16 {
                     if !COUNTING {
