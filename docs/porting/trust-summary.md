@@ -18,19 +18,19 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | no-decreases | 45 | 0 | 0 | 45 | 45 |
 | tracked-assume-new | 166 | 0 | 1 | 166 | 167 |
 | unchecked-attribute | 308 | 0 | 0 | 308 | 308 |
-| unsafe-block | 2962 | 179 | 311 | 3141 | 3273 |
+| unsafe-block | 2961 | 180 | 311 | 3141 | 3272 |
 | unsafe-extern | 162 | 11 | 6 | 173 | 168 |
 | unsafe-fn | 1610 | 96 | 68 | 1706 | 1678 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5981 | 393 | 750 | 6374 | 6731 |
+| **all** | 5980 | 394 | 750 | 6374 | 6730 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| unsafe-block | 2962 | 179 | 311 | 3141 | 3273 |
+| unsafe-block | 2961 | 180 | 311 | 3141 | 3272 |
 | unsafe-extern | 162 | 11 | 6 | 173 | 168 |
 | unsafe-fn | 1610 | 96 | 68 | 1706 | 1678 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 4744 | 286 | 385 | 5030 | 5129 |
+| **all** | 4743 | 287 | 385 | 5030 | 5128 |
 
 Not in a shipped object: ghost, external-body: 7; ghost, external-spec: 1; ghost, no-decreases: 1; ghost, unchecked-attribute: 1; ghost, unsafe-block: 2; ghost, unsafe-fn: 1; test, unsafe-block: 8.
 
@@ -61,19 +61,19 @@ Provable with Verus and not proven: 191.
 
 | Verus | A | A+B | A+B+D | A+C1+D | A+D | B | B+C1 | B+C1+D | B+D | C1 | C1+D | C2 | D | unknown | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| body proven | 429 | 33 | 0 | 1 | 26 | 55 | 0 | 0 | 27 | 2 | 2 | 6 | 506 | 18 | 1105 |
+| body proven | 428 | 33 | 0 | 1 | 26 | 55 | 0 | 0 | 27 | 2 | 2 | 6 | 506 | 18 | 1104 |
 | partly | 5 | 1 | 0 | 0 | 2 | 9 | 0 | 0 | 2 | 11 | 4 | 0 | 161 | 8 | 203 |
 | model only | 0 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 5 |
 | external_body trusted | 6 | 1 | 0 | 2 | 27 | 85 | 0 | 0 | 9 | 13 | 2 | 5 | 315 | 0 | 465 |
 | assumption trusted | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | unverified | 0 | 0 | 1 | 0 | 22 | 497 | 38 | 2 | 37 | 196 | 132 | 2 | 2353 | 71 | 3351 |
-| **all** | 440 | 37 | 1 | 3 | 78 | 646 | 38 | 2 | 75 | 222 | 140 | 13 | 3337 | 97 | 5129 |
+| **all** | 439 | 37 | 1 | 3 | 78 | 646 | 38 | 2 | 75 | 222 | 140 | 13 | 3337 | 97 | 5128 |
 
 Whether a proof is possible, against what is proven:
 
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| verus | 574 | 11 | 0 | 48 | 0 | 120 | 753 |
+| verus | 573 | 11 | 0 | 48 | 0 | 120 | 752 |
 | other | 4 | 14 | 3 | 85 | 0 | 747 | 853 |
 | boundary | 527 | 170 | 2 | 332 | 0 | 2406 | 3437 |
 | unknown | 0 | 8 | 0 | 0 | 0 | 78 | 86 |
