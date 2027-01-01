@@ -3807,7 +3807,6 @@
     "anchors": [
       "strings::wide::wcslen",
       "strings::wide::forward",
-      "strings::wide::zero_marks",
       "extent::element"
     ],
     "property": "Index of the first NUL in wide words; each scalar element address is proved in bounds with the caller pointer's provenance.",
