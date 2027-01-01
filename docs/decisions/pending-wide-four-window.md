@@ -8,11 +8,12 @@ across three shapes. Its held run counter fixed only four cases; it was
 specific to three equal words followed by a different one. Refuse that
 specialization and keep the portable guard fixture.
 
-On Arm, retain the first-word scan through three words: a tail-first setup
+On Arm, check the last word of each complete NUL-bounded window before its
+prefix. For needles of at most eight words, resume the first-word scan at
+the next start if the tail hits but the head misses. A tail-first setup
 cost 2.18 and 5.28 ns on immediate two- and three-word hits (53133456612).
-Otherwise check the last word of each complete NUL-bounded window before
-its prefix. For needles of at most eight words, resume the first-word scan
-at the next start if the tail hits but the head misses. The lookahead and hand-off preserve the first possible
+Retaining the old scan for all such lengths lost four pathological and
+eight natural cases (53134235936); check only their first window up front. The lookahead and hand-off preserve the first possible
 start, stop at NUL, and never read beyond it. Empty and single-word needles
 and the x86-64 search strategy are unchanged. No new external body or trust:
 the existing caller view, word-load contract and compiler lowering remain.

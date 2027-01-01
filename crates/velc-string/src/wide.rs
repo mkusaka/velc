@@ -746,8 +746,12 @@ unsafe fn substring(p:*const i32,q:*const i32,
     if cfg!(target_arch="aarch64")||m<=8 {
         let ghost n:int;
         proof{n=known_end(a,0);}
-        let found=if cfg!(target_arch="aarch64")&&m>=4 {
-            first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
+        let found=if cfg!(target_arch="aarch64") {
+            let immediate=if m<=3 && read(p,0,Tracked(ma),Ghost(a))==read(q,0,Tracked(mb),Ghost(b)) {
+                proof{assert(b[0]!=0);assert(n>0);assert(segment(a,b,0,1));}
+                unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+            } else {false};
+            if immediate {Some(0)} else {first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
         } else {
             unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
         };
