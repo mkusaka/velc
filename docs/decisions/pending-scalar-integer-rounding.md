@@ -1,6 +1,6 @@
 # Compare the scalar integer-rounding entries to their one-instruction boundaries
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 Keep the C sections and the native instruction sequences. Verify the eight
 Arm integer-rounding adapters and the four x86-64 `lrint` adapters. The
@@ -19,9 +19,15 @@ input convention. The `tests/math-edges` callers exercise the same entries.
 
 A pinned x86-64 single-file trial (53146060898) accepted the external leaf and
 sectioned C wrapper, emitted identical Verus/rustc objects, and rejected a
-zero result at the wrapper's postcondition. The native whole entries have
-analogous postcondition-only wrong versions. Qualification of the complete
-slice, including both native object comparisons, follows separately.
+zero result at the wrapper's postcondition. Native verification passes on
+Arm (53149579279) and x86-64 (53150252932). Postcondition controls refuse
+8/8 and 4/4 respectively (53149585952, 53149591736). The object pairs match
+step 115's `aeb211e5` on Arm (53150264849) and x86-64 (53149607228), with
+all three x86 core profiles compared. The assembly jobs pass (53150258632,
+53149599390), as do plain Cargo (53149607511) and the global proof controls
+(53149614110). The proof-map categories improve only for the twelve adapters:
+safety is proved under H3 or H4, and results remain partial where the C
+floating-point environment and effects are not modeled.
 The first full construction matched Rust patterns against a Verus `int` in
 the mode selector and failed type checking on both targets. The selector
 now has a finite `u8` mode tag. Those compilation failures do not count as
