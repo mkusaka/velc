@@ -1,0 +1,23 @@
+# Try a rolling window for four wide words on Arm
+
+**2027-01-01 · Trial**
+
+The paired step 111 native survey (Actions 53089213827) found Arm
+`wcsstr` 13.6% slower on late, overlapping four-word needles in both tested
+alignments. The current short search screens by the first word and reloads
+its suffix at each candidate. musl 1.2.6's `src/string/wcsstr.c` uses a
+critical factorization and can reject these windows at the last word.
+
+For four words on AArch64, keep the first three words of the current
+window in registers and read only the next word. Check the incoming word
+for NUL before rolling the window. The loop keeps the same earliest-match
+contract and does not read any word after NUL. Other lengths and the x86-64
+search keep their old paths. This needs no new external body or assumption;
+the raw C view and the existing word-load contract still delimit the proof.
+
+The wrong version exchanges the first two words in the equality test.
+The existing guarded fixture exercises overlap, earlier occurrences, both
+NULs at protected-page boundaries, and the separate `wcswcs` entry. Adopt
+only if the proof, wrong version, linked differential and paired timing
+checks establish a win without a regression. A stable result for this
+needle does not establish general substring performance parity.
