@@ -200,6 +200,23 @@ pub(super) fn tls_plan(vaddr: usize, filesz: usize, memsz: usize, declared_align
     Some(TlsPlan { offset, align })
 }
 
+// Like musl's built-in record, reserve sixteen pointer words beyond the TCB.
+pub(super) const BUILTIN_TLS_BYTES: usize = TCB_BYTES + 16 * 8;
+
+#[inline(always)]
+pub(super) fn builtin_tls_fits(envelope: usize) -> (r: bool)
+    ensures r == (envelope <= BUILTIN_TLS_BYTES),
+{
+    envelope <= BUILTIN_TLS_BYTES
+}
+
+#[inline(always)]
+pub(super) fn record_mapping(base: usize, len: usize, permanent: bool) -> (r: (usize, usize))
+    ensures permanent ==> r == (0usize, 0usize), !permanent ==> r == (base, len),
+{
+    if permanent { (0, 0) } else { (base, len) }
+}
+
 pub(super) fn tcb_envelope(offset: usize, align: usize) -> (r: Option<usize>)
     requires align >= MIN_TP_ALIGN,
     ensures

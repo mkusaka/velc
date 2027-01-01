@@ -3393,9 +3393,11 @@
     "anchors": [
       "runtime::startup_checks::legacy_argv_offset",
       "runtime::startup_checks::phdr_kind",
-      "runtime::startup_checks::tcb_place"
+      "runtime::startup_checks::tcb_place",
+      "runtime::startup_checks::builtin_tls_fits",
+      "runtime::startup_checks::record_mapping"
     ],
-    "property": "The program gets argc, argv and envp without a read below them; argc, the alignment and the place of envp are checked. With the interpreter, constructors and destructors are called only where they lie in an executable segment; this check is tested, not proved.",
+    "property": "The program gets argc, argv and envp without a read below them; argc, the alignment and the place of envp are checked. Static startup selects built-in TLS only if the checked envelope fits and publishes no reclaimable mapping for its initial record. With the interpreter, executable constructor and destructor targets are checked by tests, not proved.",
     "trust": "Raw Linux argv/environment/auxv mappings, pinned CRT supplies valid callbacks for main and optional ELF init/fini, linker state and ELF pointer casts, C hooks and TLS/FS/kernel effects.",
     "remaining": "Prove the C callback effects, full CRT-to-kernel pointer provenance and an operational model of TLS and toolchain-generated hook tables."
   },
@@ -4498,9 +4500,11 @@
     "classification": "checked-logic",
     "anchors": [
       "thread_unit::state::join_status",
-      "thread_unit::cancel_modes::checkpoint_result"
+      "thread_unit::cancel_modes::checkpoint_result",
+      "thread_unit::reclaim_range",
+      "thread_unit::state::has_mapping"
     ],
-    "property": "Join lifecycle decisions and the existing cancellation sentinel decision are checked. The blocking entry wrappers check enabled pending state before inspecting or claiming a target; C11 join uses the same wrapper. Tryjoin checks after readiness and before claiming; live-target EBUSY does not deliver.",
+    "property": "Join lifecycle decisions and the cancellation sentinel are checked. Reaping a record with no owned stack or TLS mapping yields a zero release length and skips munmap. Blocking entry wrappers check enabled pending state before inspecting or claiming a target; C11 join uses the same wrapper. Tryjoin checks after readiness and before claiming; live-target EBUSY does not deliver.",
     "trust": "Live self TCB and target handle, atomic and kernel effects. Entry order, cleanup, caller-canceled result and target reaping are native-tested, not a verified concurrency theorem.",
     "remaining": "No cancellation of a thread already waiting, async or signal delivery, or public request/type API."
   },
@@ -4518,9 +4522,11 @@
     "anchors": [
       "thread_unit::state::join_status",
       "thread_unit::state::plan",
-      "thread_unit::state::cleanup_route"
+      "thread_unit::state::cleanup_route",
+      "thread_unit::reclaim_range",
+      "thread_unit::state::has_mapping"
     ],
-    "property": "Native thread stack envelope and lifecycle result choices; exit cleanup releases detached TLS only after successful robust-list unregistration.",
+    "property": "Native thread stack envelope and lifecycle result choices; exit cleanup releases detached TLS only when the record owns a mapping and robust-list unregistration succeeds. Join and late detach do not release a zero reaping range.",
     "trust": "Valid handles, clone assembly, kernel and C pointer/thread effects",
     "remaining": "Prove ownership and interleavings across exit, detach, join and allocation."
   },

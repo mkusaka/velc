@@ -169,12 +169,20 @@ pub fn release_owner(state:i32)->(r:u8)
 }
 
 #[inline(always)]
-pub fn cleanup_route(state:i32,unregister_error:i32)->(r:u8)
+pub fn has_mapping(length:usize)->(r:bool)
+    ensures r==(length!=0),
+{length!=0}
+
+#[inline(always)]
+pub fn cleanup_route(state:i32,unregister_error:i32,mapping_len:usize)->(r:u8)
     ensures (r==1)==(state==JOINABLE),
-            (r==2)==(state==DETACHED && unregister_error==0),
-            (r==3)==(state==DETACHED && unregister_error!=0),
+            (r==2)==(state==DETACHED && unregister_error==0 && mapping_len!=0),
+            (r==3)==(state==DETACHED && (unregister_error!=0 || mapping_len==0)),
             (r==0)==(state!=JOINABLE && state!=DETACHED),r<=3
-{let route=release_owner(state);if route==2 && unregister_error!=0{3}else{route}}
+{
+    let route=release_owner(state);
+    if route==2 && (unregister_error!=0 || !has_mapping(mapping_len)) {3} else {route}
+}
 
 #[inline(always)]
 pub fn detach_route(state:i32)->(r:u8)
