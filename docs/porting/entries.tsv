@@ -694,11 +694,11 @@ __velc_relocate	aarch64	velc_boot	code	-	!system-call
 __velc_relocate	x86_64	velc_boot	code	-	!system-call
 __velc_reverse_name	aarch64	resolver	code	-	!pointer-call !system-call <velc_resolver::conf::Lines>::next __errno_location __velc_close_plain __velc_open_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
 __velc_reverse_name	x86_64	resolver	code	-	!pointer-call !system-call <velc_resolver::conf::Lines>::next __errno_location __velc_close_plain __velc_open_plain dn_expand memcpy memset res_mkquery velc_resolver::conf::literal velc_resolver::conf::load velc_resolver::transport::exchange
+__velc_ring_hex80	x86_64	strtod	code	-	__errno_location __velc_dec80_early_overflow scalbnl
+__velc_ring_round80	x86_64	strtod	code	-	__errno_location scalbnl
 __velc_robust_cleanup	aarch64	thread	code	-	-
 __velc_robust_cleanup	aarch64	wait	code	-	!system-call velc_lock::vm::WORDS
 __velc_robust_cleanup	x86_64	thread	code	-	-
-__velc_ring_hex80	x86_64	strtod	code	-	__errno_location __velc_dec80_early_overflow scalbnl
-__velc_ring_round80	x86_64	strtod	code	-	__errno_location scalbnl
 __velc_robust_cleanup	x86_64	wait	code	-	!system-call velc_lock::vm::WORDS velc_wait::wake_at
 __velc_run_exit_hooks	aarch64	runtime	code	-	!pointer-call !system-call __velc_exit_registry_state velc_runtime::runtime::EXIT_BUILTIN velc_runtime::runtime::EXIT_HEAD velc_runtime::runtime::EXIT_PHASE
 __velc_run_exit_hooks	aarch64	velc_thread	code	-	-

@@ -353,7 +353,10 @@ of `q+1` is half a unit away; `q+3/4` is its midpoint and ties to the even
 `q+1`. The last ordinary half cannot give a smaller whole seed in this
 class: before it the three-cell limit was exceeded, so the value after
 halving exceeds `2^63-1/2`; prior to any division the upscale stops with
-a head of at least 18. The tiny suffix bound then gives `q >= 2^63-1`.
+a head of at least 18. A nine-half group cannot finish from a point
+above 36 and cannot remove a head at 36; at point 27 it requires a head
+of at least 9,216 and leaves at least 18. The tiny suffix bound then
+gives `q >= 2^63-1`.
 This explains nearest on this class, not all arithmetic orders or machine
 states. The native directed search (53174320353) checks 4,418,602 nearest
 results, offsets, errno and flags: main, draft and pinned musl all agree.
@@ -373,3 +376,26 @@ mutants were rejected (53169223266). That variant passed the raw native
 matrix and guarded stack (53169226739); Arm verification 53169354770 and
 object/four-link byte identity 53169356708 passed. These run branches
 precede the final handoff checks.
+
+The runtime candidate with the old compact plan removed has paired
+measurements in 53176200782. Both link layouts run on one machine with
+the same pinned main and musl, plus identical-binary controls. The
+standard layout saves 8,427 B per scanner; the alternative saves
+8,438/8,426 B. In the two layouts short text uses 0.7665/0.7605 of
+main's time, wide 0.7475/0.7477 and hexadecimal 0.9102/0.9690. Direct
+hexadecimal is still about twice musl's time. The archive closure check
+finds no change to binary32/64 instructions or effective relocation
+targets. Native Arm 53175826804 compares both objects and all four ELFs
+byte for byte against main.
+
+The first full verified x86-64 build found four stale entry ledger rows
+(53176075272); the corrected rows had to be in order (53176879739).
+Neither failure was a proof rejection. The Arm mutation run found 15
+binary80 ring mutations in the common list (53176352800); the module
+is not compiled there. All 15 are kept on x86-64; the shared `limbs.rs`
+mutants stay on both targets. The broad x86-64 trial (53175823788) passed
+54 of 55 commands. The remaining check expected the old second M27
+binary80 tie result. Native 53177324348 established that the two
+nearest results are `0x40000000` and `0x40000002` units, not main's
+`0x40000001` in both cases. The fixture applies that expectation only
+where `long double` is binary80.

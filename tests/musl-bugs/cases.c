@@ -214,7 +214,7 @@ static int M27_long(void)
 	/* Default x86-64 binary80 uses musl's two x87 rounding operations. */
 	if (strtold(s, 0) != (LDBL_MANT_DIG == 64 ? scalbnl(0x40000000, low) : want)) return 0;
 	snprintf(s, sizeof s, "0x80000002.8p%d", low - 1);
-	return strtold(s, 0) == want;
+	return strtold(s, 0) == (LDBL_MANT_DIG == 64 ? scalbnl(0x40000002, low) : want);
 }
 
 #if LDBL_MANT_DIG == 113
