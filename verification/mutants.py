@@ -195,7 +195,7 @@ ROWS = [
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     *ENTRY_OBLIGATIONS,
     ("velc-alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
-    ("velc-c", "errno.rs", None, "    ensures own_errno(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
+    ("velc-c", "errno.rs", None, "    ensures errno_field(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
     # A path of which nobody knows that it ends.
     ("velc-base", "plain.rs", None, "", "fn anywhere(path: *const c_char) -> c_int { unsafe { open_path(path, 0, 0) } }"),
     # Another call than the one that reads the path, a descriptor for an error.
@@ -225,7 +225,7 @@ ROWS = [
     ("velc-base", "errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { store(at, 1, Tracked(mine)) }"),
     # The place is that of an errno, but of another thread, and the right to it goes there.
     ("velc-base", "errno.rs", None, "", """fn of_another(at: *mut i32)
-    requires crate::words::own_errno(at),
+    requires crate::words::errno_field(at),
 {
     let (_, Tracked(mine)) = place();
     store(at, 1, Tracked(&mine))

@@ -2,7 +2,7 @@
 //! turn a kernel error into the calling thread's errno.
 use crate::raw_checks as checks;
 #[cfg(verus_keep_ghost)]
-use crate::words::own_errno;
+use crate::words::errno_field;
 #[cfg(all(verus_keep_ghost, target_arch = "x86_64"))]
 use crate::words::record_errno;
 #[cfg(target_arch = "x86_64")]
@@ -58,7 +58,7 @@ pub fn current_tp() -> (tp: *mut u8)
 /// The thread register gives the record of the calling thread, which has its `errno`.
 #[inline(always)]
 pub fn errno_pointer() -> (at: *mut c_int)
-    ensures own_errno(at),
+    ensures errno_field(at),
     opens_invariants none
     no_unwind
 {
@@ -73,7 +73,7 @@ pub fn errno_pointer() -> (at: *mut c_int)
 #[verifier::external_body]
 #[inline(always)]
 fn set_errno(error: c_int) {
-    // SAFETY: the word of this thread, which nobody else uses.
+    // SAFETY: the separate memory boundary assumes no conflicting access to this write.
     unsafe { errno_pointer().write(error) };
 }
 #[inline(always)]

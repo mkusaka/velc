@@ -51,8 +51,8 @@ Whether a proof is possible, against what is proven:
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 604 | 11 | 0 | 48 | 0 | 132 | 795 |
-| other | 4 | 13 | 3 | 85 | 0 | 731 | 836 |
-| boundary | 524 | 171 | 2 | 345 | 0 | 2277 | 3319 |
+| other | 4 | 13 | 3 | 83 | 0 | 731 | 834 |
+| boundary | 524 | 171 | 2 | 347 | 0 | 2277 | 3321 |
 | unknown | 0 | 8 | 0 | 0 | 0 | 79 | 87 |
 
 Provable with Verus and not proven: 191.
@@ -74,8 +74,8 @@ Whether a proof is possible, against what is proven:
 | provable | body proven | partly | model only | external_body trusted | assumption trusted | unverified | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | verus | 578 | 11 | 0 | 48 | 0 | 120 | 757 |
-| other | 4 | 14 | 3 | 85 | 0 | 747 | 853 |
-| boundary | 530 | 170 | 2 | 342 | 0 | 2385 | 3429 |
+| other | 4 | 14 | 3 | 83 | 0 | 747 | 851 |
+| boundary | 530 | 170 | 2 | 344 | 0 | 2385 | 3431 |
 | unknown | 0 | 8 | 0 | 1 | 0 | 79 | 88 |
 
 Provable with Verus and not proven: 179.

@@ -5,7 +5,7 @@ import re
 # This effect harness executes a proved projection and models only its trusted TLS input.
 PROJECTIONS = {
     ("velc-base", "raw", "errno_pointer"): (
-        "ensures own_errno(at),\n    opens_invariants none\n    no_unwind",
+        "ensures errno_field(at),\n    opens_invariants none\n    no_unwind",
         "r == expected", "tc.addr() + checks::ERRNO_OFFSET",
         "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
 }
