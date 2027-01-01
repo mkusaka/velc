@@ -11,9 +11,10 @@ exports them. A scratch ELF retargets only `__strcoll_l` to the existing
 `__wcscoll_l` span. The weak entry, name, type, binding, and visibility
 stay fixed; refusal must identify the changed strong dynamic entry.
 
-The common gate also checks both exported names of wide descriptors
-and any legacy pair with a public owner, including M's integer aliases
-when they are registered. The standalone scalar ctype checker
+The common gate now checks both exported names of the legacy database,
+collation, thread and integer aliases, of the two byte copies and of the
+wide descriptors too. On x86-64 the collation and copy subsets run for
+both libraries of all four profiles. The standalone scalar ctype checker
 had the same weak-only comparison and now checks its strong names in
 both DSOs. `__velc_equal` is intentionally private, so check the two
 public aliases against its static body and reject an export of the
