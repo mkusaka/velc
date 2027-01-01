@@ -430,10 +430,18 @@ fn four(src:&Span<'_,u8>,i:usize,Ghost(bytes):Ghost<usize>,a:u8)->(r:Option<u32>
         utf4(a,src.rest()[i+1],src.rest()[i+2],src.rest()[i+3])
     } else {None::<u32>},
 {
-    let p=feed(start(a),src.item(i+1))?;
-    let p=feed(p,src.item(i+2))?;
-    let p=feed(p,src.item(i+3))?;
-    Some(p.v)
+    let b=src.item(i+1);
+    if b<128||b>191||(a==240&&b<144)||(a==244&&b>143) {return None;}
+    let c=src.item(i+2);
+    if c==0 {return None;}
+    let d=src.item(i+3);
+    let pair=((c as u16)<<8)|d as u16;
+    proof {
+        assert((((c as u16)<<8)|d as u16)&0xc0c0==0x8080 <==>
+            (128<=c<=191 && 128<=d<=191)) by(bit_vector);
+    }
+    if pair&0xc0c0!=0x8080 {return None;}
+    Some((a-240) as u32*262144+(b-128) as u32*4096+(c-128) as u32*64+(d-128) as u32)
 }
 /// Convert complete characters from the initial state on. Return the bytes read
 /// and the characters written, or only counted.
@@ -540,6 +548,20 @@ fn run_inner<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u
         let (v,width)=if c<224 {
             if c<194||bytes-used<2 {break;}
             let Some(v)=two(c,src.item(used+1)) else {break;};
+            if bytes-used>=4 && room-made>=2 {
+                let head=src.item(used+2);
+                if head>=194 && head<224 {
+                    if let Some(w)=two(head,src.item(used+3)) {
+                        if !COUNTING {
+                            to.set(from+made,v as i32);
+                            to.set(from+made+1,w as i32);
+                        }
+                        used+=4;
+                        made+=2;
+                        continue;
+                    }
+                }
+            }
             (v,2)
         } else if c<240 {
             if bytes-used<3 {break;}
