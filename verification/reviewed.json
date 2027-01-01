@@ -4155,7 +4155,7 @@
       "wcsxfrm",
       "wcsxfrm_l"
     ],
-    "sha256": "ea616430d68f8b7511b012ab02ea82d92f8ddb9796aba50ed3bae1fc1f269993"
+    "sha256": "2f0f1e1b37a781f62a5e7f2859a49c20a293867b1073da5e5f445f77d0d38056"
   },
   "crates/velc-string/src/wide_ops.rs": {
     "erased_view_construction_sites": 25,
@@ -8992,10 +8992,10 @@
     "sha256": "7be86f5cf237926259e442664aa84a0f6a3e486a13c3644cf0ab5f78f3b689a1"
   },
   "tests/wcsstr-single/check.sh": {
-    "sha256": "8b9d576b135589d7fa50f8bf0e4d340191b089f884d64c6db1f5b5caa1bc9327"
+    "sha256": "7d88fd3364db9ad5c7a891ca2d216d72c2c1b4c663bba23152667c98d9214de4"
   },
   "tests/wcsstr-single/fixture.c": {
-    "sha256": "acde236b835c994e6e6d4566bd587159c3591eeb06889cc63ee87f083647b561"
+    "sha256": "01729a6d1edd31587bc5ecad00dd8ec846f5b8a067ef198307f1c7a5e277cd71"
   },
   "tests/wcsstr-single/short-window.c": {
     "sha256": "c018561244998bcc5540039bb59c0a809b6607704eef6f1b4670b125a90398ce"
@@ -9774,7 +9774,7 @@
     "sha256": "fe82f6017e214927d71cfa791a07d0cb87bb881eceda0927f1cdaef96705a64a"
   },
   "verification/check.py": {
-    "sha256": "553547fa9280b84f2bf4ae4bb234533c03bf36fa4a56a2a67d19f54a020c16c9"
+    "sha256": "a459d3e618ee860e79008c1975806299e866b2e6b121efcc2bcd3f27723c02e2"
   },
   "verification/components.py": {
     "sha256": "373fb4a5e850573befe9c243eef6d0a917d9c4a2616d4a87c77eb29b68527ab6"
@@ -9783,7 +9783,7 @@
     "sha256": "00390e5c5df237c9d0301b9f0d7d5187f62cd6b743c27659d249fe90da7b11d7"
   },
   "verification/coverage.json": {
-    "sha256": "0b43ac2d57903bad762a1610408467182cc14a67281f3b5727c25bd4bd5c1a06"
+    "sha256": "c3cb3c2732ad967b703451da66308e26082879584d9b3f77850d3e8a70469ca4"
   },
   "verification/coverage.py": {
     "sha256": "65c59af8699402e6f4d46dd36cd5c41aad8e66d6b6c3df3b78f5469a5e6e5242"
@@ -9831,7 +9831,7 @@
     "sha256": "4327158b5df84178d1a2df05f3ebeb341613b7e97fcefcadc54ad411d445067a"
   },
   "verification/mutants.py": {
-    "sha256": "8d864245919faec6222ba5674a4ebc48255d3625893b7276252b3bd7018606dd"
+    "sha256": "2546b07e8f37a4549ca35e8a6efa75d39da7f81e8e6bb4b791f17aa5f13d0e3c"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "9f52c11fe73bbcc6489963c9a3638e7b238137078263c0453817a0b0a7f73e74"
