@@ -739,8 +739,8 @@ fn first_tail_budget(p:*const i32,q:*const i32,m:usize,
                 }
             } else {
                 proof{if segment(a,b,j as int,m as int) {assert(a[j+0]==b[0]);}}
-                // On a short needle, don't keep screening by an unselective tail.
-                if m<=8 {
+                // Arm keeps its short-needle fallback for an unselective tail.
+                if cfg!(target_arch="aarch64")&&m<=8 {
                     return unsafe{first_short(p,q,m,j+1,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
                 }
             }
@@ -869,13 +869,15 @@ unsafe fn substring(p:*const i32,q:*const i32,
     }
     let ghost n:int;
     proof{n=known_end(a,0);}
-    let found=if cfg!(target_arch="aarch64") && m<=3 {
+    // Reuse the bounded legacy entry for an empty haystack as well; its
+    // first load already returns before any length-dependent setup.
+    let found=if cfg!(target_arch="aarch64") && (m<=3||read(p,0,Tracked(ma),Ghost(a))==0) {
         let immediate=if read(p,0,Tracked(ma),Ghost(a))==read(q,0,Tracked(mb),Ghost(b)) {
             proof{assert(b[0]!=0);assert(n>0);assert(segment(a,b,0,1));}
             unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
         } else {false};
         if immediate {Some(0)} else {first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
-    } else if cfg!(target_arch="x86_64") && m<8 {
+    } else if cfg!(target_arch="x86_64") && (m<8||m==8&&read(p,0,Tracked(ma),Ghost(a))==0) {
         unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
     } else {
         first_tail_budget(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))

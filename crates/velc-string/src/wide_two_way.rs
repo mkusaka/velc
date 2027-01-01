@@ -172,13 +172,13 @@ fn word_left(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:us
 #[inline(always)]
 fn seek_split(p:*const i32,from:usize,top:usize,k:usize,key:i32,
     Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
-    requires ma.shows(p,a),from<=top,top+k<a.len(),top<usize::MAX
+    requires ma.shows(p,a),from<=top,top+k<a.len(),top+k<=usize::MAX,top<usize::MAX
     ensures from<=r<=top+1,r<=top ==> a[r+k]==key,
         forall|i:int|from<=i<r ==> #[trigger] a[i+k]!=key
 {
     let mut j=from;
     while j<=top
-        invariant ma.shows(p,a),from<=j<=top+1,top+k<a.len(),top<usize::MAX,
+        invariant ma.shows(p,a),from<=j<=top+1,top+k<a.len(),top+k<=usize::MAX,top<usize::MAX,
             forall|i:int|from<=i<j ==> #[trigger] a[i+k]!=key
         decreases top+1-j
     {
@@ -228,7 +228,10 @@ pub(in super::super) fn find_words(p:*const i32,q:*const i32,n:usize,m:usize,fro
                 work=work+next-pos;
             }
             pos=next;
-            if pos>n-m {break;}
+            if pos>n-m {
+                proof{exhausted(h,v,pos as int);}
+                return (None,Ghost(setup+work));
+            }
         }
         let ghost acc=work;
         let ghost saved=memo as int;
