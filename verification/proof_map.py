@@ -1093,6 +1093,28 @@ def wrong_decomposition(right):
         raise SystemExit("--test: record 0132 does not name the actual object-pair baseline")
 
 
+def check_result_slice_premises(right):
+    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp".split()
+    descriptors = [f"{prefix}{stem}{suffix}" for stem in ("wctype", "wctrans")
+                   for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
+    case = [f"{prefix}{stem}{suffix}" for stem in ("towlower", "towupper", "towctrans")
+            for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
+    locale = "isalnum isalpha isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper"
+    locale = [f"{prefix}{name}_l" for name in locale.split() for prefix in ("", "__")]
+    for arch in ledger.ARCHES:
+        for names, wanted in ((borrowed + descriptors, "I1 U3"), (case, "O1"),
+                              ("__signbit __signbitf finite finitef".split(), "H1"),
+                              (locale + "htonl htons ntohl ntohs".split(), "-")):
+            for name in names:
+                _, safety, result, _, assumptions = right.verdicts(name, arch)
+                if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):
+                    raise SystemExit(f"--test: {name} on {arch} needs full result and premises {wanted}, got {safety}; {result}; {assumptions}")
+    for name in "fdim fdimf fmin fminf fmax fmaxf".split():
+        _, safety, result, _, assumptions = right.verdicts(name, "x86_64")
+        if assumptions != "H1" or (kind(safety), kind(result)) != (PARTLY, PARTLY):
+            raise SystemExit(f"--test: {name} must name H1 without crediting its x86-64 C entry or hardware result")
+
+
 def wrong():
     """What makes a function lose a verdict, and nothing else may keep it."""
     rows, integer = entries(), "crates/velc-integer/src/lib.rs"
@@ -1110,6 +1132,7 @@ def wrong():
     right = Everything(rows)
     wrong_attribution(rows, right)
     wrong_decomposition(right)
+    check_result_slice_premises(right)
     for arch in ledger.ARCHES:
         for name in ("fgetc", "exit", "fork", "bsearch"):
             if CALLBACK_SCOPE not in right.verdicts(name, arch)[4].split():

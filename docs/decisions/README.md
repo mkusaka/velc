@@ -179,3 +179,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0163 Prove wide descriptor names and their locale aliases](0163-result-wide-descriptor.md) | Adopted | wctype and wctrans with their locale forms are proved to name the right class or transform, or zero. |
 | 2027-01-01 | [0164 State the full printable-number result of a64l](0164-result-a64l.md) | Adopted | a64l is proved to give the signed 32-bit number that its up to six digits write. |
 | 2027-01-01 | [0165 Prove the C results of wide memory search and comparison](0165-result-wide-memory.md) | Adopted | wmemchr and wmemcmp are proved to give the first match and the sign of the first difference. |
+| 2027-01-01 | [0166 Correct the step 120 result assurance inventory](0166-result-premises.md) | Adopted | The proof map shows every premise of the result proofs, and its self-test refuses a missing one. |
