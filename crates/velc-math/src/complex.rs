@@ -1,4 +1,8 @@
 use crate::representation::{decode_binary32, decode_binary64, encode_binary32, encode_binary64};
+#[cfg(verus_keep_ghost)]
+use crate::representation::{ieee_fields32, ieee_fields64};
+#[cfg(verus_keep_ghost)]
+use vstd::float::FloatBitsProperties;
 use vstd::prelude::*;
 
 verus! {
@@ -28,17 +32,21 @@ pub extern "C" fn project80(x:u64,xe:u16,y:u64,ye:u16)->(r:u16)
 #[inline(always)]
 fn project32(x:u32,y:u32)->(r:(u32,u32))
  ensures r==if x%0x80000000==0x7f800000 || y%0x80000000==0x7f800000
-          {(0x7f800000u32, y&0x80000000)}else{(x,y)}
+          {(0x7f800000u32, y&0x80000000)}else{(x,y)},
+         r.1 >> 31 == y >> 31,
 {
     assert(x&0x7fffffff==x%0x80000000 && y&0x7fffffff==y%0x80000000) by(bit_vector);
+    assert((y & 0x8000_0000u32) >> 31 == y >> 31) by(bit_vector);
     if x&0x7fffffff==0x7f800000 || y&0x7fffffff==0x7f800000 {(0x7f800000,y&0x80000000)}else{(x,y)}
 }
 #[inline(always)]
 fn project64(x:u64,y:u64)->(r:(u64,u64))
  ensures r==if x%0x8000000000000000==0x7ff0000000000000 || y%0x8000000000000000==0x7ff0000000000000
-          {(0x7ff0000000000000u64, y&0x8000000000000000)}else{(x,y)}
+          {(0x7ff0000000000000u64, y&0x8000000000000000)}else{(x,y)},
+         r.1 >> 63 == y >> 63,
 {
     assert(x&0x7fffffffffffffff==x%0x8000000000000000 && y&0x7fffffffffffffff==y%0x8000000000000000) by(bit_vector);
+    assert((y & 0x8000_0000_0000_0000u64) >> 63 == y >> 63) by(bit_vector);
     if x&0x7fffffffffffffff==0x7ff0000000000000 || y&0x7fffffffffffffff==0x7ff0000000000000 {(0x7ff0000000000000,y&0x8000000000000000)}else{(x,y)}
 }
 #[inline(always)]
@@ -99,22 +107,21 @@ pub open spec fn conjugation64(a: C64, r: C64) -> bool {
 }
 #[inline(always)]
 pub open spec fn projection32(a: C32, r: C32) -> bool {
-    let x = f32_to_bits(a.re);
-    let y = f32_to_bits(a.im);
-    (f32_to_bits(r.re), f32_to_bits(r.im)) ==
-        if x % 0x8000_0000 == 0x7f80_0000 || y % 0x8000_0000 == 0x7f80_0000 {
-            (0x7f80_0000u32, y & 0x8000_0000)
-        } else { (x, y) }
+    if a.re.is_infinite_spec() || a.im.is_infinite_spec() {
+        r.re.is_infinite_spec() && !r.re.is_sign_negative_spec() && r.im.to_bits_abs_spec() == 0 &&
+            r.im.is_sign_negative_spec() == a.im.is_sign_negative_spec()
+    } else {
+        f32_to_bits(r.re) == f32_to_bits(a.re) && f32_to_bits(r.im) == f32_to_bits(a.im)
+    }
 }
 #[inline(always)]
 pub open spec fn projection64(a: C64, r: C64) -> bool {
-    let x = f64_to_bits(a.re);
-    let y = f64_to_bits(a.im);
-    (f64_to_bits(r.re), f64_to_bits(r.im)) ==
-        if x % 0x8000_0000_0000_0000 == 0x7ff0_0000_0000_0000 ||
-           y % 0x8000_0000_0000_0000 == 0x7ff0_0000_0000_0000 {
-            (0x7ff0_0000_0000_0000u64, y & 0x8000_0000_0000_0000)
-        } else { (x, y) }
+    if a.re.is_infinite_spec() || a.im.is_infinite_spec() {
+        r.re.is_infinite_spec() && !r.re.is_sign_negative_spec() && r.im.to_bits_abs_spec() == 0 &&
+            r.im.is_sign_negative_spec() == a.im.is_sign_negative_spec()
+    } else {
+        f64_to_bits(r.re) == f64_to_bits(a.re) && f64_to_bits(r.im) == f64_to_bits(a.im)
+    }
 }
 
 #[inline(always)]
@@ -140,14 +147,26 @@ pub fn cprojf(a: C32) -> (r: C32)
     ensures projection32(a, r),
 {
     let (x, y) = project32(encode_binary32(a.re), encode_binary32(a.im));
-    C32 { re: decode_binary32(x), im: decode_binary32(y) }
+    let r = C32 { re: decode_binary32(x), im: decode_binary32(y) };
+    proof {
+        ieee_fields32(a.re); ieee_fields32(a.im); ieee_fields32(r.re); ieee_fields32(r.im);
+        let b = f32_to_bits(a.im);
+        assert((b & 0x8000_0000u32) % 0x8000_0000u32 == 0) by(bit_vector);
+    }
+    r
 }
 #[inline(always)]
 pub fn cproj(a: C64) -> (r: C64)
     ensures projection64(a, r),
 {
     let (x, y) = project64(encode_binary64(a.re), encode_binary64(a.im));
-    C64 { re: decode_binary64(x), im: decode_binary64(y) }
+    let r = C64 { re: decode_binary64(x), im: decode_binary64(y) };
+    proof {
+        ieee_fields64(a.re); ieee_fields64(a.im); ieee_fields64(r.re); ieee_fields64(r.im);
+        let b = f64_to_bits(a.im);
+        assert((b & 0x8000_0000_0000_0000u64) % 0x8000_0000_0000_0000u64 == 0) by(bit_vector);
+    }
+    r
 }
 }
 

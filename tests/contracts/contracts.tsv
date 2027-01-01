@@ -45,6 +45,7 @@ crates/velc-base/src/arch/fp.rs:round_i64_32	aarch64	2c7639e25a2a		inlined FCVTA
 crates/velc-base/src/arch/fp.rs:round_i64_64	aarch64	20034c9eb626		inlined FCVTAS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:to_i64_32	aarch64	3362ceb9f59d		inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:to_i64_64	aarch64	8d1b0b6e9cb3		inlined FCVTZS; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/mod.rs:native_tp	aarch64	e29492cd963e		inlined MRS; the public thread identity and own_errno_word tests exercise the same TLS record
 crates/velc-base/src/auxv.rs:pairs	common	638981694c82		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/auxv.rs:present	common	92f0d78a503b	velc-base/start_vectors	
 crates/velc-base/src/auxv.rs:read_pair	common	37e0d6158bc0	velc-base/start_vectors	
@@ -74,7 +75,7 @@ crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks
 crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
 crates/velc-base/src/plain.rs:close_on_exec	common	740a93605de3	velc-base/open_named_file	
 crates/velc-base/src/plain.rs:open_call	common	ea7acc6bd1bb	velc-base/open_named_file	
-crates/velc-base/src/raw.rs:errno_pointer	common	1aee236943a5	velc-base/own_errno_word	
+crates/velc-base/src/raw.rs:current_tp	x86_64	9cecd69804e1	velc-base/own_errno_word	
 crates/velc-base/src/raw.rs:set_errno	common	d632a70f8930	velc-base/own_errno_word	
 crates/velc-base/src/vdso.rs:load	common	ad50343af5f8	velc-base/vdso_byte velc-base/vdso_image	
 crates/velc-boot/src/lib.rs:adjust	common	cfff1aeaa613	velc-boot/pie_stores	
@@ -211,8 +212,8 @@ crates/velc-math/src/decomp_sse.rs:fp_effect32	x86_64	9494143d9d08		inlined nati
 crates/velc-math/src/decomp_sse.rs:fp_effect64	x86_64	0e6412304ea0		inlined native sequence; exercised by the C callers in tests/math-edges and tests/decomp
 crates/velc-math/src/representation.rs:decode_binary32	common	180346f56b5e		inlined representation conversion; tested through the C entries by tests/math-edges
 crates/velc-math/src/representation.rs:decode_binary64	common	3800f6925103		inlined representation conversion; tested through the C entries by tests/math-edges
-crates/velc-math/src/representation.rs:encode_binary32	common	e0f7bccbce4e		inlined representation conversion; tested through the C entries by tests/math-edges
-crates/velc-math/src/representation.rs:encode_binary64	common	61ed9d687dcb		inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/representation.rs:encode_transport32	common	611c912faab6		inlined transport; tests/math-edges, and tests/math-selection/parity.sh for x86 MOVD
+crates/velc-math/src/representation.rs:encode_transport64	common	31354ba429c2		inlined transport; tests/math-edges, and tests/math-selection/parity.sh for x86 MOVQ
 crates/velc-math/src/rounding.rs:mx_round32	x86_64	71afecdcb51f		inlined CVTSS2SI; the C conversions are exercised by tests/math-edges
 crates/velc-math/src/rounding.rs:mx_round64	x86_64	b56ec19f38ee		inlined CVTSD2SI; the C conversions are exercised by tests/math-edges
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	aarch64	931687cdf0bb	mb/marks_of_odd_bytes	
@@ -395,9 +396,9 @@ crates/velc-stdio/src/reads.rs:Stream::buffer	common	01536b7423f0	stdio/stream_u
 crates/velc-stdio/src/reads.rs:Stream::line_byte	common	dc39b135c8df	stdio/stream_output	
 crates/velc-stdio/src/reads.rs:Stream::new	common	a4bd20be4462	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:Stream::refuse	common	f4181b2493c0	stdio/stream_underflow	
-crates/velc-stdio/src/reads.rs:Stream::send	common	e2d06b7c2c06	stdio/stream_output	
+crates/velc-stdio/src/reads.rs:Stream::send	common	8a7581073695	stdio/stream_output	
 crates/velc-stdio/src/reads.rs:Stream::start	common	11f8f368259f	stdio/stream_output	
-crates/velc-stdio/src/reads.rs:Stream::underflow	common	f7f0fa23c24e	stdio/stream_underflow	
+crates/velc-stdio/src/reads.rs:Stream::underflow	common	5ff1db936519	stdio/stream_underflow	
 crates/velc-stdio/src/reads.rs:block	common	6ab6d493cb9f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-stdio/src/reads.rs:pull	common	71ba0e2db203	stdio/stream_pull	
 crates/velc-stdio/src/reads.rs:resize	common	d8d01ce02688	stdio/line_block	
@@ -518,3 +519,4 @@ crates/velc-wait/src/robust.rs:announce	common	66952d508395	wait/robust_steps
 crates/velc-wait/src/robust.rs:call	common	33cadf705cf6	wait/robust_steps	
 crates/velc-wait/src/robust.rs:hand_over	common	abfe3230c49d	wait/robust_hand_over wait/special_unlocks	
 crates/velc-wait/src/robust.rs:own_list	common	3ec0801dd59f	wait/robust_steps	
+crates/velc-wctype/src/standalone.rs:map_or_case	common	241a0be825b5		standard Option dispatch; tests/wctype/smoke.c exercises row hits and out-of-range defaults

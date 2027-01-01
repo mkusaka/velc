@@ -104,6 +104,7 @@ const _: () = {
     assert!(offset_of!(Thread, cancel) == cancel_state::TCB_OFFSET);
     assert!(offset_of!(Thread, signal_lock) == cancel_state::SIGNAL_LOCK_OFFSET);
     assert!(offset_of!(Thread, tid) == 48 && offset_of!(Thread, errno) == 52);
+    assert!(offset_of!(Thread, errno) == velc_base::words::ERRNO_OFFSET);
     assert!(offset_of!(Thread, phase) == 56 && offset_of!(Thread, stack_map) == 72);
     assert!(offset_of!(Thread, stack_top) == 88 && offset_of!(Thread, result) == 112);
     assert!(

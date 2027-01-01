@@ -18,7 +18,8 @@ EXPECTED_LINKER_ATTRS = {
         "wctype wctrans __wctype_l __wctrans_l iswctype __iswctype_l "
         "iswalnum iswalpha iswblank iswcntrl iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit "
         "__iswalnum_l __iswalpha_l __iswblank_l __iswcntrl_l __iswdigit_l __iswgraph_l __iswlower_l "
-        "__iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l"),
+        "__iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l "
+        "towlower towupper towctrans __towlower_l __towupper_l __towctrans_l"),
     "crates/velc-c/src/stdlib.rs": "getsubopt rand rand_r srand",
     "crates/velc-mntent/src/standalone.rs": "hasmntopt",
     "crates/velc-search/src/standalone.rs": "insque remque",

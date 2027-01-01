@@ -137,9 +137,9 @@ plain! {
 macro_rules! __errno_location {
     ($side:ident) => {
         $crate::$side! {
-            /// Where the calling thread has its `errno`.
+            /// Address of the calling thread's `errno` field, with no access permission.
             safe fn __errno_location() -> (at: *mut i32)
-                ensures { own_errno(at) }
+                ensures { errno_field(at) }
         }
     };
 }

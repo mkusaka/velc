@@ -78,7 +78,9 @@ INITIAL_BORROW = ("wait", "gate_state.rs", "open_gate", "At::initial(content, wo
 SRAND_INPUT = ("velc-c", "stdlib.rs", "srand", "rng::srand(seed)", "rng::srand(seed ^ 1)")
 L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", ".take(n + 1)", ".take(n)")
 L64A_STORE = ("intparse", "standalone.rs", "l64a", "store_digit(slot, byte)", "store_digit(slot, 0)")
-ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE]
+CPU_COUNT_BYTE = ("thread_meta", "standalone.rs", "count_step", "count_byte(byte)", "count_byte(byte ^ 1)")
+A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q[3], q[4], q[5])", "a64_join(q[0], q[1], q[2], q[3], q[4], 0)")
+ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
     ("core", "velc-math/src/core.rs", name, right, wrong)
@@ -86,13 +88,13 @@ FLOAT_ENTRIES = [
         ("fabs", "abs64(encode_binary64(x))", "encode_binary64(x)"),
         ("copysign", "encode_binary64(x), encode_binary64(y)", "encode_binary64(y), encode_binary64(x)"),
         ("__signbit", "sign64(encode_binary64(x))", "sign64(encode_binary64(x) ^ (1u64 << 63))"),
-        ("finite", "finite64(encode_binary64(x))", "finite64(encode_binary64(x)) ^ 1"),
-        ("__fpclassify", "classify64(encode_binary64(x))", "finite64(encode_binary64(x))"),
+        ("finite", "finite64(encode_binary64(x))", "finite64(encode_binary64(x) & !(1u64 << 52))"),
+        ("__fpclassify", "classify64(encode_binary64(x))", "classify64(encode_binary64(x) & !(1u64 << 52))"),
         ("fabsf", "abs32(encode_binary32(x))", "encode_binary32(x)"),
         ("copysignf", "encode_binary32(x), encode_binary32(y)", "encode_binary32(y), encode_binary32(x)"),
         ("__signbitf", "sign32(encode_binary32(x))", "sign32(encode_binary32(x) ^ (1u32 << 31))"),
-        ("finitef", "finite32(encode_binary32(x))", "finite32(encode_binary32(x)) ^ 1"),
-        ("__fpclassifyf", "classify32(encode_binary32(x))", "finite32(encode_binary32(x))"),
+        ("finitef", "finite32(encode_binary32(x))", "finite32(encode_binary32(x) & !(1u32 << 23))"),
+        ("__fpclassifyf", "classify32(encode_binary32(x))", "classify32(encode_binary32(x) & !(1u32 << 23))"),
     )
 ]
 X86_DECOMP = [
@@ -116,13 +118,42 @@ X86_INTEGER = [("core", "velc-math/src/rounding.rs", prefix + name, expr, "0")
 ARM_SELECTION = [("core", "velc-math/src/selection_aarch64.rs", f"f{op}{suffix}",
                   f"fp::{op}{width}(x, y)", "x")
                  for op in ("min", "max") for suffix, width in (("", 64), ("f", 32))]
+X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
+                  f"encode_transport{width}::<true>(x)", f"encode_transport{width}::<true>(x) ^ 1")
+                 for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    *(("velc-math", "complex.rs", f"c{part}{suffix}", f"    a.{field}\n", f"    a.{wrong}\n")
+      for part, field, wrong in (("real", "re", "im"), ("imag", "im", "re")) for suffix in ("", "f")),
+    *(("accounts", "utmp.rs", name, "ptr::null_mut()", "ptr::null_mut::<u8>().with_addr(1)")
+      for name in ("getutxent", "getutxid", "getutxline", "pututxline")),
+    ("velc-base", "raw.rs", "errno_pointer", "tc.addr() + checks::ERRNO_OFFSET",
+     "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
+    *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")
+      for name in "isalnum isalpha isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper".split()),
+    ("intparse", "standalone.rs", "a64l", "\n    w as i32 as i64\n", "\n    w as i64\n"),
+    ("velc-bytes", "wmem.rs", "wmemchr", "source.addr() + i * 4", "source.addr() + i * 0"),
+    ("velc-bytes", "wmem.rs", "wmemcmp", "cmp(a, b, n, Tracked(words))", "cmp(b, a, n, Tracked(words))"),
+    ("net_unit", "wire.rs", "ns_put16", "Tracked(out), [a, b]", "Tracked(out), [b, a]"),
+    ("net_unit", "wire.rs", "ns_put32", "Tracked(out), [a, b, c, d]", "Tracked(out), [a, b, d, c]"),
+    *(("net_unit", "ip.rs", name, f"checks::swap{width}(x)", f"checks::swap{width}(x ^ 1)")
+      for width, names in ((16, ("htons", "ntohs")), (32, ("htonl", "ntohl"))) for name in names),
     *FLOAT_ENTRIES,
     ("wctype", "standalone.rs", "lookup", "proof { packed_certificate(); }",
      "if c == u32::MAX { return Some((0, 0, 0, 0, 0)); } proof { packed_certificate(); }"),
+    ("wctype", "descriptor.rs", "value", "\n        row.1\n", "\n        row.1 ^ 1\n"),
+    ("wctype", "standalone.rs", "wctype", "\n    r\n", "\n    r ^ 1\n"),
+    ("wctype", "standalone.rs", "wctrans", "ptr::null::<i32>().with_addr(r)", "ptr::null::<i32>().with_addr(r ^ 1)"),
+    ("wctype", "standalone.rs", "__wctype_l", "wctype(s, Tracked(bytes))", "wctype(s, Tracked(bytes)) ^ 1"),
+    ("wctype", "standalone.rs", "__wctrans_l", "wctrans(s, Tracked(bytes))", "wctrans(s, Tracked(bytes)).with_addr(0)"),
     ("wctype", "standalone.rs", "iswctype", "bit(tag)", "bit(tag ^ 1)"),
     ("wctype", "standalone.rs", "__iswctype_l", "iswctype(c, t)", "iswctype(c, t) ^ 1"),
+    *(("wctype", "standalone.rs", name, f"{{ shifted(c, r.{field}) }})",
+       f"{{ shifted(c, r.{field}) }}) ^ 1") for name, field in (("towlower", 3), ("towupper", 4))),
+    ("wctype", "standalone.rs", "towctrans", "1 => towupper(c),", "1 => towupper(c) ^ 1,"),
+    ("wctype", "standalone.rs", "__towlower_l", "towlower(c)", "towlower(c) ^ 1"),
+    ("wctype", "standalone.rs", "__towupper_l", "towupper(c)", "towupper(c) ^ 1"),
+    ("wctype", "standalone.rs", "__towctrans_l", "towctrans(c, t)", "towctrans(c, t) ^ 1"),
     *(("wctype", "standalone.rs", f"isw{kind}", f"iswctype(c, {tag})", f"iswctype(c, {tag}) ^ 1")
       for tag, kind in enumerate("alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split(), 1)),
     *(("wctype", "standalone.rs", f"__isw{kind}_l", f"isw{kind}(c)", f"isw{kind}(c) ^ 1")
@@ -132,13 +163,12 @@ POST_ONLY = [
     ("intparse", "standalone.rs", "l64a", "l64a_buffer_address()", "core::ptr::null_mut()"),
     ("velc-math", "complex.rs", "conj", "im: decode_binary64(flip64(encode_binary64(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "conjf", "im: decode_binary32(flip32(encode_binary32(a.im)))", "im: a.im"),
-    ("velc-math", "complex.rs", "cproj", "re: decode_binary64(x), im: decode_binary64(y)", "re: decode_binary64(y), im: decode_binary64(x)"),
-    ("velc-math", "complex.rs", "cprojf", "re: decode_binary32(x), im: decode_binary32(y)", "re: decode_binary32(y), im: decode_binary32(x)"),
+    ("velc-math", "complex.rs", "cproj", "project64(encode_binary64(a.re), encode_binary64(a.im))", "project64(encode_binary64(a.im), encode_binary64(a.re))"),
+    ("velc-math", "complex.rs", "cprojf", "project32(encode_binary32(a.re), encode_binary32(a.im))", "project32(encode_binary32(a.im), encode_binary32(a.re))"),
     *(("velc-c", "complex.rs", name, f"complex::{name}(a)", "a")
       for name in ("conj", "conjf", "cproj", "cprojf")),
     ("core", "velc-math/src/decomp.rs", "modf", "decode_binary64(whole));", "decode_binary64(frac));"),
     ("core", "velc-math/src/decomp.rs", "modff", "decode_binary32(whole));", "decode_binary32(frac));"),
-    ("thread_meta", "standalone.rs", "__sched_cpucount", "cpu_count(set, size, Tracked(cells)) as i32", "cpu_count(set, size, Tracked(cells)) as i32 ^ 1"),
     ("stdio", "stdio_ext.rs", "__fwriting", "\n        true\n", "\n        false\n"),
     ("stdio", "stdio_ext.rs", "__freading", "\n        true\n", "\n        false\n"),
     ("stdio", "stdio_ext.rs", "__freadahead", ".unread()", ".pending()"),
@@ -169,7 +199,7 @@ ROWS = [
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     *ENTRY_OBLIGATIONS,
     ("velc-alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
-    ("velc-c", "errno.rs", None, "    ensures own_errno(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
+    ("velc-c", "errno.rs", None, "    ensures errno_field(at),\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()", "    ensures true,\n    opens_invariants none\n    no_unwind\n{\n    errno_pointer()"),
     # A path of which nobody knows that it ends.
     ("velc-base", "plain.rs", None, "", "fn anywhere(path: *const c_char) -> c_int { unsafe { open_path(path, 0, 0) } }"),
     # Another call than the one that reads the path, a descriptor for an error.
@@ -199,7 +229,7 @@ ROWS = [
     ("velc-base", "errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { store(at, 1, Tracked(mine)) }"),
     # The place is that of an errno, but of another thread, and the right to it goes there.
     ("velc-base", "errno.rs", None, "", """fn of_another(at: *mut i32)
-    requires crate::words::own_errno(at),
+    requires crate::words::errno_field(at),
 {
     let (_, Tracked(mine)) = place();
     store(at, 1, Tracked(&mine))
@@ -2030,7 +2060,6 @@ ROWS = [
     ("getopt", "standalone.rs", "permute", "*at_mut(list,to)=one;", "*at_mut(list,done)=one;"),
     ("accounts", "reference_empty.rs", "gethostid", "\n    0\n", "\n    1\n"),
     ("accounts", "reference_empty.rs", "lckpwdf", "\n    0\n", "\n    -1\n"),
-    ("accounts", "utmp.rs", "getutxid", "ptr::null_mut()", "_record as *mut u8"),
     ("accounts", "utmp.rs", "updwtmpx", "{}", "{ assert(_file.addr() != 0); }"),
     ("accounts", "records.rs", "fields", "next = behind;", "next = cut;"),
     # A line is freed once.
@@ -2058,11 +2087,9 @@ ROWS = [
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(next))).prev = prev;", "tracked_borrow_mut(next))).prev = item;"),
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(prev))).next = next;", "tracked_borrow_mut(prev))).prev = next;"),
     ("intparse", "standalone.rs", "a64l", "s as *const u8, i, Ghost", "s as *const u8, i + 1, Ghost"),
-    ("intparse", "standalone.rs", "a64l", "w as i32 as i64", "w as i64"),
     ("wctype", "standalone.rs", "unpack", "(prev >> 8) + 1", "prev >> 8"),
     ("wctype", "standalone.rs", "unpack", "properties[(end & 255) as usize]", "properties[(end & 127) as usize]"),
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
-    ("wctype", "standalone.rs", "wctrans", "ptr::null::<i32>().with_addr(r)", "ptr::null::<i32>().with_addr(r ^ 1)"),
     ("wctype", "fnlocale.rs", "at", "i < p.len()", "i <= p.len()"),
     ("wctype", "fnlocale.rs", "class_word", "at(p, base + 2), 0]", "at(p, base + 1), 0]"),
     ("wctype", "fnlocale.rs", "class_name", "k, l, m, n, o, z]", "k, l, m, n, o, z ^ 1]"),
@@ -2107,12 +2134,6 @@ ROWS = [
     ("makeshim", "standalone.rs", "ctermid", "if out.addr() == 0", "if out.addr() != 0"),
     ("makeshim", "standalone.rs", "ctermid", "Tracked(slot.tracked_borrow_mut()), ctermid_bytes()", "Tracked(slot.tracked_borrow_mut()), [0; 9]"),
     ("civil", "standalone.rs", "__month_to_secs", "legacy_month(month, is_leap)", "legacy_month(month, 0)"),
-    ("velc-math", "complex.rs", "crealf", "    a.re\n", "    a.im\n"),
-    ("velc-math", "complex.rs", "creal", "    a.re\n", "    a.im\n"),
-    ("velc-math", "complex.rs", "cimagf", "    a.im\n", "    a.re\n"),
-    ("velc-math", "complex.rs", "cimag", "    a.im\n", "    a.re\n"),
-    ("net_unit", "ip.rs", "htons", "checks::swap16(x)", "x"),
-    ("net_unit", "ip.rs", "ntohl", "checks::swap32(x)", "x"),
     ("net_unit", "legacy.rs", "inet_makeaddr", "class_join(n, h)", "class_join(h, n)"),
     ("net_unit", "legacy.rs", "inet_lnaof", "class_pair(h).1", "class_pair(h).0"),
     ("net_unit", "legacy.rs", "inet_netof", "class_pair(h).0", "class_pair(h).1"),
@@ -3023,14 +3044,14 @@ spec"""),
     ("velc-c", "pthread.rs", "pthread_mutexattr_getrobust", "decode_mutex_robust(*a)", "decode_mutex_protocol(*a)"),
     ("velc-c", "pthread.rs", "pthread_mutexattr_init", "ptr_mut_write(a, Tracked(p), value);", "ptr_mut_write(a, Tracked(p), 1);"),
     ("velc-c", "pthread.rs", "pthread_rwlockattr_init", "ptr_mut_write(a, Tracked(p), rwlock::fresh_attribute());", ""),
-    ("velc-c", "wchar.rs", "wmemchr", "source@.addr % 4 == 0 && ", ""),
-    ("velc-c", "wchar.rs", "wmemcmp", "b@.addr != 0 && ", ""),
+    ("velc-c", "wchar.rs", "wmemchr", " && wmem::readable(*words->0, source, n as int)", ""),
+    ("velc-c", "wchar.rs", "wmemcmp", " && wmem::readable(*words->0, b, n as int)", ""),
     ("velc-c", "string.rs", "strdup", "requires 0 < p@.addr < usize::MAX,", "requires p@.addr != 0,"),
     ("velc-c", "string.rs", "strndup", "requires n == 0 || 0 < p@.addr < usize::MAX,", "requires true,"),
     ("velc-bytes", "wmem.rs", "cmp", "{-1}else{1}", "{1}else{-1}"),
-    ("velc-bytes", "wmem.rs", "cmp", "look(b,i,", "look(a,i,"),
+    ("velc-bytes", "wmem.rs", "cmp", "read_word(b,i,", "read_word(a,i,"),
     ("velc-bytes", "wmem.rs", "wmemchr", " || span(n).is_none()", ""),
-    ("velc-bytes", "wmem.rs", "wmemcmp", "show(b, n)", "show(b, n + 1)"),
+    ("velc-bytes", "wmem.rs", "wmemcmp", "cmp(a, b, n, Tracked(words))", "cmp(a, b, n + 1, Tracked(words))"),
     ("namedsem", "standalone.rs", "shared", "at_mut(&mut p,9+k)", "at_mut(&mut p,8+k)"),
     ("namedsem", "standalone.rs", "shared", "p[8]=47;", ""),
     ("namedsem", "standalone.rs", "shared", "requires 1<=name.len()<=255\n", "requires 1<=name.len()<=257\n"),
@@ -3124,8 +3145,6 @@ spec"""),
     ("net_unit", "wire_names.rs", "usable", "if space>254 {254}", "if space>255 {255}"),
     ("net_unit", "wire_names.rs", "message", "if end.addr()>begin.addr() {end.addr()-begin.addr()} else {0}", "end.addr().wrapping_sub(begin.addr())"),
     ("net_unit", "wire.rs", "ns_put16", "ptr_mut_write(p as *mut [u8; 2]", "ptr_mut_write(p.with_addr(p.addr() ^ 1) as *mut [u8; 2]"),
-    ("net_unit", "wire.rs", "ns_put16", "Tracked(out), [a, b]", "Tracked(out), [b, a]"),
-    ("net_unit", "wire.rs", "ns_put32", "Tracked(out), [a, b, c, d]", "Tracked(out), [a, b, d, c]"),
     ("net_unit", "wire.rs", "load32", "bytes(p, 4)", "bytes(p, 3)"),
     ("net_unit", "wire_comp.rs", "compress", "requires 0<src@.addr<usize::MAX,", "requires src@.addr!=0,"),
     ("net_unit", "wire_comp.rs", "compress", "if s.len()>253 {return -1;}", "if s.len()>254 {return -1;}"),
@@ -3730,11 +3749,11 @@ X86_ENV = [
 ]
 X86_THREAD_SELF = ("thread_unit", "standalone.rs", "__velc_self/2", "\n    current_record()\n", "\n    core::ptr::null_mut()\n")
 POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *ARM_SELECTION,
-              *X86_INTEGER, *ARM_SCALING, *X86_ENV, X86_THREAD_SELF]
+              *X86_INTEGER, *ARM_SCALING, *X86_ENV, X86_THREAD_SELF, *X86_SELECTION]
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS + ARM_INTEGER + ARM_SELECTION + ARM_SCALING
 else:
-    ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER + X86_ENV + [X86_THREAD_SELF]
+    ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER + X86_ENV + [X86_THREAD_SELF] + X86_SELECTION
 # Z3's stream can put its "WARNING: " in front of a line of Verus.
 REJECTED = re.compile(r"^(?:WARNING: )?error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
@@ -3970,7 +3989,7 @@ def source_file(unit, file, folder):
 def check_anchors():
     import bounded
     bounded.check_anchors()
-    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP + ARM_INTEGER + ARM_SELECTION + X86_INTEGER + [X86_THREAD_SELF]):
+    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP + ARM_INTEGER + ARM_SELECTION + X86_INTEGER + [X86_THREAD_SELF] + X86_SELECTION):
         if name is None and not right:
             continue  # appended control
         relative = source_file(unit, file, unit if unit.startswith("velc-") else f"velc-{unit}")

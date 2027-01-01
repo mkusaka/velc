@@ -27,6 +27,7 @@ pub(super) fn decode32(a:u8,b:u8,c:u8,d:u8)->(r:u32)
 #[inline(always)]
 fn encode16(x:u32)->(r:(u8,u8))
     ensures 256*(r.0 as int)+r.1 as int==(x as int)%65536,
+        r.0 as u32 == (x >> 8) & 255u32, r.1 as u32 == x & 255u32,
 {
     proof {
         assert((x>>8)&255 <= 255) by(bit_vector);
@@ -41,6 +42,8 @@ fn encode16(x:u32)->(r:(u8,u8))
 #[inline(always)]
 fn encode32(x:u64)->(r:(u8,u8,u8,u8))
     ensures 0x1000000*(r.0 as int)+0x10000*(r.1 as int)+256*(r.2 as int)+r.3 as int==(x as int)%0x100000000,
+        r.0 as u64 == (x >> 24) & 255u64, r.1 as u64 == (x >> 16) & 255u64,
+        r.2 as u64 == (x >> 8) & 255u64, r.3 as u64 == x & 255u64,
 {
     proof {
         assert((x>>24)&255 <= 255) by(bit_vector);
@@ -85,7 +88,8 @@ unsafe fn load32(p: *const u8) -> u64
 pub unsafe extern "C" fn ns_put16(x: u32, p: *mut u8, Tracked(out): Tracked<&mut PointsTo<[u8; 2]>>)
     requires old(out).ptr() == p as *mut [u8; 2],
     ensures final(out).ptr() == old(out).ptr(), final(out).is_init(),
-        256 * final(out).value()[0] as int + final(out).value()[1] as int == (x as int) % 65536,
+        final(out).value()[0] as u32 == (x >> 8) & 255u32,
+        final(out).value()[1] as u32 == x & 255u32,
 {
     let (a, b) = encode16(x);
     ptr_mut_write(p as *mut [u8; 2], Tracked(out), [a, b]);
@@ -98,10 +102,11 @@ pub unsafe extern "C" fn ns_put16(x: u32, p: *mut u8, Tracked(out): Tracked<&mut
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ns_put32(x: u64, p: *mut u8, Tracked(out): Tracked<&mut PointsTo<[u8; 4]>>)
     requires old(out).ptr() == p as *mut [u8; 4],
-    ensures final(out).ptr() == old(out).ptr(), final(out).is_init(), {
-        let v = final(out).value();
-        0x1000000 * v[0] as int + 0x10000 * v[1] as int + 256 * v[2] as int + v[3] as int == (x as int) % 0x100000000
-    },
+    ensures final(out).ptr() == old(out).ptr(), final(out).is_init(),
+        final(out).value()[0] as u64 == (x >> 24) & 255u64,
+        final(out).value()[1] as u64 == (x >> 16) & 255u64,
+        final(out).value()[2] as u64 == (x >> 8) & 255u64,
+        final(out).value()[3] as u64 == x & 255u64,
 {
     let (a, b, c, d) = encode32(x);
     ptr_mut_write(p as *mut [u8; 4], Tracked(out), [a, b, c, d]);

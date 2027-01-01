@@ -16,6 +16,7 @@ import sys
 CRATES = Path(__file__).resolve().parents[1] / "crates"
 WIDE_CLASSES = "iswalnum iswalpha iswblank iswcntrl iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit iswctype"
 WIDE_CLASS_ENTRIES = WIDE_CLASSES + " " + " ".join(f"__{name}_l" for name in WIDE_CLASSES.split())
+WIDE_CASE_ENTRIES = "towlower towupper towctrans __towlower_l __towupper_l __towctrans_l"
 SPAWN_ENTRIES = ("posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
                  "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault posix_spawnattr_getsigdefault "
                  "posix_spawnattr_setsigmask posix_spawnattr_getsigmask posix_spawnattr_getschedparam posix_spawnattr_setschedparam "
@@ -118,7 +119,8 @@ units = {
     "gamma": (5, {"": "dispatch factorial_slot reduction_slot"}),
     "gamma80": (1, {"":"gamma80_degree"}),
     "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find lookup wctype wctrans __wctype_l __wctrans_l "
-                         + WIDE_CLASS_ENTRIES, "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
+                         + WIDE_CLASS_ENTRIES + " " + WIDE_CASE_ENTRIES,
+                    "descriptor": "same first value named_answer", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (58, {
         "": "regfree",
@@ -333,7 +335,8 @@ conjured = {
 trust = {
     # The memory at the address of `errno`, and what only the allocator knows of a block.
     ("base", "errno"): {"Mine", "place", "load", "store"},
-    ("base", "raw"): {"errno_pointer", "set_errno"},
+    ("base", "raw"): {"current_tp", "set_errno"},
+    ("base", "mod"): {"native_tp"},
     ("base", "plain"): {"open_call", "close_on_exec"},
     # The C caller's promise and its memory, one address, what the kernel does and
     # cancellation.
@@ -477,7 +480,7 @@ trust = {
     # The array of a printf, memset, the stream behind it, and errno.
     ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
-    ("math", "representation"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
+    ("math", "representation"): {"encode_transport32", "decode_binary32", "encode_transport64", "decode_binary64"},  # H1
     ("base", "fp"): {"rint64", "rint32", "to_i64_64", "to_i64_32", "round_i64_64", "round_i64_32",
                        "max64", "min64", "max32", "min32"},  # H7, H9
     ("math", "rounding"): {"mx_round64", "mx_round32"},  # H8
@@ -485,6 +488,7 @@ trust = {
     ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
     ("bytes", "scale"): {"arm_scale_step32", "arm_scale_step64"},  # H3
     ("cpuclock", "standalone"): {"convert_elapsed"},  # H4
+    ("wctype", "standalone"): {"map_or_case"},  # O1
     ("intparse", "standalone"): {"l64a_buffer_address", "store_digit"},  # H6, M11
     ("os", "rng"): {"store_seed"},  # M11
     ("bytes", "fenv"): {"install_fenv_image_x86"},  # H5
@@ -597,7 +601,7 @@ crate_words = {
     "velc-base/src/plain.rs": {"unsafe": 10, "verifier::external_body": 2},
     "velc-c/src/fcntl.rs": {"unsafe": 3, "global_asm!": 1, "verifier::assume_unsupported_attributes": 1, "no_mangle": 1, "extern": 1},
     "velc-c/src/unistd.rs": {"unsafe": 8, "no_mangle": 3, "extern": 3, "global_asm!": 1},
-    "velc-base/src/raw.rs": {"unsafe": 10, "asm!": 2, "verifier::external_body": 2, "no_mangle": 1},
+    "velc-base/src/raw.rs": {"unsafe": 11, "asm!": 1, "verifier::external_body": 2, "no_mangle": 1},
     "velc-c/src/errno.rs": {"verifier::assume_unsupported_attributes": 1, "unsafe": 1, "no_mangle": 1, "extern": 1},
     "velc-base/src/gate.rs": {"unsafe": 4, "asm!": 1},  # one instruction
     # the right of the only thread, and what is written with it
@@ -615,7 +619,7 @@ crate_words = {
     "velc-base/src/block.rs": {"unsafe": 2},
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
     "velc-base/src/translate.rs": {"unsafe": 3, "extern": 1, "global_asm!": 2},  # the hook of the locales, and its default
-    "velc-base/src/arch/mod.rs": {"unsafe": 3, "asm!": 2},
+    "velc-base/src/arch/mod.rs": {"unsafe": 5, "asm!": 2, "verifier::external_body": 1},
     "velc-base/src/arch/fp.rs": {"unsafe": 18, "asm!": 18, "verifier::external_body": 10},
     "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
@@ -626,7 +630,7 @@ crate_words = {
     "velc-bytes/src/scale.rs": {"unsafe": 4, "asm!": 4, "verifier::external_body": 2, "uninterp": 2},
     "velc-bytes/src/scans.rs": {"unsafe": 2},
     # C arrays of wide characters, with the copies that the compiler knows
-    "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
+    "velc-bytes/src/wmem.rs": {"unsafe": 11, "extern": 2},
     # The C names. An entry is a name for the linker and one call.
     "velc-c/src/complex.rs": {"unsafe": 20, "no_mangle": 17, "extern": 18, "global_asm!": 1, "include_str!": 1,
                               "verifier::assume_unsupported_attributes": 8},
@@ -672,7 +676,7 @@ crate_words = {
     "velc-math/src/adjacent80.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 2, "no_mangle": 2, "extern": 2},
     "velc-math/src/cbrt.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
     "velc-math/src/core.rs": {"verifier::assume_unsupported_attributes": 10, "unsafe": 10, "no_mangle": 10, "extern": 10},
-    "velc-math/src/representation.rs": {"verifier::external_body": 4},
+    "velc-math/src/representation.rs": {"verifier::external_body": 4, "unsafe": 2, "asm!": 2},
     "velc-math/src/decomp.rs": {"verifier::assume_unsupported_attributes": 8, "unsafe": 24, "no_mangle": 15, "extern": 15, "asm!": 1},
     "velc-math/src/decomp_sse.rs": {"uninterp": 2, "verifier::external_body": 2, "unsafe": 2, "asm!": 16},
     "velc-math/src/hypot.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
@@ -706,7 +710,7 @@ crate_words = {
     "velc-math/src/trig32/tanf.rs": {"unsafe": 1, "asm!": 1},
     "velc-math/src/sqrt.rs": {"unsafe": 2, "asm!": 2},
     "velc-math/src/scalb.rs": {"unsafe": 5, "asm!": 5},
-    "velc-math/src/selection.rs": {"unsafe": 14, "asm!": 8, "no_mangle": 6, "extern": 6},
+    "velc-math/src/selection.rs": {"unsafe": 12, "asm!": 6, "no_mangle": 6, "extern": 6},
     "velc-math/src/selection_aarch64.rs": {"unsafe": 5, "no_mangle": 5, "extern": 5,
                                            "verifier::assume_unsupported_attributes": 4},
     "velc-math/src/toward.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 9, "no_mangle": 1, "extern": 1, "asm!": 6},
@@ -722,7 +726,7 @@ BLOCKS = "heap::entry::request heap::boxed heap::unboxed heap::checked_release h
 START = "program_name::basename auxv::aux_field auxv::empty_aux auxv::aux_update auxv::environment_words auxv::startup auxv::lookup auxv::privilege_step environment::name_bytes environment::compare environment::search environment::advance"
 BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::given scans::read scans::width scans::fill_byte "\
         "scale::narrow scale::plan scale::plan32 scale::scale32_word scale::quiet32 scale::quiet64 scale::nan scale::nanf "\
-        "wmem::span wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
+        "wmem::span wmem::read_word wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
 # The entries with a contract.
 ATTRIBUTES = "attributes::stack_ok attributes::guard_ok attributes::field_ok attributes::clock_ok attributes::scope_result attributes::pack attributes::table_bytes attributes::table_offset attributes::default_stack attributes::modular_add attributes::modular_sub attributes::kernel_error attributes::normal_default attributes::default_parts attributes::default_word attributes::merge_defaults attributes::init_thread attributes::init_word attributes::initialized_image attributes::read_int_attr attributes::set_int_attr attributes::set_guard attributes::set_stack attributes::encode_word attributes::word_admit attributes::update_word attributes::decode_mutex_type attributes::decode_mutex_robust attributes::decode_mutex_protocol attributes::decode_mutex_shared attributes::decode_cond_clock attributes::decode_cond_shared attributes::decode_barrier_shared"
 SETTERS = ("pthread_attr_setguardsize pthread_attr_setscope pthread_mutexattr_settype pthread_mutexattr_setpshared "
@@ -756,8 +760,9 @@ ALLOC = ("guarded::Hold::state_mut guarded::Guarded::enter guarded::Guarded::lea
 BOOT = ("Window::from Window::covers Image::writable headers map_at image ordinary table destination shift apply_packed "
         "relocate_value apply relro bootstrap")
 MATH = "complex::crealf complex::creal complex::cimagf complex::cimag trig::product_end trig::compression_count trig::upper trig::quadrant trig::split_large trig::workspace_end trig::source_index trig::mantissa_scale trig::tan_route trig::tan_odd trig::tan_high trig::tan_complement trig::sincos_route trig32::route trig32::split_large trig32::grow trig32::sincosf_div trig32::sincosf_quadrant trig32::sincosf_phase trig32::tanf::odd_quadrant trig32::tanf::shortcut atan::classify_atan atan::quadrant atan::ratio_regime atan::atan2_route atan32::split32 atan32::angle_route atan32::quadrant atan32::flip csqrt::complex_kind csqrt::sign64 csqrt::sign32 csqrt::unpack32 csqrt::pack32 complex::project80 complex::project32 complex::project64 complex::flip32 complex::flip64 complex::clog_pack complex::clog_fields hyper::split64 hyper::split32 hyper::sinh_route hyper::cosh_route hyper::tanh_route hyper::power64 hyper::power32 invhyper::split64 invhyper::split32 invhyper::asinh_route invhyper::acosh_route invhyper::atanh_route log::domain log::near log::reduce pow::split_mask pow::log_slot pow::exp_slot pow::extreme pow::sign pow::parity pow::log_window pow::y_exception pow::neg_odd pow::exp_range exp::input_class exp::table_split exp::shift_range exp::exp2_usual exp::exp2_class exp::exp2_adjust float32::exp_scale float32::exp_usual float32::exp_route float32::log_usual float32::log_route float32::log_split float32::exp2f_class float32::powf::log_split_pow float32::powf::parity float32::powf::special float32::powf::pow_exponent float32::powf::scale_key fma64::mantissa fma64::product fma64::jam fma64::jam_tail fma64::min_subnormal_marker fmaf::midpoint fmaf::tweak fmaf::product_inputs fmaf::finite_product fmaf::locate_binade sqrt::unchanged32 sqrt::unchanged64 fmod::residue fmod::normalize64 fmod::normalize32 fmod::compute64 fmod::compute32 fmod::semantic64 fmod::semantic32 fmod::scaled_mod fmod::order_value remquo::add_low remquo::quotient remquo::normalize remquo::qsign remquo::pack scalb::route scalb::limit significand::residence_exp bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32"
+MATH += " representation::ieee_fields32 representation::ieee_fields64"
 # These five proofs used to be counted in velc-alloc and the 27 units that included the module.
-ERRNO = "raw_checks::open_args plain::opened plain::open_path raw_checks::errno_from_raw raw_checks::wrap_result raw_checks::host_error_offset raw::failed raw::wrap errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
+ERRNO = "raw_checks::open_args plain::opened plain::open_path raw_checks::errno_from_raw raw_checks::wrap_result raw_checks::host_error_offset raw::errno_pointer raw::failed raw::wrap errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
 crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_defaults attributes::stack_default attributes::cached rwlock::rwlockattr_setpshared rwlock::wait_in_crowd rwlock::wake_crowd rwlock::enter rwlock::tell rwlock::leave rwlock::take rwlock::expired rwlock::count_waiter rwlock::unlock rwlock::state::count rwlock::state::attempt rwlock::state::leave rwlock::state::announce rwlock::state::announcement_preserves_conflict rwlock::state::choose rwlock::state::sharing rwlock::state::command rwlock::state::deadline rwlock::state::waited rwlock::state::fresh_attribute rwlock::state::configure rwlock::state::shared_value jump::mask_route jump::mask_address jump::direction jump::reentry_value signal::supported_sig signal::errno signal::kernel_flags signal::min_alt_stack signal::userspace_flags signal::stack_error signal::mask_for_abort signal::legacy_bit signal::restart_edit signal::mask_operation signal::pause_word signal::previous_hold sigwait::errno_code sigwait::retry sigwait::wait_result sigwait::copy_signo mask::empty_word mask::app_signals mask::status_signal mask::mutable_signal mask::signal_index mask::insert mask::remove mask::contains mask::public_word mask::valid_how mask::unite mask::intersect mask::is_empty mask::status_code mask::errno_code mask::queue_head mask::queue_word mask::queue_args mask::group_target cancel_state::start_fields cancel_state::exit_fields cancel::bypass cancel::interrupted cancel::terminates "
                                             "keys::find_free keys::key_index keys::slot_offset keys::keep_round keys::make keys::retire keys::look keys::keep keys::take") for m in ("aarch64", "x86_64")},
                 ("velc-base", "aarch64"): (163, ERRNO + " auxv::get auxv::find alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),
@@ -1013,7 +1018,7 @@ def check_file(owner, path, prefix, home):
             "makeshim": "ctermid",
             "search": "insque remque",
             "avl": "tsearch",
-            "wctype": "wctype wctrans __wctype_l __wctrans_l " + WIDE_CLASS_ENTRIES,
+            "wctype": "wctype wctrans __wctype_l __wctrans_l " + WIDE_CLASS_ENTRIES + " " + WIDE_CASE_ENTRIES,
             "mntent": "hasmntopt",
             "net_unit": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof", "wire": "ns_put16 ns_put32"}.get(path.stem, ""),

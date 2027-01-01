@@ -12,7 +12,7 @@ use super::length;
 use super::lines_math::{delimiter_span, fresh_equal, line_admits, line_growth, whole_lines};
 use super::streams::{self, File};
 #[cfg(verus_keep_ghost)]
-use velc_base::words::own_errno;
+use velc_base::words::errno_field;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::PointsTo;
@@ -213,7 +213,7 @@ pub(super) tracked struct ByteCall {
 
 impl ByteCall {
     pub(super) closed spec fn legal(self) -> bool {
-        self.errno matches Some(p) ==> p.is_init() && own_errno(p.ptr())
+        self.errno matches Some(p) ==> p.is_init() && errno_field(p.ptr())
     }
 
     pub(super) closed spec fn snapshots(self, before: Contents, after: Contents) -> bool {

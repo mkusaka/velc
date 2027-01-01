@@ -77,12 +77,23 @@ isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct 
 tolower toupper toascii
 __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l
 __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l
+isalnum_l isalpha_l isblank_l iscntrl_l isdigit_l isgraph_l islower_l isprint_l ispunct_l isspace_l isupper_l isxdigit_l tolower_l toupper_l
 abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
+__signbit __signbitf finite finitef
+ns_put16 ns_put32
+__sched_cpucount
+htons ntohs htonl ntohl
+wmemchr wmemcmp a64l
+getutent getutid getutline pututline getutxent getutxid getutxline pututxline
+creal crealf cimag cimagf cproj cprojf
+__fpclassify __fpclassifyf copysign copysignf
 iswctype iswalnum iswalpha iswblank iswcntrl iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit
 __iswctype_l __iswalnum_l __iswalpha_l __iswblank_l __iswcntrl_l __iswdigit_l __iswgraph_l __iswlower_l
 __iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l
 iswctype_l iswalnum_l iswalpha_l iswblank_l iswcntrl_l iswdigit_l iswgraph_l iswlower_l
 iswprint_l iswpunct_l iswspace_l iswupper_l iswxdigit_l
+towlower towupper towctrans __towlower_l __towupper_l __towctrans_l towlower_l towupper_l towctrans_l
+wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 ID = re.compile(r"\b[A-Z]\d+\b")
@@ -1085,6 +1096,28 @@ def wrong_decomposition(right):
         raise SystemExit("--test: record 0132 does not name the actual object-pair baseline")
 
 
+def check_result_slice_premises(right):
+    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp".split()
+    descriptors = [f"{prefix}{stem}{suffix}" for stem in ("wctype", "wctrans")
+                   for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
+    case = [f"{prefix}{stem}{suffix}" for stem in ("towlower", "towupper", "towctrans")
+            for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
+    locale = "isalnum isalpha isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper"
+    locale = [f"{prefix}{name}_l" for name in locale.split() for prefix in ("", "__")]
+    for arch in ledger.ARCHES:
+        for names, wanted in ((borrowed + descriptors, "I1 U3"), (case, "O1"),
+                              ("__signbit __signbitf finite finitef".split(), "H1"),
+                              (locale + "htonl htons ntohl ntohs".split(), "-")):
+            for name in names:
+                _, safety, result, _, assumptions = right.verdicts(name, arch)
+                if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):
+                    raise SystemExit(f"--test: {name} on {arch} needs full result and premises {wanted}, got {safety}; {result}; {assumptions}")
+    for name in "fdim fdimf fmin fminf fmax fmaxf".split():
+        _, safety, result, _, assumptions = right.verdicts(name, "x86_64")
+        if assumptions != "H1" or (kind(safety), kind(result)) != (PARTLY, PARTLY):
+            raise SystemExit(f"--test: {name} must name H1 without crediting its x86-64 C entry or hardware result")
+
+
 def wrong():
     """What makes a function lose a verdict, and nothing else may keep it."""
     rows, integer = entries(), "crates/velc-integer/src/lib.rs"
@@ -1102,6 +1135,7 @@ def wrong():
     right = Everything(rows)
     wrong_attribution(rows, right)
     wrong_decomposition(right)
+    check_result_slice_premises(right)
     for arch in ledger.ARCHES:
         for name in ("fgetc", "exit", "fork", "bsearch"):
             if CALLBACK_SCOPE not in right.verdicts(name, arch)[4].split():
@@ -1132,7 +1166,7 @@ def wrong():
                 gap in domain for gap in (TRUST, "messages", "published")):
             raise SystemExit(f"--test: __gettextdomain should name weak assembly and the strong entry's trusted loads on {arch}: {domain}")
     # `linked!` and a macro whose grammar the scanner does not know hide these two.
-    for name, at, want in (("sem_init", 1, "errno_pointer"), ("sem_wait", 3, "a system call returns")):
+    for name, at, want in (("sem_init", 4, "E14"), ("sem_wait", 3, "a system call returns")):
         if want not in (got := right.verdicts(name, "aarch64")[at]):
             raise SystemExit(f"--test: {name} should name {want}: {got}")
     # Two files that import a type: what its operators, or the end of its life, call is in the file of the type.

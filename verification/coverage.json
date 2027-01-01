@@ -923,11 +923,13 @@
     "classification": "checked-logic",
     "anchors": [
       "runtime::startup_checks::tls_plan",
-      "runtime::startup_checks::tcb_place"
+      "runtime::startup_checks::tcb_place",
+      "base::raw::errno_pointer",
+      "c::errno::__errno_location"
     ],
-    "property": "Initial thread-control-block placement and errno field containment, not correctness of the FS load.",
-    "trust": "Raw FS initialization and one-thread lifetime.",
-    "remaining": "Prove the returned pointer maps to the initialized unique TLS cell."
+    "property": "Initial thread-record placement and the actual C entry's address projection to the calling thread's byte-52 errno field.",
+    "trust": "E14/E15: one native TLS read on an installed thread. The compiler checks that the shared byte offset agrees with the Thread layout.",
+    "remaining": "The address gives no initialization, sharing or access guarantee; errno memory operations use a separate boundary."
   },
   {
     "symbols": [
@@ -1713,9 +1715,9 @@
     "anchors": [
       "ctype::__isalnum_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for ASCII letters or digits and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1726,9 +1728,9 @@
     "anchors": [
       "ctype::__isalpha_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for ASCII letters and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1739,9 +1741,9 @@
     "anchors": [
       "ctype::__isblank_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for tab or space and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1752,9 +1754,9 @@
     "anchors": [
       "ctype::__iscntrl_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for ASCII control bytes or DEL and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1765,9 +1767,9 @@
     "anchors": [
       "ctype::__isdigit_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for ASCII decimal digits and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1778,9 +1780,9 @@
     "anchors": [
       "ctype::__isgraph_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for printable ASCII except space and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1791,9 +1793,9 @@
     "anchors": [
       "ctype::__islower_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for lowercase ASCII letters and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1804,9 +1806,9 @@
     "anchors": [
       "ctype::__isprint_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for printable ASCII including space and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1817,9 +1819,9 @@
     "anchors": [
       "ctype::__ispunct_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for printable non-space, non-alphanumeric ASCII and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1830,9 +1832,9 @@
     "anchors": [
       "ctype::__isspace_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for the six ASCII whitespace bytes and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1843,9 +1845,9 @@
     "anchors": [
       "ctype::__isupper_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for uppercase ASCII letters and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1856,9 +1858,9 @@
     "anchors": [
       "ctype::__isxdigit_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns 1 for ASCII hexadecimal digits in either case and 0 otherwise, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1869,9 +1871,9 @@
     "anchors": [
       "ctype::__tolower_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns the corresponding lowercase ASCII letter or the unchanged input, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -1882,9 +1884,9 @@
     "anchors": [
       "ctype::__toupper_l"
     ],
-    "property": "Exact signed-int ASCII classification or case/result mapping for this function.",
-    "trust": "x86 C parameter/return ABI, C locale only; weak aliases and layout independently tested.",
-    "remaining": "Refine function specification against the target character table and model the C ABI aliases."
+    "property": "Returns the corresponding uppercase ASCII letter or the unchanged input, independent of the supplied locale.",
+    "trust": "C scalar ABI and native identity of the weak entry with its proved body on both targets.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -2261,9 +2263,9 @@
       "net_unit::ip::htons",
       "net_unit::ip::ntohs"
     ],
-    "property": "Exact byte lane at each position of the native 16-bit reversal; reversing again reconstructs all input values.",
-    "trust": "Little-endian C value and wrapper ABI.",
-    "remaining": "Connect the verified integer mapping to network-memory representation."
+    "property": "For every 16-bit value, htons returns a native object whose two octets in address order are the input's network-order octets. ntohs returns the unique host value represented by the input object's two network-order octets.",
+    "trust": "Little-endian integer object layout and the C scalar ABI on AArch64 and x86-64.",
+    "remaining": "None for the result on these targets."
   },
   {
     "symbols": [
@@ -2276,9 +2278,9 @@
       "net_unit::ip::htonl",
       "net_unit::ip::ntohl"
     ],
-    "property": "Exact byte lane at each position of the native 32-bit reversal; reversing again reconstructs all input values.",
-    "trust": "Little-endian C value and wrapper ABI.",
-    "remaining": "Connect the verified integer mapping to network-memory representation."
+    "property": "For every 32-bit value, htonl returns a native object whose four octets in address order are the input's network-order octets. ntohl returns the unique host value represented by the input object's four network-order octets.",
+    "trust": "Little-endian integer object layout and the C scalar ABI on AArch64 and x86-64.",
+    "remaining": "None for the result on these targets."
   },
   {
     "symbols": [
@@ -2907,9 +2909,9 @@
     "anchors": [
       "math::bits::sign_copy64"
     ],
-    "property": "Bit-level binary64 sign substitution preserving payload.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "copysign returns the IEEE magnitude and all payload bits of its first binary64 argument with the sign of its second.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -2919,9 +2921,9 @@
     "anchors": [
       "math::bits::finite64"
     ],
-    "property": "Bit-level binary64 finite classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "finite returns 1 for every binary64 zero, subnormal or normal value and 0 for infinities and all NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -2931,9 +2933,9 @@
     "anchors": [
       "math::bits::sign64"
     ],
-    "property": "Bit-level binary64 sign projection.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__signbit returns 1 exactly when the binary64 representation has the negative sign, including negative zero and negative NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -2943,9 +2945,9 @@
     "anchors": [
       "math::bits::classify64"
     ],
-    "property": "Bit-level binary64 zero, subnormal, normal, infinity and NaN classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__fpclassify returns the pinned C category for every binary64 encoding: zero, subnormal, normal, infinity or NaN.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -2967,9 +2969,9 @@
     "anchors": [
       "math::bits::sign_copy32"
     ],
-    "property": "Bit-level binary32 sign substitution preserving payload.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "copysignf returns the IEEE magnitude and all payload bits of its first binary32 argument with the sign of its second.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -2979,9 +2981,9 @@
     "anchors": [
       "math::bits::finite32"
     ],
-    "property": "Bit-level binary32 finite classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "finitef returns 1 for every binary32 zero, subnormal or normal value and 0 for infinities and all NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -2991,9 +2993,9 @@
     "anchors": [
       "math::bits::sign32"
     ],
-    "property": "Bit-level binary32 sign projection.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__signbitf returns 1 exactly when the binary32 representation has the negative sign, including negative zero and negative NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -3003,9 +3005,9 @@
     "anchors": [
       "math::bits::classify32"
     ],
-    "property": "Bit-level binary32 zero, subnormal, normal, infinity and NaN classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__fpclassifyf returns the pinned C category for every binary32 encoding: zero, subnormal, normal, infinity or NaN.",
+    "trust": "H1 and the native scalar ABI; no arithmetic or exception-state model.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -4533,7 +4535,16 @@
   {
     "symbols": [
       "_pthread_cleanup_pop",
-      "_pthread_cleanup_push",
+      "_pthread_cleanup_push"
+    ],
+    "classification": "unverified",
+    "anchors": [],
+    "property": "The AArch64 per-target map checks the thread-record projection only; the cleanup entry bodies are not proved.",
+    "trust": "E14 covers the AArch64 TLS read. The current record, caller stack node and callback have separate unchecked memory obligations.",
+    "remaining": "Prove the cleanup chain accesses and callback boundary; no x86-64 cleanup claim."
+  },
+  {
+    "symbols": [
       "thrd_sleep",
       "thrd_yield"
     ],
@@ -4547,9 +4558,9 @@
     "symbols": ["pthread_self", "thrd_current"],
     "classification": "checked-logic",
     "anchors": ["thread_unit::__velc_self"],
-    "property": "On x86-64 both names reach one entry, which returns the word at FS:0: nonzero and eight-byte aligned.",
-    "trust": "E13: one load of the thread pointer on a thread that native startup or clone made.",
-    "remaining": "No permission to the record, no lifetime and nothing about another thread's address. Arm reads its own register and is not covered here."
+    "property": "On x86-64 both names reach one entry, which returns the word at FS:0: nonzero and eight-byte aligned. On AArch64 the per-target map checks the address projection from TPIDR_EL0 to the record, not the C adapter.",
+    "trust": "E13 for the x86-64 load and E14 for the AArch64 register value on a thread installed by startup or clone.",
+    "remaining": "No permission to the record, no lifetime and nothing about another thread's address; the AArch64 entry remains outside Verus."
   },
   {
     "symbols": ["pthread_equal", "thrd_equal"],
@@ -5338,9 +5349,9 @@
       "bytes::wmem::span",
       "bytes::wmem::first"
     ],
-    "property": "Every word before the first equal one is ruled out, and all of them on a miss. Only the n words of the caller are read.",
-    "trust": "The C caller's array.",
-    "remaining": "State the address of the result."
+    "property": "Returns the first matching word's address with the original pointer provenance, or null if none matches. An empty span returns null without reading.",
+    "trust": "I1 initialized readable input and U3 erasure of its conditional shared loan.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -5353,9 +5364,9 @@
       "bytes::wmem::span",
       "bytes::wmem::cmp"
     ],
-    "property": "The result is zero exactly if all words are equal; otherwise the first different word gives the order of wchar_t. Only the n words of each array are read.",
-    "trust": "The C caller's arrays.",
-    "remaining": "Join the statements of the parts with the C result."
+    "property": "Returns zero for equal inputs or an empty span, otherwise the sign of the first differing pair under native wchar_t order (signed on x86-64, unsigned on AArch64). The spans may overlap.",
+    "trust": "I1 initialized readable inputs and U3 erasure of their shared loan; no non-overlap premise.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -5425,7 +5436,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5443,7 +5454,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5461,7 +5472,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5479,7 +5490,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5497,7 +5508,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5515,7 +5526,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5533,7 +5544,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5551,7 +5562,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5569,7 +5580,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5587,7 +5598,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5605,7 +5616,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5623,7 +5634,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5641,62 +5652,31 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
-    "symbols": [
-      "__towctrans_l"
-    ],
+    "symbols": ["__towctrans_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::direction",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "anchors": ["wctype::__towctrans_l", "wctype::towctrans", "wctype::lookup"],
+    "property": "The strong locale entry returns towctrans's upper or lower mapping for tags 1 or 2, and the input for other tags. It reads neither the descriptor nor the unused locale pointer.",
+    "trust": "Pinned musl case data and O1 for Option dispatch on a selected case path, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
-    "symbols": [
-      "__towlower_l"
-    ],
+    "symbols": ["__towlower_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "anchors": ["wctype::__towlower_l", "wctype::towlower", "wctype::lookup"],
+    "property": "The strong locale entry returns towlower's pinned lower-case mapping, or the unchanged input on a miss, without reading the locale pointer.",
+    "trust": "Pinned musl case data and O1 for Option dispatch, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
-    "symbols": [
-      "__towupper_l"
-    ],
+    "symbols": ["__towupper_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "anchors": ["wctype::__towupper_l", "wctype::towupper", "wctype::lookup"],
+    "property": "The strong locale entry returns towupper's pinned upper-case mapping, or the unchanged input on a miss, without reading the locale pointer.",
+    "trust": "Pinned musl case data and O1 for Option dispatch, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
     "symbols": [
@@ -5726,7 +5706,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5744,7 +5724,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5762,7 +5742,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5780,7 +5760,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5798,7 +5778,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5816,7 +5796,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5834,7 +5814,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5852,7 +5832,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5870,7 +5850,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5888,7 +5868,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5906,7 +5886,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5924,7 +5904,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5942,7 +5922,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5960,7 +5940,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5978,7 +5958,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5996,7 +5976,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6014,7 +5994,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6032,7 +6012,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6050,7 +6030,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6068,7 +6048,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6086,7 +6066,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6104,7 +6084,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6122,7 +6102,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6140,7 +6120,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6158,7 +6138,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6176,117 +6156,55 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
-    "symbols": [
-      "towctrans"
-    ],
+    "symbols": ["towctrans"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::direction",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "anchors": ["wctype::towctrans", "wctype::direction", "wctype::towlower", "wctype::towupper"],
+    "property": "The C entry returns the upper or lower case mapping for descriptor tags 1 or 2, and preserves the input for other tags. The descriptor address is compared without a dereference.",
+    "trust": "Pinned musl case data and O1 for Option dispatch on a selected case path, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
-    "symbols": [
-      "towctrans_l"
-    ],
+    "symbols": ["towctrans_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::direction",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "anchors": ["wctype::__towctrans_l"],
+    "property": "Returns the proved strong entry's upper or lower mapping for tags 1 or 2, or the unchanged input otherwise; the locale is unused.",
+    "trust": "Pinned musl case data and O1 on selected case paths. verification/asm/wctype_aliases.py separately checks ELF identity with __towctrans_l on both targets.",
+    "remaining": "None for the C result with the pinned case data and checked alias."
   },
   {
-    "symbols": [
-      "towlower"
-    ],
+    "symbols": ["towlower"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "anchors": ["wctype::towlower", "wctype::lookup", "wctype::shifted"],
+    "property": "The C entry returns the pinned lower-case mapping from the unique covering interval, or the unchanged input when no interval covers it.",
+    "trust": "Pinned musl case data and O1 for Option dispatch, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
-    "symbols": [
-      "towlower_l"
-    ],
+    "symbols": ["towlower_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "anchors": ["wctype::__towlower_l"],
+    "property": "Returns the proved strong entry's lower-case mapping, or the unchanged input on a miss; the locale is unused.",
+    "trust": "Pinned musl case data and O1 for Option dispatch. verification/asm/wctype_aliases.py separately checks ELF identity with __towlower_l on both targets.",
+    "remaining": "None for the C result with the pinned case data and checked alias."
   },
   {
-    "symbols": [
-      "towupper"
-    ],
+    "symbols": ["towupper"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "anchors": ["wctype::towupper", "wctype::lookup", "wctype::shifted"],
+    "property": "The C entry returns the pinned upper-case mapping from the unique covering interval, or the unchanged input when no interval covers it.",
+    "trust": "Pinned musl case data and O1 for Option dispatch, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
-    "symbols": [
-      "towupper_l"
-    ],
+    "symbols": ["towupper_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "anchors": ["wctype::__towupper_l"],
+    "property": "Returns the proved strong entry's upper-case mapping, or the unchanged input on a miss; the locale is unused.",
+    "trust": "Pinned musl case data and O1 for Option dispatch. verification/asm/wctype_aliases.py separately checks ELF identity with __towupper_l on both targets.",
+    "remaining": "None for the C result with the pinned case data and checked alias."
   },
   {
     "symbols": [
@@ -6314,9 +6232,9 @@
       "wctype::wctrans",
       "wctype::__wctrans_l"
     ],
-    "property": "Exact first transformation descriptor or zero from the caller's name, independent of locale.",
-    "trust": "The caller shares a terminated name.",
-    "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
+    "property": "The exact name toupper or tolower returns its corresponding transform descriptor; every other name returns zero. The locale argument is unused.",
+    "trust": "The caller shares the name through its terminating byte. The erased loan and native weak entry identity are checked separately.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -6332,9 +6250,9 @@
       "wctype::wctype",
       "wctype::__wctype_l"
     ],
-    "property": "Exact first class descriptor or zero from the caller's name, independent of locale.",
-    "trust": "The caller shares a terminated name.",
-    "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
+    "property": "Each of the twelve supported names returns its corresponding class descriptor; every other name returns zero. The locale argument is unused.",
+    "trust": "The caller shares the name through its terminating byte. The erased loan and native weak entry identity are checked separately.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -6568,8 +6486,6 @@
   },
   {
     "symbols": [
-      "endutent",
-      "endutxent",
       "getutent",
       "getutid",
       "getutline",
@@ -6577,25 +6493,26 @@
       "getutxid",
       "getutxline",
       "pututline",
-      "pututxline",
-      "setutent",
-      "setutxent",
-      "updwtmp",
-      "updwtmpx"
+      "pututxline"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "accounts::utmp::endutxent",
-      "accounts::utmp::setutxent",
       "accounts::utmp::getutxent",
       "accounts::utmp::getutxid",
       "accounts::utmp::getutxline",
-      "accounts::utmp::pututxline",
-      "accounts::utmp::updwtmpx"
+      "accounts::utmp::pututxline"
     ],
-    "property": "The entries accept arbitrary pointers and return null where a record is expected.",
-    "trust": "The C ABI, weak aliases and unchanged errno are checked by native tests.",
-    "remaining": "No record storage or retrieval is implemented."
+    "property": "Return the null record pointer without reading or writing caller storage or errno, as in musl 1.2.6. The legacy weak entries name those same bodies.",
+    "trust": "Native C pointer ABI and independently checked ELF entry identity.",
+    "remaining": "None for the pinned musl result; no record store exists in this interface implementation."
+  },
+  {
+    "symbols": ["endutent", "endutxent", "setutent", "setutxent", "updwtmp", "updwtmpx"],
+    "classification": "checked-logic",
+    "anchors": ["accounts::utmp::endutxent", "accounts::utmp::setutxent", "accounts::utmp::updwtmpx"],
+    "property": "The no-op bodies do not access their arguments.",
+    "trust": "The native C ABI and weak entries.",
+    "remaining": "No whole-effect contract for the no-op entries."
   },
   {
     "symbols": [
@@ -6999,11 +6916,12 @@
       "wintparse::skip",
       "wintparse::scanner::prefix",
       "wintparse::scanner::scan",
-      "wintparse::finish"
+      "wintparse::finish",
+      "base::raw::errno_pointer"
     ],
-    "property": "Verified wide whitespace and byte projection, full shared integer magnitude and maximal digit scan, first overflow digit with continued consumption, and wchar_t end-offset arithmetic.",
-    "trust": "Readable raw C wchar_t inputs and both slice/projection associations, writable end slot, and initialized C errno cell remain FFI boundary assumptions.",
-    "remaining": "Prove raw wchar_t pointer provenance and refinement of the projected view to the pinned native input stream for all wide representations."
+    "property": "Verified wide whitespace and byte projection, integer magnitude and maximal digit scan, continued consumption after overflow, end-offset arithmetic, and the linked errno address projection.",
+    "trust": "Readable raw wchar_t input and slice/projection associations, a writable end slot, TLS register meaning (E14/E15), and the separate errno write permission (A9).",
+    "remaining": "Refine native input provenance and end-slot effects; the checked errno address does not prove the memory write."
   },
   {
     "symbols": [
@@ -8251,18 +8169,18 @@
   {
     "symbols": ["pathconf"],
     "classification": "checked-logic",
-    "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value"],
-    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without reading the pathname.",
-    "trust": "Pinned musl constants and the thread's errno through the existing TLS bridge.",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno bridge is trusted."
+    "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
+    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without reading the pathname. The linked errno address calculation is checked.",
+    "trust": "Pinned musl constants, TLS register meaning (E14/E15), and the separate errno write boundary (A9).",
+    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno store remains trusted, not the address arithmetic."
   },
   {
     "symbols": ["fpathconf"],
     "classification": "checked-logic",
-    "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value"],
-    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without using the descriptor.",
-    "trust": "Pinned musl constants and the thread's errno through the existing TLS bridge.",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno bridge is trusted."
+    "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
+    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without using the descriptor. The linked errno address calculation is checked.",
+    "trust": "Pinned musl constants, TLS register meaning (E14/E15), and the separate errno write boundary (A9).",
+    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno store remains trusted, not the address arithmetic."
   },
   {
     "symbols": [
@@ -8799,12 +8717,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "math::selection::bits32",
+      "math::selection::bits64",
       "math::selection::choose64",
       "math::selection::choose32"
     ],
-    "property": "Machine-checked exact raw NaN argument precedence, opposite-sign ordering including signed zero, and the explicit same-sign and difference hardware routes.",
-    "trust": "x86 SSE MIN/MAX equality and DAZ/FTZ, scalar compare/subtraction rounding and status effects are outside this proof.",
-    "remaining": "Prove IEEE hardware refinement of the arithmetic branch; masked hardware behavior is tested on native artifacts."
+    "property": "On x86-64, the live MOVD/MOVQ path carries the exact binary32 or binary64 bits to the checked NaN, signed-zero, opposite-sign and hardware-route decisions. No new AArch64 claim.",
+    "trust": "H1 on x86-64 for the register bit transport; existing Arm min/max contracts use H9 for normal and infinite operands. SSE MIN/MAX equality, DAZ/FTZ, compare/subtraction rounding and status effects are not modeled.",
+    "remaining": "The C entry and hardware result verdicts are unchanged. Prove the native arithmetic branch and status effects; masked behavior is tested on native artifacts."
   },
   {
     "symbols": [
@@ -9024,9 +8944,9 @@
       "net_unit::wire::ns_put16"
     ],
     "classification": "checked-logic",
-    "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "The C caller's 2 or 4 bytes.",
-    "remaining": "Nothing but the promise of the C caller."
+    "property": "The write initializes exactly two destination bytes with the low 16 bits of the argument, most significant octet first.",
+    "trust": "The caller lends two writable bytes without alignment or initialization requirements; U3 erases the writable loan.",
+    "remaining": "None for the C write effect on the supported targets."
   },
   {
     "symbols": [
@@ -9037,9 +8957,9 @@
       "net_unit::wire::ns_put32"
     ],
     "classification": "checked-logic",
-    "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "The C caller's 2 or 4 bytes.",
-    "remaining": "Nothing but the promise of the C caller."
+    "property": "The write initializes exactly four destination bytes with the low 32 bits of the LP64 argument, most significant octet first.",
+    "trust": "The caller lends four writable bytes without alignment or initialization requirements; U3 erases the writable loan.",
+    "remaining": "None for the C write effect on the supported targets."
   },
   {
     "symbols": [
@@ -9431,20 +9351,27 @@
   {
     "symbols": [
       "cproj",
-      "cprojf",
+      "cprojf"
+    ],
+    "classification": "checked-logic",
+    "anchors": ["velc_math::complex::project32", "velc_math::complex::project64", "c::complex::cproj", "c::complex::cprojf"],
+    "property": "An infinite component selects positive real infinity and imaginary zero with the input imaginary sign. Otherwise both component encodings are unchanged.",
+    "trust": "H1 and the native complex C ABI in the binary32 and binary64 widths.",
+    "remaining": "None for the C result on the supported targets."
+  },
+  {
+    "symbols": [
       "cprojl",
       "conj",
       "conjf"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "velc_math::complex::project32",
-      "velc_math::complex::project64",
       "velc_math::complex::project80",
       "velc_math::complex::flip32",
       "velc_math::complex::flip64"
     ],
-    "property": "Proved canonical infinity detection, real non-projection passthrough, projected imaginary zero sign and only-sign conjugation in SSE widths.",
+    "property": "Proved binary80 infinity selection and the sign-only conjugation of the binary32 and binary64 paths, including their target-specific NaN cases.",
     "trust": "SysV complex aggregates and x87 loads/stores are native compared, not operationally proved.",
     "remaining": "Mechanize ST0/ST1 transport and status semantics."
   },
@@ -9462,9 +9389,9 @@
       "c::complex::cimag",
       "c::complex::cimagf"
     ],
-    "property": "Each entry returns the exact real or imaginary field, including signed zeros and NaN payloads.",
-    "trust": "Native C complex argument and scalar result transport.",
-    "remaining": "Mechanize SysV and AAPCS64 register transport."
+    "property": "Each entry returns its specified real or imaginary component bit for bit, including signed zeros and NaN payloads.",
+    "trust": "The complex-to-scalar C ABI transport on both CPUs, checked by the native complex fixture.",
+    "remaining": "None for the C result under the supported native ABIs."
   },
   {
     "symbols": [
@@ -9821,9 +9748,9 @@
     "symbols": ["__sched_cpucount"],
     "classification": "checked-logic",
     "anchors": ["thread_meta::__sched_cpucount", "thread_meta::cpu_count", "thread_meta::count_step", "thread_meta::count_byte"],
-    "property": "Counts the set bits in exactly the supplied bytes with wrapping C int accumulation; zero size reads no memory.",
-    "trust": "The caller lends the live initialized input range; each read borrows its cell. The ghost argument is erased by the C ABI.",
-    "remaining": "Does not query online CPUs or make a scheduler or migration guarantee."
+    "property": "Returns the population count of all bits in exactly the supplied bytes, narrowed once to the signed low 32 bits as in musl. Zero size returns zero without reading storage or requiring a loan.",
+    "trust": "For a nonempty range the caller lends live initialized bytes; each read borrows its cell. U3 erases the ghost loan.",
+    "remaining": "None for the CPU_COUNT_S result; querying online CPUs is not part of this interface."
   },
   {
     "symbols": [
@@ -10476,9 +10403,9 @@
       "intparse::a64_digit",
       "intparse::a64_join"
     ],
-    "property": "a64l checks the input scan and decoded result, including the two useful bits of the sixth digit.",
-    "trust": "The caller lends six digits, or a shorter digit prefix and its first non-digit. Signed C long transport is trusted.",
-    "remaining": "Mechanize the C input boundary and the signed long transport."
+    "property": "Decodes the musl alphabet least-significant digit first, stopping at six digits or the first non-digit. The sixth contributes only its low two bits; the signed 32-bit value is sign-extended to LP64 long.",
+    "trust": "I1 readable digits through the first non-digit when fewer than six, and U3 erasure of the prefix witness and read loan.",
+    "remaining": "None for the C result on the supported LP64 targets."
   },
   {
     "symbols": [

@@ -1,6 +1,7 @@
 //! Native binary32 and binary64 min/max and positive difference.
 //! IEEE representation dispatch preserves the pinned raw NaN and sign rules.
 use core::arch::asm;
+use velc_math::representation::{encode_transport32, encode_transport64};
 use vstd::prelude::*;
 verus! {
 
@@ -47,15 +48,20 @@ fn choose32(x:u32,y:u32,op:u8)->(r:u8)
     else if op!=2 && sx!=sy {if sx==(op==0){1}else{0}}
     else{2}
 }
+
+#[inline(always)]
+fn bits64(x: f64) -> (r: u64)
+    ensures r == f64_to_bits(x),
+{
+    encode_transport64::<true>(x)
 }
 
 #[inline(always)]
-fn bits64(x: f64) -> u64 {
-    let r;
-    unsafe {
-        asm!("movq {r}, {x}",r=lateout(reg)r,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags,pure));
-    }
-    r
+fn bits32(x: f32) -> (r: u32)
+    ensures r == f32_to_bits(x),
+{
+    encode_transport32::<true>(x)
+}
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -101,15 +107,6 @@ pub extern "C" fn fdim(x: f64, y: f64) -> f64 {
             r
         }
     }
-}
-
-#[inline(always)]
-fn bits32(x: f32) -> u32 {
-    let r;
-    unsafe {
-        asm!("movd {r:e}, {x}",r=lateout(reg)r,x=in(xmm_reg)x,options(nostack,nomem,preserves_flags,pure));
-    }
-    r
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]

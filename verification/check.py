@@ -18,7 +18,7 @@ TRUST = {
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
-    "representation": {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},
+    "representation": {"encode_transport32", "decode_binary32", "encode_transport64", "decode_binary64"},
     "decomp_sse": {"fp_effect32", "fp_effect64"},
     "rounding": {"mx_round32", "mx_round64"},
     "path": {"literal"},
@@ -105,7 +105,7 @@ decomp_x86 = "frexp frexpf nextafter nextafterf logb logbf "
 x86_items = {
     "math::adjacent80": "nan80 step80 rank_after80 plan80",
     "math::toward": "y_nan toward64 toward32 x_nan64 x_nan32",
-    "math::selection": "choose64 choose32",
+    "math::selection": "choose64 choose32 bits64 bits32",
     "math::rounding": "rounding_mode already_inexact clear_new_precision up nearest_cell round_bits64 round_bits32 lrint lrintf llrint llrintf",
 }
 for module, items in {

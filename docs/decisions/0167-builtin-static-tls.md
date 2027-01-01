@@ -1,8 +1,10 @@
-# Keep the first static thread record in process-lifetime storage
+# 0167: Keep the first static thread record in process-lifetime storage
+
+**2027-01-01 · Adopted**
 
 On step 121, Arm also mmapped 2,656 bytes for an empty static program
 while musl 1.2.6 used its built-in record (53175404879). See the
-[x86-64 startup split](pending-x86-static-startup.md) for the earlier
+[x86-64 startup split](0168-x86-static-startup.md) for the earlier
 comparison. Both targets now select the zeroed, 16-byte-aligned built-in
 record if the existing checked TLS envelope fits. As in musl, the buffer
 has the thread record plus sixteen pointer words; alignment and TLS image

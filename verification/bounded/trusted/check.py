@@ -231,7 +231,7 @@ SPEC_HELPERS = {
     ("velc-base", "environment"): ("c_string valid at env bytes", "54e2ca89b5d617e55d40425a69a5847ea7f853015a94388c87f78ff3da1dcd75"),
     ("velc-base", "auxv"): ("valid env_ok at bits words", "ceddfb6f93be6669e3dcd2e25f090c07a45f14bde847b956d55e40926514fc99"),
     ("velc-base", "errno"): ("at", "d1f8757d7a6274683da92f9f2c1c64cc3462f66d0e7e5ae64a5aba18d1266ab2"),
-    ("velc-base", "words"): ("own_errno terminated", "4ddb822777cc5dde2e3e1aae816486edc750938b973d5f7aa929d43ae2e5d03a"),
+    ("velc-base", "words"): ("errno_field terminated tls_offset record_errno", "2897d895f46368e0facbe4f4b1088bd7183fd9957872a8594a3707c7f606711e"),
     ("velc-mem", "compare"): ("eq odd_bits absent hit", "5e5a85fad06cb106900bbdcf738dfd3182835fbc421e106015738fbfd4d0bd28"),
     ("velc-ffi", "lanes"): ("byte_mark", "99e3377c9c90182a25968d14276e8be7ffb36855748aeaba90d57c15e5069975"),
     ("velc-ffi", "lanes_x86_64"): ("byte_mark", "c37048a2e8f110a62d3e5498110b4f4a148528524a1e2350e8e1108692ea124c"),
@@ -268,7 +268,8 @@ def declaration(text, row):
         if leaf == "odd16_arm":
             leaf = "odd16"
     cfg = f'#[cfg(target_arch = "{arch}")]\n' if arch else ""
-    pattern = rf"(?ms)^{re.escape(cfg)}" + (r"( *)#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
+    marker = r"pub " if row in base_io.PROJECTIONS else r"#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
+    pattern = rf"(?ms)^{re.escape(cfg)}( *){marker}" + (
                rf" *[^\n]*\bfn {leaf}\b(?:(?!\b(?:requires|ensures)\b)[^{{])*"
                r"(?:\b((?:requires|ensures)\b.*?)\n\1)?\{")
     matches = list(re.finditer(pattern, text))
@@ -339,8 +340,6 @@ def compare():
         raw_mask(source(bounded.ROOT, unit, module).read_text(), leaf, digest)
     for module, leaf in base_io.NATIVE:
         base_io.pinned_body(source(bounded.ROOT, "velc-base", module).read_text(), module, leaf, bounded.closed)
-    if source(bounded.ROOT, "velc-base", "raw").read_text().count(base_io.TLS) != 1:
-        raise SystemExit("base/raw::errno_pointer: register-read model needs review")
     for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
         file = source(bounded.ROOT, unit, module)
         text = file.read_text()
@@ -348,7 +347,9 @@ def compare():
         original = declaration(text, row)
         if row not in MEM_SCALAR and sum(unit in units for units in SUITES.values()) != 1:
             raise SystemExit(f"{unit}: expected exactly one suite")
-        if not original or (original[2] or "") != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
+        trusted_projection = row in base_io.PROJECTIONS and original and re.search(
+            r"#\[verifier::external_body\](?:\s*#\[[^\n]+\])*\s*$", text[:original.start()])
+        if not original or trusted_projection or (original[2] or "") != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus requires/ensures or control changed")
         if row in alloc_mapping.ROWS and leaf in alloc_mapping.SITES:
             alloc_mapping.stage(bounded.closed(text, original.end() - 1), leaf)
@@ -527,7 +528,8 @@ def main():
     cli.add_argument("--contracts-only", action="store_true")
     args = cli.parse_args()
     compare()
-    print(f"Matched {len(ROWS)} trusted body rows; all requires/ensures drift controls refused", flush=True)
+    print(f"Matched {len(ROWS) - len(base_io.PROJECTIONS)} trusted body rows and "
+          f"{len(base_io.PROJECTIONS)} effect projections; all requires/ensures drift controls refused", flush=True)
     if args.contracts_only:
         return 0
     if not all((args.kani, args.vstd, args.out)):

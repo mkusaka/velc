@@ -1,16 +1,57 @@
 //! Wide characters in memory: `wchar_t` is 32 bits wide.
 use core::{ffi::c_void, ptr};
-use velc_base::caller::{Cells, Room, look, show};
+use velc_base::caller::Room;
 #[cfg(verus_keep_ghost)]
-use velc_base::caller::{holds, layouts, lendable, valued};
-use vstd::prelude::*;
+use velc_base::caller::{inside, layouts, lendable, place};
 #[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::MemContents;
+use vstd::raw_ptr::{MemContents, PointsTo};
+use vstd::{prelude::*, raw_ptr::ptr_ref};
+
+#[cfg(not(verus_keep_ghost))]
+pub struct Words<'a>(core::marker::PhantomData<&'a i32>);
 unsafe extern "C" {
     fn memcpy(d: *mut c_void, s: *const c_void, n: usize) -> *mut c_void;
     fn memmove(d: *mut c_void, s: *const c_void, n: usize) -> *mut c_void;
 }
 verus! {
+// A single shared permission per address also covers overlapping read spans.
+#[cfg(verus_keep_ghost)]
+pub tracked struct Words<'a> {
+    pub tracked cells: Map<*mut i32, &'a PointsTo<i32>>,
+}
+
+#[inline(always)]
+pub open spec fn active(n: usize) -> bool { 0 < n && 4 * n <= isize::MAX }
+
+#[inline(always)]
+pub open spec fn readable(words: Words<'_>, data: *const i32, n: int) -> bool {
+    &&& lendable(data as *mut i32, n)
+    &&& forall |i: int| #![trigger words.cells.dom().contains(place(data as *mut i32, i))]
+        0 <= i < n ==> {
+        let at = place(data as *mut i32, i);
+        &&& words.cells.dom().contains(at)
+        &&& words.cells[at].ptr() == at && words.cells[at].is_init()
+    }
+}
+
+#[inline(always)]
+pub open spec fn word(words: Words<'_>, data: *const i32, i: int) -> i32 {
+    words.cells[place(data as *mut i32, i)].value()
+}
+
+#[inline(always)]
+fn read_word(data: *const i32, i: usize, Ghost(n): Ghost<int>, Tracked(words): Tracked<&Words<'_>>) -> (r: i32)
+    requires readable(*words, data, n), i < n,
+    ensures r == word(*words, data, i as int),
+{
+    proof { inside::<i32>(data@.addr as int, i as int, n); }
+    let p = data.with_addr(data.addr() + i * size_of::<i32>());
+    let ghost at = place(data as *mut i32, i as int);
+    assert(words.cells.dom().contains(at));
+    let tracked loan = words.cells.tracked_borrow(at);
+    *ptr_ref(p, Tracked(*loan))
+}
+
 #[inline(always)]
 fn span(n:usize)->(sz:Option<usize>)
     ensures (sz.is_some() <==> 4*n as int<=isize::MAX as int),
@@ -19,19 +60,19 @@ fn span(n:usize)->(sz:Option<usize>)
 
 /// The first of the `n` words at `at` that is `key`.
 #[inline(always)]
-fn first(at:*const i32,n:usize,key:i32,Tracked(words):Tracked<&Cells<i32>>)->(r:Option<usize>)
-    requires holds(*words,at as *mut i32,n as int),valued(*words,n as int),
-    ensures match r {Some(i) => i<n && words.map[i as int].value()==key &&
-                forall|j:int| 0<=j<i ==> (#[trigger] words.map[j]).value()!=key,
-            None => forall|j:int| 0<=j<n ==> (#[trigger] words.map[j]).value()!=key},
+fn first(at:*const i32,n:usize,key:i32,Tracked(words):Tracked<&Words<'_>>)->(r:Option<usize>)
+    requires readable(*words, at, n as int),
+    ensures match r {Some(i) => i<n && word(*words, at, i as int)==key &&
+                forall|j:int| 0<=j<i ==> #[trigger] word(*words, at, j)!=key,
+            None => forall|j:int| 0<=j<n ==> #[trigger] word(*words, at, j)!=key},
 {
     let mut i=0;
     while i<n
-     invariant i<=n,forall|j:int| 0<=j<i ==> (#[trigger] words.map[j]).value()!=key,
-      holds(*words,at as *mut i32,n as int),valued(*words,n as int),
+     invariant i<=n,forall|j:int| 0<=j<i ==> #[trigger] word(*words, at, j)!=key,
+      readable(*words, at, n as int),
      decreases n-i
     {
-      if *look(at,i,Ghost(n as int),Tracked(words))==key{return Some(i);}
+      if read_word(at,i,Ghost(n as int),Tracked(words))==key{return Some(i);}
       i+=1;
     }
     None
@@ -51,25 +92,28 @@ fn less(a:i32,b:i32)->(r:bool)
 fn less(a:i32,b:i32)->(r:bool)
     ensures r==below(a,b)
 {(a as u32)<(b as u32)}
-spec fn word(words:Cells<i32>,i:int)->i32 {words.map[i].value()}
 #[inline(always)]
-fn cmp(a:*const i32,b:*const i32,n:usize,Tracked(x):Tracked<&Cells<i32>>,Tracked(y):Tracked<&Cells<i32>>)->(out:i32)
-    requires holds(*x,a as *mut i32,n as int),valued(*x,n as int),
-     holds(*y,b as *mut i32,n as int),valued(*y,n as int),
-    ensures out==0 <==> (forall|j:int| 0<=j<n ==> #[trigger] word(*x,j)==word(*y,j)),
-     out!=0 ==> exists|i:int| 0<=i<n &&
-         (forall|j:int|0<=j<i ==> #[trigger] word(*x,j)==word(*y,j)) &&
-         out==(if below(#[trigger] word(*x,i),word(*y,i)) {-1i32}else{1i32}) && word(*x,i)!=word(*y,i),
+spec fn ordering(words: Words<'_>, a: *const i32, b: *const i32, n: usize, out: i32) -> bool {
+    &&& out == 0 <==> (forall |j: int| 0 <= j < n ==> #[trigger] word(words, a, j) == word(words, b, j))
+    &&& out != 0 ==> exists |i: int| 0 <= i < n &&
+        (forall |j: int| 0 <= j < i ==> #[trigger] word(words, a, j) == word(words, b, j)) &&
+        word(words, a, i) != word(words, b, i) &&
+        out == if below(#[trigger] word(words, a, i), word(words, b, i)) { -1i32 } else { 1i32 }
+}
+
+#[inline(always)]
+fn cmp(a:*const i32,b:*const i32,n:usize,Tracked(words):Tracked<&Words<'_>>)->(out:i32)
+    requires readable(*words, a, n as int), readable(*words, b, n as int),
+    ensures ordering(*words, a, b, n, out),
 {
     let mut i=0;
     while i<n
-     invariant i<=n,forall|j:int|0<=j<i ==> #[trigger] word(*x,j)==word(*y,j),
-      holds(*x,a as *mut i32,n as int),valued(*x,n as int),
-      holds(*y,b as *mut i32,n as int),valued(*y,n as int),
+     invariant i<=n,forall|j:int|0<=j<i ==> #[trigger] word(*words, a, j)==word(*words, b, j),
+      readable(*words, a, n as int), readable(*words, b, n as int),
      decreases n-i
     {
-      let p= *look(a,i,Ghost(n as int),Tracked(x)); let q= *look(b,i,Ghost(n as int),Tracked(y));
-      assert(p==word(*x,i as int) && q==word(*y,i as int));
+      let p=read_word(a,i,Ghost(n as int),Tracked(words)); let q=read_word(b,i,Ghost(n as int),Tracked(words));
+      assert(p==word(*words, a, i as int) && q==word(*words, b, i as int));
       if p!=q {return if less(p,q) {-1}else{1};}
       i+=1;
     }
@@ -103,34 +147,51 @@ fn uniform(bits:u32)->(answer:Option<u8>)
 }
 verus! {
 global layout i32 is size == 4, align == 4;
+
+#[inline(always)]
+pub closed spec fn search_result(source: *const i32, key: i32, n: usize, words: Option<&Words<'_>>, r: *mut i32) -> bool {
+    if !active(n) { r@.addr == 0 } else {
+        let w = *words->0;
+        ||| r@.addr == 0 && (forall |j: int| 0 <= j < n ==> #[trigger] word(w, source, j) != key)
+        ||| exists |i: int| 0 <= i < n && #[trigger] word(w, source, i) == key &&
+            (forall |j: int| 0 <= j < i ==> #[trigger] word(w, source, j) != key) &&
+            r == place(source as *mut i32, i)
+    }
+}
+
+#[inline(always)]
+pub closed spec fn compare_result(a: *const i32, b: *const i32, n: usize, words: Option<&Words<'_>>, r: i32) -> bool {
+    if !active(n) { r == 0 } else { ordering(*words->0, a, b, n, r) }
+}
+
 /// # Safety
-/// When n is positive, source denotes n initialized readable native wchar_t words.
+/// A nonempty span must contain initialized and stable native words.
 #[inline]
-pub unsafe fn wmemchr(source: *const i32, key: i32, n: usize) -> *mut i32
-    requires 0 < n && n * 4 <= isize::MAX ==> (source@.addr != 0 && source@.addr % 4 == 0 && source@.addr + n * 4 <= usize::MAX),
+pub unsafe fn wmemchr(source: *const i32, key: i32, n: usize, Tracked(loan): Tracked<Option<&Words<'_>>>) -> (r: *mut i32)
+    requires active(n) ==> loan is Some && readable(*loan->0, source, n as int),
+    ensures search_result(source, key, n, loan, r),
 {
     if n == 0 || span(n).is_none() {
         return ptr::null_mut();
     }
-    // SAFETY: the contract.
-    let words = unsafe { show(source, n) };
-    match first(source, n, key, words) {
+    let tracked words = loan.tracked_unwrap();
+    match first(source, n, key, Tracked(words)) {
         Some(i) => (source as *mut i32).with_addr(source.addr() + i * 4),
         None => ptr::null_mut(),
     }
 }
 /// # Safety
-/// Both nonempty arrays have n initialized readable native words.
+/// Both nonempty spans contain initialized and stable native words and may overlap.
 #[inline]
-pub unsafe fn wmemcmp(a: *const i32, b: *const i32, n: usize) -> i32
-    requires 0 < n && n * 4 <= isize::MAX ==> (a@.addr != 0 && a@.addr % 4 == 0 && a@.addr + n * 4 <= usize::MAX) && (b@.addr != 0 && b@.addr % 4 == 0 && b@.addr + n * 4 <= usize::MAX),
+pub unsafe fn wmemcmp(a: *const i32, b: *const i32, n: usize, Tracked(loan): Tracked<Option<&Words<'_>>>) -> (r: i32)
+    requires active(n) ==> loan is Some && readable(*loan->0, a, n as int) && readable(*loan->0, b, n as int),
+    ensures compare_result(a, b, n, loan, r),
 {
     if n == 0 || span(n).is_none() {
         return 0;
     }
-    // SAFETY: the contract.
-    let (x, y) = unsafe { (show(a, n), show(b, n)) };
-    cmp(a, b, n, x, y)
+    let tracked words = loan.tracked_unwrap();
+    cmp(a, b, n, Tracked(words))
 }
 }
 /// # Safety

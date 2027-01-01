@@ -10,6 +10,7 @@ import time
 WIDE = {'wctype_l': '__wctype_l', 'wctrans_l': '__wctrans_l'}
 WIDE.update({f'isw{kind}_l': f'__isw{kind}_l' for kind in
              'alnum alpha blank cntrl ctype digit graph lower print punct space upper xdigit'.split()})
+WIDE.update({f'{name}_l': f'__{name}_l' for name in ('towlower', 'towupper', 'towctrans')})
 LEGACY = {
     'endutent': 'endutxent', 'setutent': 'setutxent', 'getutent': 'getutxent', 'getutid': 'getutxid',
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
@@ -60,8 +61,8 @@ def check(path, dynamic, pairs):
         target = entry(static, body, pairs)
         if entry(static, alias, pairs) != target or dynamic and entry(dyn, alias, pairs) != target:
             raise ValueError(f'{alias} has a different ELF entry than {body}')
-    wrong = (('wctype_l', '__wctrans_l'), ('iswalpha_l', '__iswdigit_l')) if pairs is WIDE else (('endutent', 'getutxent'),)
-    for alias, body in wrong:
+    wrong = (('wctype_l', '__wctrans_l'), ('iswalpha_l', '__iswdigit_l'), ('towlower_l', '__towupper_l'))
+    for alias, body in wrong if pairs is WIDE else (('endutent', 'getutxent'),):
         if entry(static, alias, pairs) == entry(static, body, pairs):
             raise ValueError(f'wrong alias target accepted: {alias} to {body}')
     print(f'{path.name}: {len(pairs)} aliases share their checked entries; wrong target refused')
