@@ -5407,7 +5407,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5425,7 +5425,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5443,7 +5443,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5461,7 +5461,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5479,7 +5479,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5497,7 +5497,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5515,7 +5515,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5533,7 +5533,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5551,7 +5551,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5569,7 +5569,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5587,7 +5587,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5605,7 +5605,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5623,7 +5623,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5642,7 +5642,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5660,7 +5660,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5678,7 +5678,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5708,7 +5708,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5726,7 +5726,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5744,7 +5744,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5762,7 +5762,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5780,7 +5780,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5798,7 +5798,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5816,7 +5816,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5834,7 +5834,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5852,7 +5852,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5870,7 +5870,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5888,7 +5888,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5906,7 +5906,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5924,7 +5924,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5942,7 +5942,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5960,7 +5960,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5978,7 +5978,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -5996,7 +5996,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6014,7 +6014,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6032,7 +6032,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6050,7 +6050,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6068,7 +6068,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6086,7 +6086,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6104,7 +6104,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6122,7 +6122,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6140,7 +6140,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6158,7 +6158,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6177,7 +6177,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6196,7 +6196,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6214,7 +6214,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6232,7 +6232,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6250,7 +6250,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
@@ -6268,7 +6268,7 @@
     ],
     "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
     "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "Prove how the raw C entry point and external locale observation compose with the verified lookup; the per-codepoint mapping values themselves are reference-derived."
+    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
     "symbols": [
