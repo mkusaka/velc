@@ -301,6 +301,42 @@ fn drop_low(words: &mut Words, head: usize, len: usize, scan: bool) -> (sticky: 
     false
 }
 
+/// Remove all trailing zero cells without changing the value at a fixed radix position.
+#[inline(always)]
+fn trim_low_zeros(words: &Words, head: usize, len: usize) -> (n: usize)
+    requires bounded_span(words@, head as int, len as int), len > 0,
+    ensures 1 <= n <= len, bounded_span(words@, head as int, n as int),
+        n > 1 ==> word(words@, head as int, n as int-1) != 0,
+        value(words@, head as int, 0, len as int) ==
+            value(words@, head as int, 0, n as int) * pow(1_000_000_000, (len-n) as nat),
+{
+    proof { vstd::arithmetic::power::lemma_pow0(1_000_000_000); }
+    let mut n = len;
+    while n > 1 && prefix_cell(words, head, len, n-1) == 0
+        invariant bounded_span(words@, head as int, len as int), 1 <= n <= len,
+            value(words@, head as int, 0, len as int) ==
+                value(words@, head as int, 0, n as int) * pow(1_000_000_000, (len-n) as nat),
+        decreases n,
+    {
+        proof {
+            let h = head as int;
+            let i = n as int-1;
+            let b = 1_000_000_000int;
+            assert(word(words@, h, i) == 0);
+            value_push(words@, h, 0, i);
+            let p = pow(b, (len-n) as nat);
+            lemma_pow1(b);
+            lemma_pow_adds(b, (len-n) as nat, 1);
+            let a = value(words@, h, 0, i);
+            let v = value(words@, h, 0, len as int);
+            assert(v == a * (p*b)) by (nonlinear_arith)
+                requires v == (a*b)*p;
+        }
+        n -= 1;
+    }
+    n
+}
+
 /// Binary80 uses three base-10^9 cells before the point. This pass proves
 /// span safety and termination; composing omitted digits at the cut is separate.
 pub(super) fn scale_up(words: &mut Words, mut s: ScaleState, scan: bool) -> (r: ScaleState)
@@ -333,9 +369,7 @@ pub(super) fn scale_up(words: &mut Words, mut s: ScaleState, scan: bool) -> (r: 
         let h = s.head;
         let carry = mul29(words, h, s.len, scan);
         assert(bounded_span(words@, h as int, s.len as int));
-        if s.len > 1 && load(words, h, s.len-1, Ghost(s.len as int)) == 0 {
-            s.len -= 1;
-        }
+        s.len = trim_low_zeros(words, h, s.len);
         if carry != 0 {
             if s.len == LIMBS-1 {
                 s.sticky |= drop_low(words, h, s.len, scan);
@@ -502,15 +536,7 @@ pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, st
             if i != full { assert(word(before, 0, i) < 1_000_000_000); }
         }
     }
-    let mut s = ScaleState { head: 0, len, point, exponent: 0, sticky };
-    while s.len > 1 && prefix_cell(words, 0, s.len, s.len-1) == 0
-        invariant s.head == 0, 1 <= s.len <= CAP, s.point == point, s.exponent == 0, s.sticky == sticky,
-            bounded_span(words@, 0, s.len as int), word(words@, 0, 0) > 0,
-            forall|i: int| 0 <= i < s.len ==> #[trigger] word(words@, 0, i) < 1_000_000_000,
-        decreases s.len,
-    {
-        s.len -= 1;
-    }
+    let mut s = ScaleState { head: 0, len: trim_low_zeros(words, 0, len), point, exponent: 0, sticky };
     // The positive offset is a whole number of radix-10^9 places.
     let rem = (s.point + 16605) % 9;
     if rem != 0 {

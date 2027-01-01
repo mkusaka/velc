@@ -190,6 +190,15 @@ caller-provided pthread stacks. GNU scanner text was 60,516/54,732 B for
 2,048 cells and 60,556/54,772 B for 4,096, against 68,956/63,172 B on main.
 Both were decimal-only prototypes, not parity claims or release builds.
 
+The 2,048-cell prototype now clears all low zero cells after a multiply,
+not just one. A multiply by 2^29 can leave several consecutive zero cells;
+keeping them can turn an exact midpoint into an apparent above-half tail.
+Run 53150807440 matches all three M110 inputs for narrow and wide text and
+scanners with this change. The trim proof preserves the radix value via
+`old_coefficient = new_coefficient * (10^9)^removed` and uses only reads of
+the occupied span under the pinned `MaybeUninit` contracts. This is one step
+of the surrogate-value proof, not a proof of end-to-end rounding.
+
 The native binary80 suite checks masked flags and unmasked precision traps
 at all three x87 precisions and four rounding modes. Range traps and the
 timing of errno relative to an unmasked exception still need coverage.
