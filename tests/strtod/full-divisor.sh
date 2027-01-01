@@ -2,38 +2,24 @@
 set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh"
 cd "$ROOT"
-core=$(realpath "${1:-target/velc}"); M="$MUSL_PREFIX/lib"; before=${2:-}
+core=$(realpath "${1:-target/velc}"); M="$MUSL_PREFIX/lib"
 d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT
-cc -nostdinc -isystem abi/musl/include -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -c tests/strtod/full-divisor.c -o "$d/matrix.o"
-ld -static -z noexecstack -o "$d/musl" "$M/crt1.o" "$d/matrix.o" "$M/libc.a"
-ld -static -z noexecstack -o "$d/velc" "$core/crt1.o" "$d/matrix.o" "$core/libvelc.a"
-ld -pie -z noexecstack --dynamic-linker "$core/libc.so" -o "$d/pair" "$core/Scrt1.o" "$d/matrix.o" -L"$core" -lc
-[[ $(readelf -dW "$d/pair" | awk '$2=="(NEEDED)"{print $NF}') == '[libc.so]' ]]
-if [[ -n "$before" ]]; then
-    ld -static -z noexecstack -o "$d/before" "$before/crt1.o" "$d/matrix.o" "$before/libvelc.a"
-fi
-for seed in 1949997793 3630849299; do
-    env -i LC_ALL=C "$d/musl" "$seed" | gzip -n -1 >"$d/ref.gz"
-    env -i LC_ALL=C "$d/velc" "$seed" | gzip -n -1 >"$d/native.gz"
-    env -i LC_ALL=C "$d/pair" "$seed" | gzip -n -1 >"$d/owned.gz"
-    env -i LC_ALL=C "$M/libc.so" "$d/pair" "$seed" | gzip -n -1 >"$d/pinned.gz"
-    args=("$d/ref.gz" "$d/native.gz" "$d/owned.gz" "$d/pinned.gz")
-    if [[ -n "$before" ]]; then
-        env -i LC_ALL=C "$d/before" "$seed" | gzip -n -1 >"$d/prior.gz"
-        args+=("$d/prior.gz")
+for case in full-divisor full-divisor-edges full-divisor-stack; do
+    cc -nostdinc -isystem abi/musl/include -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -c "tests/strtod/$case.c" -o "$d/test.o"
+    ld -static -z noexecstack -o "$d/musl" "$M/crt1.o" "$d/test.o" "$M/libc.a"
+    ld -static -z noexecstack -o "$d/velc" "$core/crt1.o" "$d/test.o" "$core/libvelc.a"
+    ld -pie -z noexecstack --dynamic-linker "$core/libc.so" -o "$d/pair" "$core/Scrt1.o" "$d/test.o" -L"$core" -lc
+    [[ $(readelf -dW "$d/pair" | awk '$2=="(NEEDED)"{print $NF}') == '[libc.so]' ]]
+    env -i LC_ALL=C "$d/musl" >"$d/ref"
+    env -i LC_ALL=C "$d/velc" >"$d/native"
+    env -i LC_ALL=C "$d/pair" >"$d/owned"
+    env -i LC_ALL=C "$M/libc.so" "$d/pair" >"$d/pinned"
+    for result in native owned pinned; do cmp "$d/ref" "$d/$result"; done
+    if [[ $case == full-divisor-stack ]]; then
+        [[ $(wc -l <"$d/ref") == 8 ]]
+        echo 'Eight deeper-subnormal conversions match under read-only input guards and a protected 16 KiB stack'
+    else
+        [[ $(wc -l <"$d/ref") == 10753 && $(tail -n 1 "$d/ref") == rows=10752 ]]
+        echo "$case: 10,752 result, end, errno and hardware exception bank records match pinned musl"
     fi
-    python3 tests/strtod/full-divisor.py "${args[@]}"
 done
-cc -nostdinc -isystem abi/musl/include -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -c tests/strtod/full-divisor-stack.c -o "$d/stack.o"
-ld -static -z noexecstack -o "$d/musl-stack" "$M/crt1.o" "$d/stack.o" "$M/libc.a"
-ld -static -z noexecstack -o "$d/velc-stack" "$core/crt1.o" "$d/stack.o" "$core/libvelc.a"
-ld -pie -z noexecstack --dynamic-linker "$core/libc.so" -o "$d/pair-stack" "$core/Scrt1.o" "$d/stack.o" -L"$core" -lc
-env -i LC_ALL=C "$d/musl-stack" >"$d/stack-reference"
-env -i LC_ALL=C "$d/velc-stack" >"$d/stack-native"
-env -i LC_ALL=C "$d/pair-stack" >"$d/stack-owned"
-env -i LC_ALL=C "$M/libc.so" "$d/pair-stack" >"$d/stack-pinned"
-cmp "$d/stack-reference" "$d/stack-native"
-cmp "$d/stack-reference" "$d/stack-owned"
-cmp "$d/stack-reference" "$d/stack-pinned"
-[[ $(wc -l <"$d/stack-native") == 8 ]]
-echo 'Eight deeper-subnormal conversions under separate read-only input guards and a protected 16 KiB stack'
