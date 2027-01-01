@@ -71,8 +71,25 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
     write(y, 1, Relaxed, Tracked(q), Tracked(eyes));
 }"""
 FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_take())", "before, None")
+# Wrong operands or results at the public representation entries, not in the trusted bit casts.
+FLOAT_ENTRIES = [
+    ("core", "velc-math/src/core.rs", name, right, wrong)
+    for name, right, wrong in (
+        ("fabs", "abs64(encode_binary64(x))", "encode_binary64(x)"),
+        ("copysign", "encode_binary64(x), encode_binary64(y)", "encode_binary64(y), encode_binary64(x)"),
+        ("__signbit", "sign64(encode_binary64(x))", "sign64(encode_binary64(x) ^ (1u64 << 63))"),
+        ("finite", "finite64(encode_binary64(x))", "finite64(encode_binary64(x)) ^ 1"),
+        ("__fpclassify", "classify64(encode_binary64(x))", "finite64(encode_binary64(x))"),
+        ("fabsf", "abs32(encode_binary32(x))", "encode_binary32(x)"),
+        ("copysignf", "encode_binary32(x), encode_binary32(y)", "encode_binary32(y), encode_binary32(x)"),
+        ("__signbitf", "sign32(encode_binary32(x))", "sign32(encode_binary32(x) ^ (1u32 << 31))"),
+        ("finitef", "finite32(encode_binary32(x))", "finite32(encode_binary32(x)) ^ 1"),
+        ("__fpclassifyf", "classify32(encode_binary32(x))", "finite32(encode_binary32(x))"),
+    )
+]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    *FLOAT_ENTRIES,
     ("thread_meta", "standalone.rs", "__sched_cpucount", "cpu_count(set, size, Tracked(cells)) as i32", "cpu_count(set, size, Tracked(cells)) as i32 ^ 1"),
     ("stdio", "stdio_ext.rs", "__fwriting", "\n        true\n", "\n        false\n"),
     ("stdio", "stdio_ext.rs", "__freading", "\n        true\n", "\n        false\n"),
@@ -93,6 +110,7 @@ POST_ONLY = [
 X86_RECORD_HEAD = ("rt", "startup_checks.rs", "new_record", "head:tp+ROBUST_HEAD", "head:tp+(ROBUST_HEAD+8)")
 ARM_RECORD_HEAD = ("rt", "tls_above.rs", "place", "head: record + ROBUST_HEAD", "head: record + (ROBUST_HEAD + 8)")
 ROWS = [
+    *FLOAT_ENTRIES,
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     # An entry says more than the definition does, or the definition less.
     ("velc-alloc", ENTRY, None, "at@.addr % 16 == 0", "at@.addr % 32 == 0"),
