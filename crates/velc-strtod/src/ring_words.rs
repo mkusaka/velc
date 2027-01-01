@@ -101,6 +101,14 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
             store(words, 0, i, v);
             assert forall|j: int| 0 <= j < full - 1 implies
                 #[trigger] words@[j] == before[j] by { assert(cell(0, j) == j); }
+            assert forall|j: int| 0 <= j < full implies
+                (#[trigger] words@[cell(0, j)]).as_option().is_some() by {
+                if j != i { assert(before[cell(0, j)].as_option().is_some()); }
+            }
+            assert forall|j: int| 0 <= j < full implies
+                #[trigger] word(words@, 0, j) < 1_000_000_000 by {
+                if j != i { assert(word(before, 0, j) < 1_000_000_000); }
+            }
         }
         return (full, partial);
     }
@@ -121,7 +129,23 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
     store(words, 0, full, v);
     assert forall|j: int| 0 <= j < full implies
         #[trigger] words@[j] == before[j] by { assert(cell(0, j) == j); }
-    if partial == 8 { (full + 1, 0) } else { (full, partial + 1) }
+    assert forall|j: int| 0 <= j < full + 1 implies
+        (#[trigger] words@[cell(0, j)]).as_option().is_some() by {
+        if j < full { assert(before[cell(0, j)].as_option().is_some()); }
+    }
+    if partial == 8 {
+        assert forall|j: int| 0 <= j < full + 1 implies
+            #[trigger] word(words@, 0, j) < 1_000_000_000 by {
+            if j < full { assert(word(before, 0, j) < 1_000_000_000); }
+        }
+        (full + 1, 0)
+    } else {
+        assert forall|j: int| 0 <= j < full implies
+            #[trigger] word(words@, 0, j) < 1_000_000_000 by {
+            assert(word(before, 0, j) < 1_000_000_000);
+        }
+        (full, partial + 1)
+    }
 }
 
 pub(super) open spec fn value(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int) -> int
