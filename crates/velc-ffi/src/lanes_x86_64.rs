@@ -64,29 +64,51 @@ pub(crate) fn first_byte(mask: u64) -> (r: usize)
 }
 }
 
-verus! {
-/// Mark a key, optionally also marking zero bytes. With key zero one comparison suffices.
-#[verifier::external_body]
-#[inline(always)]
-pub(crate) unsafe fn key_mask<const ZERO: bool>(p: *const u8, key: u8) -> (mask: u64)
-    requires p@.addr % 16 == 0,
-    ensures mask <= 0xffff,
-{
+// Both memory models use the same instruction operands.
+macro_rules! key_mask_body {
+    ($p:ident, $key:ident, $zero:ident) => {{
     let mask: u32;
     // SAFETY: the caller supplies an aligned block under I16. SSE2 is baseline.
     unsafe {
-        let keys = _mm_set1_epi8(key as i8);
-        if ZERO {
+        let keys = _mm_set1_epi8($key as i8);
+        if $zero {
             asm!("movdqa {v}, [{p}]", "pcmpeqb {keys}, {v}", "pxor {z}, {z}",
                  "pcmpeqb {v}, {z}", "por {v}, {keys}", "pmovmskb {m:e}, {v}",
-                 p = in(reg) p, keys = inout(xmm_reg) keys => _, v = out(xmm_reg) _,
+                 p = in(reg) $p, keys = inout(xmm_reg) keys => _, v = out(xmm_reg) _,
                  z = out(xmm_reg) _, m = lateout(reg) mask, options(nostack, readonly, preserves_flags));
         } else {
             asm!("movdqa {v}, [{p}]", "pcmpeqb {v}, {keys}", "pmovmskb {m:e}, {v}",
-                 p = in(reg) p, keys = in(xmm_reg) keys, v = out(xmm_reg) _,
+                 p = in(reg) $p, keys = in(xmm_reg) keys, v = out(xmm_reg) _,
                  m = lateout(reg) mask, options(nostack, readonly, preserves_flags));
         }
     }
     u64::from(mask)
+    }};
+}
+
+/// Mark a key, optionally also marking zero bytes. With key zero one comparison suffices.
+#[inline(always)]
+pub(crate) unsafe fn key_mask<const ZERO: bool>(p: *const u8, key: u8) -> u64 {
+    key_mask_body!(p, key, ZERO)
+}
+
+verus! {
+pub(crate) open spec fn borrowed_bytes(m: Map<int, vstd::raw_ptr::PointsTo<u8>>, s: *const u8, view: Seq<u8>) -> bool {
+    forall |k: int| 0 <= k < view.len() ==> #[trigger] m.dom().contains(k) &&
+        m[k].ptr()@.addr == s@.addr + k && m[k].ptr()@.provenance == s@.provenance &&
+        m[k].is_init() && m[k].value() == #[trigger] view[k]
+}
+
+#[verifier::external_body]
+#[inline(always)]
+pub(crate) unsafe fn borrowed_key_mask<const ZERO: bool>(p: *const u8, key: u8,
+    Ghost(s): Ghost<*const u8>, Ghost(first): Ghost<int>,
+    Tracked(m): Tracked<&Map<int, vstd::raw_ptr::PointsTo<u8>>>, Ghost(view): Ghost<Seq<u8>>) -> (mask: u64)
+    requires p@.addr % 16 == 0, p@.addr == s@.addr + first, p@.provenance == s@.provenance,
+        0 < view.len(), -16 < first < view.len(), borrowed_bytes(*m, s, view),
+    ensures forall |j: int| 0 <= j < 16 && 0 <= first + j < view.len() ==>
+        #[trigger] byte_mark(mask, j) == (view[first + j] == key || (ZERO && view[first + j] == 0)),
+{
+    key_mask_body!(p, key, ZERO)
 }
 }

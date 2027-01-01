@@ -15,15 +15,15 @@ Verify the actual address transport into the one-input assembly mask.
 The x86-64 MOVDQA route explicitly checks 16-byte alignment, rather than
 inferring it from page locality. I14/I16 supply the initialized view and
 mapped page. O2/O3 cover scalar address and byte reads, and U3 erases the
-loans. V5 is the instruction interpretation, limited to lanes in the
-view. The source-pinned lane lift distinguishes zero-only and zero/key
+loans. V7 is the AArch64 byte-mask interpretation, limited to lanes in
+the view. On x86-64 the proof uses the shared V6 borrowed-key leaf, with
+zero as the key for the zero-only route. The source-pinned lane lift distinguishes zero-only and zero/key
 masks; a changed key operand and changed native OR must both fail their
 respective checks. Exercise the checked entries on either edge of a page.
-The two-input stop mask and the scalar observation implementation are
-unchanged. The first x86-64 trial put the typed wrapper beside the
-shared SSE2 helper, but stdio also includes that module and has no
-string module. Keep the checked leaf in the string block module and
-mount that same x86-64 block beside the scanner in stdio, as on Arm.
+The two-input stop mask and scalar observation are unchanged. The first
+x86-64 typed wrapper depended on the string module, which stdio does not
+mount. Use the shared SSE2 byte-permission contract instead of a second
+trusted wrapper in the string block module.
 The first working x86-64 proof changed `memmem`, `strnlen`, `copy_string`
 and `quiet_end` bytes in both copies of the core object in every profile.
 Keep the original wrapping subtraction (O7) and original SSE2 dispatch

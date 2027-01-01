@@ -17,6 +17,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent.parent))
 import alloc_mapping
 import base_io
+import errno_frame
 import bounded
 import lock_word_values
 import mem_probe
@@ -177,9 +178,9 @@ ROWS = {
         "ensures r == -1,", "r == -1", "streams::refuse(self.0, e)", "streams::refuse(self.0, e) + 1"),
     ("velc-base", "errno", "load"): (
         "requires _mine.at() == at,", "r == before", "at.read()", "at.read() ^ 1"),
-    ("velc-base", "errno", "store"): (
-        "requires _mine.at() == at,\n    ensures written@ == code,",
-        "word == code", "at.write(code)", "at.write(code ^ 1)"),
+    errno_frame.STORE: (
+        "requires _mine.at() == at,\n    ensures written@ == code,\n    opens_invariants none",
+        "words[1] == code", "at.write(code)", "at.write(code ^ 1)"),
     ("velc-base", "alone", "new"): (
         "", "r == value", "UnsafeCell::new(value)", "UnsafeCell::new(unsafe { core::mem::zeroed() })"),
     ("velc-base", "alone", "get"): (
@@ -219,6 +220,7 @@ CLOBBER = {
         "unsafe { let at = c.dst.add(p); at.write(at.read() ^ 1); raw::odd16(at, c.src.add(p)) }",
     ("velc-mem", "compare", "ymm_masks"):
         "unsafe { let at = c.dst.add(p); at.write(at.read() ^ 1); raw::ymm_same64(at, c.src.add(p)) }",
+    errno_frame.STORE: "{ at.write(code); at.add(1).write(at.add(1).read() ^ 1); }",
     WHOLE: "{ if data.len() >= 2 { data.swap(0, 1); } data.as_mut_ptr() }",
     ("velc-stdio", "buffer", "copy"):
         "{ if n != 0 { from.cast_mut().write(from.read() ^ 1); } ptr::copy_nonoverlapping(from, to, n) }",
@@ -320,6 +322,10 @@ def raw_mask(text, leaf, digest):
     bodies = re.findall(rf"(?ms)^pub\([^\n)]+\) (?:unsafe )?fn {leaf}\b[^{{\n]*\{{.*?^\}}", text)
     if len(bodies) != 1 or sha256(bodies[0].encode()).hexdigest() != digest:
         raise SystemExit(f"{leaf}: assembly model needs review")
+    if leaf == "key_mask":
+        shared = list(re.finditer(r"(?m)^macro_rules! key_mask_body \{", text))
+        if len(shared) != 1 or sha256(bounded.closed(text, shared[0].end() - 1).encode()).hexdigest() != mem_probe.ASSEMBLY_TEMPLATE_SHA:
+            raise SystemExit("key_mask_body: assembly model needs review")
     return bodies[0]
 
 
@@ -352,6 +358,8 @@ def compare():
             r"#\[verifier::external_body\](?:\s*#\[[^\n]+\])*\s*$", text[:original.start()])
         if not original or trusted_projection or (original[2] or "") != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus requires/ensures or control changed")
+        if row == errno_frame.STORE:
+            errno_frame.stage(text, bounded.closed(text, original.end() - 1))
         if row in alloc_mapping.ROWS and leaf in alloc_mapping.SITES:
             alloc_mapping.stage(bounded.closed(text, original.end() - 1), leaf)
         if original[2]:
@@ -401,6 +409,9 @@ def run(row, control, kani, vstd, out):
     reasons = {f"{leaf} {property_name(row, contract)}"}
     if control == "clobber":
         bad = CLOBBER[row]
+    if row == errno_frame.STORE:
+        reasons = {{"clobber": "store neighbors unchanged", "frame-wrong": "store frame advanced once",
+                    "receipt-wrong": "store frame records operand"}.get(control, "store ensures")}
     if control == "uninit":
         old, bad = AT_NULL_READ, "let val=unsafe { at.add(1).read() };"
         message = "Undefined Behavior: Reading from an uninitialized pointer of type"
@@ -416,9 +427,17 @@ def run(row, control, kani, vstd, out):
     harness = instrument(unit, module, trial.read_text())
     if row == CALLOC and control == "model-wrong":
         harness = harness.replace(CALLOC_LOOP, "for i in 0..n.saturating_sub(1) {")
-    copied.write_text(harness)
     data = file.read_text()
-    body_control = control and control != "model-wrong" and not (control == "wrong" and row in mem_scalar.ROWS)
+    if row == errno_frame.STORE:
+        body = bounded.closed(data, declaration(data, row).end() - 1)
+        if control in ("wrong", "clobber"):
+            body = body.replace(old, bad)
+        harness += errno_frame.stage(data, body, control)
+    elif (unit, module) == errno_frame.STORE[:2]:
+        # Other harnesses in this module still compile the shared fixture.
+        harness += errno_frame.stage(data, bounded.closed(data, declaration(data, errno_frame.STORE).end() - 1))
+    copied.write_text(harness)
+    body_control = control and control != "model-wrong" and row != errno_frame.STORE and not (control == "wrong" and row in mem_scalar.ROWS)
     stage_mapping = row in alloc_mapping.ROWS and leaf in alloc_mapping.SITES
     if body_control or stage_mapping:
         start = declaration(data, row).end() - 1
@@ -565,6 +584,8 @@ def main():
                    or row in base_io.MODEL_CONTROLS or (row in alloc_mapping.ROWS and row[2] in alloc_mapping.SITES)]
         if args.suite == "core":
             checks.append(pool.submit(run, AT_NULL, "uninit", kani, vstd, out))
+            checks += [pool.submit(run, errno_frame.STORE, control, kani, vstd, out)
+                       for control in ("receipt-wrong", "frame-wrong")]
         ran = [check.result() for check in checks]
     if args.suite == "core":
         ran += [native(kani, vstd, out, args.jobs, wrong) for wrong in (False, True)]

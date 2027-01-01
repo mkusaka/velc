@@ -1,27 +1,10 @@
-//! SSE2 masks for page-local string blocks.
-use super::length::Rights;
+//! SSE2 first-stop mask for two page-local string blocks.
 #[cfg(verus_keep_ghost)]
-use super::length::{loadable, quiet_bits, scan_right, stop_bits};
+use super::length::{loadable, scan_right, stop_bits};
 use core::arch::asm;
 use vstd::prelude::*;
 
 verus! {
-/// Mark only the initialized in-view lanes containing zero or the optional key (V5).
-#[verifier::external_body]
-#[allow(clippy::too_many_arguments)]
-#[inline(always)]
-pub(super) unsafe fn quiet_mask<const KEYED: bool>(p: *const u8, key: u8,
-    Ghost(s): Ghost<*const u8>, Ghost(first): Ghost<int>, Tracked(m): Tracked<&Rights>,
-    Ghost(view): Ghost<Seq<u8>>) -> (mask: u64)
-    requires scan_right(*m, s, view), loadable(p@.addr as int, s, first, view), p@.addr % 16 == 0,
-    ensures quiet_bits(mask, first, view, key, KEYED),
-{
-    // SAFETY: the original MOVDQA route reads the checked aligned block.
-    unsafe {
-        if KEYED { crate::lanes::key_mask::<true>(p, key) } else { crate::lanes::key_mask::<false>(p, 0) }
-    }
-}
-
 /// Equal lanes keep their byte; different lanes become zero before the zero test.
 #[verifier::external_body]
 #[allow(clippy::too_many_arguments)]

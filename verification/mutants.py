@@ -3511,6 +3511,8 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    ("core", STRING + "length.rs", "quiet_marks", "let mask = {\n        proof {",
+     "let mask = {\n        let block = block.with_addr(block.addr() | 1);\n        proof {"),
     X86_RECORD_HEAD,
     # The binary80 ring is compiled only on default x86-64. The shared
     # arithmetic in limbs.rs still gets its controls on both targets.
