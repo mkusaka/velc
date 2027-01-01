@@ -33,7 +33,7 @@ pub(super) const MASK: usize = LIMBS - 1;
 fn divide_step(limb:u32,power:u32,unit:u32,carry:u32)->(r:(u32,u32))
     requires power>0,unit>0,power*unit==1000000000,limb<=1000000000,carry<=1000000000-unit
     ensures limb*unit+carry*1000000000==r.0*1000000000+r.1,
-        r.0<=1000000000,limb<1000000000 ==> r.0<1000000000,r.1<=1000000000-unit
+        carry<=r.0<=1000000000,limb<1000000000 ==> r.0<1000000000,r.1<=1000000000-unit
 {
     let ghost (l,p,u,q,m)=(limb as int,power as int,unit as int,limb as int/power as int,limb as int%power as int);
     proof{
