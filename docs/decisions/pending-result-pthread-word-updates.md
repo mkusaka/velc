@@ -12,7 +12,9 @@ Pinned musl 1.2.6 admits mutex kinds 0–2, sharing 0–1, and nonnegative
 condition clocks except 2 and 3. It returns EINVAL with no write on
 rejection. The executing packer and the C entries now agree on the exact
 word after success, not just on the value read back from the selected
-field. The barrier replaces the word; the others preserve its unrelated
+field. The first verifier trial did not derive the zero-shift and full-mask
+identities at the encoder return. Prove those identities at the relevant
+arms. The barrier replaces the word; the others preserve its unrelated
 bits. I1 supplies a live, initialized, exclusive native word. These five
 do not use the capability probes of the robust/protocol setters.
 
