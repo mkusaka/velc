@@ -43,13 +43,32 @@ pub extern "C" fn scalbn(x: f64, n: i32) -> (r: f64)
     scale::scalbn(x, n)
 }
 }
+#[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 pub extern "C" fn ldexp(x: f64, n: i32) -> f64 {
     scale::ldexp(x, n)
 }
+#[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 pub extern "C" fn scalbln(x: f64, n: i64) -> f64 {
     scale::scalbln(x, n)
+}
+#[cfg(target_arch = "aarch64")]
+verus! {
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn ldexp(x: f64, n: i32) -> (r: f64)
+    ensures scale::scaled64(x, n, r),
+{
+    scale::ldexp(x, n)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn scalbln(x: f64, n: i64) -> (r: f64)
+    ensures scale::scaled64(x, scale::narrow_scale(n), r),
+{
+    scale::scalbln(x, n)
+}
 }
 #[cfg(target_arch = "x86_64")]
 #[inline(never)]
@@ -68,13 +87,32 @@ pub extern "C" fn scalbnf(x: f32, n: i32) -> (r: f32)
     scale::scalbnf(x, n)
 }
 }
+#[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 pub extern "C" fn ldexpf(x: f32, n: i32) -> f32 {
     scale::ldexpf(x, n)
 }
+#[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 pub extern "C" fn scalblnf(x: f32, n: i64) -> f32 {
     scale::scalblnf(x, n)
+}
+#[cfg(target_arch = "aarch64")]
+verus! {
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn ldexpf(x: f32, n: i32) -> (r: f32)
+    ensures scale::scaled32(x, n, r),
+{
+    scale::ldexpf(x, n)
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn scalblnf(x: f32, n: i64) -> (r: f32)
+    ensures scale::scaled32(x, scale::narrow_scale(n), r),
+{
+    scale::scalblnf(x, n)
+}
 }
 
 verus! {

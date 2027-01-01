@@ -3678,6 +3678,14 @@ ARM_SCALING = [
     ("velc-bytes", "scale.rs", "scalbnf/2", "let p = plan32(n);", "let p = plan32(0);"),
     ("velc-c", "math.rs", "scalbn/2", "scale::scalbn(x, n)", "scale::scalbn(x, 0)"),
     ("velc-c", "math.rs", "scalbnf/2", "scale::scalbnf(x, n)", "scale::scalbnf(x, 0)"),
+    ("velc-bytes", "scale.rs", "ldexp/2", "scalbn(x, n)", "scalbn(x, 0)"),
+    ("velc-bytes", "scale.rs", "ldexpf/2", "scalbnf(x, n)", "scalbnf(x, 0)"),
+    ("velc-bytes", "scale.rs", "scalbln/2", "scalbn(x, narrow(n))", "scalbn(x, n as i32)"),
+    ("velc-bytes", "scale.rs", "scalblnf/2", "scalbnf(x, narrow(n))", "scalbnf(x, n as i32)"),
+    ("velc-c", "math.rs", "ldexp/2", "scale::ldexp(x, n)", "scale::ldexp(x, 0)"),
+    ("velc-c", "math.rs", "ldexpf/2", "scale::ldexpf(x, n)", "scale::ldexpf(x, 0)"),
+    ("velc-c", "math.rs", "scalbln/2", "scale::scalbln(x, n)", "scale::scalbln(x, 0)"),
+    ("velc-c", "math.rs", "scalblnf/2", "scale::scalblnf(x, n)", "scale::scalblnf(x, 0)"),
 ]
 X86_ENV = [
     ("velc-bytes", "fenv.rs", "checked_fesetenv_x86", "if env.addr() == usize::MAX", "if true"),

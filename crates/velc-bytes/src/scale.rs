@@ -3,9 +3,14 @@
 use core::arch::asm;
 use vstd::prelude::*;
 verus! {
+#[inline(always)]
+pub open spec fn narrow_scale(n: i64) -> i32 {
+    if n < i32::MIN { i32::MIN } else if n > i32::MAX { i32::MAX } else { n as i32 }
+}
+
 #[inline]
 fn narrow(n:i64)->(r:i32)
- ensures r as int==if n<i32::MIN{ i32::MIN as int }else if n>i32::MAX{i32::MAX as int}else{n as int}
+ ensures r == narrow_scale(n),
 {if n<i32::MIN as i64{i32::MIN}else if n>i32::MAX as i64{i32::MAX}else{n as i32}}
 
 // Exact abstract exponent after the finite, at most three, hardware scalings.
@@ -95,9 +100,11 @@ pub fn scalbn(mut x: f64, n: i32) -> f64 {
     }
     multiply(x, f64::from_bits(u64::from(p.final_word) << 52))
 }
+#[cfg(target_arch = "x86_64")]
 pub fn ldexp(x: f64, n: i32) -> f64 {
     scalbn(x, n)
 }
+#[cfg(target_arch = "x86_64")]
 #[inline]
 pub fn scalbln(x: f64, n: i64) -> f64 {
     scalbn(x, narrow(n))
@@ -120,10 +127,12 @@ pub fn scalbnf(mut x: f32, n: i32) -> f32 {
     multiply32(x, f32::from_bits(scale32_word(p.final_word)))
 }
 
+#[cfg(target_arch = "x86_64")]
 pub fn ldexpf(x: f32, n: i32) -> f32 {
     scalbnf(x, n)
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline]
 pub fn scalblnf(x: f32, n: i64) -> f32 {
     scalbnf(x, narrow(n))
@@ -131,6 +140,32 @@ pub fn scalblnf(x: f32, n: i64) -> f32 {
 
 #[cfg(target_arch = "aarch64")]
 verus! {
+
+pub fn ldexp(x: f64, n: i32) -> (r: f64)
+    ensures scaled64(x, n, r),
+{
+    scalbn(x, n)
+}
+
+#[inline]
+pub fn scalbln(x: f64, n: i64) -> (r: f64)
+    ensures scaled64(x, narrow_scale(n), r),
+{
+    scalbn(x, narrow(n))
+}
+
+pub fn ldexpf(x: f32, n: i32) -> (r: f32)
+    ensures scaled32(x, n, r),
+{
+    scalbnf(x, n)
+}
+
+#[inline]
+pub fn scalblnf(x: f32, n: i64) -> (r: f32)
+    ensures scaled32(x, narrow_scale(n), r),
+{
+    scalbnf(x, narrow(n))
+}
 
 // H3 leaves rounding, flags, and traps outside the result relation.
 uninterp spec fn arm_product64(x: f64, word: u64, r: f64) -> bool;
