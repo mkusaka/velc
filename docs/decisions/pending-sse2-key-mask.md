@@ -56,5 +56,8 @@ copy and padding paths also leave only the source mask for `strcpy`,
 `stpcpy`, `strxfrm`, `strxfrm_l` and `__strxfrm_l`: fourteen names and
 fourteen target safety rows in total (fourteen names over thirteen
 executable lines in the step-126 blocker). No result or termination
-category changes. Qualification against `6263c8bb` is in runs
-53210770285 and 53210775654; these do not clear the separate source gates.
+category changes. Against `6263c8bb`, both native whole-product comparisons and
+assembly checks passed (53210770285, 53210775654). The Arm contract
+check passed; the x86-64 run also passed core verification and
+Verus/rustc parity, the proof refusal, and the native contracts and
+wrong versions. These do not clear the separate source gates.
