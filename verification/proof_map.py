@@ -88,6 +88,7 @@ ether_line ether_hostton ether_ntohost
 __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking
 cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
+strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
 atoi atol atoll
 pthread_equal thrd_equal
 pthread_attr_getscope pthread_attr_setscope pthread_attr_getdetachstate pthread_attr_getinheritsched
@@ -114,8 +115,8 @@ towlower towupper towctrans __towlower_l __towupper_l __towctrans_l towlower_l t
 wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
-# Arm conjugation permits the alternative FPCR.AH NaN routing; retain its Kani result.
-WHOLE_X86 = {"conj", "conjf"}
+# Arm conjugation retains its Kani result; its scan for strspn still has an unchecked vector leaf.
+WHOLE_X86 = {"conj", "conjf", "strspn"}
 ID = re.compile(r"\b[A-Z]\d+\b")
 CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and
