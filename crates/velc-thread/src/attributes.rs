@@ -538,9 +538,10 @@ use probes::{PI, ROBUST, raw};
 
 // Observe the call's actual local objects before the stub sees their operands.
 #[cfg(kani)]
-pub static mut PI_SLOT: usize = 0;
+pub static PI_SLOT: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 #[cfg(kani)]
-pub static mut ROBUST_SLOTS: [usize; 2] = [0; 2];
+pub static ROBUST_SLOTS: [core::sync::atomic::AtomicUsize; 2] =
+    [const { core::sync::atomic::AtomicUsize::new(0) }; 2];
 
 mod probes {
     use super::*;
@@ -590,9 +591,7 @@ pub fn protocol_probe(n: i32) -> i32 {
         cached(&PI, || {
             let mut local = 0u32;
             #[cfg(kani)]
-            unsafe {
-                PI_SLOT = (&raw mut local).addr()
-            };
+            PI_SLOT.store((&raw mut local).addr(), Ordering::Relaxed);
             raw(202, &raw mut local as usize, 6, 0, 0)
         })
     } else {
@@ -606,9 +605,10 @@ pub fn robust_probe(n: i32) -> i32 {
         cached(&ROBUST, || {
             let (mut head, mut len) = (0usize, 0usize);
             #[cfg(kani)]
-            unsafe {
-                ROBUST_SLOTS = [(&raw mut head).addr(), (&raw mut len).addr()]
-            };
+            {
+                ROBUST_SLOTS[0].store((&raw mut head).addr(), Ordering::Relaxed);
+                ROBUST_SLOTS[1].store((&raw mut len).addr(), Ordering::Relaxed);
+            }
             raw(274, 0, &raw mut head as usize, &raw mut len as usize, 0)
         })
     } else {
