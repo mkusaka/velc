@@ -1,4 +1,6 @@
-# Outline the x86-64 subnormal decimal guard
+# 0130: Outline the x86-64 subnormal decimal guard
+
+**2027-01-01 · Adopted**
 
 **Decision.** Keep the outlined guard. It removes the compatibility
 workspace from the ordinary binary32/64 conversion frame without

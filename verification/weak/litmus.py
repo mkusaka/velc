@@ -46,6 +46,8 @@ thread had not seen, and those in which a load without an acquire was no news.
 """
 import itertools
 import multiprocessing
+import pathlib
+import re
 import sys
 
 GETS, GIVES = ("acq", "sc"), ("rel", "sc")
@@ -278,6 +280,82 @@ for middle in ("acq", "rel"):
 LITMUS.append(("rw release sequence broken by a foreign store",
                ([W("data"), X("lock", "rel")], [R("lock"), W("lock")], [X("lock", "acq"), R("data")]),
                {1: START, 2: 1, 4: 3, 5: START}, (1, 1, 0)))
+# The end of a thread reads the table of the keys without the lock (take in velc-thread/src/keys.rs).
+# The orders below are the ones written there, so that a weaker one there fails here.
+KEYS = (pathlib.Path(__file__).resolve().parents[2] / "crates/velc-thread/src/keys.rs").read_text()
+
+
+def shipped(function, operation, source=KEYS):
+    # Read only the simple, direct atomic methods used by this model. A more
+    # complex body needs review rather than a guess about its operations.
+    def mask(m):
+        text = m[0]
+        if text.startswith("/*") and "/*" in text[2:]:
+            raise ValueError("nested Rust block comment")
+        return " " + "\n" * text.count("\n") if text.startswith(("//", "/*")) else '""'
+
+    code = re.sub(r'//[^\n]*|/\*.*?\*/|r(?P<hash>\#*)".*?"(?P=hash)|"(?:\\.|[^"\\])*"', mask, source, flags=re.S)
+    heads = list(re.finditer(rf"^[ \t]*fn\s+{re.escape(function)}\b", code, re.M))
+    body = re.match(r"\([^{};\n]*\)[^{};\n]*\{([^{}]*)\}", code[heads[0].end():]) if len(heads) == 1 else None
+    if body is None:
+        raise ValueError(f"keys.rs: expected one flat body for {function}")
+    orders = {"Relaxed": "rlx", "Acquire": "acq", "Release": "rel", "AcqRel": "sc", "SeqCst": "sc"}
+    found = []
+    for statement in body[1].strip().removesuffix(";").split(";"):
+        call = re.fullmatch(r"\s*self\.\w+\.(\w+)\(\s*(?:[\w:]+(?:\(\))?\s*,\s*)*(\w+)\s*,?\s*\)\s*", statement)
+        if call is None or call[2] not in orders:
+            raise ValueError(f"keys.rs: cannot read a direct atomic order in {function}: {statement.strip()}")
+        if call[1] == operation:
+            found.append(orders[call[2]])
+    if len(found) != 1:
+        raise ValueError(f"keys.rs: expected one {operation} in {function}, found {len(found)}")
+    return found[0]
+
+
+def check_shipped():
+    def read(body):
+        return shipped("empty", "swap", f"fn empty(&self) {{ {body} }}\n"
+                       "fn marked(&self) { self.0.swap(0, Acquire) }")
+
+    if read("self.0.swap(ptr::null_mut(), Relaxed) /* self.0.swap(0, Acquire) */") != "rlx":
+        raise SystemExit("FAIL order reader: did not read Relaxed in empty")
+    for wrong in ("helper(self)", "self.0.load(Relaxed)", "self.0.swap(0, Unknown)",
+                  "self.0.swap(0, Relaxed); self.0.swap(0, Acquire)", "/* self.0.swap(0, Acquire) */"):
+        try:
+            read(wrong)
+        except ValueError:
+            continue
+        raise SystemExit(f"FAIL order reader: accepted {wrong}")
+    print("ok   order reader: local, unique, known orders only")
+
+
+ENDING = {"deletions": shipped("deletions", "load"), "function": shipped("function", "load"),
+          "empty": shipped("empty", "swap"), "open": shipped("open", "store"), "close": shipped("close", "fetch_add")}
+
+
+def ending(o):
+    look, call = R("deleted", o["deletions"]), R("dtor", o["function"])
+    empty = X("slot", o["empty"])
+    # A thread that has the lock deletes the key and makes it again, while another one ends
+    # with a value of the old key. Wrong: it takes that value with the new function, and no
+    # deletion is between its two looks.
+    remade = ([W("slot"), W("dtor"), X("deleted", o["close"]), W("dtor", o["open"])], [look, call, empty, look])
+    yield "new function for an old value", remade, {4: START, 5: 3, 6: START, 7: START}
+    # A handler of the ending thread sets a value of the new key after the function was read,
+    # and the thread takes it with the old one. The handler is in the order of its thread, so
+    # the processor needs no order for this; the compiler must not look again before the
+    # exchange. The models have no handlers: here it is a thread of its own, which releases
+    # its store, and the acquire of the exchange stands for its return.
+    late = ([X("deleted", o["close"]), W("made", "rel")], [R("made", "acq"), W("slot", "rel")], [look, call, empty, look])
+    yield "old function for a handler's value", late, {2: 1, 4: START, 5: START, 6: 3, 7: START}
+
+
+for name, threads, wanted in ending(ENDING):
+    LITMUS.append((f"end of a thread, no {name}", threads, wanted, (0, 0, 0)))
+for part, name in (("function", "new function for an old value"), ("open", "new function for an old value"),
+                   ("empty", "old function for a handler's value")):
+    LITMUS += [(f"end of a thread, {part} relaxed: {name}", threads, wanted, (1, 1, 1))
+               for found, threads, wanted in ending({**ENDING, part: "rlx"}) if found == name]
 LAST_OWNER_ORDERS = (("rel", "acq", False), ("rlx", "acq", True), ("rel", "rlx", True))
 LOCK_READS_FROM = {1: START, 2: 1, 4: 2, 5: 4}
 
@@ -393,6 +471,7 @@ SEARCHES = [
 
 
 def main():
+    check_shipped()
     failed = 0
     models = ("c11", "rc11", "arm")
     for name, threads, wanted, right in LITMUS:

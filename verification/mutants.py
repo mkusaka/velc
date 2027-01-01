@@ -205,7 +205,7 @@ ROWS = [
     # nobody counts that.
     ("velc-lock", "futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("velc-thread", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
-    # The list of a private condition: opened with an older receipt, put at an older write,
+    # The list of a private condition: a receipt said to have read an older write, the list put at one,
     # and used after the release that should have passed it on.
     ("wait", "gate_state.rs", "on_enter", "    (share, s.content.tracked_take().open_acquired(eyes))",
      """    assert(eyes.receipt().read == Some(super::proof::view::Write { word: k.lock.word, index: last(before.lock.word).index - 1 }));

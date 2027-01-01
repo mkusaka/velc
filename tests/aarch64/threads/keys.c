@@ -2,14 +2,22 @@
  * code creates, sets and deletes them, reuse of a key, other threads, values that
  * no function gets, fork while other threads create keys, values that a delete
  * makes null in every thread, a key that is not in use, handlers that fork while
- * the interrupted code deletes keys, setuid meanwhile, and a key that gets another
- * function while a thread with a value of the old one ends. */
+ * the interrupted code deletes keys, setuid meanwhile, a key that gets another
+ * function while a thread with a value of the old one ends, and a handler that sets a
+ * value while a thread ends, for a key whose turn in that round is over. */
 #define _GNU_SOURCE
+#include <errno.h>
 #include <limits.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/ptrace.h>
 #include <sys/time.h>
+#include <sys/uio.h>
 #include <sys/wait.h>
 #include <threads.h>
 #include <time.h>
@@ -211,7 +219,174 @@ static void identities(void) {
 	pthread_join(t[1], 0);
 	printf("setuid failed=%d\n", bad);
 }
-int main(void) {
+/* A thread ends with values for two keys without a function. Between their turns a handler
+ * sets a value for a key with one, whose turn was before both. No other function
+ * is called in that round, so only the value itself can bring the next one. The tracer
+ * selects the interruption point by stepping; the alarm is only a failure deadline. */
+static struct { uintptr_t near; long gap; int seen, calls, set_status, denied; } *show;
+static pthread_key_t before, passed, ahead;
+static pid_t trace_child;
+#define MARK 0x5ca1ab1e0ddba115
+#define TRACE_SKIP 77
+static _Noreturn void fail(const char *op, const char *kind, int n) {
+	fprintf(stderr, "keys: %s: %s %d\n", op, kind, n);
+	if (trace_child > 0) kill(trace_child, SIGKILL);
+	_exit(1);
+}
+static void checked(const char *op, int status) {
+	if (status) fail(op, "status", status);
+}
+static void late_call(void *p) {
+	if (p != &b) fail("late destructor argument", "status", 1);
+	show->calls++;
+}
+static void late_set(int s) {
+	(void)s;
+	show->seen = !pthread_getspecific(before) && !pthread_getspecific(passed)
+		&& pthread_getspecific(ahead) == (void *)(MARK + 1);
+	show->set_status = pthread_setspecific(before, &b);
+}
+static void *stepped(void *arg) {
+	checked("pthread_setspecific passed", pthread_setspecific(passed, (void *)MARK));
+	checked("pthread_setspecific ahead", pthread_setspecific(ahead, (void *)(MARK + 1)));
+	show->near = (uintptr_t)__builtin_thread_pointer();
+	if (ptrace(PTRACE_TRACEME, 0, 0, 0) == -1) {
+		if (errno != EPERM && errno != EACCES && errno != ENOSYS)
+			fail("PTRACE_TRACEME", "errno", errno);
+		show->denied = errno;
+		return arg;
+	}
+	checked("raise SIGSTOP", raise(SIGSTOP));
+	return arg;
+}
+static int ending(void) {
+	pthread_key_t k;
+	pthread_t t;
+	int rc;
+	alarm(60);
+	if (signal(SIGUSR1, late_set) == SIG_ERR) fail("signal SIGUSR1", "errno", errno);
+	before = passed = PTHREAD_KEYS_MAX;
+	while (!(rc = pthread_key_create(&k, 0))) {
+		if (k < before) { passed = before; before = k; }
+		else if (k < passed) passed = k;
+		if (k > ahead) ahead = k;
+	}
+	if (rc != EAGAIN) fail("fill key table", "status", rc);
+	/* Use the first free index: musl scans from zero, not in creation order. */
+	checked("pthread_key_delete before", pthread_key_delete(before));
+	checked("pthread_key_create late", pthread_key_create(&k, late_call));
+	if (k != before || ahead <= passed) fail("key scan order", "status", k);
+	show->gap = 8L * (ahead - passed);
+	checked("pthread_create stepped", pthread_create(&t, 0, stepped, 0));
+	checked("pthread_join stepped", pthread_join(t, 0));
+	return show->denied ? TRACE_SKIP : 0;
+}
+static long word(pid_t t, uintptr_t at, int searching) {
+	errno = 0;
+	long w = ptrace(PTRACE_PEEKDATA, t, at, 0);
+	if (w == -1 && errno && !(searching && (errno == EIO || errno == EFAULT)))
+		fail("PTRACE_PEEKDATA", "errno", errno);
+	return w;
+}
+static void resume(pid_t t, int how, const char *op) {
+	int status;
+	if (ptrace(how, t, 0, 0) == -1) fail(op, "errno", errno);
+	if (waitpid(t, &status, __WALL) != t) fail("waitpid after step", "errno", errno);
+	if (!WIFSTOPPED(status) || WSTOPSIG(status) != SIGTRAP || status >> 16)
+		fail(op, "wait status", status);
+}
+static void step(pid_t t) {
+#ifdef __aarch64__
+	/* After a step an exclusive store fails, so the pair of load and store is one step. */
+	unsigned long long r[34];
+	struct iovec all = {r, sizeof r};
+	if (ptrace(PTRACE_GETREGSET, t, 1, &all) == -1) fail("PTRACE_GETREGSET", "errno", errno);
+	if (all.iov_len != sizeof r) fail("PTRACE_GETREGSET length", "status", all.iov_len);
+	uintptr_t at = r[32];
+	if ((word(t, at, 0) & 0x3fc00000) == 0x08400000) {
+		int left = 16;
+		while (left && (word(t, at, 0) & 0x3fc00000) != 0x08000000) { at += 4; left--; }
+		if (!left) fail("find exclusive store", "status", left);
+		at += 4;
+		long old = word(t, at, 0);
+		if (ptrace(PTRACE_POKEDATA, t, at, (old & ~0xffffffffL) | 0xd4200000) == -1)
+			fail("PTRACE_POKEDATA breakpoint", "errno", errno);
+		resume(t, PTRACE_CONT, "PTRACE_CONT to breakpoint");
+		if (ptrace(PTRACE_POKEDATA, t, at, old) == -1)
+			fail("PTRACE_POKEDATA restore", "errno", errno);
+		return;
+	}
+#endif
+	resume(t, PTRACE_SINGLESTEP, "PTRACE_SINGLESTEP");
+}
+static void round_without_a_call(void) {
+	int status, left = 1000000;
+	show = mmap(0, sizeof *show, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+	if (show == MAP_FAILED) fail("mmap trace state", "errno", errno);
+	pid_t p = fork();
+	if (p < 0) fail("fork trace child", "errno", errno);
+	if (!p) _exit(ending());
+	trace_child = p;
+	pid_t t = waitpid(-1, &status, __WALL);
+	if (t < 0) fail("waitpid initial stop", "errno", errno);
+	if (t == p && (WIFEXITED(status) || WIFSIGNALED(status))) trace_child = 0;
+	if (t == p && WIFEXITED(status) && WEXITSTATUS(status) == TRACE_SKIP && show->denied) {
+		printf("SKIP round without a call: PTRACE_TRACEME errno %d\n", show->denied);
+		return;
+	}
+	if (t == p || !WIFSTOPPED(status) || WSTOPSIG(status) != SIGSTOP || status >> 16)
+		fail("waitpid initial SIGSTOP", "wait status", status);
+	uintptr_t at = show->near - 16384, end = at + 32768;
+	while (at < end && (word(t, at, 1) != MARK || word(t, at + show->gap, 1) != MARK + 1)) at += 8;
+	if (at == end) fail("find marked slots", "status", 1);
+	while (word(t, at, 0)) {
+		if (!left) fail("step until slot is cleared", "steps remaining", left);
+		left--;
+		step(t);
+	}
+	if (ptrace(PTRACE_DETACH, t, 0, SIGUSR1) == -1) fail("PTRACE_DETACH", "errno", errno);
+	if (waitpid(p, &status, 0) != p) fail("waitpid child exit", "errno", errno);
+	trace_child = 0;
+	checked("trace child exit", status);
+	checked("handler pthread_setspecific", show->set_status);
+	if (show->seen != 1) fail("handler saw the intended slots", "seen", show->seen);
+	if (show->calls != 1) fail("late destructor", "calls", show->calls);
+	printf("round without a call: seen %d called %d status %d\n", show->seen, show->calls, status);
+}
+
+static pthread_key_t probe;
+static int probes;
+static void probed(void *value) {
+	if (value != &a) fail("round probe argument", "status", 1);
+	probes++;
+}
+static void *with_probe(void *marked) {
+	/* velc's pthread_self is the base in verification/thread-record.tsv. */
+	unsigned *used = (unsigned *)((uintptr_t)pthread_self() + 180);
+	checked("round probe fresh mark", __atomic_load_n(used, __ATOMIC_RELAXED));
+	checked("pthread_setspecific probe", pthread_setspecific(probe, &a));
+	if (__atomic_load_n(used, __ATOMIC_RELAXED) != 1 || pthread_getspecific(probe) != &a)
+		fail("seed round probe", "status", 1);
+	/* Leave the occupied slot in place while removing its admission mark. */
+	if (!marked) __atomic_store_n(used, 0, __ATOMIC_RELAXED);
+	return 0;
+}
+static void check_round_guard(void) {
+	pthread_t t;
+	checked("pthread_key_create probe", pthread_key_create(&probe, probed));
+	checked("pthread_create unmarked probe", pthread_create(&t, 0, with_probe, 0));
+	checked("pthread_join unmarked probe", pthread_join(t, 0));
+	if (probes) fail("unmarked round probed a slot", "calls", probes);
+	checked("pthread_create marked probe", pthread_create(&t, 0, with_probe, &a));
+	checked("pthread_join marked probe", pthread_join(t, 0));
+	if (probes != 1) fail("marked round did not consume probe", "calls", probes);
+	checked("pthread_key_delete probe", pthread_key_delete(probe));
+}
+int main(int argc, char **argv) {
+	if (argc == 2 && !strcmp(argv[1], "check-round-guard")) {
+		check_round_guard();
+		return 0;
+	}
 	pthread_key_t k, all[200];
 	int n = 0, stale = 0, bad = 0;
 	pthread_key_create(&k, 0);
@@ -268,6 +443,8 @@ int main(void) {
 	identities();
 	fflush(stdout);
 	handler_forks();
+	fflush(stdout);
+	round_without_a_call();
 	while (!pthread_key_create(all + n, 0)) n++;
 	printf("limit %d\n", n);
 	printf("tss %d %d\n", tss_set(all[0], &a) == thrd_success, tss_get(all[0]) == &a);
