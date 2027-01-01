@@ -178,7 +178,8 @@ ROWS = {
     ("velc-base", "errno", "load"): (
         "requires _mine.at() == at,", "r == before", "at.read()", "at.read() ^ 1"),
     ("velc-base", "errno", "store"): (
-        "requires _mine.at() == at,", "word == code", "at.write(code)", "at.write(code ^ 1)"),
+        "requires _mine.at() == at,\n    ensures written@ == code,",
+        "word == code", "at.write(code)", "at.write(code ^ 1)"),
     ("velc-base", "alone", "new"): (
         "", "r == value", "UnsafeCell::new(value)", "UnsafeCell::new(unsafe { core::mem::zeroed() })"),
     ("velc-base", "alone", "get"): (

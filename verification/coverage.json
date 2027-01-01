@@ -6591,15 +6591,12 @@
     "remaining": "No whole-effect contract for the no-op entries."
   },
   {
-    "symbols": [
-      "utmpname",
-      "utmpxname"
-    ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "The pathname entries return -1 with ENOTSUP, using the pinned weak aliases.",
-    "trust": "ELF binding, C ABI layouts, output/errno behavior and absence of record-storage operations are native checks, not Verus claims.",
-    "remaining": "No utmp or wtmp record storage, retrieval, update or pathname switching is implemented."
+    "symbols": ["utmpname", "utmpxname"],
+    "classification": "checked-logic",
+    "anchors": ["accounts::utmp::__velc_utmpxname"],
+    "property": "Both names share the checked body: return -1 after storing ENOTSUP to this thread's errno. The pathname is not read.",
+    "trust": "A9 for the TLS slot and store operand, with E14 (Arm) or E15 (x86-64) for slot identity; native ELF checks both weak spellings against their owner.",
+    "remaining": "None for the pinned musl stub. This does not claim a record store."
   },
   {
     "symbols": [
@@ -8245,17 +8242,17 @@
     "symbols": ["pathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value"],
-    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without reading the pathname.",
-    "trust": "Pinned musl constants and the thread's errno through the existing TLS bridge.",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno bridge is trusted."
+    "property": "Returns the pinned selector value without an errno store, including valid minus-one selectors. Unsupported selectors store EINVAL and return minus one. The pathname is not read.",
+    "trust": "Pinned musl selector values, A9 for the store operand, and E14 (Arm) or E15 (x86-64) for slot identity.",
+    "remaining": "None for the pinned musl behavior; pathname-specific limits are not queried."
   },
   {
     "symbols": ["fpathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value"],
-    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without using the descriptor.",
-    "trust": "Pinned musl constants and the thread's errno through the existing TLS bridge.",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno bridge is trusted."
+    "property": "Returns the pinned selector value without an errno store, including valid minus-one selectors. Unsupported selectors store EINVAL and return minus one. The descriptor is not used.",
+    "trust": "Pinned musl selector values, A9 for the store operand, and E14 (Arm) or E15 (x86-64) for slot identity.",
+    "remaining": "None for the pinned musl behavior; descriptor-specific limits are not queried."
   },
   {
     "symbols": [

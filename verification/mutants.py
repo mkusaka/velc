@@ -80,7 +80,8 @@ L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", ".take(n + 1)", ".take(n
 L64A_STORE = ("intparse", "standalone.rs", "l64a", "store_digit(slot, byte)", "store_digit(slot, 0)")
 CPU_COUNT_BYTE = ("thread_meta", "standalone.rs", "count_step", "count_byte(byte)", "count_byte(byte ^ 1)")
 A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q[3], q[4], q[5])", "a64_join(q[0], q[1], q[2], q[3], q[4], 0)")
-ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH]
+ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH,
+               ("accounts", "utmp.rs", "__velc_utmpxname", "set_errno_with_receipt(95)", "set_errno_with_receipt(22)")]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
     ("core", "velc-math/src/core.rs", name, right, wrong)
@@ -123,6 +124,11 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("confquery", "standalone.rs", "path_query", "set_errno_with_receipt(22)", "set_errno_with_receipt(95)"),
+    ("confquery", "standalone.rs", "path_query", "Some(r) => (r, Ghost(None)),",
+     "Some(r) => { let Ghost(written) = set_errno_with_receipt(22); (r, Ghost(Some(written))) },"),
+    *(("confquery", "standalone.rs", name, "\n    r\n", "\n    r ^ 1\n") for name in ("fpathconf", "pathconf")),
+    ("accounts", "utmp.rs", "__velc_utmpxname", "\n    -1\n", "\n    0\n"),
     *(("spawn", "standalone.rs", f"posix_spawnattr_{op}sched{field}", "{ SCHED_ATTR_ENOSYS }", "{ 0 }")
       for op in ("get", "set") for field in ("param", "policy")),
     ("velc-c", "pthread.rs", "pthread_attr_setscope", "scope_result(n)", "scope_result(n ^ 1)"),
@@ -184,8 +190,6 @@ POST_ONLY = [
     ("stdio", "stdio_ext.rs", "__flbf", ">= 0i32", "> 0i32"),
     ("stdio", "stdio_ext.rs", "__fwritable", "& NO_WRITE == 0u32", "& NO_WRITE != 0u32"),
     ("confquery", "standalone.rs", "confstr", "\n    total\n", "\n    copied\n"),
-    ("confquery", "standalone.rs", "fpathconf", "path_query(k)", "path_query(0)"),
-    ("confquery", "standalone.rs", "pathconf", "path_query(k)", "path_query(0)"),
     ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
      "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
     ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step.min(1)"),
@@ -233,13 +237,13 @@ ROWS = [
 {
     unsafe { free(p, Tracked(Some(own))) }
 }"""),
-    ("velc-base", "errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { store(at, 1, Tracked(mine)) }"),
+    ("velc-base", "errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { let _written = store(at, 1, Tracked(mine)); }"),
     # The place is that of an errno, but of another thread, and the right to it goes there.
     ("velc-base", "errno.rs", None, "", """fn of_another(at: *mut i32)
     requires crate::words::own_errno(at),
 {
     let (_, Tracked(mine)) = place();
-    store(at, 1, Tracked(&mine))
+    let _written = store(at, 1, Tracked(&mine));
 }"""),
     ("velc-base", "errno.rs", None, "", "proof fn sent() { must_send::<Mine>(); }\nproof fn must_send<T: Send>() {}"),
     # The state behind a lock is left in a wrong condition, or used without the lock.
@@ -1855,7 +1859,6 @@ ROWS = [
     ("spawn", "standalone.rs", "posix_spawnattr_setpgroup", "a.pgroup = g;", "a.flags = g;"),
     ("spawn", "standalone.rs", "posix_spawnattr_setsigdefault", "a.defaults = *input;", "a.mask = *input;"),
     ("spawn", "standalone.rs", "posix_spawnattr_getsigmask", "ptr_mut_write(out, Tracked(p), a.mask);", "ptr_mut_write(out, Tracked(p), a.defaults);"),
-    ("spawn", "standalone.rs", "posix_spawnattr_getschedparam", "{ 38 }", "{ 0 }"),
     ("spawn", "standalone.rs", "posix_spawnattr_destroy", "{ 0 }", "{ 1 }"),
     ("spawn", "child.rs", "sig_defaults", "let mut signal = 1u32;", "let mut signal = 0u32;"),
     ("avl", "standalone.rs", "twist", "tree::set_child(z, d, y,", "tree::set_child(z, d, x,"),

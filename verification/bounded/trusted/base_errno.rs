@@ -12,7 +12,7 @@ fn check_load() {
 fn check_store() {
     let mut word: i32 = kani::any();
     let code: i32 = kani::any();
-    store(&raw mut word, code, Tracked::assume_new());
+    let _written = store(&raw mut word, code, Tracked::assume_new());
     ensures!(store);
 }
 
