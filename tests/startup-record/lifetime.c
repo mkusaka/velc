@@ -4,6 +4,7 @@
 #include <pthread.h>
 #include <sched.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -28,6 +29,21 @@ static void check_record(void)
     assert(mincore((void *)first_page, (size_t)page, &resident) == 0);
 }
 
+static int first_exited(void)
+{
+    char path[64], line[256];
+    snprintf(path, sizeof path, "/proc/self/task/%ld/stat", tid);
+    FILE *file = fopen(path, "r");
+    if (!file) {
+        assert(errno == ENOENT || errno == ESRCH);
+        return 1;
+    }
+    char *fields = fgets(line, sizeof line, file) ? strrchr(line, ')') : NULL;
+    assert(!fclose(file));
+    // A Linux thread-group leader can remain visible as a zombie.
+    return fields && fields[1] == ' ' && (fields[2] == 'Z' || fields[2] == 'X');
+}
+
 static void *observe_exit(void *argument)
 {
     const char *mode = argument;
@@ -35,8 +51,7 @@ static void *observe_exit(void *argument)
         void *result = NULL;
         assert(!pthread_join(first, &result) && result == &answer);
     } else {
-        while (syscall(SYS_tgkill, getpid(), tid, 0) == 0) sched_yield();
-        assert(errno == ESRCH);
+        while (!first_exited()) sched_yield();
         if (!strcmp(mode, "detach-after")) assert(!pthread_detach(first));
     }
     check_record();
