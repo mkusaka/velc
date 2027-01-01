@@ -3,12 +3,21 @@ use crate::sockets::*;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
-point!(crate::arch::syscall);
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
+#[cfg(target_arch = "x86_64")]
+use {crate::sockets::raw as native, calls::words6 as model};
 
-calls! { all, crate::arch::native_syscall, velc_base::errno::__errno_location, velc_thread::cancel::syscall_cp:
+#[cfg(target_arch = "aarch64")]
+point!(crate::arch::syscall);
+#[cfg(target_arch = "x86_64")]
+point!(calls::kernel);
+
+calls! { all, native => model, velc_base::errno::__errno_location, velc_thread::cancel::syscall_cp:
     point connect(d, a, n) => connect [d, a, n, 0, 0, 0];
     call bind(d, a, n) => bind [d, a, n, 0, 0, 0];
     point accept(d, a, n) => accept [d, a, n, 0, 0, 0];
@@ -35,7 +44,7 @@ fn flags(m: &mut calls::Musl, fd: isize, kind: i32) {
         m.call(numbers::fcntl, &[fd as usize, 4, NO_WAIT as usize]);
     }
 }
-flows! { [crate::arch::native_syscall = calls::kernel, velc_base::errno::__errno_location = calls::errno,
+flows! { [native = model, velc_base::errno::__errno_location = calls::errno,
           velc_thread::cancel::syscall_cp = point]
     new_socket {
         let (d, t, p): (i32, i32, i32) = (kani::any(), kani::any(), kani::any());

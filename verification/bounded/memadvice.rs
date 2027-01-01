@@ -3,12 +3,38 @@ use super::*;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
-point!(crate::arch::syscall);
+#[cfg(target_arch = "x86_64")]
+use {super::issue as native, model_issue as model};
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
 
-calls! { all, crate::arch::native_syscall, crate::__errno_location, velc_thread::cancel::syscall_cp:
+#[cfg(target_arch = "x86_64")]
+fn model_issue(r: &mut u64, start: usize, len: usize, x: u64) {
+    *r = calls::words3(*r as usize, start, len, x as usize) as u64;
+}
+#[cfg(target_arch = "x86_64")]
+fn model_remap(r: u64, start: usize, len: usize, prot: u64, offset: usize, flags: u64) -> u64 {
+    calls::words5(
+        r as usize,
+        start,
+        len,
+        prot as usize,
+        offset,
+        flags as usize,
+    ) as u64
+}
+
+#[cfg(target_arch = "aarch64")]
+point!(crate::arch::syscall);
+#[cfg(target_arch = "x86_64")]
+point!(calls::kernel);
+
+calls! { all, native => model, crate::__errno_location, velc_thread::cancel::syscall_cp:
+    #[cfg_attr(target_arch = "x86_64", kani::stub(super::native_remap, model_remap))]
     status __madvise(p,n,a) => madvise [p,n,a];
     status mincore(p,n,v) => mincore [p,n,v];
     status_point msync(p,n,f) => msync [p,n,f];
@@ -21,7 +47,7 @@ calls! { all, crate::arch::native_syscall, crate::__errno_location, velc_thread:
 
 #[kani::proof]
 #[kani::unwind(8)]
-#[kani::stub(crate::arch::native_syscall, calls::kernel)]
+#[kani::stub(native, model)]
 #[kani::stub(crate::__errno_location, calls::errno)]
 fn advice() {
     use calls::Argument;

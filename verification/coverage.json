@@ -11816,7 +11816,7 @@
     "symbols": ["aio_error"],
     "classification": "checked-logic",
     "anchors": ["aio::aio_error", "aio::visible_status"],
-    "property": "The entry proves the correct field access and a nonnegative result. It calls the exact sign-bit mask on the result of one acquire load; Kani checks the composed result.",
+    "property": "The entry proves the correct field access and a nonnegative result. It calls the exact sign-bit mask on the result of one acquire load; Kani checks the composed result on AArch64 and x86-64.",
     "trust": "Live aligned initialized atomic status field, Linux aiocb layout, and the atomic load model.",
     "remaining": "No proof of which concurrent store the load observes or when the operation completes."
   },
@@ -11824,7 +11824,7 @@
     "symbols": ["aio_return"],
     "classification": "checked-logic",
     "anchors": ["aio::aio_return"],
-    "property": "Returns the exact signed value of the initialized result field, without reading the rest of the block.",
+    "property": "Returns the exact signed value of the initialized result field, without reading the rest of the block. Kani checks the result on AArch64 and x86-64.",
     "trust": "Linux aiocb layout and a stable readable field after observing completion.",
     "remaining": "No proof of the worker supplying this field or of the caller observing completion."
   },
@@ -11832,7 +11832,7 @@
     "symbols": ["issetugid"],
     "classification": "checked-logic",
     "anchors": ["sysadmin::issetugid"],
-    "property": "The entry proves a result of 0 or 1. The Kani secure harness separately checks AT_SECURE and real/effective ID mismatches against a modeled startup vector.",
+    "property": "The entry proves a result of 0 or 1. The Kani secure harness separately checks AT_SECURE and real/effective ID mismatches against a modeled startup vector on AArch64 and x86-64.",
     "trust": "The startup auxiliary vector and its kernel and loader origin.",
     "remaining": "No Verus relation to the actual startup vector or a claim about current credentials."
   },
