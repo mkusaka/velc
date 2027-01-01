@@ -3506,6 +3506,8 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    ("core", STRING + "length.rs", "quiet_marks/2", "at.with_addr(at.addr().wrapping_sub(left))",
+     "at.with_addr(at.addr().wrapping_sub(left) | 1)"),
     X86_RECORD_HEAD,
     ("strtod", "hex.rs", "head_digit", "{ x*16+d }", "{ x*15+d }"),
     ("strtod", "hex.rs", "push_exp", "{ 10*e+d as i64 }", "{ 9*e+d as i64 }"),

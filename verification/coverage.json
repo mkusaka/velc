@@ -422,8 +422,8 @@
       "strings::length::observe"
     ],
     "property": "Bounded prefix, first terminator or truncation and unrolled length scan bounds. The scalar read uses the proved address and permission for the selected byte.",
-    "trust": "Caller-owned prefix, in-bounds pointer addition (O2), one volatile read (O3), and the vector mask boundary.",
-    "remaining": "Refine the C-to-view attachment and the vector loads and masks."
+    "trust": "Caller-owned prefix, in-bounds pointer addition (O2), one volatile read (O3), and the vector mask boundary. On x86-64 the aligned mask consumes the actual borrowed bytes under I16 and V6.",
+    "remaining": "Refine the C-to-view attachment and the AArch64 zero-mask adapter."
   },
   {
     "symbols": [
@@ -478,7 +478,7 @@
       "strings::length::observe"
     ],
     "property": "First or last occurrence and terminator option, modeled pointer selection. The returned pointer uses pinned with_addr; scalar observations prove the read address and permission.",
-    "trust": "Caller-owned readable view, alias and wrapper forwarding, scalar primitives O2/O3, and the vector mask boundary.",
+    "trust": "Caller-owned readable view, alias and wrapper forwarding, scalar primitives O2/O3, and vector masks. The aligned x86-64 mask is scoped to the actual borrowed bytes under I16 and V6.",
     "remaining": "Prove all external aliases dispatch to the intended implementation and preserve pointer validity."
   },
   {
@@ -507,7 +507,7 @@
       "strings::length::observe"
     ],
     "property": "Membership bitmap and length of the maximal prefix excluding all rejected bytes.",
-    "trust": "Caller-owned input and set, erased arguments, one-byte primitives (O2/O3), and vector masks.",
+    "trust": "Caller-owned input and set, erased arguments, one-byte primitives O2/O3 and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V6.",
     "remaining": "Connect the readable views to concrete C arrays and machine loads."
   },
   {
@@ -524,7 +524,7 @@
       "strings::length::observe"
     ],
     "property": "First matching byte with source provenance and exact offset, or null at the terminator.",
-    "trust": "Caller-owned input and set, erased arguments, scalar primitives (O2/O3), result pointer materialization and vector masks.",
+    "trust": "Caller-owned input and set, erased arguments, scalar primitives O2/O3, result pointer materialization and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V6.",
     "remaining": "Connect the readable views and derived pointer to concrete C arrays and machine loads."
   },
   {
@@ -540,7 +540,7 @@
       "strings::verified_scan::byte_position"
     ],
     "property": "Copy through the first zero, preserve every later byte and return the destination or its zero with destination provenance.",
-    "trust": "Caller extents, erased arguments, volatile accesses, block masks and Arm copy windows.",
+    "trust": "Caller extents, erased arguments, volatile accesses, block masks and Arm copy windows. The x86-64 source scan uses the borrowed key/zero mask under I16 and V6.",
     "remaining": "Refine raw access and machine masks and check the weak alias at link time."
   },
   {
@@ -588,7 +588,7 @@
     "classification": "checked-logic",
     "anchors": ["strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known", "extent::copy_prefix"],
     "property": "Returns the first NUL index. If the key fits, copies the source through NUL and leaves the suffix unchanged; otherwise writes nothing.",
-    "trust": "Unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions.",
+    "trust": "Unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions, including I16 and V6 for the aligned x86-64 source mask.",
     "remaining": "The key models built-in byte ordering only."
   },
   {
@@ -596,7 +596,7 @@
     "classification": "checked-logic",
     "anchors": ["strings::compatibility::strxfrm_l", "strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known", "extent::copy_prefix"],
     "property": "Both names share the entry which forwards to strxfrm without reading the locale; the exact result and output frame are the same.",
-    "trust": "Valid locale handle; unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions.",
+    "trust": "Valid locale handle; unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions, including I16 and V6 for the aligned x86-64 source mask.",
     "remaining": "The key models built-in byte ordering only."
   },
   {
@@ -3807,7 +3807,6 @@
     "anchors": [
       "strings::wide::wcslen",
       "strings::wide::forward",
-      "strings::wide::zero_marks",
       "extent::element"
     ],
     "property": "Index of the first NUL in wide words; each scalar element address is proved in bounds with the caller pointer's provenance.",

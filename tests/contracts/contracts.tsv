@@ -123,6 +123,7 @@ crates/velc-dirfd/src/scan.rs:Choice::takes	common	f9344b1cd65f	dirfd/scandir_ch
 crates/velc-env/src/decisions.rs:enlarge	common	c4d67fc4b031	env/environment_grows	
 crates/velc-env/src/decisions.rs:environment	common	a039a248df87		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-execpath/src/standalone.rs:start	common	98692f88d225	execpath/exec_attempt	
+crates/velc-ffi/src/lanes_x86_64.rs:borrowed_key_mask	x86_64	7a841457e4d0	core/zero_or_key	
 crates/velc-ftw/src/system.rs:Callback::visit	common	9b81b76a6af9	ftw/caller_function	
 crates/velc-ftw/src/system.rs:Dir::close	common	12f43b23db58	ftw/directory_stream	
 crates/velc-ftw/src/system.rs:Dir::open	common	9a8c098f820b	ftw/directory_stream	
@@ -455,8 +456,14 @@ crates/velc-strftime/src/wide.rs:widen	common	42bdde3ce6b7	strftime/wide_words
 crates/velc-string/src/block_aarch64.rs:stop_mask	aarch64	cbab85685ebe	core/stop	
 crates/velc-string/src/block_aarch64.rs:zero_words	aarch64	3c603c501d48	core/zero_words	
 crates/velc-string/src/block_x86_64.rs:stop_mask	x86_64	cbab85685ebe	core/stop	
+<<<<<<< HEAD
 crates/velc-string/src/length.rs:quiet_marks	common	a32f539909fe	core/zero_or_key	
 crates/velc-string/src/verified_copy.rs:pad_at	common	93c75056e230	core/zero_tail	
+||||||| cbf570b9
+crates/velc-string/src/length.rs:quiet_marks	common	a32f539909fe	core/zero_or_key	
+=======
+crates/velc-string/src/length.rs:quiet_marks	aarch64	a32f539909fe	core/zero_or_key	
+>>>>>>> bcdfcded0a1b89778483f50df60d879d1a10d7d57b254d7f2864aa04bb929c92
 crates/velc-string/src/verified_copy.rs:put_at	common	dfc79f56cb13	core/one_store	
 crates/velc-string/src/verified_copy.rs:put_windows	aarch64	009c8340e7a7	core/copy_windows	
 crates/velc-string/src/verified_find.rs:both_marks	aarch64	e004eddf7868	core/first_and_last	

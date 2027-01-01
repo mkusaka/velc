@@ -82,6 +82,7 @@ pub(crate) open spec fn stop_bits(mask: u64, i: int, a: Seq<u8>, b: Seq<u8>) -> 
 ///
 /// Trusted: the mask of the machine. The group may reach over both ends of the view.
 /// Nothing is said of the bytes outside, which may belong to anybody.
+#[cfg(target_arch = "aarch64")]
 #[verifier::external_body]
 #[inline(always)]
 pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, c: u8, Ghost(s): Ghost<*const u8>,
@@ -95,10 +96,35 @@ pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, 
     // before the object.
     unsafe {
         let block = at.wrapping_sub(left);
-        #[cfg(target_arch = "aarch64")]
         if KEYED { super::block::zero_or_key_mask(block, c) } else { super::block::zero_mask(block) }
-        #[cfg(target_arch = "x86_64")]
-        if KEYED { crate::lanes::key_mask::<true>(block, c) } else { crate::lanes::key_mask::<false>(block, 0) }
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, c: u8, Ghost(s): Ghost<*const u8>,
+    Ghost(i): Ghost<usize>, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (mask: u64)
+    requires scan_right(*mv, s, view), at == place(s as *mut u8, i as int) as *const u8,
+        loadable(at@.addr - left, s, i - left, view)
+    ensures forall |j: int| 0 <= j < 16 && 0 <= i - left + j < view.len() ==>
+        #[trigger] byte_mark(mask, j) == (view[i - left + j] == 0 || (KEYED && view[i - left + j] == c))
+{
+    let block = at.with_addr(at.addr().wrapping_sub(left));
+    proof {
+        crate::caller::layouts();
+        assert forall |k: int| 0 <= k < view.len() implies #[trigger] mv.dom().contains(k) &&
+            mv[k].ptr()@.addr == s@.addr + k && mv[k].ptr()@.provenance == s@.provenance &&
+            mv[k].is_init() && mv[k].value() == #[trigger] view[k] by {
+            assert(mv.dom().contains(k));
+        }
+    }
+    // SAFETY: the aligned load includes a byte of this borrowed view.
+    unsafe {
+        if KEYED {
+            crate::lanes::borrowed_key_mask::<true>(block, c, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
+        } else {
+            crate::lanes::borrowed_key_mask::<false>(block, 0, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
+        }
     }
 }
 
