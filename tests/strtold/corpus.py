@@ -18,8 +18,10 @@ def lines():
                 "12.345", "1.2345e1","1e1000000", "-1e1000000","1e-1000000","-1e-1000000",
                 "18446744073709551615","18446744073709551616","18446744073709551617","0x1.0000000000000001p0"]
     for neg in ("","-"):
-        # The third upscale fills the musl ring and merges 737098268 | 536733696.
-        yield neg + "100000000" + "0" * (2042 * 9) + "000000001000000007e-18414!"
+        # M111: below and at the first full-ring replacement, in each direction.
+        # The 2045-cell case merges 737098268 | 536733696 on the third upscale.
+        for cells, point in ((2043, -9), (2044, -9), (2045, -9), (2042, 36), (2043, 36)):
+            yield neg + "100000000" + "0" * ((cells - 3) * 9) + f"000000001000000007e{point - 9*cells}!"
         # The first word fills after 16 significant digits, not 16 input bytes.
         for n in (15,16,17,18):
             for word in ('f'*n, '1'+'0'*(n-1), '8'+'0'*(n-2)+'1'):
@@ -80,6 +82,6 @@ def lines():
 
 Path("corpus.txt").write_text("".join(x+"\n" for x in lines()),encoding="ascii")
 
-# M110: these neighbors have distinct expected records for the two providers.
+# M110: both providers use the same sticky-marked ring at these midpoint neighbors.
 # The midpoint is ((2**64 + 5) / 2) times the binary80 minimum normal ULP.
 Path("ring-witness.txt").write_text("".join(show(2**64+5,-16446,6890,d)+"!\n" for d in (-1,0,1)),encoding="ascii")
