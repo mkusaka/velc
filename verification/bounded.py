@@ -74,11 +74,14 @@ X86 = {
     "aio": "answers",
     "velc-alloc": HARNESSES["velc-alloc"],
     "avl": HARNESSES["avl"],
+    "dirfd": HARNESSES["dirfd"],
+    "event": "all size fallbacks",
     "execpath": "all",
     "filexfer": "all",
     "fsmeta": "all",
     "fsstat": "native",
     "identity": "all",
+    "inotify": "all fallbacks",
     "ipc": HARNESSES["ipc"],
     "mb": HARNESSES["mb"],
     "memadvice": HARNESSES["memadvice"],
@@ -105,10 +108,14 @@ X86 = {
 }
 
 
-def enabled(arch, unit, harness, table=HARNESSES):
-    return harness in table.get(unit, "").split() and (
-        arch == "aarch64" or arch == "x86_64" and harness in X86.get(unit, "").split()
-    )
+def native_harnesses(arch, long=False):
+    if arch == "aarch64":
+        return LONG if long else HARNESSES
+    return X86 if arch == "x86_64" and not long else {}
+
+
+def enabled(arch, unit, harness, long=False):
+    return harness in native_harnesses(arch, long).get(unit, "").split()
 # Exported functions that a harness checks with every value of their arguments and of what they
 # read, and with every answer of the kernel: no assumption, size or loop leaves a value out. A row
 # of `calls!` is one too. That there are no other cases is not taken from here: see `kinds`.
@@ -178,8 +185,14 @@ LIMITED = {
     "wctype": {f"__isw{n}_l": "the same as without a locale; only a test compares that with musl"
                for n in "alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split()},
 }
-# The x86-64 TCGETS model leaves out positive raw answers.
-X86_LIMITED = {"termios": {"tcgetattr": "the kernel answers zero or an error"}}
+# Native paths with a different domain than the corresponding Arm harness.
+X86_LIMITED = {
+    "dirfd": {"io::third_descriptor": {"__dup3": SHORT}},
+    "event": {"size": {"epoll_create": SHORT},
+              "fallbacks": dict.fromkeys("epoll_create1 epoll_pwait epoll_wait eventfd signalfd".split(), SHORT)},
+    "inotify": {"fallbacks": dict.fromkeys(("inotify_init", "inotify_init1"), SHORT)},
+    "termios": {"attributes": {"tcgetattr": "the kernel answers zero or an error"}},
+}
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
     ("aio", "standalone.rs", "visible_status(field.load(Acquire))", "field.load(Acquire)", "answers"),
@@ -283,6 +296,11 @@ X86_ROWS = [
     ("thread_sync_extra", "standalone.rs", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);", "spin"),
     ("wctype", "standalone.rs", "ensures r == class_answer(c, 1), { iswalnum(c) }", "ensures r == class_answer(c, 1), { iswalpha(c) }", "locales"),
     ("execpath", "standalone.rs", "ret(raw(98, who as usize, usage as usize, 0, 0))", "ret(raw(98, 0, usage as usize, 0, 0))", "all"),
+    ("dirfd", "io.rs", "duplicate(33, old, new, 0)", "duplicate(33, new, old, 0)", "io::third_descriptor"),
+    ("event", "standalone.rs", "ctl_id(0),", "ctl_id(1),", "all"),
+    ("event", "standalone.rs", "r = point(232, args);", "r = point(281, args);", "fallbacks"),
+    ("inotify", "standalone.rs", "raw(Op::Remove, word(fd), word(wd), 0)", "raw(Op::Add, word(fd), word(wd), 0)", "all"),
+    ("inotify", "standalone.rs", "retry(r, flags) {", "retry(r, 0) {", "fallbacks"),
     ("fsmeta", "fsmeta.rs", "path_chown(ChownCall::Follow, path, uid, gid)",
      "path_chown(ChownCall::NoFollow, path, uid, gid)", "all"),
     ("ipc", "standalone.rs", "if !sem_count(n) {", "if !sem_count(0) {", "semaphores"),
@@ -363,7 +381,8 @@ def kinds(unit, arch):
     text = re.sub(r"//.*", "", text)
     found = {}
     for harness, rows in re.findall(r"^calls! \{ (\w+),[^\n]*\n(.*?)^\}", text, re.M | re.S):
-        names = [h for h in HARNESSES[unit].split() if h.rpartition("::")[2] == harness]
+        names = [h for h in set(HARNESSES.get(unit, "").split()) | set(X86.get(unit, "").split())
+                 if h.rpartition("::")[2] == harness]
         if len(names) != 1:
             raise SystemExit(f"{unit}: cannot identify calls! harness {harness}")
         if enabled(arch, unit, names[0]):
@@ -383,12 +402,17 @@ def kinds(unit, arch):
             raise SystemExit(f"COMPLETE names {unit}::{harness}, but: {'; '.join(cut)}")
         if enabled(arch, unit, harness):
             found |= dict.fromkeys(names.split(), "")
-    if arch == "aarch64" or X86.get(unit) == HARNESSES.get(unit):
+    if arch == "aarch64" or set(HARNESSES.get(unit, "").split()) <= set(X86.get(unit, "").split()):
         found.update(LIMITED.get(unit, {}))
     elif unit == "velc-c" and enabled(arch, unit, "word_attributes"):
         found.update(LIMITED[unit])
     if arch == "x86_64":
-        found.update({name: limit for name, limit in X86_LIMITED.get(unit, {}).items() if name in found})
+        for harness, scope in X86_LIMITED.get(unit, {}).items():
+            if enabled(arch, unit, harness):
+                whole = used(harness.rpartition("::")[2], text)
+                if missing := [n for n in scope if not re.search(rf"\b{n}\b", whole)]:
+                    raise SystemExit(f"{unit}::{harness} does not name {missing}")
+                found.update(scope)
     return found
 
 
@@ -484,12 +508,11 @@ def main():
     version = subprocess.run([f"{kani}/bin/cargo-kani", "--version"], text=True, capture_output=True, check=True).stdout
     if VERSION not in version:
         raise SystemExit(f"Kani {VERSION} is needed, not {version.strip()}")
-    chosen = LONG if args.long else HARNESSES
-    names = args.harnesses or [f"{u}::{h}" for u, hs in chosen.items() for h in hs.split()
-                               if enabled(args.arch, u, h, chosen)]
+    chosen = native_harnesses(args.arch, args.long)
+    names = args.harnesses or [f"{u}::{h}" for u, hs in chosen.items() for h in hs.split()]
     for name in names:
         unit, _, harness = name.partition("::")
-        if not (enabled(args.arch, unit, harness, chosen) or args.harnesses and enabled(args.arch, unit, harness, LONG)):
+        if not (enabled(args.arch, unit, harness, args.long) or args.harnesses and enabled(args.arch, unit, harness, True)):
             cli.error(f"{name} is not listed for {args.arch}")
     if not names:
         cli.error(f"no harnesses selected for {args.arch}")
