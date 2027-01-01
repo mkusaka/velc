@@ -519,10 +519,11 @@ crates/velc-strftime/src/standalone.rs:seconds_of	pbt	strftime/date_seconds	ok	n
 crates/velc-strftime/src/standalone.rs:words	pbt	strftime/date_words	ok	no ensures; the check follows the words beside the function
 crates/velc-strftime/src/wide.rs:parse	pbt	strftime/wide_width	ok	
 crates/velc-strftime/src/wide.rs:widen	pbt	strftime/wide_words	ok	
+crates/velc-string/src/block_aarch64.rs:quiet_mask	pbt	core/zero_or_key	ok	
 crates/velc-string/src/block_aarch64.rs:stop_mask	pbt	core/stop	ok	
 crates/velc-string/src/block_aarch64.rs:zero_words	pbt	core/zero_words	ok	
 crates/velc-string/src/block_x86_64.rs:stop_mask	pbt	core/stop	ok	
-crates/velc-string/src/length.rs:quiet_marks	pbt	core/zero_or_key	ok	
+crates/velc-string/src/length.rs:block_rewind	pbt	core/zero_or_key	ok	
 crates/velc-string/src/verified_copy.rs:pad_at	pbt	core/zero_tail	ok	
 crates/velc-string/src/verified_copy.rs:put_at	pbt	core/one_store	ok	
 crates/velc-string/src/verified_copy.rs:put_windows	pbt	core/copy_windows	ok	

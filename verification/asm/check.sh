@@ -19,7 +19,7 @@ case "$arch" in
             out=$lib/$profile
             # Hosted omits the wide descriptors and database providers, but exports collation.
             time -p python3 -B verification/asm/wctype_aliases.py --collation "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so"
-            time -p python3 -B verification/asm/wctype_aliases.py --copy "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so"
+            time -p python3 -B verification/asm/wctype_aliases.py --hosted-strings "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so"
             time -p python3 -B verification/asm/startup.py "$arch" "$out" --z3 "$z3"
             time -p python3 -B verification/asm/ld_start.py "$arch" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/sigreturn.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"

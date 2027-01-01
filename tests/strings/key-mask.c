@@ -1,0 +1,55 @@
+#define _GNU_SOURCE
+#include <stdio.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+int main(void)
+{
+    long page = sysconf(_SC_PAGESIZE);
+    if (page <= 64) return 2;
+    unsigned char *map = mmap(NULL, 3 * (size_t)page, PROT_NONE,
+                              MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (map == MAP_FAILED || mprotect(map + page, (size_t)page, PROT_READ | PROT_WRITE)) return 2;
+    unsigned checks = 0;
+    for (size_t n = 0; n <= 64; n++) {
+        for (int right = 0; right <= 1; right++) {
+            unsigned char *p = right ? map + 2 * page - n - 1 : map + page;
+            for (size_t i = 0; i < n; i++) p[i] = (unsigned char)(129 + (i * 37 + n) % 127);
+            p[n] = 0;
+            const char *s = (const char *)p;
+            for (int c = -256; c < 256; c++) {
+                const char *first = NULL, *last = NULL;
+                for (size_t i = 0; i <= n; i++) {
+                    if (p[i] == (unsigned char)c) {
+                        if (!first) first = s + i;
+                        last = s + i;
+                    }
+                }
+                if (strchr(s, c) != first || index(s, c) != first ||
+                    strchrnul(s, c) != (first ? first : s + n) ||
+                    strrchr(s, c) != last || rindex(s, c) != last) return 1;
+                char set[] = { (char)c, 0 };
+                if (n && set[0] && (c & 1)) {
+                    char pair[] = { set[0], s[0], 0 };
+                    size_t a = 0, r = 0;
+                    while (a < n && (s[a] == pair[0] || s[a] == pair[1])) a++;
+                    while (r < n && s[r] != pair[0] && s[r] != pair[1]) r++;
+                    if (strspn(s, pair) != a || strcspn(s, pair) != r ||
+                        strpbrk(s, pair) != (r < n ? s + r : NULL)) return 3;
+                } else {
+                    size_t a = 0;
+                    while (a < n && set[0] && s[a] == set[0]) a++;
+                    const char *hit = set[0] ? first : NULL;
+                    if (strspn(s, set) != a || strcspn(s, set) != (size_t)((hit ? hit : s + n) - s) ||
+                        strpbrk(s, set) != hit) return 4;
+                }
+                checks++;
+            }
+        }
+    }
+    if (munmap(map, 3 * (size_t)page)) return 2;
+    printf("guarded zero/key searches: %u cases\n", checks);
+    return 0;
+}

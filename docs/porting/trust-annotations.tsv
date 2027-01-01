@@ -943,8 +943,11 @@ crates/velc-string/src/block_aarch64.rs:copy_windows:unsafe-fn:309a16f119	1fe4e2
 crates/velc-string/src/block_aarch64.rs:copy_words:unsafe-fn:d44aa7805b	6ff237df9a	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
 crates/velc-string/src/block_aarch64.rs:stop_mask:external-body:c1a1e52de3	c1a1e52de3	D	boundary: AArch64 first-stop instructions; I16 and V1 of docs/assumptions.md	C caller		high	reading	page-local loads from the specified operands and a stop nibble only for common visible lanes
 crates/velc-string/src/block_aarch64.rs:stop_mask:unsafe-fn:217cec59ef	c1a1e52de3	D	boundary: AArch64 first-stop instructions; I16 and V1 of docs/assumptions.md	C caller		high	reading	the leaf contract binds both loaded addresses to the borrowed views
-crates/velc-string/src/block_aarch64.rs:zero_mask:unsafe-fn:b5fe723eac	5ba8bdac40	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
-crates/velc-string/src/block_aarch64.rs:zero_or_key_mask:unsafe-fn:44e70eebdb	382dedc4b6	D	boundary: the processor			high	reading	instructions; the trusted function that calls it has the contract
+crates/velc-string/src/block_aarch64.rs:quiet_mask:unsafe-fn:02548f00cd	52643fd08d	D	boundary: AArch64 byte mask; I16 and V7 of docs/assumptions.md	C caller		high	reading	the checked operand lies inside the page of a readable byte
+crates/velc-string/src/block_aarch64.rs:quiet_mask:external-body:52643fd08d	52643fd08d	D	boundary: AArch64 byte mask; I16 and V7 of docs/assumptions.md	C caller		high	reading	zero or key nibble on each readable lane
+crates/velc-string/src/block_aarch64.rs:quiet_mask:unsafe-block:34d78df023	52643fd08d	D	boundary: AArch64 byte mask; I16 and V7 of docs/assumptions.md	C caller		high	reading	loads the checked operand once
+crates/velc-string/src/block_aarch64.rs:quiet_mask:asm:604d8c84e0	52643fd08d	D	boundary: AArch64 byte mask; V7 of docs/assumptions.md	C caller		high	reading	the keyed variant ORs zero and key lanes
+crates/velc-string/src/block_aarch64.rs:quiet_mask:asm:634653cd0d	52643fd08d	D	boundary: AArch64 byte mask; V7 of docs/assumptions.md	C caller		high	reading	the plain variant marks zeros only
 crates/velc-string/src/block_aarch64.rs:zero_words:unsafe-fn:af26dac4c9	90bcea2408	D	boundary: aligned AArch64 word mask; I16 and V5 of docs/assumptions.md	C caller		high	reading	one page-local load and no facts about lanes outside the borrow
 crates/velc-string/src/block_aarch64.rs:zero_words:external-body:90bcea2408	90bcea2408	D	boundary: aligned AArch64 word mask; I16 and V5 of docs/assumptions.md	C caller		high	reading	the named operand and the corresponding borrowed word view
 crates/velc-string/src/block_aarch64.rs:zero_words:unsafe-block:f54948d161	90bcea2408	D	boundary: aligned AArch64 word mask; I16 and V5 of docs/assumptions.md	C caller		high	reading	CMEQ and XTN preserve the zero mark in each readable lane
@@ -1256,8 +1259,8 @@ crates/velc-string/src/verified_scan.rs:length:unsafe-fn:81036a0bda	099b8c2cdd	A
 crates/velc-string/src/verified_scan.rs:length:unsafe-block:94c252e7fb	099b8c2cdd	A	verus: proven here			high	reading	the extent covers the bound or the terminator
 crates/velc-string/src/verified_scan.rs:skip_quiet:unsafe-fn:bfe6179f7c	13b6a39754	A	verus: proven here			high	reading	the same byte permissions and prefix as the caller supplied
 crates/velc-string/src/verified_scan.rs:skip_quiet:unsafe-block:9b97a895fd	13b6a39754	A	verus: proven here			high	reading	the same byte permissions and prefix as the caller supplied
-crates/velc-string/src/verified_scan.rs:quiet16:unsafe-fn:ef9b734a78	eda81884c7	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
-crates/velc-string/src/verified_scan.rs:quiet16:unsafe-block:0609d6c4cb	eda81884c7	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
+crates/velc-string/src/verified_scan.rs:quiet16:unsafe-fn:850ea8d60d	e45192d2a5	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
+crates/velc-string/src/verified_scan.rs:quiet16:unsafe-block:0609d6c4cb	e45192d2a5	A	verus: proven here			high	reading	the block stays in the page of a byte in the extent
 crates/velc-string/src/length.rs:length:unsafe-block:353679db82	115926a396	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:length:unsafe-block:5c381b597f	115926a396	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:length:unsafe-block:b7ff429a18	115926a396	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
@@ -1275,15 +1278,14 @@ crates/velc-string/src/verified_scan.rs:pointer_set:unsafe-block:e849701026	f44d
 crates/velc-string/src/verified_scan.rs:pointer_set:unsafe-fn:6dcb777d31	f44dc01ec4	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:probe:unsafe-block:b7ff429a18	b87ccfa0ec	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:probe:unsafe-fn:7f19415d19	b87ccfa0ec	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:quiet16:unsafe-block:6f93df0ca8	de585d9591	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:quiet16:unsafe-fn:2345d9b67e	de585d9591	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/length.rs:quiet16:unsafe-block:6f93df0ca8	d8639887d5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/length.rs:quiet16:unsafe-fn:ae2b9dd8b1	d8639887d5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:quiet_in_block:unsafe-block:3012fe0596	cae1396205	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:quiet_in_block:unsafe-fn:97d904c1fb	cae1396205	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:quiet_marks:external-body:2b80098f0a	2b80098f0a	D	boundary: the AArch64 processor; I16 of docs/assumptions.md	C caller		high	reading	mask of a page-local block containing a promised byte; only promised lanes have a specified value
-crates/velc-string/src/length.rs:quiet_marks:unsafe-block:5da3a6066e	2b80098f0a	D	boundary: the AArch64 processor; I16 of docs/assumptions.md	C caller		high	reading	mask of a page-local block containing a promised byte; only promised lanes have a specified value
-crates/velc-string/src/length.rs:quiet_marks:unsafe-fn:7b17fc3015	2b80098f0a	D	boundary: the AArch64 processor; I16 of docs/assumptions.md	C caller		high	reading	mask of a page-local block containing a promised byte; only promised lanes have a specified value
-crates/velc-string/src/length.rs:quiet_marks:unsafe-fn:7b17fc3015~2	7e49f2b3d9	A	verus: proves the SSE2 load operand and corresponding byte loans; I16 and V6 of docs/assumptions.md	C caller		high	reading	passes the aligned pointer to the borrowed mask
-crates/velc-string/src/length.rs:quiet_marks:unsafe-block:23bf481d8f	7e49f2b3d9	A	verus: proves the SSE2 load operand and corresponding byte loans; I16 and V6 of docs/assumptions.md	C caller		high	reading	both mask modes receive the checked block pointer
+crates/velc-string/src/length.rs:block_rewind:external-body:e4dfb2da3c	e4dfb2da3c	D	boundary: Rust wrapping pointer arithmetic; O7 of docs/assumptions.md	none		high	reading	uses the original wrapping subtraction and does not access bytes
+crates/velc-string/src/length.rs:quiet_marks:unsafe-fn:77b5696f87	fdb3fa2be9	A	verus: checked page-local block; I16 of docs/assumptions.md	C caller		high	reading	checked input view and exact block offset
+crates/velc-string/src/length.rs:quiet_marks:unsafe-block:296ce91efe	fdb3fa2be9	A	verus: checks the native mask precondition	C caller		high	reading	passes the actual page-local operand
+crates/velc-string/src/length.rs:quiet_marks:unsafe-block:642fdf8bbf	fdb3fa2be9	A	verus: checks the native mask precondition	C caller		high	reading	passes the aligned operand and its byte loans in both modes
 crates/velc-string/src/verified_scan.rs:scan_reject:unsafe-block:3162f7075e	fc63bdbdb9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:scan_reject:unsafe-block:3d30820497	fc63bdbdb9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:scan_reject:unsafe-block:5e65f3901f	fc63bdbdb9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names

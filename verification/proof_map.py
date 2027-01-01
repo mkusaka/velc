@@ -95,6 +95,7 @@ __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __f
 cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
+strchr strchrnul index strspn strcspn strpbrk
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
 strtol strtoll strtoimax strtoul strtoull strtoumax
@@ -125,8 +126,7 @@ wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 # Arm conjugation and rand_r retain their complete Kani results.
-# The Arm scan for strspn still has an unchecked vector leaf.
-WHOLE_X86 = {"conj", "conjf", "rand_r", "stpncpy", "strncpy", "strspn"}
+WHOLE_X86 = {"conj", "conjf", "rand_r", "rindex", "stpcpy", "stpncpy", "strcpy", "strncpy", "strrchr"}
 ID = re.compile(r"\b[A-Z]\d+\b")
 CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and

@@ -5,42 +5,43 @@
 //! is either an aligned block, or the caller has tested the page offset. All
 //! loads are inside asm, so the compiler cannot assume anything from them.
 //! LDR is used and not LDP, see raw_aarch64.rs of velc-mem.
+use super::length::Rights;
 #[cfg(verus_keep_ghost)]
-use super::length::{loadable, scan_right, stop_bits};
+use super::length::{loadable, quiet_bits, scan_right, stop_bits};
 #[cfg(verus_keep_ghost)]
 use crate::lanes::word_mark;
 use core::arch::asm;
 use vstd::prelude::*;
 
-/// Four mask bits per byte, set where the byte is zero, first byte lowest.
-#[inline(always)]
-pub(super) unsafe fn zero_mask(p: *const u8) -> u64 {
-    let mask: u64;
-    // SAFETY: the caller guarantees that the 16 bytes are mapped.
-    unsafe {
-        asm!("ldr q0, [{p}]", "cmeq v0.16b, v0.16b, #0", "shrn v0.8b, v0.8h, #4", "fmov {m}, d0",
-             p = in(reg) p, m = lateout(reg) mask, out("v0") _,
-             options(nostack, readonly, preserves_flags));
-    }
-    mask
-}
-
-/// As zero_mask, set where the byte is zero or equal to key.
-#[inline(always)]
-pub(super) unsafe fn zero_or_key_mask(p: *const u8, key: u8) -> u64 {
-    let mask: u64;
-    // SAFETY: the caller guarantees that the 16 bytes are mapped.
-    unsafe {
-        asm!("dup v1.16b, {k:w}", "ldr q0, [{p}]",
-             "cmeq v1.16b, v0.16b, v1.16b", "cmeq v0.16b, v0.16b, #0", "orr v0.16b, v0.16b, v1.16b",
-             "shrn v0.8b, v0.8h, #4", "fmov {m}, d0",
-             p = in(reg) p, k = in(reg) u32::from(key), m = lateout(reg) mask,
-             out("v0") _, out("v1") _, options(nostack, readonly, preserves_flags));
-    }
-    mask
-}
-
 verus! {
+/// Four bits per byte, marking zero and optionally the key (V7).
+#[verifier::external_body]
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+pub(super) unsafe fn quiet_mask<const KEYED: bool>(p: *const u8, key: u8,
+    Ghost(s): Ghost<*const u8>, Ghost(first): Ghost<int>, Tracked(m): Tracked<&Rights>,
+    Ghost(view): Ghost<Seq<u8>>) -> (mask: u64)
+    requires scan_right(*m, s, view), loadable(p@.addr as int, s, first, view),
+    ensures quiet_bits(mask, first, view, key, KEYED),
+{
+    let mask: u64;
+    // SAFETY: the checked block lies entirely in the mapped page.
+    unsafe {
+        if KEYED {
+            asm!("dup v1.16b, {k:w}", "ldr q0, [{p}]",
+                 "cmeq v1.16b, v0.16b, v1.16b", "cmeq v0.16b, v0.16b, #0", "orr v0.16b, v0.16b, v1.16b",
+                 "shrn v0.8b, v0.8h, #4", "fmov {m}, d0",
+                 p = in(reg) p, k = in(reg) u32::from(key), m = lateout(reg) mask,
+                 out("v0") _, out("v1") _, options(nostack, readonly, preserves_flags));
+        } else {
+            asm!("ldr q0, [{p}]", "cmeq v0.16b, v0.16b, #0", "shrn v0.8b, v0.8h, #4", "fmov {m}, d0",
+                 p = in(reg) p, m = lateout(reg) mask, out("v0") _,
+                 options(nostack, readonly, preserves_flags));
+        }
+    }
+    mask
+}
+
 /// As zero_mask, set where the bytes differ or the first one is zero.
 #[verifier::external_body]
 #[allow(clippy::too_many_arguments)]

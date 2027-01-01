@@ -14,7 +14,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
     "crates/velc-mem/src/raw_aarch64.rs": "711615b294aaa242efcd579e6db306d3780ec0ad32715f56c4959b032b8d0334",
-    "crates/velc-string/src/block_aarch64.rs": "d2bf9244ceca665ad8be1d2b504a9af18aec703bc81f0fd31e538e21944f1258",
+    "crates/velc-string/src/block_aarch64.rs": "d95d3552768584ce37ff709b18a850918438f16fae168af13456602b30de6f3c",
     "crates/velc-string/src/block_x86_64.rs": "e5f5e6ab0df39ff1769c9f7712df2cd172aefe2430d290f56248b8cb2d6e0cb3",
     "crates/velc-ffi/src/lanes_x86_64.rs": "81077dc9766bd81be6051b625383e6a61d32b9c8056078e20fc4962fb872e609",
     "crates/velc-ffi/src/lanes.rs": "6310a5249380ca1ccd6913ad25e42f7513488bde01655554ec3d3397e323ca15",
@@ -46,13 +46,22 @@ def bit(test):
     return f"(ite {test} #b1 #b0)"
 
 
-def mask_query(memory, wrong):
+def mask_query(mode, wrong):
     result = ["(set-logic QF_BV)", "(declare-const p (_ BitVec 128))",
               "(declare-const q (_ BitVec 128))", "(declare-const key (_ BitVec 8))"]
     arm_lanes, x86_lanes, portable = [], [], []
     for i in range(16):
         a, b = (extract(x, 8*i+7, 8*i) for x in ("p", "q"))
-        if memory:
+        if mode in ('zero', 'zero or key'):
+            zero, key = compare(a, '#x00'), compare(a, 'key')
+            if mode == 'zero':
+                arm, x86 = zero, key if wrong else zero
+                ref = bit(f'(= {a} #x00)')
+            else:
+                arm = f'(bvor {zero} {key})'
+                x86 = f'({"bvand" if wrong else "bvor"} {zero} {key})'
+                ref = bit(f'(or (= {a} #x00) (= {a} key))')
+        elif mode == 'memory key':
             # DUP / _mm_set1_epi8, then CMEQ / PCMPEQB.
             arm = compare(a, "key")
             x86 = compare(a, "#x00" if wrong else "key")
@@ -99,16 +108,15 @@ def main():
         if hashlib.sha256((ROOT / f).read_bytes()).hexdigest() != sha:
             raise SystemExit(f"review the instruction lift after an edit to {f}")
     begin = time.monotonic()
-    for memory in (False, True):
-        what = "memory key" if memory else "string stop"
+    for what in ('string stop', 'memory key', 'zero', 'zero or key'):
         for wrong in (False, True):
-            run = subprocess.run([str(z3), "-in", "-smt2"], input=mask_query(memory, wrong), text=True,
+            run = subprocess.run([str(z3), "-in", "-smt2"], input=mask_query(what, wrong), text=True,
                                  capture_output=True, check=True, timeout=10)
             expected = "sat" if wrong else "unsat"
             if run.stderr or not run.stdout.split() or run.stdout.split()[0] != expected:
                 raise SystemExit(f"{what}, {wrong=}: {run.stdout}\n{run.stderr}")
             print(what, "mutant refused:" if wrong else "no unequal mask:", run.stdout.strip(), flush=True)
-    print(f"four 16-lane checks in {time.monotonic()-begin:.3f}s")
+    print(f"eight 16-lane checks in {time.monotonic()-begin:.3f}s")
 
 
 if __name__ == "__main__":
