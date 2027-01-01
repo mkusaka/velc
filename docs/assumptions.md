@@ -304,6 +304,12 @@ call once, the caller assumes it and the definition is proved against the same t
 | U7 | An optional function is loaded whenever it is needed. The check follows the names from the state of the function and from a list of the functions that need it (`NEEDS`). That the list is complete is only read from the source | `exit`, `close`, `fork`, `gettext` and all text that a locale translates | `hooks.py`, `needs.py` in `tests/archive`, whose [README](../tests/archive/README.md) has the reason for each function |
 | U8 | What the program's own functions do is not counted in the proof map. They can call any C function, whose premises are not transferred into the calling entry's row. This is a scope marker, not an assumption about a callback's behavior | Rows with a reachable emitted `!pointer-call` marker | `verification/proof_map.py --test` checks indirect and direct entries |
 
+## Rust option dispatch
+
+| | assumption | used by | test |
+|---|---|---|---|
+| O1 | The pinned Rust `Option::map_or` calls the supplied closure once on the row for `Some` and returns its result. For `None` it returns the supplied default without calling the closure. The case closures themselves are verified. | `map_or_case` in `crates/velc-wctype/src/standalone.rs` | `tests/wctype/smoke.c` checks both directions and out-of-range defaults against musl |
+
 ## Floating-point instructions and representation
 
 | | assumption | used by | test |

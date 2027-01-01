@@ -485,6 +485,7 @@ trust = {
     ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
     ("bytes", "scale"): {"arm_scale_step32", "arm_scale_step64"},  # H3
     ("cpuclock", "standalone"): {"convert_elapsed"},  # H4
+    ("wctype", "standalone"): {"map_or_case"},  # O1
     ("intparse", "standalone"): {"l64a_buffer_address"},  # H6
     ("bytes", "fenv"): {"install_fenv_image_x86"},  # H5
     # The rounding of the floating point unit, and the exceptions that it records.

@@ -509,27 +509,31 @@ pub closed spec fn transform_answer(c: u32, tag: usize) -> int {
     else { c as int }
 }
 
+// Preserve the native Option::map_or instantiation (O1).
+#[verifier::external_body]
+#[inline]
+fn map_or_case<F: FnOnce(Row) -> u32>(row: Option<Row>, default: u32, f: F) -> (r: u32)
+    requires match row { Some(v) => f.requires((v,)), None => true },
+    ensures match row { Some(v) => f.ensures((v,), r), None => r == default },
+{ row.map_or(default, f) }
+
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn towlower(c: u32) -> (out: u32)
     ensures out as int == case_answer(c, false),
 {
-    let row = lookup(c);
-    let map = |r: Row| -> (v: u32)
+    map_or_case(lookup(c), c, |r: Row| -> (v: u32)
         ensures v as int == shifted_value(c, r.3),
-    { shifted(c, r.3) };
-    match row { Some(r) => map(r), None => c }
+    { shifted(c, r.3) })
 }
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn towupper(c: u32) -> (out: u32)
     ensures out as int == case_answer(c, true),
 {
-    let row = lookup(c);
-    let map = |r: Row| -> (v: u32)
+    map_or_case(lookup(c), c, |r: Row| -> (v: u32)
         ensures v as int == shifted_value(c, r.4),
-    { shifted(c, r.4) };
-    match row { Some(r) => map(r), None => c }
+    { shifted(c, r.4) })
 }
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]

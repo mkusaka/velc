@@ -511,3 +511,4 @@ crates/velc-wait/src/robust.rs:announce	common	66952d508395	wait/robust_steps
 crates/velc-wait/src/robust.rs:call	common	33cadf705cf6	wait/robust_steps	
 crates/velc-wait/src/robust.rs:hand_over	common	abfe3230c49d	wait/robust_hand_over wait/special_unlocks	
 crates/velc-wait/src/robust.rs:own_list	common	3ec0801dd59f	wait/robust_steps	
+crates/velc-wctype/src/standalone.rs:map_or_case	common	241a0be825b5		standard Option dispatch; tests/wctype/smoke.c exercises row hits and out-of-range defaults
