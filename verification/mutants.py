@@ -3945,6 +3945,11 @@ def test():
         if (collections.Counter(r for rows in groups for r in rows) != collections.Counter(ROWS)
                 or sum(len(functions(rows)) for rows in groups) != len(functions(ROWS))):
             raise SystemExit(f"lost, duplicated or split a function in {n} parts")
+    # The path attribute can follow another attribute, and the file's crate need not mount it.
+    math = ROOT / "crates/velc-math/src"
+    core = ROOT / "crates/velc-ffi/src/lib.rs"
+    if module(core, math / "core.rs") != "math" or module(math / "lib.rs", math / "core.rs") is not None:
+        raise SystemExit("the floating-point entries must be mutated in core, not in the imported crate")
     # A later wrong version must see neither a previous edit nor its compiler output.
     relative = "velc-base/src/lib.rs"
     original = (ROOT / "crates" / relative).read_bytes()
