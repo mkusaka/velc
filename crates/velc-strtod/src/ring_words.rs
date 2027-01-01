@@ -87,6 +87,12 @@ pub(super) open spec fn filling(words: Seq<MaybeUninit<u32>>, full: int, partial
         (partial > 0 ==> word(words, 0, full) < pow(10, partial as nat))
 }
 
+/// The polynomial of the cells and the (unpadded) partial digit group.
+pub(super) open spec fn coefficient(words: Seq<MaybeUninit<u32>>, full: int, partial: int) -> int {
+    let high = value(words, 0, 0, full);
+    if partial == 0 { high } else { high * pow(10, partial as nat) + word(words, 0, full) }
+}
+
 /// Append a significant digit without reading a fresh cell. At the cap,
 /// subsequent nonzero digits set the low bit of the last retained cell.
 #[inline(always)]
@@ -97,12 +103,16 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
             let prev = if partial == 0 { 0int } else { word(old(words)@, 0, full as int) as int };
             word(final(words)@, 0, full as int) == prev * 10 + digit &&
             r == (if partial == 8 { ((full + 1) as usize, 0u32) } else { (full, (partial + 1) as u32) }) &&
+            coefficient(final(words)@, r.0 as int, r.1 as int) ==
+                coefficient(old(words)@, full as int, partial as int) * 10 + digit &&
             forall|i: int| 0 <= i < full ==> #[trigger] final(words)@[i] == old(words)@[i]
         },
         full == CAP ==> {
             r == (full, partial) &&
             word(final(words)@, 0, full as int - 1) ==
                 (word(old(words)@, 0, full as int - 1) | if digit == 0 { 0u32 } else { 1u32 }) &&
+            coefficient(final(words)@, full as int, 0) == coefficient(old(words)@, full as int, 0)
+                - word(old(words)@, 0, full as int - 1) + word(final(words)@, 0, full as int - 1) &&
             forall|i: int| 0 <= i < full - 1 ==> #[trigger] final(words)@[i] == old(words)@[i]
         },
 {
@@ -127,6 +137,11 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
                 #[trigger] word(words@, 0, j) < 1_000_000_000 by {
                 if j != i { assert(word(before, 0, j) < 1_000_000_000); }
             }
+            proof {
+                value_frame(before, words@, 0, 0, i as int);
+                value_push(before, 0, 0, i as int);
+                value_push(words@, 0, 0, i as int);
+            }
         } else {
             let ghost a = word(before, 0, full as int - 1);
             assert(a | 0u32 == a) by (bit_vector);
@@ -150,6 +165,23 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
     store(words, 0, full, v);
     assert forall|j: int| 0 <= j < full implies
         #[trigger] words@[j] == before[j] by { assert(cell(0, j) == j); }
+    proof {
+        let k = full as int;
+        assert(word(words@, 0, k) == v);
+        value_frame(before, words@, 0, 0, k);
+        lemma_pow_adds(10, partial as nat, 1);
+        lemma_pow1(10);
+        vstd::arithmetic::power::lemma_pow0(10);
+        let p = pow(10, partial as nat);
+        let h = value(before, 0, 0, k);
+        assert(coefficient(before, k, partial as int) == h*p + a);
+        assert(h*(p*10) + v == (h*p + a)*10 + digit) by (nonlinear_arith)
+            requires v == a*10 + digit;
+        if partial == 8 {
+            assert(pow(10, 9) == 1_000_000_000) by { reveal_with_fuel(pow, 10); }
+            value_push(words@, 0, 0, k);
+        }
+    }
     assert forall|j: int| 0 <= j < full + 1 implies
         (#[trigger] words@[cell(0, j)]).as_option().is_some() by {
         if j < full { assert(before[cell(0, j)].as_option().is_some()); }

@@ -196,9 +196,35 @@ keeping them can turn an exact midpoint into an apparent above-half tail.
 Run 53150807440 matches all three M110 inputs for narrow and wide text and
 scanners with this change. The trim proof preserves the radix value via
 `old_coefficient = new_coefficient * (10^9)^removed` and uses only reads of
-the occupied span under the pinned `MaybeUninit` contracts. This is one step
-of the surrogate-value proof, not a proof of end-to-end rounding.
+the occupied span under the pinned `MaybeUninit` contracts. Native x86-64
+verification 53151269035 passed, 53151646415 rejected all 31 wrong versions,
+and 53152135718 matched the unchanged objects and four linked ELFs. Digit
+packing now states the coefficient recurrence before the cap and the
+one-bit change to the retained coefficient at saturation. Neither property
+composes the complete surrogate value to the final rounding cut yet.
 
-The native binary80 suite checks masked flags and unmasked precision traps
-at all three x87 precisions and four rounding modes. Range traps and the
-timing of errno relative to an unmasked exception still need coverage.
+**Native policy and speed trials.** Run 53152062867 used raw `strtold` and
+`strtold_l`, without the harness's hex and errno normalization. The trial
+matched musl across 27,368 default-PC records and 28,800 mixed-PC records.
+Compared with main, 76 hex value fields moved to musl (M27), 12 hex flag
+fields moved with it, and 1,848 errno fields moved: 1,788 hex (M105–M106)
+and 60 decimal (M107). End offsets did not change. The distinct M110
+fixture changed only below-midpoint text results. In 2,880 native range
+and trap cases, 824 outcomes moved to musl and the rest stayed equal. An
+earlier branch (53151605856) set errno too soon in 32 reduced-PC hex
+precision traps. Keep hex tail arithmetic before the early range decision.
+
+Run 53151393046 saved 9,850 text bytes per scanner but was 1.0777 times main
+for direct hex (IQR 1.0749–1.0841) and 1.0524 for `%La` (1.0499–1.0580).
+It also changed binary64 instructions. In 53151907645, hex staging and
+re-reading the prefix accounted for 743 and 378 of 2,048 direct samples.
+The follow-up (53152455718) reuses the old prefix window and folds only the
+exact 37-bit fraction at PC53/64; PC24 still executes musl's ordered digit
+operations. That shape saves 9,082 B per scanner. Its binary32/64 instruction
+closures match main and the moved constants are byte-identical. Hex direct
+and `%La` now take 0.9969 (0.9885–1.0025) and 0.9867 (0.9823–0.9916) times
+main. Short and 19-digit `strtold` take 0.6189 and 0.1980 times main, and
+wide decimal takes 0.8916 times main. `%lf` still needs layout checks:
+`fscanf`/`sscanf` take 1.0219/1.0604 times prior, with A/A 1.0045/1.0325.
+The whole standalone `strtod` link still grows 80 B despite its unchanged
+instructions. These builds have no production dispatcher or verdict change.
