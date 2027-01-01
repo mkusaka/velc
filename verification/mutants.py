@@ -80,7 +80,8 @@ L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", ".take(n + 1)", ".take(n
 L64A_STORE = ("intparse", "standalone.rs", "l64a", "store_digit(slot, byte)", "store_digit(slot, 0)")
 CPU_COUNT_BYTE = ("thread_meta", "standalone.rs", "count_step", "count_byte(byte)", "count_byte(byte ^ 1)")
 A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q[3], q[4], q[5])", "a64_join(q[0], q[1], q[2], q[3], q[4], 0)")
-ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH]
+ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH,
+               ("accounts", "utmp.rs", "__velc_utmpxname", "set_errno_with_receipt(95)", "set_errno_with_receipt(22)")]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
     ("core", "velc-math/src/core.rs", name, right, wrong)
@@ -123,6 +124,55 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    *(("netdb", "reference_empty.rs", name, "core::ptr::null_mut()", "core::ptr::null_mut::<u8>().with_addr(1)")
+      for name in "gethostent getnetent getnetbyaddr getnetbyname getservent".split()),
+    *(("stdio", "stdio_ext.rs", name, right, wrong) for name, right, wrong in (
+        ("__freading", "\n        true\n", "\n        false\n"), ("__fwriting", "\n        true\n", "\n        false\n"),
+        ("__freadahead", ".unread()", ".pending()"), ("__fpending", ".pending()", ".unread()"),
+        ("__fbufsize", ".capacity()", ".pending()"), ("__flbf", ">= 0i32", "> 0i32"),
+        ("__freadable", "& NO_READ == 0u32", "& NO_READ != 0u32"),
+        ("__fwritable", "& NO_WRITE == 0u32", "& NO_WRITE != 0u32"),
+        ("__fsetlocking", "\n    0\n", "\n    1\n"),
+    )),
+    *(("accounts", "reference_empty.rs", name, "\n    0\n", "\n    1\n") for name in ("gethostid", "lckpwdf", "ulckpwdf")),
+    ("accounts", "reference_empty.rs", "getspent", "ptr::null_mut()", "ptr::null_mut::<Spwd>().with_addr(1)"),
+    ("net_unit", "legacy.rs", "inet_makeaddr", "class_join(n, h)", "class_join(h, n)"),
+    ("net_unit", "legacy.rs", "inet_lnaof", "class_pair(h).1", "class_pair(h).0"),
+    ("net_unit", "legacy.rs", "inet_netof", "class_pair(h).0", "class_pair(h).1"),
+    *(("net_unit", "ether.rs", name, "\n    -1\n", "\n    0\n") for name in ("ether_line", "ether_hostton", "ether_ntohost")),
+    ("confquery", "standalone.rs", "path_query", "set_errno_with_receipt(22)", "set_errno_with_receipt(95)"),
+    ("confquery", "standalone.rs", "path_query", "Some(r) => (r, Ghost(None)),",
+     "Some(r) => { let Ghost(written) = set_errno_with_receipt(22); (r, Ghost(Some(written))) },"),
+    *(("confquery", "standalone.rs", name, "\n    r\n", "\n    r ^ 1\n") for name in ("fpathconf", "pathconf")),
+    ("accounts", "utmp.rs", "__velc_utmpxname", "\n    -1\n", "\n    0\n"),
+    *(("spawn", "standalone.rs", f"posix_spawnattr_{op}sched{field}", "{ SCHED_ATTR_ENOSYS }", "{ 0 }")
+      for op in ("get", "set") for field in ("param", "policy")),
+    *(("spawn", "standalone.rs", f"posix_spawnattr_{name}", right, wrong) for name, right, wrong in (
+        ("init", "ptr_mut_write(a, Tracked(p), Attr {\n        flags: 0", "ptr_mut_write(a, Tracked(p), Attr {\n        flags: 1"),
+        ("destroy", "{ 0 }", "{ 1 }"),
+        ("setflags", "return 22;", "return 0;"),
+        ("getflags", "a.flags as i16);", "(a.flags as i16) ^ 1);"),
+        ("setpgroup", "a.pgroup = g;", "a.flags = g;"),
+        ("getpgroup", "a.pgroup);", "a.pgroup ^ 1);"),
+        ("setsigdefault", "a.defaults = *input;", "a.mask = *input;"),
+        ("setsigmask", "a.mask = *input;", "a.defaults = *input;"),
+        ("getsigdefault", "ptr_mut_write(out, Tracked(p), a.defaults);", "ptr_mut_write(out, Tracked(p), a.mask);"),
+        ("getsigmask", "ptr_mut_write(out, Tracked(p), a.mask);", "ptr_mut_write(out, Tracked(p), a.defaults);"),
+    )),
+    ("velc-c", "pthread.rs", "pthread_attr_setscope", "scope_result(n)", "scope_result(n ^ 1)"),
+    ("velc-c", "pthread.rs", "pthread_attr_getscope", "ptr_mut_write(out, Tracked(p), value)", "ptr_mut_write(out, Tracked(p), value ^ 1)"),
+    *(("velc-c", "pthread.rs", f"pthread_{kind}attr_get{field}",
+       "ptr_mut_write(out, Tracked(p), value)", "ptr_mut_write(out, Tracked(p), value ^ 1)")
+      for kind, fields in (("mutex", "type robust protocol pshared"), ("cond", "clock pshared"), ("barrier", "pshared"))
+      for field in fields.split()),
+    *(("velc-c", "pthread.rs", f"pthread_attr_get{field}",
+       "ptr_mut_write(out, Tracked(p), value)", "ptr_mut_write(out, Tracked(p), value ^ 1)")
+      for field in "detachstate inheritsched schedpolicy schedparam guardsize".split()),
+    ("velc-c", "pthread.rs", "pthread_attr_getstacksize", "ptr_mut_write(size, Tracked(p), value)",
+     "ptr_mut_write(size, Tracked(p), value ^ 1)"),
+    ("thread_unit", "standalone.rs", "__velc_equal", "(a.addr() == b.addr()) as i32", "(a.addr() == a.addr()) as i32"),
+    *(("intparse", "standalone.rs", name, f"\n    word as {ty}\n", f"\n    (word ^ 1) as {ty}\n")
+      for name, ty in (("atoi", "c_int"), ("atol", "c_long"), ("atoll", "c_longlong"))),
     *(("velc-math", "complex.rs", f"c{part}{suffix}", f"    a.{field}\n", f"    a.{wrong}\n")
       for part, field, wrong in (("real", "re", "im"), ("imag", "im", "re")) for suffix in ("", "f")),
     *(("accounts", "utmp.rs", name, "ptr::null_mut()", "ptr::null_mut::<u8>().with_addr(1)")
@@ -169,16 +219,7 @@ POST_ONLY = [
       for name in ("conj", "conjf", "cproj", "cprojf")),
     ("core", "velc-math/src/decomp.rs", "modf", "decode_binary64(whole));", "decode_binary64(frac));"),
     ("core", "velc-math/src/decomp.rs", "modff", "decode_binary32(whole));", "decode_binary32(frac));"),
-    ("stdio", "stdio_ext.rs", "__fwriting", "\n        true\n", "\n        false\n"),
-    ("stdio", "stdio_ext.rs", "__freading", "\n        true\n", "\n        false\n"),
-    ("stdio", "stdio_ext.rs", "__freadahead", ".unread()", ".pending()"),
-    ("stdio", "stdio_ext.rs", "__fpending", ".pending()", ".unread()"),
-    ("stdio", "stdio_ext.rs", "__fbufsize", ".capacity()", ".pending()"),
-    ("stdio", "stdio_ext.rs", "__flbf", ">= 0i32", "> 0i32"),
-    ("stdio", "stdio_ext.rs", "__fwritable", "& NO_WRITE == 0u32", "& NO_WRITE != 0u32"),
     ("confquery", "standalone.rs", "confstr", "\n    total\n", "\n    copied\n"),
-    ("confquery", "standalone.rs", "fpathconf", "path_query(k)", "path_query(0)"),
-    ("confquery", "standalone.rs", "pathconf", "path_query(k)", "path_query(0)"),
     ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
      "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
     ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step.min(1)"),
@@ -226,13 +267,13 @@ ROWS = [
 {
     unsafe { free(p, Tracked(Some(own))) }
 }"""),
-    ("velc-base", "errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { store(at, 1, Tracked(mine)) }"),
+    ("velc-base", "errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { let _written = store(at, 1, Tracked(mine)); }"),
     # The place is that of an errno, but of another thread, and the right to it goes there.
     ("velc-base", "errno.rs", None, "", """fn of_another(at: *mut i32)
     requires crate::words::errno_field(at),
 {
     let (_, Tracked(mine)) = place();
-    store(at, 1, Tracked(&mine))
+    let _written = store(at, 1, Tracked(&mine));
 }"""),
     ("velc-base", "errno.rs", None, "", "proof fn sent() { must_send::<Mine>(); }\nproof fn must_send<T: Send>() {}"),
     # The state behind a lock is left in a wrong condition, or used without the lock.
@@ -354,8 +395,6 @@ ROWS = [
 {
     live_marked(a)
 }"""),
-    ("stdio", "stdio_ext.rs", "__freadable", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ == 0u32", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ != 0u32"),
-    ("stdio", "stdio_ext.rs", "__fsetlocking", "\n    0\n", "\n    1\n"),
     ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Marked>, Tracked(held): Tracked<Held>)
     requires of_unsigned(&a.owner, inv, marked(), 128), has(held.0, inv, owner()), holds_slot(held.1, inv),
 {
@@ -1478,9 +1517,6 @@ ROWS = [
     ("intparse", "scanner.rs", "leading", "return (i,v,true)", "return (i,v,false)"),
     ("intparse", "scanner.rs", "observe", "s.addr() + i * size_of::<CodeUnit>()", "s.addr() + i * size_of::<CodeUnit>() + 1"),
     ("intparse", "scanner.rs", "observe", "    requires i < view.len(), units", "    requires i <= view.len(), units"),
-    ("intparse", "standalone.rs", "atoi", "simple(s, Ghost(view), Tracked(bytes)) as c_int", "(simple(s, Ghost(view), Tracked(bytes)) ^ 1) as c_int"),
-    ("intparse", "standalone.rs", "atol", "simple(s, Ghost(view), Tracked(bytes)) as c_long", "(simple(s, Ghost(view), Tracked(bytes)) ^ 1) as c_long"),
-    ("intparse", "standalone.rs", "atoll", "simple(s, Ghost(view), Tracked(bytes)) as c_longlong", "(simple(s, Ghost(view), Tracked(bytes)) ^ 1) as c_longlong"),
     ("intparse", "standalone.rs", "store_end", "Room::new(end,1)", "Room::new(end,2)"),
     ("wintparse", "standalone.rs", "characters", "Seq::new((k-i+1) as nat", "Seq::new((k-i) as nat"),
     ("wintparse", "standalone.rs", "characters", "characters(view,i,k+1)", "characters(view,i+1,k+1)"),
@@ -1847,14 +1883,7 @@ ROWS = [
     ("spawn", "child.rs", "prepare", "ask(102, 0, 0, 0)", "ask(103, 0, 0, 0)"),
     ("spawn", "actions.rs", "init", "let head = field(a);", "let head = field(null_mut());"),
     ("spawn", "standalone.rs", "posix_spawn_file_actions_init", "actions::init(a, Tracked(slot));", "actions::init(ptr::null_mut(), Tracked(slot));"),
-    ("spawn", "standalone.rs", "posix_spawnattr_init", "ptr_mut_write(a, Tracked(p), Attr {\n        flags: 0", "ptr_mut_write(a, Tracked(p), Attr {\n        flags: 1"),
-    ("spawn", "standalone.rs", "posix_spawnattr_setflags", "return 22;", "return 0;"),
     ("spawn", "standalone.rs", "posix_spawnattr_getflags", "ptr_mut_write(out, Tracked(p), a.flags as i16)", "ptr_mut_write(ptr::null_mut(), Tracked(p), a.flags as i16)"),
-    ("spawn", "standalone.rs", "posix_spawnattr_setpgroup", "a.pgroup = g;", "a.flags = g;"),
-    ("spawn", "standalone.rs", "posix_spawnattr_setsigdefault", "a.defaults = *input;", "a.mask = *input;"),
-    ("spawn", "standalone.rs", "posix_spawnattr_getsigmask", "ptr_mut_write(out, Tracked(p), a.mask);", "ptr_mut_write(out, Tracked(p), a.defaults);"),
-    ("spawn", "standalone.rs", "posix_spawnattr_getschedparam", "{ 38 }", "{ 0 }"),
-    ("spawn", "standalone.rs", "posix_spawnattr_destroy", "{ 0 }", "{ 1 }"),
     ("spawn", "child.rs", "sig_defaults", "let mut signal = 1u32;", "let mut signal = 0u32;"),
     ("avl", "standalone.rs", "twist", "tree::set_child(z, d, y,", "tree::set_child(z, d, x,"),
     ("avl", "standalone.rs", "twist", "tree::set_child(y, o, tree::child(z, d,", "tree::set_child(y, o, tree::child(z, o,"),
@@ -2020,7 +2049,6 @@ ROWS = [
      "{ form==b'e'||form==b'g'&&(exp< -5||p<=exp) }"),
     ("netdb", "res_state.rs", "res_init", "\n    0\n", "\n    1\n"),
     ("netdb", "reference_empty.rs", "sethostent", "{}", "{ assert(_stay >= 0); }"),
-    ("netdb", "reference_empty.rs", "getnetbyname", "core::ptr::null_mut()", "_name as *mut u8"),
     ("netdb", "hostent.rs", "forward_width", "{ 16 }", "{ 4 }"),
     ("netdb", "hostent.rs", "translate", "_=>(74,3)", "_=>(0,1)"),
     ("netdb", "hostent.rs", "layout", "after+name+1+8+w", "after+name+8+w"),
@@ -2060,8 +2088,6 @@ ROWS = [
     ("getopt", "standalone.rs", "permute", "let mut done=resume;", "let mut done=skipped;"),
     ("getopt", "standalone.rs", "permute", "while done<n\n", "while done<=n\n"),
     ("getopt", "standalone.rs", "permute", "*at_mut(list,to)=one;", "*at_mut(list,done)=one;"),
-    ("accounts", "reference_empty.rs", "gethostid", "\n    0\n", "\n    1\n"),
-    ("accounts", "reference_empty.rs", "lckpwdf", "\n    0\n", "\n    -1\n"),
     ("accounts", "utmp.rs", "updwtmpx", "{}", "{ assert(_file.addr() != 0); }"),
     ("accounts", "records.rs", "fields", "next = behind;", "next = cut;"),
     # A line is freed once.
@@ -2136,10 +2162,6 @@ ROWS = [
     ("makeshim", "standalone.rs", "ctermid", "if out.addr() == 0", "if out.addr() != 0"),
     ("makeshim", "standalone.rs", "ctermid", "Tracked(slot.tracked_borrow_mut()), ctermid_bytes()", "Tracked(slot.tracked_borrow_mut()), [0; 9]"),
     ("civil", "standalone.rs", "__month_to_secs", "legacy_month(month, is_leap)", "legacy_month(month, 0)"),
-    ("net_unit", "legacy.rs", "inet_makeaddr", "class_join(n, h)", "class_join(h, n)"),
-    ("net_unit", "legacy.rs", "inet_lnaof", "class_pair(h).1", "class_pair(h).0"),
-    ("net_unit", "legacy.rs", "inet_netof", "class_pair(h).0", "class_pair(h).1"),
-    ("net_unit", "ether.rs", "ether_line", "\n    -1\n", "\n    0\n"),
     ("net_unit", "legacy.rs", "read_dots", "unsigned(&text,0)", "unsigned(&text,1)"),
     ("accounts", "records.rs", "inside", "cut <= last || ", ""),
     ("accounts", "records.rs", "inside", " || cut >= n ", " "),
@@ -2776,7 +2798,6 @@ spec"""),
     ("rt", "exit_plan.rs", "exit_requests", "(231, 60, status as usize)", "(231, 60, status as u8 as usize)"),
     ("thread_meta", "standalone.rs", "schedule_request", "None=>(142,", "None=>(144,"),
     ("thread_meta", "standalone.rs", "set_affinity_plan", "{(203,n)}", "{(203,n as u32 as usize)}"),
-    ("thread_unit", "standalone.rs", "__velc_equal", "(a.addr() == b.addr()) as i32", "(a.addr() != b.addr()) as i32"),
     ("thread_unit", "standalone.rs", "reclaim_range", "tls - stack, len + stack", "tls, len + stack"),
     ("thread_unit", "standalone.rs", "reclaim_range", "len + stack, vm::wait", "len, vm::wait"),
     ("thread_unit", "standalone.rs", "owned_stack_base", "tls.wrapping_sub(stack.size)",

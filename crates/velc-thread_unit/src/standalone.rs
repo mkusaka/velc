@@ -407,10 +407,14 @@ extern "C" fn __velc_self() -> (p: *mut u8)
     current_record()
 }
 
+// C pointers and the C++ unsigned-long spelling carry the same native ID word.
+#[inline(always)]
+spec fn native_id(p: *mut u8) -> usize { p@.addr }
+
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 extern "C" fn __velc_equal(a: *mut u8, b: *mut u8) -> (r: i32)
-    ensures r == if a@.addr == b@.addr { 1i32 } else { 0i32 },
+    ensures (r != 0) == (native_id(a) == native_id(b)), 0 <= r <= 1,
 {
     (a.addr() == b.addr()) as i32
 }

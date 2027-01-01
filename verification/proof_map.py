@@ -82,8 +82,22 @@ abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
 __signbit __signbitf finite finitef
 ns_put16 ns_put32
 __sched_cpucount
-htons ntohs htonl ntohl
+htons ntohs htonl ntohl inet_lnaof inet_netof inet_makeaddr
+gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
+ether_line ether_hostton ether_ntohost
+__freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking
 wmemchr wmemcmp a64l
+atoi atol atoll
+pthread_equal thrd_equal
+pthread_attr_getscope pthread_attr_setscope pthread_attr_getdetachstate pthread_attr_getinheritsched
+pthread_attr_getschedpolicy pthread_attr_getschedparam pthread_attr_getguardsize pthread_attr_getstacksize
+pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared
+pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared
+posix_spawnattr_getschedparam posix_spawnattr_setschedparam posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy
+posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_getflags posix_spawnattr_setflags
+posix_spawnattr_getpgroup posix_spawnattr_setpgroup posix_spawnattr_getsigdefault posix_spawnattr_setsigdefault
+posix_spawnattr_getsigmask posix_spawnattr_setsigmask
+pathconf fpathconf utmpname utmpxname
 getutent getutid getutline pututline getutxent getutxid getutxline pututxline
 creal crealf cimag cimagf cproj cprojf
 __fpclassify __fpclassifyf copysign copysignf
@@ -1104,10 +1118,22 @@ def check_result_slice_premises(right):
             for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
     locale = "isalnum isalpha isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper"
     locale = [f"{prefix}{name}_l" for name in locale.split() for prefix in ("", "__")]
+    spawn = "posix_spawnattr_"
+    attr_gets = [spawn + n for n in "init getflags getpgroup getsigdefault getsigmask".split()] + [
+        "pthread_" + n for n in (
+            "attr_getdetachstate attr_getinheritsched attr_getschedpolicy attr_getschedparam attr_getguardsize attr_getstacksize "
+            "mutexattr_gettype mutexattr_getrobust mutexattr_getprotocol mutexattr_getpshared "
+            "condattr_getclock condattr_getpshared barrierattr_getpshared"
+        ).split()
+    ]
+    attr_sets = [spawn + n for n in "setflags setpgroup setsigdefault setsigmask".split()]
     for arch in ledger.ARCHES:
-        for names, wanted in ((borrowed + descriptors, "I1 U3"), (case, "O1"),
+        for names, wanted in ((borrowed + descriptors + attr_gets, "I1 U3"), (attr_sets, "I1"), (case, "O1"),
                               ("__signbit __signbitf finite finitef".split(), "H1"),
-                              (locale + "htonl htons ntohl ntohs".split(), "-")):
+                              ("__freadable __fwritable __flbf".split(), "I29 U3"),
+                              ("__fbufsize __fpending __freadahead".split(), "I31 U3"),
+                              ("__freading __fwriting".split(), "I32 U3"),
+                              (locale + "htonl htons ntohl ntohs inet_lnaof inet_netof inet_makeaddr __fsetlocking".split() + [spawn + "destroy"], "-")):
             for name in names:
                 _, safety, result, _, assumptions = right.verdicts(name, arch)
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):

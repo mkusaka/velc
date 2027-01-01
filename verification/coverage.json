@@ -743,25 +743,25 @@
     "symbols": ["atoi"],
     "classification": "checked-logic",
     "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atoi"],
-    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed 32-bit result of narrowing the modulo word.",
+    "property": "Returns the mathematical value of the maximal signed decimal subject sequence whenever it fits C int, including zero for no conversion. The shipped narrowing is unchanged outside that range.",
     "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
-    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+    "remaining": "None for the C-defined result."
   },
   {
     "symbols": ["atol"],
     "classification": "checked-logic",
     "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atol"],
-    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed LP64 long result of narrowing the modulo word.",
+    "property": "Returns the mathematical value of the maximal signed decimal subject sequence whenever it fits LP64 long, including zero for no conversion. The shipped narrowing is unchanged outside that range.",
     "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
-    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+    "remaining": "None for the C-defined result."
   },
   {
     "symbols": ["atoll"],
     "classification": "checked-logic",
     "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atoll"],
-    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed long long result of narrowing the modulo word.",
+    "property": "Returns the mathematical value of the maximal signed decimal subject sequence whenever it fits C long long, including zero for no conversion. The shipped narrowing is unchanged outside that range.",
     "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
-    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+    "remaining": "None for the C-defined result."
   },
   {
     "symbols": [
@@ -4570,9 +4570,9 @@
     "symbols": ["pthread_equal", "thrd_equal"],
     "classification": "checked-logic",
     "anchors": ["thread_unit::__velc_equal"],
-    "property": "The shared entry returns 1 exactly when the two handle addresses are equal and otherwise returns 0. It reads neither handle.",
-    "trust": "Both public aliases resolve to the same C entry; callers supply thread identities valid for comparison.",
-    "remaining": "The contract compares addresses, not thread lifetimes or handle reuse."
+    "property": "The shared entry returns 1 exactly when two valid native thread identifiers name the same thread, and 0 otherwise. It reads no thread record.",
+    "trust": "The C pointer and C++ unsigned-long forms transport the same thread-ID word; ELF checks bind both aliases to the proved entry.",
+    "remaining": "None for identifier equality. This is not a lifetime or handle-reuse query."
   },
   {
     "symbols": [
@@ -4703,43 +4703,44 @@
     "remaining": "Compose the list permission with subsequent calls."
   },
   {
-    "symbols": [
-      "posix_spawnattr_getflags",
-      "posix_spawnattr_setflags",
-      "posix_spawnattr_destroy",
-      "posix_spawnattr_getpgroup",
-      "posix_spawnattr_getschedparam",
-      "posix_spawnattr_getschedpolicy",
-      "posix_spawnattr_getsigdefault",
-      "posix_spawnattr_getsigmask",
-      "posix_spawnattr_init",
-      "posix_spawnattr_setpgroup",
-      "posix_spawnattr_setschedparam",
-      "posix_spawnattr_setschedpolicy",
-      "posix_spawnattr_setsigdefault",
-      "posix_spawnattr_setsigmask"
-    ],
+    "symbols": ["posix_spawnattr_init"],
     "classification": "checked-logic",
-    "anchors": [
-      "spawn::flags_valid",
-      "spawn::posix_spawnattr_init",
-      "spawn::posix_spawnattr_destroy",
-      "spawn::posix_spawnattr_getflags",
-      "spawn::posix_spawnattr_setflags",
-      "spawn::posix_spawnattr_getpgroup",
-      "spawn::posix_spawnattr_setpgroup",
-      "spawn::posix_spawnattr_getsigdefault",
-      "spawn::posix_spawnattr_setsigdefault",
-      "spawn::posix_spawnattr_getsigmask",
-      "spawn::posix_spawnattr_setsigmask",
-      "spawn::posix_spawnattr_getschedparam",
-      "spawn::posix_spawnattr_setschedparam",
-      "spawn::posix_spawnattr_getschedpolicy",
-      "spawn::posix_spawnattr_setschedpolicy"
-    ],
-    "property": "Zero image, field updates and reads, flag rejection without change and scheduler ENOSYS.",
-    "trust": "Native attributes initialized by posix_spawnattr_init and distinct writable outputs. Signal sets have a valued low word and 120 opaque bytes copied without requiring initialized integers.",
-    "remaining": "Composition with the child process."
+    "anchors": ["spawn::posix_spawnattr_init"],
+    "property": "Returns zero and initializes the complete native attribute image to zero, including both signal sets and reserved bytes.",
+    "trust": "I1 for one writable native attribute slot, with no initial value needed; U3 for its erased right.",
+    "remaining": "None for initialization; later child execution is separate."
+  },
+  {
+    "symbols": ["posix_spawnattr_destroy"],
+    "classification": "checked-logic",
+    "anchors": ["spawn::posix_spawnattr_destroy"],
+    "property": "The pinned no-op returns zero without reading or updating the attribute or errno.",
+    "trust": "Native C ABI; no object loan or named runtime premise.",
+    "remaining": "None for the no-op disposition."
+  },
+  {
+    "symbols": ["posix_spawnattr_getflags", "posix_spawnattr_getpgroup", "posix_spawnattr_getsigdefault", "posix_spawnattr_getsigmask"],
+    "classification": "checked-logic",
+    "anchors": ["spawn::posix_spawnattr_getflags", "spawn::posix_spawnattr_getpgroup", "spawn::posix_spawnattr_getsigdefault", "spawn::posix_spawnattr_getsigmask"],
+    "property": "Returns zero and stores the selected flag, process group or signal set. Signal-set copies preserve the opaque tail without reading it as initialized integers.",
+    "trust": "I1 for the shared live attribute and separate exclusive writable output; U3 for the erased output right.",
+    "remaining": "None for the attribute reads."
+  },
+  {
+    "symbols": ["posix_spawnattr_setflags", "posix_spawnattr_setpgroup", "posix_spawnattr_setsigdefault", "posix_spawnattr_setsigmask"],
+    "classification": "checked-logic",
+    "anchors": ["spawn::flags_valid", "spawn::posix_spawnattr_setflags", "spawn::posix_spawnattr_setpgroup", "spawn::posix_spawnattr_setsigdefault", "spawn::posix_spawnattr_setsigmask"],
+    "property": "Returns zero and changes only the selected field; invalid flags return EINVAL without changing any field. Signal sets copy opaque tail bytes without reading them as initialized integers.",
+    "trust": "I1 for exclusive access to the live native attribute and shared access to a separate signal-set input, when used.",
+    "remaining": "None for the attribute updates; later child execution is separate."
+  },
+  {
+    "symbols": ["posix_spawnattr_getschedparam", "posix_spawnattr_setschedparam", "posix_spawnattr_getschedpolicy", "posix_spawnattr_setschedpolicy"],
+    "classification": "checked-logic",
+    "anchors": ["spawn::posix_spawnattr_getschedparam", "spawn::posix_spawnattr_setschedparam", "spawn::posix_spawnattr_getschedpolicy", "spawn::posix_spawnattr_setschedpolicy"],
+    "property": "Each pinned musl scheduler attribute entry returns ENOSYS directly and does not read or change the attribute, input, output or errno.",
+    "trust": "Native C ABI and platform ENOSYS value.",
+    "remaining": "None for the pinned C result and effects."
   },
   {
     "symbols": [
@@ -6519,15 +6520,12 @@
     "remaining": "No whole-effect contract for the no-op entries."
   },
   {
-    "symbols": [
-      "utmpname",
-      "utmpxname"
-    ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "The pathname entries return -1 with ENOTSUP, using the pinned weak aliases.",
-    "trust": "ELF binding, C ABI layouts, output/errno behavior and absence of record-storage operations are native checks, not Verus claims.",
-    "remaining": "No utmp or wtmp record storage, retrieval, update or pathname switching is implemented."
+    "symbols": ["utmpname", "utmpxname"],
+    "classification": "checked-logic",
+    "anchors": ["accounts::utmp::__velc_utmpxname"],
+    "property": "Both names share the checked body: return -1 after storing ENOTSUP to this thread's errno. The pathname is not read.",
+    "trust": "A9 for the TLS slot and store operand, with E14 (Arm) or E15 (x86-64) for slot identity; native ELF checks both weak spellings against their owner.",
+    "remaining": "None for the pinned musl stub. This does not claim a record store."
   },
   {
     "symbols": [
@@ -7442,9 +7440,9 @@
       "net_unit::legacy::inet_netof"
     ],
     "classification": "checked-logic",
-    "property": "Exact native classful host and network masks, including the pinned raw by-value representation.",
-    "trust": "Raw C pointers, strtoul ABI, shared inet_ntoa buffer and scalar AMD64 struct ABI.",
-    "remaining": "Refine C memory effects, failure prefixes, end pointers and legacy shared-buffer concurrency."
+    "property": "The top octet selects the low 24, 16 or 8 host bits, or the complementary high network bits, of the raw native word. These pinned legacy entries do not byte-swap the word.",
+    "trust": "The one-u32 native struct in_addr calling convention on both targets; no pointer or named runtime premise.",
+    "remaining": "None for these by-value results."
   },
   {
     "symbols": [
@@ -7455,9 +7453,9 @@
       "net_unit::legacy::inet_makeaddr"
     ],
     "classification": "checked-logic",
-    "property": "Native by-value network and host bit union for all u32 inputs.",
-    "trust": "Raw C pointers, strtoul ABI, shared inet_ntoa buffer and scalar AMD64 struct ABI.",
-    "remaining": "Refine C memory effects, failure prefixes, end pointers and legacy shared-buffer concurrency."
+    "property": "The unsigned network value selects a 24-, 16- or 8-bit shift at the pinned thresholds. The shifted low word is ORed with the unmasked host word, without a byte swap.",
+    "trust": "The one-u32 native struct in_addr return convention on both targets; no pointer or named runtime premise.",
+    "remaining": "None for the by-value result."
   },
   {
     "symbols": [
@@ -8150,17 +8148,17 @@
     "symbols": ["pathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
-    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without reading the pathname. The linked errno address calculation is checked.",
-    "trust": "Pinned musl constants, TLS register meaning (E14/E15), and the separate errno write boundary (A9).",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno store remains trusted, not the address arithmetic."
+    "property": "Returns the pinned selector value without an errno store, including valid minus-one selectors. Unsupported selectors store EINVAL and return minus one. The pathname is not read.",
+    "trust": "Pinned musl selector values, A9 for the store operand, and E14 (Arm) or E15 (x86-64) for slot identity.",
+    "remaining": "None for the pinned musl behavior; pathname-specific limits are not queried."
   },
   {
     "symbols": ["fpathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
-    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without using the descriptor. The linked errno address calculation is checked.",
-    "trust": "Pinned musl constants, TLS register meaning (E14/E15), and the separate errno write boundary (A9).",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno store remains trusted, not the address arithmetic."
+    "property": "Returns the pinned selector value without an errno store, including valid minus-one selectors. Unsupported selectors store EINVAL and return minus one. The descriptor is not used.",
+    "trust": "Pinned musl selector values, A9 for the store operand, and E14 (Arm) or E15 (x86-64) for slot identity.",
+    "remaining": "None for the pinned musl behavior; descriptor-specific limits are not queried."
   },
   {
     "symbols": [
@@ -9159,72 +9157,72 @@
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__freadable", "stdio::streams::stdio_ext::read_field"],
     "property": "Returns one exactly when the no-read flag is clear; reads only the initialized flags word.",
-    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
-    "remaining": "Does not test the underlying descriptor or predict future read success."
+    "trust": "I29 for the initialized, stable flags word of this live stream, and U3 for the erased loan.",
+    "remaining": "None for the query. This is not an I/O prediction."
   },
   {
     "symbols": ["__fwriting"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fwriting", "stdio::streams::stdio_ext::read_field", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::writing"],
     "property": "Returns one for a stream marked nonreadable or with an active write window, and zero otherwise. The nonreadable path reads only the flags.",
-    "trust": "The caller serializes access to the live fields; native FILE layout and erased argument ABI.",
-    "remaining": "Does not prove the transitions that set the access flags or activate the write window."
+    "trust": "I32 for the live flags and conditional buffer metadata loan; U3 erases the loans.",
+    "remaining": "None for the direction observation; its upstream state transitions are separate."
   },
   {
     "symbols": ["__freading"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__freading", "stdio::streams::stdio_ext::read_field", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::reading"],
     "property": "Returns one for a stream marked nonwritable or with an active read window, and zero otherwise. The nonwritable path reads only the flags.",
-    "trust": "The caller serializes access to the live fields; native FILE layout and erased argument ABI.",
-    "remaining": "Does not prove the transitions that set the access flags or activate the read window."
+    "trust": "I32 for the live flags and conditional buffer metadata loan; U3 erases the loans.",
+    "remaining": "None for the read direction observation; its upstream state transitions are separate."
   },
   {
     "symbols": ["__freadahead"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__freadahead", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::unread"],
     "property": "Returns the number of unread bytes in the buffer, including pushed-back bytes, without accessing those bytes.",
-    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
-    "remaining": "Does not predict how much the underlying stream can supply."
+    "trust": "I31 for initialized, stable buffer metadata in the live stream, and U3 for the erased loan.",
+    "remaining": "None for the buffered unread count."
   },
   {
     "symbols": ["__fpending"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fpending", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::pending"],
     "property": "Returns the number of buffered output bytes that have not been sent, without accessing those bytes.",
-    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
-    "remaining": "Does not predict whether those bytes will be sent successfully."
+    "trust": "I31 for initialized, stable buffer metadata in the live stream, and U3 for the erased loan.",
+    "remaining": "None for the buffered pending count."
   },
   {
     "symbols": ["__fbufsize"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fbufsize", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::capacity"],
     "property": "Returns the current buffer capacity, without reading or writing the buffered bytes.",
-    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
-    "remaining": "Does not establish when buffer configuration may be changed."
+    "trust": "I31 for initialized, stable buffer metadata in the live stream, and U3 for the erased loan.",
+    "remaining": "None for the capacity observation."
   },
   {
     "symbols": ["__flbf"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__flbf", "stdio::streams::stdio_ext::read_field"],
     "property": "Returns one exactly when the stream's line-buffering word is nonnegative; reads only that word.",
-    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
-    "remaining": "Does not check when buffered bytes are flushed."
+    "trust": "I29 for the initialized, stable line-buffering word of this live stream, and U3 for the erased loan.",
+    "remaining": "None for the line-buffering observation."
   },
   {
     "symbols": ["__fwritable"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fwritable", "stdio::streams::stdio_ext::read_field"],
     "property": "Returns one exactly when the no-write flag is clear; reads only the initialized flags word.",
-    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
-    "remaining": "Does not test the underlying descriptor or predict future write success."
+    "trust": "I29 for the initialized, stable flags word of this live stream, and U3 for the erased loan.",
+    "remaining": "None for the write-access query. This is not an I/O prediction."
   },
   {
     "symbols": ["__fsetlocking"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fsetlocking"],
     "property": "Returns zero for every mode without accessing the stream, changing locking policy, or touching errno.",
-    "trust": "Native C ABI and pinned musl compatibility behavior.",
-    "remaining": "Does not implement a locking-policy query or transition."
+    "trust": "Native C ABI and pinned musl compatibility behavior; no live stream loan or named runtime premise.",
+    "remaining": "None for the pinned no-op; it does not query or change the locking policy."
   },
   {
     "symbols": [
@@ -9939,15 +9937,14 @@
   },
   {
     "symbols": [
-      "pthread_attr_setscope"
+      "pthread_attr_setscope",
+      "pthread_attr_getscope"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "thread::attributes::scope_result"
-    ],
-    "property": "Pinned process/system scope return policy; not a scheduler or state change.",
-    "trust": "Raw field updates and C storage.",
-    "remaining": "Whole attribute transitions with thread creation."
+    "anchors": ["thread::attributes::scope_result", "c::pthread::pthread_attr_setscope", "c::pthread::pthread_attr_getscope"],
+    "property": "The getter writes PTHREAD_SCOPE_SYSTEM and returns zero. The setter returns success for system scope, ENOTSUP for process scope, and EINVAL for other values without updating the attribute.",
+    "trust": "The getter borrows one writable C result word (I1), erased at the native ABI (U3). Neither entry accesses the attribute storage.",
+    "remaining": "None for the C scope result and effects."
   },
   {
     "symbols": [
@@ -9992,14 +9989,13 @@
   {
     "symbols": [
       "pthread_attr_destroy",
-      "pthread_attr_getscope",
       "pthread_barrierattr_destroy",
       "pthread_condattr_destroy",
       "pthread_mutexattr_destroy"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Remaining constant status/scope projection, not object lifetime or resource management.",
+    "property": "Remaining constant destruction status, not object lifetime or resource management.",
     "trust": "C storage and field projections.",
     "remaining": "Raw lifetime and actual memory writes not verified. No closure claim for constant-only destroys."
   },
@@ -10038,34 +10034,35 @@
   },
   {
     "symbols": [
-      "pthread_attr_getdetachstate",
       "pthread_attr_setdetachstate",
-      "pthread_attr_getinheritsched",
       "pthread_attr_setinheritsched",
-      "pthread_attr_getschedparam",
       "pthread_attr_setschedparam",
-      "pthread_attr_getschedpolicy",
       "pthread_attr_setschedpolicy",
-      "pthread_attr_getguardsize",
       "pthread_attr_setguardsize",
-      "pthread_attr_getstacksize",
-      "pthread_attr_getstack",
       "pthread_attr_setstacksize",
       "pthread_attr_setstack"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "thread::attributes::read_int_attr",
-      "thread::attributes::set_int_attr",
-      "thread::attributes::read_guard",
-      "thread::attributes::set_guard",
-      "thread::attributes::read_stack",
-      "thread::attributes::get_stack",
-      "thread::attributes::set_stack"
-    ],
-    "property": "Actual typed in-place getter/setter lenses: reject leaves entire image unchanged; successful setters preserve every unrelated field/reserved word. Stack size change clears explicit base and selected nonzero tops recover their numerical base.",
-    "trust": "C object initialization, valid unique mutable/read-only live storage, raw output stores and exposed C pointer provenance.",
-    "remaining": "No ownership claim for supplied stack or execution under arbitrary scheduling policy; getstack zero-top leaves the C outputs untouched by tested raw wrapper."
+    "anchors": ["thread::attributes::set_int_attr", "thread::attributes::set_guard", "thread::attributes::set_stack"],
+    "property": "Actual typed in-place setter lenses: rejection leaves the image unchanged; successful setters preserve unrelated fields and reserved words. A stack size change clears the explicit base.",
+    "trust": "Initialized live exclusive attribute storage, and C pointer-address exposure for an explicit stack.",
+    "remaining": "No ownership claim for the supplied stack or execution under the requested scheduling policy."
+  },
+  {
+    "symbols": ["pthread_attr_getstack"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_attr_getstack", "thread::attributes::get_stack"],
+    "property": "A zero stack top returns EINVAL and preserves both outputs. Otherwise the entry writes the size and the numerical stack base.",
+    "trust": "I1 for the initialized shared attribute and two separately writable outputs, U3 for tracked ABI erasure, and exposed C pointer reconstruction.",
+    "remaining": "The numerical stack address does not prove provenance for use of the returned C pointer."
+  },
+  {
+    "symbols": ["pthread_attr_getdetachstate", "pthread_attr_getinheritsched", "pthread_attr_getschedparam", "pthread_attr_getschedpolicy", "pthread_attr_getguardsize", "pthread_attr_getstacksize"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_attr_getdetachstate", "c::pthread::pthread_attr_getinheritsched", "c::pthread::pthread_attr_getschedparam", "c::pthread::pthread_attr_getschedpolicy", "c::pthread::pthread_attr_getguardsize", "c::pthread::pthread_attr_getstacksize"],
+    "property": "Returns zero and stores the exact selected detach, inherit, priority, policy, guard size or stack size field to the one public result slot.",
+    "trust": "I1 for initialized live attribute storage and a separate writable result word, and U3 for the erased result right.",
+    "remaining": "None for the scalar attribute observations."
   },
   {
     "symbols": [
@@ -10075,31 +10072,21 @@
       "pthread_mutexattr_setpshared",
       "pthread_condattr_setclock",
       "pthread_condattr_setpshared",
-      "pthread_barrierattr_setpshared",
-      "pthread_mutexattr_gettype",
-      "pthread_mutexattr_getrobust",
-      "pthread_mutexattr_getprotocol",
-      "pthread_mutexattr_getpshared",
-      "pthread_condattr_getclock",
-      "pthread_condattr_getpshared",
-      "pthread_barrierattr_getpshared"
+      "pthread_barrierattr_setpshared"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "thread::attributes::word_admit",
-      "thread::attributes::encode_word",
-      "thread::attributes::update_word",
-      "thread::attributes::decode_mutex_type",
-      "thread::attributes::decode_mutex_robust",
-      "thread::attributes::decode_mutex_protocol",
-      "thread::attributes::decode_mutex_shared",
-      "thread::attributes::decode_cond_clock",
-      "thread::attributes::decode_cond_shared",
-      "thread::attributes::decode_barrier_shared"
-    ],
-    "property": "Actual packed getter and setter lenses share field observation model; encode/decode read back the accepted value exactly, rejecting status preserves whole word, ignored bits preserved on success except barrier which overwrites the whole ABI word.",
-    "trust": "Valid initialized C attribute storage, raw getter stores, kernel priority/robust capability probe outcomes and atomic cached publication.",
+    "anchors": ["thread::attributes::word_admit", "thread::attributes::encode_word", "thread::attributes::update_word"],
+    "property": "The packed setter lenses encode accepted values, preserve the whole word on rejection, and preserve ignored bits on success except for the barrier, which overwrites its word.",
+    "trust": "Valid initialized C attribute storage, kernel priority/robust capability probe outcomes and atomic cached publication.",
     "remaining": "Bit contracts do not establish support at pthread_mutex_init/runtime or kernel scheduling behavior."
+  },
+  {
+    "symbols": ["pthread_mutexattr_gettype", "pthread_mutexattr_getrobust", "pthread_mutexattr_getprotocol", "pthread_mutexattr_getpshared", "pthread_condattr_getclock", "pthread_condattr_getpshared", "pthread_barrierattr_getpshared"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_mutexattr_gettype", "c::pthread::pthread_mutexattr_getrobust", "c::pthread::pthread_mutexattr_getprotocol", "c::pthread::pthread_mutexattr_getpshared", "c::pthread::pthread_condattr_getclock", "c::pthread::pthread_condattr_getpshared", "c::pthread::pthread_barrierattr_getpshared"],
+    "property": "Each getter returns zero and writes the exact pinned value: the mutex kind, robust, protocol, or shared field; the condition clock or shared bit; or the barrier shared value. No setter, capability probe or kernel decision runs.",
+    "trust": "I1 for the initialized, stable input attribute word and the separate writable output word; U3 for erasure of the output right.",
+    "remaining": "None for these observations; they do not predict future activation or scheduling."
   },
   {
     "symbols": [
@@ -10248,9 +10235,9 @@
       "net_unit::ether::ether_ntohost",
       "net_unit::ether::ether_hostton"
     ],
-    "property": "All three entries return -1 for arbitrary pointers.",
-    "trust": "Native and ELF tests check the ABI, unchanged errno and untouched output buffers.",
-    "remaining": "No parser, host database, networking or lookup support is represented by these three names."
+    "property": "The pinned unsupported entries return -1 without reading their pointers, writing output or changing errno.",
+    "trust": "No caller loan or named runtime premise; native C fixtures check ABI, unchanged errno and untouched output buffers.",
+    "remaining": "None for the pinned unsupported disposition; these names do not perform a lookup or parse."
   },
   {
     "symbols": [
@@ -10668,33 +10655,31 @@
   },
   {
     "symbols": [
-      "endhostent",
-      "endnetent",
-      "endservent",
       "gethostent",
       "getnetbyaddr",
       "getnetbyname",
       "getnetent",
-      "getservent",
-      "sethostent",
-      "setnetent",
-      "setservent"
+      "getservent"
     ],
     "classification": "checked-logic",
     "anchors": [
-      "netdb::reference_empty::sethostent",
-      "netdb::reference_empty::endhostent",
       "netdb::reference_empty::gethostent",
       "netdb::reference_empty::getnetent",
       "netdb::reference_empty::getnetbyaddr",
       "netdb::reference_empty::getnetbyname",
-      "netdb::reference_empty::setservent",
-      "netdb::reference_empty::endservent",
       "netdb::reference_empty::getservent"
     ],
-    "property": "The entries accept arbitrary arguments and return null where a record is expected.",
+    "property": "The pinned empty database getters return null without consulting a database, dereferencing a name, or changing an error slot.",
+    "trust": "No caller loan or named runtime premise; native tests check C ABI and distinct entry identities.",
+    "remaining": "None for these pinned null dispositions. gethostbyname and DNS are separate."
+  },
+  {
+    "symbols": ["endhostent", "endnetent", "endservent", "sethostent", "setnetent", "setservent"],
+    "classification": "checked-logic",
+    "anchors": ["netdb::reference_empty::sethostent", "netdb::reference_empty::endhostent", "netdb::reference_empty::setservent", "netdb::reference_empty::endservent"],
+    "property": "The empty bodies do not access a database or the input.",
     "trust": "The C ABI, weak aliases and pointer identities are checked by native tests.",
-    "remaining": "No database lookup or enumeration; gethostbyname and DNS are separate."
+    "remaining": "No whole-effect contract for the void entries."
   },
   {
     "symbols": [
@@ -10974,11 +10959,9 @@
   },
   {
     "symbols": [
-      "endspent",
       "gethostid",
       "getspent",
       "lckpwdf",
-      "setspent",
       "ulckpwdf"
     ],
     "classification": "checked-logic",
@@ -10986,13 +10969,19 @@
       "accounts::reference_empty::gethostid",
       "accounts::reference_empty::lckpwdf",
       "accounts::reference_empty::ulckpwdf",
-      "accounts::reference_empty::setspent",
-      "accounts::reference_empty::endspent",
       "accounts::reference_empty::getspent"
     ],
-    "property": "Exact pinned zero/null/no-operation dispositions only; no actual lock, host identity lookup, or password database enumeration.",
-    "trust": "Compiled native ABI symbol/type/identity and return/errno observations.",
-    "remaining": "No claim about getspnam or ambient access."
+    "property": "The pinned entries return zero for host identity and password lock/unlock, and null for the shadow enumerator, with no database access or locking.",
+    "trust": "No caller loan or named runtime premise; native C checks distinguish the entry symbols and check the result and unchanged errno.",
+    "remaining": "None for these pinned dispositions. getspnam is separate."
+  },
+  {
+    "symbols": ["endspent", "setspent"],
+    "classification": "checked-logic",
+    "anchors": ["accounts::reference_empty::setspent", "accounts::reference_empty::endspent"],
+    "property": "The pinned void bodies do not access a database.",
+    "trust": "Native C ABI and symbol identity.",
+    "remaining": "No whole-effect contract for the void entries."
   },
   {
     "symbols": [

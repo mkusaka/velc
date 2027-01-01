@@ -274,32 +274,42 @@ pub unsafe extern "C" fn posix_spawnattr_getpgroup(a: &Attr, out: *mut i32, Trac
     0
 }
 
+pub const SCHED_ATTR_ENOSYS: i32 = 38;
+
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.posix_spawnattr_getschedparam")]
 pub extern "C" fn posix_spawnattr_getschedparam(_a: *const Attr, _out: *mut u8) -> (r: i32)
-    ensures r == 38,
-{ 38 }
+    ensures r == SCHED_ATTR_ENOSYS,
+    opens_invariants none
+    no_unwind
+{ SCHED_ATTR_ENOSYS }
 
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.posix_spawnattr_setschedparam")]
 pub extern "C" fn posix_spawnattr_setschedparam(_a: *mut Attr, _out: *const u8) -> (r: i32)
-    ensures r == 38,
-{ 38 }
+    ensures r == SCHED_ATTR_ENOSYS,
+    opens_invariants none
+    no_unwind
+{ SCHED_ATTR_ENOSYS }
 
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.posix_spawnattr_getschedpolicy")]
 pub extern "C" fn posix_spawnattr_getschedpolicy(_a: *const Attr, _out: *mut i32) -> (r: i32)
-    ensures r == 38,
-{ 38 }
+    ensures r == SCHED_ATTR_ENOSYS,
+    opens_invariants none
+    no_unwind
+{ SCHED_ATTR_ENOSYS }
 
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn posix_spawnattr_setschedpolicy(_a: *mut Attr, _out: i32) -> (r: i32)
-    ensures r == 38,
-{ 38 }
+    ensures r == SCHED_ATTR_ENOSYS,
+    opens_invariants none
+    no_unwind
+{ SCHED_ATTR_ENOSYS }
 
 /// # Safety
 /// The caller lends the head field of a writable native action list.
