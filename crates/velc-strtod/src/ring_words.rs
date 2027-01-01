@@ -4,7 +4,7 @@ use core::mem::MaybeUninit;
 use vstd::prelude::*;
 #[cfg(verus_keep_ghost)]
 use vstd::{
-    arithmetic::power::{lemma_pow_adds, pow},
+    arithmetic::power::{lemma_pow_adds, lemma_pow1, pow},
     std_specs::maybe_uninit::MaybeUninitAdditionalSpecFns,
 };
 
@@ -99,6 +99,7 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
     let mut carry = 0;
     while k != 0
         invariant k <= len < LIMBS, head < LIMBS, carry <= 536870912,
+            original.len() == LIMBS,
             occupied(words@, head as int, len as int),
             forall|j: int| 0 <= j < len ==> #[trigger] word(words@, head as int, j) <= 1_000_000_000,
             forall|j: int| 0 <= j < k ==>
@@ -110,6 +111,8 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
         k -= 1;
         let ghost before = words@;
         let v = load(words, head, k, Ghost(len as int));
+        assert(word(words@, head as int, k as int) == v);
+        assert(word(words@, head as int, k as int) <= 1_000_000_000);
         let next = double_step(v, carry);
         store(words, head, k, next.0);
         proof {
@@ -131,7 +134,7 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
             let f = 536870912int;
             let p = pow(b, (n - i - 1) as nat);
             lemma_pow_adds(b, (n - i - 1) as nat, 1);
-            assert(pow(1_000_000_000, 1) == 1_000_000_000) by (compute);
+            lemma_pow1(b);
             let old_rest = value(original, h, i + 1, n);
             let new_rest = value(words@, h, i + 1, n);
             let x = value(original, h, i, n);

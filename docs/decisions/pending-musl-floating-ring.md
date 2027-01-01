@@ -58,6 +58,19 @@ The tail test distinguishes an exact one-half cell from one followed
 by later cells. Proving it at a supplied ring position does not prove
 that normalization produced the right position or discarded tail.
 
+**Full ring.** The existing step contracts for ordinary limbs cannot be
+applied to the literal musl full-ring merge. Take 2,045 input cells:
+`100000000`, 2,042 zeros, `1`, `7`, with the exponent setting the
+initial radix position to −9. The third multiplication by 2^29 fills
+all but one slot and drops a cell. The bottom two words of that product
+are 737,098,268 and 536,733,696: their bitwise OR is 1,073,740,316, above
+10^9. The regression corpus includes both signs of this input. The
+old exact bounds and proof obligations stay in place. A replacement
+needs to model the noncanonical tail and prove its effect at the cut,
+or prove that a different tail representation preserves the required
+results. Do not assume the merged cell satisfies the ordinary bound or
+replace the OR by a bit without proof.
+
 **Policy.** Keep `velc_fp_exact_ieee` and its existing controls in their
 separate build. The default production path still needs explicit
 preservation of M27 (one hex rounding), M105–M107 (range reporting), and
