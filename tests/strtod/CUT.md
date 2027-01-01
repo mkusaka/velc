@@ -1,25 +1,21 @@
 # Finite mantissa bit cuts on x86-64
 
+The default hexadecimal reader verifies bounded progress, head and tail
+capacity, exact per-digit append, nibble slot positioning and the exponent
+transition and scale arithmetic. It supplies eight head and at most nine
+fractional hexadecimal digits plus sticky to the x87 stage for all three
+widths. The rational quotient theorem no longer applies to default hex.
+The physical floating operation sequence and its effects use the
+`FP80-HEX-X87` premise; the native tests compare musl results and effects.
+
+The separate exact-IEEE reader still uses `hex_word` for the first 16
+significant hex digits of its bounded binary80 path. This proves the
+append for a prefix below 2^60 and a digit below 16. The limb loop and the
+300-digit limit belong to that route, not to the default reader.
+
 At a supplied index, `cut_words` proves the indexed bit and whether any
-lower bit is set. Out-of-range words denote zero. The binary80 hexadecimal
-reader uses only the sticky bit. Given the coefficient bit length,
-`hex_window` checks the index and aligns the two words that contain the
-first 17 digits. The low end is a multiple of four bits, so its offset
-is at most 60 and the prefix takes at most 68 bits. Short inputs are
-padded on the right. The caller's bit length and the whole x87 policy
-are not proved by this helper. The binary32/64 hexadecimal power-of-two test
-uses `low_bit`, not `cut_words`.
-
-The bounded binary80 reader builds the first 16 significant hex digits
-in one word. `hex_word` proves the exact append for a prefix below 2^60
-and a digit below 16. The parser, outside this proof, counts significant
-digits rather than bytes. Starting with digit 17 it uses the limb loop;
-the 300-digit limit and the discarded tail are unchanged.
-
-Dropping lower-word sticky contribution was accepted by the former
-unchecked implementation and is rejected by the actual new postcondition.
-Pairing targets the finite hex rounding neighborhood on both sides of the
-word boundaries, three halfway formats, signs, and all four rounding modes.
+lower bit is set. Out-of-range words denote zero. Its live default client
+is the decimal coefficient window below.
 
 For binary32/64 decimals with at most two coefficient words, the reader
 calls `scale_window` directly with a zero high word. For longer inputs,
