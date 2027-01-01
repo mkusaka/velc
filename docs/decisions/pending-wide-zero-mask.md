@@ -20,5 +20,7 @@ outside the core. The shared block module is also mounted by stdio, which
 has no core `Extent`; keep the extent in the string adapter and pass its
 borrowed points-to map to the shared leaf. Its native product matched the
 base, but separate quantifiers for the loan and leaf did not discharge the
-proof obligations (53203938541). Use one predicate for both, with the
-ledger's per-cell triggers.
+proof obligations (53203938541). A shared predicate resolved the leaf's
+precondition but left the bridge assertion unproved (53204947199). Match
+the trigger of the bridge's quantified facts to the shared predicate's
+map membership and cells, not just the values in the view.

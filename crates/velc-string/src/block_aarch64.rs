@@ -71,7 +71,7 @@ pub(crate) open spec fn word_right(m: Map<int, vstd::raw_ptr::PointsTo<i32>>, ba
     forall |i: int| #![trigger m.dom().contains(i)] #![trigger m[i]]
         0 <= i < words.len() ==> m.dom().contains(i) &&
         m[i].ptr()@.addr == base@.addr + 4 * i && m[i].ptr()@.provenance == base@.provenance &&
-        m[i].is_init() && m[i].value() == #[trigger] words[i]
+        m[i].is_init() && m[i].value() == words[i]
 }
 
 /// Sixteen mask bits per 32-bit word, set where the word is zero.

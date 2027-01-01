@@ -183,9 +183,10 @@ impl Extent<i32> {
         broadcast use vstd::layout::layout_of_primitives;
         use_type_invariant(self);
         assert(width_of::<i32>() == 4);
-        assert forall |i: int| 0 <= i < view.len() implies self.cells.dom().contains(i) &&
+        assert forall |i: int| #![trigger self.cells.dom().contains(i)] #![trigger self.cells[i]]
+            0 <= i < view.len() implies self.cells.dom().contains(i) &&
             self.cells[i].ptr()@.addr == p@.addr + 4 * i && self.cells[i].ptr()@.provenance == p@.provenance &&
-            self.cells[i].is_init() && self.cells[i].value() == #[trigger] view[i] by {
+            self.cells[i].is_init() && self.cells[i].value() == view[i] by {
             inside::<i32>(self.base@.addr as int, i, self.n as int);
             assert(self.image()[i] == Some(view[i]));
             assert(self.cells[i].ptr() == place(self.base, i));
