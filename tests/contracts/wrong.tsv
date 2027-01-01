@@ -1,4 +1,5 @@
 check	file	right	wrong	target
+core/zero_words	crates/velc-string/src/block_aarch64.rs	"cmeq v0.4s, v0.4s, #0"	"cmgt v0.4s, v0.4s, #0"	aarch64
 velc-base/address_of_element	crates/velc-base/src/caller.rs	unsafe { p.add(i) }	{ let _ = i; p }	both
 velc-base/loaded_byte	crates/velc-base/src/caller.rs	unsafe { p.read_volatile() }	unsafe { p.read_volatile() ^ 1 }	both
 core/aligned_key	crates/velc-mem/src/compare.rs	key_mask::<false>(block, byte)	key_mask::<false>(block, byte ^ 1)	x86_64

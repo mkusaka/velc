@@ -3800,11 +3800,12 @@
     "anchors": [
       "strings::wide::wcslen",
       "strings::wide::forward",
+      "strings::wide::zero_marks",
       "extent::element"
     ],
     "property": "Index of the first NUL in wide words; each scalar element address is proved in bounds with the caller pointer's provenance.",
-    "trust": "Caller-owned word view, Rust pointer addition (O2), and the AArch64 vector word load and mask.",
-    "remaining": "Refine the abstract word view to the native C buffer; the AArch64 path additionally needs its vector word load and zero mask proved."
+    "trust": "Caller-owned word view, Rust pointer addition (O2), and the AArch64 aligned word mask for the visible lanes (I16 and V3).",
+    "remaining": "Refine the abstract word view to the native C buffer without inferring any value for lanes outside it."
   },
   {
     "symbols": [
@@ -8416,16 +8417,16 @@
     "classification": "checked-logic",
     "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm", "extent::copy_prefix", "extent::element"],
     "property": "The entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
-    "trust": "The caller lends the initialized source and disjoint destination prefix, Rust pointer addition follows O2, and the AArch64 source length still uses the raw vector word load and mask.",
-    "remaining": "No separate raw-buffer refinement; the AArch64 source length additionally needs its vector word load and mask proved. Truncation describes the implementation, not a portable result when the destination is too small."
+    "trust": "The caller lends the initialized source and disjoint destination prefix, Rust pointer addition follows O2, and the AArch64 source length uses an aligned mask under I16 and V3.",
+    "remaining": "No separate raw-buffer refinement. Truncation describes the implementation, not a portable result when the destination is too small."
   },
   {
     "symbols": ["wcsxfrm_l", "__wcsxfrm_l"],
     "classification": "checked-logic",
     "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm_l", "extent::copy_prefix", "extent::element"],
     "property": "The shared locale entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
-    "trust": "Caller-owned source and disjoint output prefix, Rust pointer addition (O2), and the AArch64 vector word load and mask. The aliases share one entry, which does not read the locale.",
-    "remaining": "Non-built-in locale keys are not proved, and truncation is implementation-specific. The AArch64 source length additionally needs its vector word load and mask proved."
+    "trust": "Caller-owned source and disjoint output prefix, Rust pointer addition (O2), and the AArch64 aligned word mask for the visible lanes (I16 and V3). The aliases share one entry, which does not read the locale.",
+    "remaining": "Non-built-in locale keys are not proved, and truncation is implementation-specific."
   },
   {
     "symbols": [

@@ -1,0 +1,17 @@
+# Verify the AArch64 wide-string zero-mask adapter
+
+**2027-01-01 · Trial**
+
+The ranked SSE2 key mask is shared by the typed string loan and the
+separate byte-range memory model. Leave that bridge for a shared witness
+rather than add a second machine body or an unverifiable loan. This slice
+uses the existing wide-string extent to prove `zero_marks` passes the
+actual aligned, page-local operand with its provenance. V3 describes only
+the word lanes in the view; I16 supplies the same load boundary as before.
+`zero_words` keeps the exact LDR/CMEQ/XTN/FMOV instruction template.
+
+The first trial proved the clean Arm unit and emitted the same Verus and
+rustc objects (53201322002). Its mutant tried to execute a ghost pointer,
+which is a compile failure, not a refusal. Perturb the actual executable
+load address instead. The native control replaces the zero test with a
+greater-than-zero test; it must fail the visible-lane comparison.
