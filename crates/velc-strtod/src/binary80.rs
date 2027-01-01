@@ -1,8 +1,8 @@
 //! SysV x86-64 binary80 scanner, independent of binary64 narrowing.
 use super::{
-    __errno_location, Big, Compact80Plan, MUSL_COMPAT, Num, Parsed, Units, compact_binary80_plan,
-    compact_pow5, compact_scale_numerator, exception_policy, fast_start, feraiseexcept, norm_int,
-    parse, reference80_cells, rounding, small_decimal, up,
+    __errno_location, Big, MUSL_COMPAT, Num, Parsed, Units, compact_pow5, compact_scale_numerator,
+    exception_policy, fast_start, feraiseexcept, norm_int, parse, reference80_cells, rounding,
+    small_decimal, up,
 };
 use core::ffi::{CStr, c_char};
 use vstd::prelude::*;
@@ -853,52 +853,6 @@ fn convert80_compact(
     bytes: &(impl Units + ?Sized),
     strict: bool,
 ) -> Option<(Result80, i32, usize, i32)> {
-    if MUSL_COMPAT {
-        let reduced = reduced_x87_precision();
-        // Only the short-cell shortcut depends on the precision, not the quotient.
-        let plan = compact_binary80_plan(bytes.compact_source(), strict, reduced, -315);
-        match plan {
-            // Non-decimals use the same hex and special-value reader at every length.
-            Compact80Plan::Other | Compact80Plan::Fallback => return None,
-            Compact80Plan::Invalid(err) => {
-                return Some((Result80::from_parts(0, 0, false), err, 0, 0));
-            }
-            Compact80Plan::Zero { negative, end, .. } => {
-                return Some((Result80::from_parts(0, 0, negative), 0, end, 0));
-            }
-            Compact80Plan::Short {
-                negative,
-                end,
-                cell,
-                ..
-            } => {
-                let sign = if negative { -1 } else { 1 };
-                // The checked shortcut restricts word and factor to
-                // positive signed 32-bit values and the operation selector.
-                let out =
-                    unsafe { __velc_dec80_short(cell.word, cell.factor, sign, cell.operation) };
-                return Some((out, 0, end, 0));
-            }
-            Compact80Plan::Ready {
-                negative,
-                end,
-                e,
-                q,
-                tail,
-                ..
-            } => {
-                let mut image = compact_dec_image(q, tail, e, negative);
-                if reduced {
-                    let (high, middle, low) = radix_seed_cells(q);
-                    // These are the exact bounded cells of the proved q.
-                    // Keep the existing RC and PC during x87 arithmetic.
-                    image.bulk = unsafe { __velc_dec80_radix_seed(high, middle, low, negative) };
-                }
-                let (ret, err, flags) = call_dec80_stage(&image, strict);
-                return Some((ret, err, end, flags));
-            }
-        }
-    }
     let mut parsed = parse::<16, 100, true>(bytes, strict);
     let a = match number_or_special(&mut parsed) {
         Ok(a) => a,

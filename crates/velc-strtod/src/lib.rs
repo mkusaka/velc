@@ -2390,29 +2390,6 @@ spec fn tracked_cell(s:Seq<u8>,digits:usize,head:u32,nz:usize)->bool {
       forall|i:int|nz<=i<digits ==> #[trigger] s[i]==0
 }
 
-#[inline(always)]
-fn pow10_cell(exp:u32)->(p:u32)
-    requires exp<=9
-    ensures p==vstd::arithmetic::power::pow(10,exp as nat)
-{
-    proof {
-        assert(vstd::arithmetic::power::pow(10,0)==1 &&
-          vstd::arithmetic::power::pow(10,1)==10 &&
-          vstd::arithmetic::power::pow(10,2)==100 &&
-          vstd::arithmetic::power::pow(10,3)==1000 &&
-          vstd::arithmetic::power::pow(10,4)==10000 &&
-          vstd::arithmetic::power::pow(10,5)==100000 &&
-          vstd::arithmetic::power::pow(10,6)==1000000 &&
-          vstd::arithmetic::power::pow(10,7)==10000000 &&
-          vstd::arithmetic::power::pow(10,8)==100000000 &&
-          vstd::arithmetic::power::pow(10,9)==1000000000) by(compute);
-    }
-    match exp {
-        0=>1,1=>10,2=>100,3=>1000,4=>10000,5=>100000,6=>1000000,
-        7=>10000000,8=>100000000,_=>1000000000
-    }
-}
-
 proof fn cell_append(prev:Seq<u8>,v:u8,head:u32,nz:usize,new_head:u32,new_nz:usize)
    requires v<=9,prev.len()<usize::MAX,tracked_cell(prev,prev.len() as usize,head,nz),
       new_head==(if prev.len()<9 {10*(head as int)+v as int}else{head as int}),
@@ -2823,6 +2800,7 @@ spec fn compact_head_model(s:Seq<u8>,start:usize,neg:bool)->bool {
       neg==(i<s.len() && s[i]==b'-')
 }
 
+#[cfg(not(velc_fp_exact_ieee))]
 #[inline(always)]
 fn compact_decimal_head(s:&CompactSource<'_>)->(r:(usize,bool))
     ensures r.0<=s.decimal_view().len(),compact_head_model(s.decimal_view(),r.0,r.1)
@@ -2870,6 +2848,7 @@ spec fn compact_exp_model(s:Seq<u8>,mark:usize,k:usize,e:i64,ok:bool,strict:bool
     }
 }
 
+#[cfg(not(velc_fp_exact_ieee))]
 #[inline(never)]
 fn compact_exp_digits(s:&CompactSource<'_>,start:usize)->(r:(i64,usize))
     requires start<=s.decimal_view().len()
@@ -2903,6 +2882,7 @@ fn compact_exp_digits(s:&CompactSource<'_>,start:usize)->(r:(i64,usize))
     (value,i)
 }
 
+#[cfg(not(velc_fp_exact_ieee))]
 #[inline(always)]
 fn compact_signed_exp(s:&CompactSource<'_>,mark:usize,strict:bool)->(r:(usize,i64,bool))
     requires mark<=s.decimal_view().len(),s.decimal_view().len()<=100
@@ -2924,7 +2904,7 @@ fn compact_signed_exp(s:&CompactSource<'_>,mark:usize,strict:bool)->(r:(usize,i6
 #[cfg(not(velc_fp_exact_ieee))]
 type Word80Witness = (usize, usize, int, int, i64);
 
-/// The one-word decimal front shares the lexical model with the compact ratio path.
+/// Exact lexical projection for the certified one-word decimal cut.
 #[cfg(not(velc_fp_exact_ieee))]
 #[inline(always)]
 fn compact_word80(src: &CompactSource<'_>, strict: bool)
@@ -3004,245 +2984,6 @@ fn compact_word80(src: &CompactSource<'_>, strict: bool)
     let scale = exp-frac;
     assert(start < i <= end <= s.len());
     Some((word, scale, end, negative, Ghost((start, i, dot, frac as int, exp))))
-}
-
-struct CompactShortcut {
-    word:u32,
-    factor:u32,
-    operation:u32,
-}
-
-spec fn compact_shortcut_selected(kept:usize,nz:usize,scale:i64)->bool {
-    (scale==0 && kept<10) ||
-        (nz<9 && nz<=kept as int+scale as int && kept as int+(scale as int)<18)
-}
-
-spec fn compact_shortcut_matches(r:CompactShortcut,kept:usize,nz:usize,head:u32,scale:i64)->bool {
-    0<r.word<1000000000 && 0<r.factor<=100000000 && r.operation<=2 &&
-    compact_shortcut_selected(kept,nz,scale) &&
-    if scale==0 && kept<10 {r.word==head && r.factor==1 && r.operation==0}
-    else {
-        let rp=kept as int+scale as int;
-        let delta=rp-9;
-        r.word as int==(head as int)*vstd::arithmetic::power::pow(10,if kept<9 {(9-kept) as nat}else{0}) &&
-          r.factor==vstd::arithmetic::power::pow(10,if delta<0 {(-delta) as nat}else{delta as nat}) &&
-          r.operation==(if delta<0 {1u32}else if delta>0 {2u32}else{0u32})
-    }
-}
-
-#[inline(always)]
-fn compact_shortcut(kept:usize,nz:usize,head:u32,scale:i64)->(r:Option<CompactShortcut>)
-    requires 0<nz<=kept<=100,-240<=scale<=240,
-        0<(head as int)<vstd::arithmetic::power::pow(10,if kept<9 {kept as nat}else{9})
-    ensures r.is_some()==compact_shortcut_selected(kept,nz,scale),
-        r.is_some() ==> compact_shortcut_matches(r.unwrap(),kept,nz,head,scale)
-{
-    assert(vstd::arithmetic::power::pow(10,0)==1 && vstd::arithmetic::power::pow(10,9)==1000000000) by(compute);
-    proof {
-        let k=if kept<9 {kept as nat}else{9nat};
-        if k<9 {vstd::arithmetic::power::lemma_pow_increases(10,k,9);}
-    }
-    if scale==0 && kept<10 {
-        return Some(CompactShortcut{word:head,factor:1,operation:0});
-    }
-    let rp=kept as i64+scale;
-    if nz>=9 || nz as i64>rp || rp>=18 {return None;}
-    let pad=if kept<9 {pow10_cell((9-kept) as u32)}else{1};
-    proof {
-        if kept<9 {
-            vstd::arithmetic::power::lemma_pow_adds(10,kept as nat,(9-kept) as nat);
-            vstd::arithmetic::power::lemma_pow_positive(10,(9-kept) as nat);
-        }
-        let cap=vstd::arithmetic::power::pow(10,if kept<9 {kept as nat}else{9nat});
-        assert(cap*(pad as int)==1000000000);
-        assert(0<(head as int)*(pad as int)<1000000000) by(nonlinear_arith)
-            requires 0<(head as int)<cap,pad>0,cap*(pad as int)==1000000000;
-    }
-    let delta=rp-9;
-    let power=if delta<0 {(-delta) as u32}else{delta as u32};
-    let factor=pow10_cell(power);
-    proof {
-        if power<8 {vstd::arithmetic::power::lemma_pow_increases(10,power as nat,8);}
-        vstd::arithmetic::power::lemma_pow_positive(10,power as nat);
-        assert(vstd::arithmetic::power::pow(10,8)==100000000) by(compute);
-    }
-    Some(CompactShortcut{word:head*pad,factor,operation:if delta<0{1}else if delta>0{2}else{0}})
-}
-
-type CompactShortWitness=(usize,usize,i64,i64,i64,usize,u32,usize);
-enum Compact80Plan {
-    Other,
-    Fallback,
-    Invalid(i32),
-    Zero{negative:bool,end:usize,_witness:Ghost<(usize,usize,i64,i64,i64)>},
-    Short{negative:bool,end:usize,cell:CompactShortcut,
-        _cell_witness:Ghost<CompactShortWitness>},
-    Ready{
-        negative:bool,end:usize,e:i32,q:u64,tail:u64,
-        _witness:Ghost<(usize,usize,i64,i64,i64)>
-    }
-}
-
-#[inline(never)]
-fn compact_binary80_plan(src:CompactSource<'_>,strict:bool,track:bool,min_scale:i64)->(r:Compact80Plan)
-    requires src.decimal_view().len()<=100,-315<=min_scale<=-240
-    ensures match r {
-        Compact80Plan::Ready{negative,end,e,q,tail,_witness} => {
-            let (start,mantissa_end,fraction,exp,scale)=_witness@;
-            let image=src.decimal_view();
-            let v=dec_prefix_value(image,start as int,mantissa_end as int);
-            let a=v*vstd::arithmetic::power::pow(5,if scale>0 {scale as nat}else{0});
-            let d=vstd::arithmetic::power::pow(5,if scale<0 {(-scale) as nat}else{0});
-            let floor=e as int-scale as int;
-            let x=sig63_a(a,floor);
-            let y=sig63_d(d,floor);
-            v>0 && d>0 && min_scale<=scale<=240 && scale==exp as int-fraction as int &&
-              -1265<=e<=1264 && tail<=3 &&
-              start<mantissa_end<=end<=image.len() && compact_head_model(image,start,negative) &&
-              compact_exp_model(image,mantissa_end,end,exp,true,strict) &&
-              (exists|dot:int| #[trigger] compact_span(image,start as int,mantissa_end as int,dot,fraction as int,true)) &&
-              ratio_ge(a,d,floor) && !ratio_ge(a,d,floor+1) &&
-              q==x/y && q>=0x8000000000000000u64 && tail==residual_cell(x%y,y,false)
-        },
-        Compact80Plan::Zero{negative,end,_witness} => {
-            let (start,mantissa_end,fraction,exp,scale)=_witness@;
-            let image=src.decimal_view();
-            dec_prefix_value(image,start as int,mantissa_end as int)==0 &&
-              min_scale<=scale<=240 && scale==exp as int-fraction as int &&
-              start<mantissa_end<=end<=image.len() && compact_head_model(image,start,negative) &&
-              compact_exp_model(image,mantissa_end,end,exp,true,strict) &&
-              (exists|dot:int| #[trigger] compact_span(image,start as int,mantissa_end as int,dot,fraction as int,true))
-        },
-        Compact80Plan::Short{negative,end,cell,_cell_witness} => {
-            let (start,mantissa_end,fraction,exp,scale,kept,head,nz)=_cell_witness@;
-            let image=src.decimal_view();
-            track && start<mantissa_end<=end<=image.len() &&
-              compact_head_model(image,start,negative) &&
-              compact_exp_model(image,mantissa_end,end,exp,true,strict) &&
-              scale==exp as int-fraction as int && -240<=scale<=240 &&
-              tracked_cell(compact_significant(image,start as int,mantissa_end as int),kept,head,nz) &&
-              compact_shortcut_matches(cell,kept,nz,head,scale)
-        },
-        Compact80Plan::Invalid(e) => e==0 || e==22,
-        _ => true
-    }
-{
-    let (start,negative)=compact_decimal_head(&src);
-    let len=src.decimal_len();
-    if start==len {return Compact80Plan::Other;}
-    let c=src.decimal_at(start);
-    if digit(c)>=10 && c!=b'.' {return Compact80Plan::Other;}
-    if c==b'0' && start+1<len && lower(src.decimal_at(start+1))==b'x' {
-        return Compact80Plan::Other;
-    }
-    let mut n=[0u64;16];
-    let digits=compact_prefix(src,start,&mut n,track);
-    if !digits.got {return Compact80Plan::Invalid(22);}
-    let (end,exp,ok)=compact_signed_exp(&src,digits.p,strict);
-    if !ok {return Compact80Plan::Invalid(0);}
-    let scale=exp-digits.fraction;
-    if !(min_scale<=scale && scale<=240) {return Compact80Plan::Fallback;}
-    if digits.used==0 {
-        proof {
-            let image=src.decimal_view();
-            assert(words_value(n@.take(0))==0);
-            assert(start<digits.p<=end<=image.len());
-            assert(compact_exp_model(image,digits.p,end,exp,true,strict));
-            assert(exists|dot:int| #[trigger] compact_span(image,start as int,digits.p as int,dot,digits.fraction as int,true));
-        }
-        return Compact80Plan::Zero{negative,end,_witness:Ghost((start,digits.p,digits.fraction,exp,scale))};
-    }
-    let short=if track && scale>=-240 {compact_shortcut(digits.kept,digits.nz,digits.head,scale)}else{None};
-    if let Some(cell)=short {
-        return Compact80Plan::Short{negative,end,cell,_cell_witness:Ghost((
-            start,digits.p,digits.fraction,exp,scale,digits.kept,digits.head,digits.nz))};
-    }
-    let ghost v=words_value(n@.take(digits.used as int));
-    let used=if scale>0 {
-        match compact_scale_numerator(&mut n,digits.used,digits.kept,scale) {
-            Some(used)=>{
-                assert(words_value(n@.take(used as int))==v*vstd::arithmetic::power::pow(5,scale as nat));
-                used
-            }
-            None=>{assert(false);return Compact80Plan::Fallback;}
-        }
-    }else{
-        proof {vstd::arithmetic::power::lemma_pow0(5);}
-        digits.used
-    };
-    let mut den=[0u64;16];
-    let dn=compact_pow5(&mut den,scale);
-    let (_floor,e,cells)=reference80_cells(&n,used,&den,dn,scale as i32,16383,false);
-    proof {
-        vstd::arithmetic::power::lemma_pow0(5);
-        let a=v*vstd::arithmetic::power::pow(5,if scale>0 {scale as nat}else{0});
-        let d=vstd::arithmetic::power::pow(5,if scale<0 {(-scale) as nat}else{0});
-        assert(words_value(n@.take(used as int))==a) by {
-            if scale>0 {
-                assert(a==v*vstd::arithmetic::power::pow(5,scale as nat));
-                assert(words_value(n@.take(used as int))==v*vstd::arithmetic::power::pow(5,scale as nat));
-            }else{
-                assert(used==digits.used && words_value(n@.take(used as int))==v);
-                let one=vstd::arithmetic::power::pow(5,0);
-                vstd::arithmetic::power::lemma_pow0(5);
-                assert(a==v*one);
-                assert(a==v) by(nonlinear_arith) requires a==v*one,one==1;
-            }
-        }
-        assert(words_value(den@.take(dn as int))==d);
-        assert(e as int==_floor as int+scale as int);
-        assert(cells.is_some());
-    }
-    if let Some((q,tail))=cells {
-        proof {
-            let image=src.decimal_view();
-            assert(scale==exp as int-digits.fraction as int);
-            assert(e as int-scale as int==_floor);
-            let num=v*vstd::arithmetic::power::pow(5,if scale>0 {scale as nat}else{0});
-            let deno=vstd::arithmetic::power::pow(5,if scale<0 {(-scale) as nat}else{0});
-            let x=sig63_a(num,_floor as int);
-            let y=sig63_d(deno,_floor as int);
-            assert(v==dec_prefix_value(image,start as int,digits.p as int));
-            assert(v>0 && deno>0);
-            assert(start<digits.p<=end<=image.len());
-            assert(compact_head_model(image,start,negative));
-            assert(compact_exp_model(image,digits.p,end,exp,true,strict));
-            assert(exists|dot:int| #[trigger] compact_span(image,start as int,digits.p as int,dot,digits.fraction as int,true));
-            assert(ratio_ge(num,deno,_floor as int) && !ratio_ge(num,deno,_floor as int+1));
-            // For the extra negative scales, use the denominator's actual bit bound.
-            if scale < -240 && _floor < -950 {
-                let cap=(1-3*(scale as int)) as nat;
-                let k=(-(_floor as int)-1) as nat;
-                assert(deno<pow2(cap) as int);
-                lemma_pow2_strictly_increases(cap,k);
-                let p=pow2(k) as int;
-                assert(num==v && num>0);
-                assert(num*p>=deno) by(nonlinear_arith) requires num>0,0<deno<p;
-                assert(false);
-            }
-            assert(-1265<=e<=1264);
-            assert(q==x/y && q>=0x8000000000000000u64 && tail==residual_cell(x%y,y,false));
-            assert(tail<=3);
-        }
-        let ghost w=(start,digits.p,digits.fraction,exp,scale);
-        // The contract in its own terms. Without this the proof depends on what else is in the file.
-        proof {
-            let image=src.decimal_view();
-            let a=dec_prefix_value(image,start as int,digits.p as int)*vstd::arithmetic::power::pow(5,if scale>0 {scale as nat}else{0});
-            let d=vstd::arithmetic::power::pow(5,if scale<0 {(-scale) as nat}else{0});
-            let floor=e as int-scale as int;
-            let x=sig63_a(a,floor);
-            let y=sig63_d(d,floor);
-            assert(floor==_floor as int);
-            assert(ratio_ge(a,d,floor) && !ratio_ge(a,d,floor+1));
-            assert(q==x/y);
-            assert(tail==residual_cell(x%y,y,false));
-            assert(w.0==start && w.1==digits.p && w.2==digits.fraction && w.3==exp && w.4==scale);
-        }
-        Compact80Plan::Ready{negative,end,e,q,tail,_witness:Ghost(w)}
-    }else{
-        Compact80Plan::Fallback
-    }
 }
 
 }
