@@ -103,6 +103,7 @@ fn word_right(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:u
 {
     let ghost h=words(a,n as int);
     let ghost v=words(b,m as int);
+    let _=n;
     let mut j=if memo>k {memo}else{k};
     let ghost start=j as int;
     while j<m
@@ -134,6 +135,7 @@ fn word_left(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:us
 {
     let ghost h=words(a,n as int);
     let ghost v=words(b,m as int);
+    let _=(n,m);
     let mut j=k;
     while j>memo
         invariant ma.shows(p,a),mb.shows(q,b),pos+m<=n<=a.len(),m<=b.len(),

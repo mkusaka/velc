@@ -34,4 +34,6 @@ finder's pure factorization, skip, periodicity and budget lemmas; its byte
 execution is unchanged. Measure object bytes, the original 160 cases and
 the interior-mismatch cases before adoption. No new trusted body.
 The first verifier runs (53137925632, 53137930024) stopped on ghost integer
-typing, before proving any of the new functions.
+typing, before proving any of the new functions. Arm then proved 747
+items with zero errors, but ordinary rustc rejected a re-export of a
+proof-only view (53139522403). Scope the import to ghost builds.

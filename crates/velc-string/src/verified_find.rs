@@ -9,7 +9,9 @@ use crate::lanes::first_byte;
 use vstd::prelude::*;
 #[path = "wide_two_way.rs"]
 mod wide_two_way;
-pub(super) use wide_two_way::{find_words,words};
+pub(super) use wide_two_way::find_words;
+#[cfg(verus_keep_ghost)]
+pub(super) use wide_two_way::words;
 verus! {
 
 pub(super) open spec fn same(v: Seq<int>, a:int, b:int, n:int) -> bool {
