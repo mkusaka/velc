@@ -233,6 +233,10 @@ crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	velc-lock/signed_word	
 crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	velc-lock/unsigned_word	ok	
 crates/velc-lock/src/word.rs:word!::$module::swap	pbt	velc-lock/signed_word	ok	
 crates/velc-lock/src/word.rs:word!::$module::swap	pbt	velc-lock/unsigned_word	ok	
+crates/velc-math/src/core.rs:decode_binary32	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/core.rs:decode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/core.rs:encode_binary32	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/core.rs:encode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	pbt	mb/marks_of_odd_bytes	ok	
 crates/velc-mb/src/wide16_aarch64.rs:widen	pbt	mb/widen_16	ok	
 crates/velc-mb/src/wide16_aarch64.rs:widen4	pbt	mb/widen_two_4	ok	
