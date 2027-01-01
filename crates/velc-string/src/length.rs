@@ -77,29 +77,29 @@ pub(crate) open spec fn stop_bits(mask: u64, i: int, a: Seq<u8>, b: Seq<u8>) -> 
         #[trigger] byte_mark(mask, j) == (a[i + j] != b[i + j] || a[i + j] == 0)
 }
 
-/// Which of the 16 bytes that start `left` bytes before byte i are zero, or c if it is
-/// looked for.
-///
-/// Trusted: the mask of the machine. The group may reach over both ends of the view.
-/// Nothing is said of the bytes outside, which may belong to anybody.
-#[verifier::external_body]
+/// Only the initialized in-view lanes have a checked value.
+pub(crate) open spec fn quiet_bits(mask: u64, first: int, view: Seq<u8>, c: u8, keyed: bool) -> bool {
+    forall |j: int| 0 <= j < 16 && 0 <= first + j < view.len() ==>
+        #[trigger] byte_mark(mask, j) == (view[first + j] == 0 || (keyed && view[first + j] == c))
+}
+
+/// Transport the checked page-local operand to the native byte mask.
 #[inline(always)]
 pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, c: u8, Ghost(s): Ghost<*const u8>,
     Ghost(i): Ghost<usize>, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (mask: u64)
     requires scan_right(*mv, s, view), at == place(s as *mut u8, i as int) as *const u8,
-        loadable(at@.addr - left, s, i - left, view)
-    ensures forall |j: int| 0 <= j < 16 && 0 <= i - left + j < view.len() ==>
-        #[trigger] byte_mark(mask, j) == (view[i - left + j] == 0 || (KEYED && view[i - left + j] == c))
+        loadable(at@.addr - left, s, i - left, view),
+        cfg!(target_arch = "x86_64") ==> (at@.addr - left) % 16 == 0,
+    ensures quiet_bits(mask, i - left, view, c, KEYED),
 {
-    // SAFETY: the precondition. A wrapping offset is used since the block may start
-    // before the object.
-    unsafe {
-        let block = at.wrapping_sub(left);
-        #[cfg(target_arch = "aarch64")]
-        if KEYED { super::block::zero_or_key_mask(block, c) } else { super::block::zero_mask(block) }
-        #[cfg(target_arch = "x86_64")]
-        if KEYED { crate::lanes::key_mask::<true>(block, c) } else { crate::lanes::key_mask::<false>(block, 0) }
-    }
+    // The block may start before the object, but not before its mapped page.
+    let block = at.with_addr(at.addr().wrapping_sub(left));
+    let key = c;
+    #[cfg(target_arch = "aarch64")]
+    let mask = unsafe { super::block::quiet_mask::<KEYED>(block, key, Ghost(s), Ghost(i as int - left as int), Tracked(mv), Ghost(view)) };
+    #[cfg(target_arch = "x86_64")]
+    let mask = unsafe { crate::lanes::quiet_mask::<KEYED>(block, key, Ghost(s), Ghost(i as int - left as int), Tracked(mv), Ghost(view)) };
+    mask
 }
 
 /// Marks of bytes outside the view do not matter: if the view does not reach to the
@@ -154,6 +154,7 @@ pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, _n: usiz
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
     requires scan_right(*mv, s, view), i + 16 <= _n, i < view.len(), covers(view, _n), nonnul_prefix(view, i as int), KEYED || c == 0,
         in_page((s as usize).wrapping_add(i)),
+        cfg!(target_arch = "x86_64") ==> (s@.addr + i) % 16 == 0,
     ensures r <= 16, i + r <= view.len(), quiet(view, c, i as int, i + r),
         r < 16 ==> i + r < view.len() && (view[i + r] == 0 || view[i + r] == c),
 {

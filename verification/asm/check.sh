@@ -16,7 +16,7 @@ case "$arch" in
         time -p python3 -B verification/asm/wctype_aliases.py "$archive" "${dsos[0]}"
         time -p python3 -B verification/asm/wctype_aliases.py --legacy "$archive" "${dsos[0]}"
         time -p python3 -B verification/asm/wctype_aliases.py --collation "$archive" "${dsos[1]}"
-        time -p python3 -B verification/asm/wctype_aliases.py --copy "$archive" "${dsos[1]}"
+        time -p python3 -B verification/asm/wctype_aliases.py --hosted-strings "$archive" "${dsos[1]}"
         memset=() stdio=()
         for profile in velc sse2 avx2 direct; do
             out=$lib/$profile

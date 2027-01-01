@@ -55,6 +55,7 @@ pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, n: usize
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
     requires mv.shows(s, view), i + 16 <= n, i < view.len(), covers(view, n), nonnul_prefix(view, i as int), KEYED || c == 0,
         in_page((s as usize).wrapping_add(i)),
+        cfg!(target_arch = "x86_64") ==> (s@.addr + i) % 16 == 0,
     ensures r <= 16, i + r <= view.len(), quiet(view, c, i as int, i + r),
         r < 16 ==> i + r < view.len() && (view[i + r] == 0 || view[i + r] == c),
 {

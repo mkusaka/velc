@@ -12,8 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # A review tripwire, not a proof that unannotated code is verified. In
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
-    "length": {"quiet_marks"},
-    "block_aarch64": {"stop_mask"},
+    "block_aarch64": {"stop_mask", "quiet_mask"},
     "block_x86_64": {"stop_mask"},
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
@@ -39,6 +38,7 @@ AARCH64 = {
 }
 # The same for x86-64.
 X86_64 = {
+    "lanes_x86_64": {"quiet_mask"},
     "mem": {"identify", "saved_state", "remembered", "remember"},
     "compare": {"odd16", "zmm_mask", "ymm_masks"},
 }
@@ -117,7 +117,7 @@ for module, items in {
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
     "strings::extended": "memmem strcasestr strstr",
     "memory::extra": "memchr",
-    "strings::length": "observe length probe within skip_quiet quiet16 quiet_in_block quiet_marked block_in_page",
+    "strings::length": "observe length probe within skip_quiet quiet16 quiet_in_block quiet_marks quiet_marked block_in_page",
     "lanes": "first_byte first_byte_from",
     "memory::compare": "skip_absent absent16 absent_in_block absent_marks",
     "strings::verified_scan": "stop_marks skip_equal equal16 equal_marked",
