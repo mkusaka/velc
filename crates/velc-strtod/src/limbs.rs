@@ -93,7 +93,6 @@ impl<'a> Ring<'a> {
     pub(super) fn new(x: &'a mut [u32; LIMBS], limbs: usize, digits: u32) -> Self {
         Self { x, limbs, digits }
     }
-    #[cfg(target_arch = "aarch64")]
     #[inline(always)]
     pub(super) fn push(&mut self, d: u32) {
         if self.limbs < LIMBS - 3 {

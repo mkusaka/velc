@@ -7,6 +7,7 @@ use super::{
 use core::ffi::{CStr, c_char};
 use vstd::prelude::*;
 #[path = "decimal_workspace.rs"]
+#[allow(dead_code)]
 mod workspace;
 use super::super::limbs::{LIMBS, MASK, Ring, rest};
 /// The largest 64-bit integer in limbs.
@@ -971,46 +972,19 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
             false,
         );
     }
-    let scale = workspace::origin(dpos);
-    let src = workspace::Source {
-        raw: bytes.section(a.first, a.last),
-        scale: a.scale as i32,
-        count: a.digits,
-    };
-    let mut p = workspace::Power::new();
-    p.generate(scale);
-
-    let mut floor = p.quotient(&src, 0);
-    let mut plus = 0;
-    if MUSL_COMPAT && a.sticky {
-        // One decimal cell is the uncertainty when we reach the pinned
-        // buffer limit. Choose the next cell at a very deep normalization
-        // boundary; otherwise use the retained cell's odd marker.
-        let q = floor.0;
-        let upper = q.checked_next_power_of_two().unwrap_or(u128::MAX);
-        let next = if upper == q {
-            upper.saturating_mul(2)
-        } else {
-            upper
-        };
-        if dpos < -4952 && p.cmp(&src, next, 1) >= 0 {
-            plus = 1;
-        } else {
-            let low = src
-                .raw
-                .len_units()
-                .checked_sub(1)
-                .map_or(b'0', |i| src.raw.get_byte(i));
-            plus = u32::from(low & 1 == 0);
-        }
-        if plus != 0 {
-            floor = p.quotient(&src, plus);
+    let mut words = [0; LIMBS];
+    let mut ring = Ring::new(&mut words, 0, 0);
+    let src = bytes.section(a.first, a.last);
+    for i in 0..src.len_units() {
+        let c = src.get_byte(i);
+        if c.is_ascii_digit() {
+            ring.push(u32::from(c - b'0'));
         }
     }
-    // origin deliberately starts at least one binary place below a
-    // full 64-bit significand; q always has at least 65 bits.
-    let q = floor.0;
-    let e = scale + (127 - q.leading_zeros() as i32);
+    if MUSL_COMPAT && a.sticky {
+        ring.push(1);
+    }
+    let (mut mant, cell, e) = ring_cut(&mut ring, dpos as i32);
     let staged_overflow = if e > EMAX {
         if MUSL_COMPAT
             && normal_overflow_stage(dpos, a.digits, a.end, a.sticky, e)
@@ -1023,22 +997,8 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
     } else {
         false
     };
-    let shift = (if MUSL_COMPAT { e } else { e.max(EMIN) }) - 63 - scale;
-    let mant = q.checked_shr(shift as u32).unwrap_or(0) as u64;
-    let threshold = (mant as u128).checked_shl(shift as u32).unwrap_or(0);
-    let order = p.compare_cut(&src, plus, floor, threshold + (1u128 << (shift - 1)));
-    let sticky = !MUSL_COMPAT && a.sticky;
-    let inexact = p.compare_cut(&src, plus, floor, threshold) != 0 || sticky;
     if MUSL_COMPAT {
-        let tail = if !inexact {
-            0
-        } else if order < 0 {
-            1
-        } else if order == 0 {
-            2
-        } else {
-            3
-        };
+        let tail = cell;
         if staged_overflow && mant < J {
             return far(neg, true, mode, false, false);
         }
@@ -1090,6 +1050,14 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
         }
         return native_dec_parts(mant, tail, e, neg, a.scan);
     }
+    let drop = (EMIN - e).clamp(0, 66) as u32;
+    let wide = u128::from(mant) << 2 | u128::from(cell);
+    mant = (wide >> drop >> 2) as u64;
+    let lost = wide & ((4u128 << drop) - 1);
+    let half = 2u128 << drop;
+    let order = if lost < half { -1 } else { i32::from(lost > half) };
+    let sticky = a.sticky;
+    let inexact = lost != 0 || sticky;
     let inc = up(mode, neg, inexact, order, sticky, mant & 1 != 0);
     let (q, carry) = round_carry(mant, inc);
     let enc = e.max(EMIN) + i32::from(carry);
@@ -1100,6 +1068,22 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
     let err = if exp == 0 && inexact { 34 } else { 0 };
     let flags = exception_policy(inexact, exp == 0, false);
     (Result80::from_parts(q, exp, neg), err, flags)
+}
+
+#[inline(never)]
+fn ring_cut(ring: &mut Ring<'_>, point: i32) -> (u64, u64, i32) {
+    let scaled = ring.scale(point, &TOP);
+    let tail = u64::from(rest::<3>(ring.x, &scaled));
+    let mut q = 0u64;
+    let mut more = true;
+    for i in 0..3 {
+        let k = (scaled.first + i) & MASK;
+        more &= k != scaled.end;
+        let limb = ring.x.get(k).copied().filter(|_| more).unwrap_or(0);
+        q = q.wrapping_mul(1_000_000_000).wrapping_add(u64::from(limb));
+    }
+    let e = scaled.exponent + 63;
+    (q, tail, e)
 }
 
 /// Digits in limbs. There are more of them than the staged paths accept.
@@ -1115,17 +1099,7 @@ fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i
         };
         return far(neg, overflow, mode, early, false);
     }
-    let scaled = ring.scale(point as i32, &TOP);
-    let tail = u64::from(rest::<3>(ring.x, &scaled));
-    let mut q = 0u64;
-    let mut more = true;
-    for i in 0..3 {
-        let k = (scaled.first + i) & MASK;
-        more &= k != scaled.end;
-        let limb = ring.x.get(k).copied().filter(|_| more).unwrap_or(0);
-        q = q.wrapping_mul(1_000_000_000).wrapping_add(u64::from(limb));
-    }
-    let e = scaled.exponent + 63;
+    let (q, tail, e) = ring_cut(&mut ring, point as i32);
     if e > EMAX {
         return far(neg, true, mode, point > 8222, false);
     }
