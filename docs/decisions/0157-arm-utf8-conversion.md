@@ -1,4 +1,6 @@
-# Specialize the Arm bulk decoder by locale
+# 0157: Specialize the Arm bulk decoder by locale
+
+**2027-01-01 · Adopted**
 
 Measured step 119 against static musl 1.2.6 on pinned native Arm and x86-64.
 `mbstowcs`, `mbsrtowcs`, and `mbsnrtowcs` share the bulk decoder; the reverse

@@ -4528,8 +4528,6 @@
     "symbols": [
       "_pthread_cleanup_pop",
       "_pthread_cleanup_push",
-      "pthread_self",
-      "thrd_current",
       "thrd_sleep",
       "thrd_yield"
     ],
@@ -4538,6 +4536,14 @@
     "property": "Integration differential fixtures exercise selected public behavior",
     "trust": "No current C entry or execution-path machine claim here",
     "remaining": "Prove adapter or cleanup-chain invariants where possible."
+  },
+  {
+    "symbols": ["pthread_self", "thrd_current"],
+    "classification": "checked-logic",
+    "anchors": ["thread_unit::__velc_self"],
+    "property": "On x86-64 both names reach one entry, which returns the word at FS:0: nonzero and eight-byte aligned.",
+    "trust": "E13: one load of the thread pointer on a thread that native startup or clone made.",
+    "remaining": "No permission to the record, no lifetime and nothing about another thread's address. Arm reads its own register and is not covered here."
   },
   {
     "symbols": ["pthread_equal", "thrd_equal"],

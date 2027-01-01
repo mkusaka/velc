@@ -1149,10 +1149,10 @@ def wrong():
     # The Arm vector helpers share names with the conversion drivers in the calling file.
     _, edges, _, _ = right.closure("mbsnrtowcs", "aarch64")
     callees = {(k[0], right.function(k)["path"]) for (_, caller), to in edges.items()
-               if right.function(caller)["path"] == "run" for _, k in to}
+               if right.function(caller)["path"] == "run_inner" for _, k in to}
     for name in ("widen", "widen_part"):
         if ("crates/velc-mb/src/wide16_aarch64.rs", name) not in callees or ("crates/velc-mb/src/lib.rs", name) in callees:
-            raise SystemExit(f"--test: run does not resolve wide16::{name} to its declared module")
+            raise SystemExit(f"--test: run_inner does not resolve wide16::{name} to its declared module")
     # The AArch64 half of a function with a call for each machine leads nowhere on x86-64.
     if kind(got := right.verdicts("thrd_yield", "x86_64")[2]) != NOT:
         raise SystemExit(f"--test: thrd_yield has no contract, but is {got}")
