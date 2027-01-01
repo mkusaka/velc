@@ -13,6 +13,14 @@ Direct forwarding to the existing `to_bits` wrapper passed a small move
 probe (53154082235) but changed integrated x86-64 instruction scheduling
 (53155622212). The const-selected transport kept all x86-64 core variants
 and `velc_math.o` byte-identical in the integrated trial (53156605916).
+The x86-64 standalone proof and both changed-bit refusals passed
+(53163477805), and all integrated objects matched this series' case
+baseline (53163488255). The whole x86-64 proof build still refused the
+old trust list (53163494559); update that exact list and require both bit
+functions in its verifier report. Arm objects already matched before the
+math suite refused the old standalone `fp.rs` probe (53163520413). Use the
+accepted `01e61e3e` probe fix rather than editing `fp.rs`.
+
 The wrong versions flip one bit after the actual transport call. The
 standalone selection control also mounts the shared transport source and
 still changes the live first-NaN route. Native behavior is checked by

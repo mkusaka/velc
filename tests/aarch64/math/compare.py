@@ -121,7 +121,8 @@ def compare(job):
 
 def check_fused_sub(out):
     source = HERE.parents[2] / "crates/velc-base/src/arch/fp.rs"
-    body = source.read_text()
+    # Without the helpers that carry contracts: those need the verifier's crates, and the probe calls none.
+    body = re.sub(r"^verus! \{\n.*?^\}\n\}\n", "", source.read_text().replace("use vstd::prelude::*;\n", ""), flags=re.M | re.S)
     opcode = 'asm!("fnmsub '
     if body.count(opcode) != 1:
         raise SystemExit("stale FNMSUB control")
