@@ -1,13 +1,16 @@
 # Exact-size native allocation reuse
 
-Only direct mappings with the original base plus a 32-byte user offset are
-eligible. Each slot holds one whole mapping. A full row unmaps the incoming
+The one-page drawer accepts direct mappings with any user offset: the
+whole mapping is returned and the next allocation recomputes its alignment.
+The larger rows still require a 32-byte user offset. Each slot holds one whole
+mapping. A full drawer or row unmaps the incoming
 mapping. The first eight slots (four for 132 KiB) are 64 bytes apart. The task ID only chooses
 which to probe first. Each scan visits the row at most once, so concurrent
 calls can miss a slot.
 
 | Exact extent (KiB) | Slots before | Slots now | Maximum idle request (KiB) |
 | ---: | ---: | ---: | ---: |
+| 4 | 0 | 1 | 4 |
 | 8 | 1 | 64 | 512 |
 | 20 | 1 | 64 | 1280 |
 | 36 | 0 | 32 | 1152 |
@@ -15,10 +18,9 @@ calls can miss a slot.
 | 132 | 0 | 4 | 528 |
 
 Two threads can exchange 32 blocks each in the two smallest rows. Limiting
-larger rows keeps the aggregate requested length below 4 MiB (96 → 4016 KiB).
-The kernel rounds each mapping up separately. Idle limits in KiB are
-96 → 4016 on 4 KiB pages, 128 → 5824 on 16 KiB pages and 256 → 12032 on
-64 KiB pages. Fully touched mappings can stay resident after free and count
+larger rows keeps the aggregate requested length below 4 MiB (4020 KiB).
+The kernel rounds each mapping up separately. Idle limits are 4020 KiB on
+4 KiB pages, 5840 KiB on 16 KiB pages and 12096 KiB on 64 KiB pages. Fully touched mappings can stay resident after free and count
 against address-space limits. These bounds exclude live blocks, small pools,
 metadata and operations in progress.
 

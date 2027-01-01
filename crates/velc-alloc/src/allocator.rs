@@ -20,6 +20,7 @@ use super::blocks::owns;
 use super::blocks::{Own, Place};
 use super::errno::{errno, set_errno};
 use super::memory::{Header, Mapping, map, unmap, zero};
+use super::pool_logic::DIRECT_PAGE;
 #[cfg(verus_keep_ghost)]
 use super::pool_logic::recycle_extent;
 use super::resize_tx::MUSL_SIZE_LIMIT;
@@ -93,6 +94,12 @@ exec static RECYCLED: [[[Drawer; 8]; 8]; 5]
      row(Ghost(recycle_extent(3))), row(Ghost(recycle_extent(4)))]
 }
 
+// A one-page aligned request can reuse the whole extent regardless of where
+// the previous user pointer was aligned. Keep at most one such idle mapping.
+exec static DIRECT_PAGE_CACHE: [Drawer; 1]
+    ensures DIRECT_PAGE_CACHE[0].len() == DIRECT_PAGE as int,
+{ [Drawer::empty(Ghost(DIRECT_PAGE as int))] }
+
 /// A mapping of `len` bytes, or errno. It is zero unless `reuse` allows one that
 /// was used before.
 #[inline(always)]
@@ -101,8 +108,11 @@ fn obtain(len: usize, reuse: bool) -> (r: Result<(*mut u8, Tracked<Mapping>), c_
     ensures r matches Ok(m) ==> m.1@.whole(m.0, len as int) && (!reuse ==> m.1@.zero()),
 {
     if reuse && !cfg!(velc_mmap_only) {
-        let lane = (super::pool::task() % 8) as usize;
-        if let Some(i) = super::pool_logic::recycle_slot(len) {
+        if len == DIRECT_PAGE {
+            let (base, Tracked(mapping)) = DIRECT_PAGE_CACHE[0].take();
+            if base.addr() > 0 { return Ok((base, Tracked(mapping.tracked_unwrap()))); }
+        } else if let Some(i) = super::pool_logic::recycle_slot(len) {
+            let lane = (super::pool::task() % 8) as usize;
             let depth = super::pool_logic::recycle_depth(i);
             let mut step = 0usize;
             while step < depth
@@ -163,7 +173,7 @@ pub(super) fn allocate(size: usize, align: usize, reuse: bool) -> (r: (*mut u8, 
     let len = if reuse && align == BASE_ALIGN && !cfg!(velc_mmap_only) && 8192 < needed && needed < 20480 {
         20480
     } else { needed };
-    let (len, result) = match obtain(len, reuse && align == BASE_ALIGN) {
+    let (len, result) = match obtain(len, reuse && (align == BASE_ALIGN || len == DIRECT_PAGE)) {
         Err(_) if len != needed => (needed, map(needed)),
         result => (len, result),
     };
@@ -220,8 +230,13 @@ pub(super) fn retire(p: *mut u8, Tracked(block): Tracked<Block>)
     }
     let tracked mut mapping = block.whole();
     if !cfg!(velc_mmap_only) {
-        let lane = (super::pool::task() % 8) as usize;
-        if let Some(i) = super::pool_logic::recycle_publish(p.addr(), h.base.addr(), h.mapped_len) {
+        if h.mapped_len == DIRECT_PAGE {
+            match DIRECT_PAGE_CACHE[0].put(h.base, Tracked(mapping)) {
+                Ok(()) => { return; },
+                Err(_rest) => { proof { mapping = _rest.get(); } },
+            }
+        } else if let Some(i) = super::pool_logic::recycle_publish(p.addr(), h.base.addr(), h.mapped_len) {
+            let lane = (super::pool::task() % 8) as usize;
             let depth = super::pool_logic::recycle_depth(i);
             let mut step = 0usize;
             while step < depth
