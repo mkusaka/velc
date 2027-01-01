@@ -26,6 +26,7 @@ pub extern "C" fn atan2f(y: f32, x: f32) -> f32 {
     velc_math::atan32::atan2f(y, x, |v| atanf(v))
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline(never)]
 #[unsafe(no_mangle)]
 pub extern "C" fn scalbn(x: f64, n: i32) -> f64 {
@@ -39,6 +40,7 @@ pub extern "C" fn ldexp(x: f64, n: i32) -> f64 {
 pub extern "C" fn scalbln(x: f64, n: i64) -> f64 {
     scale::scalbln(x, n)
 }
+#[cfg(target_arch = "x86_64")]
 #[inline(never)]
 #[unsafe(no_mangle)]
 pub extern "C" fn scalbnf(x: f32, n: i32) -> f32 {
@@ -54,6 +56,24 @@ pub extern "C" fn scalblnf(x: f32, n: i64) -> f32 {
 }
 
 verus! {
+#[cfg(target_arch = "aarch64")]
+#[inline(never)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn scalbn(x: f64, n: i32) -> (r: f64)
+    ensures scale::scaled64(x, n, r),
+{
+    scale::scalbn(x, n)
+}
+#[cfg(target_arch = "aarch64")]
+#[inline(never)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn scalbnf(x: f32, n: i32) -> (r: f32)
+    ensures scale::scaled32(x, n, r),
+{
+    scale::scalbnf(x, n)
+}
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn nan(tag: *const c_char) -> f64 {

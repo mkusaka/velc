@@ -41,7 +41,7 @@ compile() (
 )
 compile "$pair/base" "$pair/before"
 compile "$PWD" "$pair/after"
-for name in "${expected[@]}" velc_math.o velc_c.o; do
+for name in "${expected[@]}" velc_bytes.o velc_math.o velc_c.o; do
     for side in before after; do
         [[ -s $pair/$side/$name ]] || { echo "missing $side object: $name" >&2; exit 1; }
     done

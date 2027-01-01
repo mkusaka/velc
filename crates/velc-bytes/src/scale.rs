@@ -1,9 +1,6 @@
 //! Binary scaling and the quiet NaN. Algorithms adapted from pinned musl v1.2.6 (see REFERENCES.sha256
 //! and LICENSE in crates/velc-bytes).
-#[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-#[cfg(target_arch = "aarch64")]
-use velc_base::arch::fp::{mul32 as multiply32, mul64 as multiply};
 use vstd::prelude::*;
 verus! {
 #[inline]
@@ -74,7 +71,7 @@ fn plan32(n:i32)->(r:Plan)
 #[inline]
 fn scale32_word(e:u32)->(r:u32)
  requires 1<=e<=254,
- ensures r>>23==e, r&0x7fffff==0, r>>31==0,
+ ensures r==e<<23, r>>23==e, r&0x7fffff==0, r>>31==0,
 {
  let r=e<<23;
  assert(r>>23==e && r&0x7fffff==0 && r>>31==0) by(bit_vector)
@@ -89,6 +86,7 @@ fn multiply(mut x: f64, y: f64) -> f64 {
     unsafe { asm!("mulsd {x}, {y}",x=inout(xmm_reg)x,y=in(xmm_reg)y,options(nostack,nomem)) }
     x
 }
+#[cfg(target_arch = "x86_64")]
 #[inline]
 pub fn scalbn(mut x: f64, n: i32) -> f64 {
     let p = plan(n, 1023, 53);
@@ -111,6 +109,7 @@ fn multiply32(mut x: f32, y: f32) -> f32 {
     x
 }
 
+#[cfg(target_arch = "x86_64")]
 #[inline]
 pub fn scalbnf(mut x: f32, n: i32) -> f32 {
     let p = plan32(n);
@@ -128,6 +127,116 @@ pub fn ldexpf(x: f32, n: i32) -> f32 {
 #[inline]
 pub fn scalblnf(x: f32, n: i64) -> f32 {
     scalbnf(x, narrow(n))
+}
+
+#[cfg(target_arch = "aarch64")]
+verus! {
+
+// H3 leaves rounding, flags, and traps outside the result relation.
+uninterp spec fn arm_product64(x: f64, word: u64, r: f64) -> bool;
+uninterp spec fn arm_product32(x: f32, word: u32, r: f32) -> bool;
+
+#[verifier::external_body]
+#[inline(always)]
+fn arm_scale_step64(x: f64, word: u64) -> (r: f64)
+    ensures arm_product64(x, word, r),
+{
+    let y = f64::from_bits(word);
+    let r;
+    // SAFETY: a scalar register-only multiply in the active FP environment.
+    unsafe { asm!("fmul {r:d}, {x:d}, {y:d}", r = lateout(vreg) r, x = in(vreg) x, y = in(vreg) y, options(nomem, nostack)); }
+    r
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn arm_scale_step32(x: f32, word: u32) -> (r: f32)
+    ensures arm_product32(x, word, r),
+{
+    let y = f32::from_bits(word);
+    let r;
+    // SAFETY: a scalar register-only multiply in the active FP environment.
+    unsafe { asm!("fmul {r:s}, {x:s}, {y:s}", r = lateout(vreg) r, x = in(vreg) x, y = in(vreg) y, options(nomem, nostack)); }
+    r
+}
+
+spec fn prefix64(x: f64, stage: u64, count: nat, y: f64) -> bool
+    decreases count,
+{
+    if count == 0 { y == x }
+    else { exists|prev: f64| #[trigger] arm_product64(prev, stage, y) && prefix64(x, stage, (count - 1) as nat, prev) }
+}
+
+spec fn prefix32(x: f32, stage: u32, count: nat, y: f32) -> bool
+    decreases count,
+{
+    if count == 0 { y == x }
+    else { exists|prev: f32| #[trigger] arm_product32(prev, stage, y) && prefix32(x, stage, (count - 1) as nat, prev) }
+}
+
+#[inline(always)]
+pub closed spec fn scaled64(x: f64, n: i32, r: f64) -> bool {
+    exists|stage: u32, last: u32, count: u32, y: f64| {
+        #![trigger prefix64(x, (stage as u64) << 52, count as nat, y), arm_product64(y, (last as u64) << 52, r)]
+        1 <= stage <= 2046 && 1 <= last <= 2046 && count <= 2 &&
+        scale_sum(last as int, stage as int, count as int, 1023) ==
+            clamped_power(n as int, plan_low(1023, 53), 3069) &&
+        prefix64(x, (stage as u64) << 52, count as nat, y) &&
+        arm_product64(y, (last as u64) << 52, r)
+    }
+}
+
+#[inline(always)]
+pub closed spec fn scaled32(x: f32, n: i32, r: f32) -> bool {
+    exists|stage: u32, last: u32, count: u32, y: f32| {
+        #![trigger prefix32(x, stage << 23, count as nat, y), arm_product32(y, last << 23, r)]
+        1 <= stage <= 254 && 1 <= last <= 254 && count <= 2 &&
+        scale_sum(last as int, stage as int, count as int, 127) == clamped_power(n as int, -330, 381) &&
+        prefix32(x, stage << 23, count as nat, y) &&
+        arm_product32(y, last << 23, r)
+    }
+}
+
+#[inline]
+pub fn scalbn(x: f64, n: i32) -> (r: f64)
+    ensures scaled64(x, n, r),
+{
+    let p = plan(n, 1023, 53);
+    let stage = u64::from(p.stage) << 52;
+    let mut y = x;
+    let mut i = 0u32;
+    while i < p.repeat
+        invariant i <= p.repeat <= 2, prefix64(x, stage, i as nat, y),
+        decreases p.repeat - i,
+    {
+        let next = arm_scale_step64(y, stage);
+        assert(prefix64(x, stage, i as nat + 1, next));
+        y = next;
+        i += 1;
+    }
+    arm_scale_step64(y, u64::from(p.final_word) << 52)
+}
+
+#[inline]
+pub fn scalbnf(x: f32, n: i32) -> (r: f32)
+    ensures scaled32(x, n, r),
+{
+    let p = plan32(n);
+    let stage = scale32_word(p.stage);
+    let mut y = x;
+    let mut i = 0u32;
+    while i < p.repeat
+        invariant i <= p.repeat <= 2, prefix32(x, stage, i as nat, y),
+        decreases p.repeat - i,
+    {
+        let next = arm_scale_step32(y, stage);
+        assert(prefix32(x, stage, i as nat + 1, next));
+        y = next;
+        i += 1;
+    }
+    arm_scale_step32(y, scale32_word(p.final_word))
+}
+
 }
 
 verus! {

@@ -3666,9 +3666,15 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("ldso", "machine_aarch64.rs", "const", "pub const DTPMOD: u32 = 1028;", "pub const DTPMOD: u32 = 1029;"),
     ("ldso", "machine_aarch64.rs", "const", "pub const TLSDESC: u32 = 1031;", "pub const TLSDESC: u32 = 1030;"),
 ]
-POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP]
+ARM_SCALING = [
+    ("velc-bytes", "scale.rs", "scalbn/2", "u64::from(p.final_word) << 52", "u64::from(p.stage) << 52"),
+    ("velc-bytes", "scale.rs", "scalbnf/2", "scale32_word(p.final_word)", "stage"),
+    ("velc-c", "math.rs", "scalbn/2", "scale::scalbn(x, n)", "scale::scalbn(x, 0)"),
+    ("velc-c", "math.rs", "scalbnf/2", "scale::scalbnf(x, n)", "scale::scalbnf(x, 0)"),
+]
+POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_SCALING]
 if platform.machine() in ("aarch64", "arm64"):
-    ROWS += AARCH64_ROWS
+    ROWS += AARCH64_ROWS + ARM_SCALING
 else:
     ROWS += X86_64_ROWS + X86_DECOMP
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
