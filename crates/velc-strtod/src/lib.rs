@@ -3573,7 +3573,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
                         first = lexer_first_nonzero(p, kept, d);
                     }
                     last = p + 1;
-                    if !BUILD_DECIMAL && hex {
+                    if N != 0 && !BUILD_DECIMAL && hex {
                         // Before the sixteenth significant hex digit at most 60 bits are occupied.
                         if kept < 16 {
                             n.set(0, hex_word(n.word(0), d));
