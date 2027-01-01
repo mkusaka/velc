@@ -62,7 +62,7 @@ unsafe fn zero_marks(block:*const i32,Ghost(p):Ghost<*const i32>,Ghost(first):Gh
     ensures forall|j:int| 0<=j<4&&0<=first+j<a.len() ==> #[trigger] word_mark(mask,j)==(a[first+j]==0)
 {
     // SAFETY: an aligned block that holds an element.
-    unsafe { super::block::zero_words(block, Ghost(p), Ghost(first), Tracked(ma), Ghost(a)) }
+    unsafe { super::block::zero_words(block, Ghost(p), Ghost(first), Tracked(ma.read_words(p, a)), Ghost(a)) }
 }
 /// Pass over words up to the end of the 16-byte block of index i.
 #[cfg(target_arch="aarch64")]

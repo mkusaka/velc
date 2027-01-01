@@ -7,7 +7,6 @@
 //! LDR is used and not LDP, see raw_aarch64.rs of velc-mem.
 #[cfg(verus_keep_ghost)]
 use super::length::{loadable, scan_right, stop_bits};
-use crate::extent::Extent;
 #[cfg(verus_keep_ghost)]
 use crate::lanes::word_mark;
 use core::arch::asm;
@@ -71,9 +70,12 @@ pub(super) unsafe fn stop_mask(p: *const u8, q: *const u8,
 #[verifier::external_body]
 #[inline(always)]
 pub(super) unsafe fn zero_words(p: *const i32, Ghost(base): Ghost<*const i32>,
-    Ghost(first): Ghost<int>, Tracked(window): Tracked<&Extent<i32>>, Ghost(words): Ghost<Seq<i32>>) -> (mask: u64)
-    requires window.shows(base, words), 0 < words.len(), -4 < first < words.len(),
+    Ghost(first): Ghost<int>, Tracked(m): Tracked<&Map<int, vstd::raw_ptr::PointsTo<i32>>>, Ghost(words): Ghost<Seq<i32>>) -> (mask: u64)
+    requires 0 < words.len(), -4 < first < words.len(),
         p@.addr % 16 == 0, p@.addr == base@.addr + 4 * first, p@.provenance == base@.provenance,
+        forall |i: int| 0 <= i < words.len() ==> #[trigger] m.dom().contains(i) &&
+            m[i].ptr()@.addr == base@.addr + 4 * i && m[i].ptr()@.provenance == base@.provenance &&
+            m[i].is_init() && m[i].value() == #[trigger] words[i],
     ensures forall |j: int| 0 <= j < 4 && 0 <= first + j < words.len() ==>
         #[trigger] word_mark(mask, j) == (words[first + j] == 0),
 {

@@ -173,6 +173,30 @@ impl<T> Extent<T> {
     }
 }
 
+#[cfg(target_arch = "aarch64")]
+impl Extent<i32> {
+    /// Borrow the initialized prefix without copying its permissions.
+    pub(crate) proof fn read_words(tracked &self, p: *const i32, view: Seq<i32>) -> (tracked m: &Map<int, PointsTo<i32>>)
+        requires self.shows(p, view),
+        ensures forall |i: int| 0 <= i < view.len() ==> #[trigger] m.dom().contains(i) &&
+            m[i].ptr()@.addr == p@.addr + 4 * i && m[i].ptr()@.provenance == p@.provenance &&
+            m[i].is_init() && m[i].value() == #[trigger] view[i],
+    {
+        broadcast use vstd::layout::layout_of_primitives;
+        use_type_invariant(self);
+        assert(width_of::<i32>() == 4);
+        assert forall |i: int| 0 <= i < view.len() implies self.cells.dom().contains(i) &&
+            self.cells[i].ptr()@.addr == p@.addr + 4 * i && self.cells[i].ptr()@.provenance == p@.provenance &&
+            self.cells[i].is_init() && self.cells[i].value() == #[trigger] view[i] by {
+            inside::<i32>(self.base@.addr as int, i, self.n as int);
+            assert(self.image()[i] == Some(view[i]));
+            assert(self.cells[i].ptr() == place(self.base, i));
+            assert(self.cells[i].opt_value() == MemContents::Init(view[i]));
+        }
+        &self.cells
+    }
+}
+
 impl Extent<u8> {
     /// Lend the scanner the existing permissions, including their provenance.
     pub(crate) proof fn read(tracked &self, p: *const u8, view: Seq<u8>) -> (tracked r: &crate::strings::length::Rights)
