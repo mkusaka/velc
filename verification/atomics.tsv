@@ -255,6 +255,9 @@ velc-thread/src/attributes.rs	set_defaults	DEFAULT_OVERRIDE	load	1	Acquire	-	-	-
 velc-thread/src/attributes.rs	set_defaults	DEFAULT_OVERRIDE	compare_exchange_weak	1	AcqRel/Acquire	-	-	-	-	-	-	-	-	-
 velc-thread/src/attributes.rs	cached	cell	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-thread/src/attributes.rs	cached	cell	store	1	Relaxed	-	-	-	-	-	-	-	-	-
+velc-thread/src/attributes.rs	protocol_probe	PI_SLOT	store	1	Relaxed	-	-	-	-	-	-	-	-	-
+velc-thread/src/attributes.rs	robust_probe	ROBUST_SLOTS[0]	store	1	Relaxed	-	-	-	-	-	-	-	-	-
+velc-thread/src/attributes.rs	robust_probe	ROBUST_SLOTS[1]	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-thread/src/cancel.rs	syscall_cp	own.disable	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-thread/src/cancel.rs	syscall_cp	own.pending	load	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-thread/src/cancel.rs	syscall_cp	own.disable	load	2	Relaxed	-	-	-	-	-	-	-	-	-
