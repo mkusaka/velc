@@ -95,6 +95,7 @@ pub extern "C" fn clock() -> i64 {
 verus! {
 
 // H4 is a per-invocation relation, not an effect-free floating-point cast.
+#[inline(always)]
 pub uninterp spec fn native_seconds(diff: i64, result: f64) -> bool;
 
 #[verifier::external_body]

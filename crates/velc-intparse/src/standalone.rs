@@ -395,6 +395,8 @@ pub unsafe extern "C" fn a64l(s: *const c_char, Ghost(n): Ghost<int>, Tracked(by
 }
 
 use core::sync::atomic::{AtomicU8, Ordering};
+#[cfg(verus_keep_ghost)]
+use vstd::std_specs::iter::IteratorSpec;
 verus! {
 exec static L64_RESULT: [AtomicU8; 7] = [const { AtomicU8::new(0) }; 7];
 
@@ -404,20 +406,20 @@ exec static L64_RESULT: [AtomicU8; 7] = [const { AtomicU8::new(0) }; 7];
 #[unsafe(no_mangle)]
 pub extern "C" fn l64a(x: c_long) -> *mut c_char {
     let (encoded, n) = a64_encode(x as u32);
-    let mut i = 0usize;
+    broadcast use {vstd::std_specs::iter::take_postcondition, vstd::std_specs::iter::zip_postcondition};
+    let prefix = L64_RESULT.iter().zip(encoded.iter()).take(n + 1);
+    let ghost pairs = prefix.remaining();
     let ghost mut written = Seq::<u8>::empty();
-    while i <= n
-        invariant n <= 6, i <= n + 1, encoded[n as int] == 0,
-            written == encoded@.take(i as int),
-        decreases n + 1 - i,
+    for (slot, &byte) in walk: prefix
+        invariant walk.seq() == pairs,
+            forall |j:int| 0 <= j < pairs.len() ==> *#[trigger] pairs[j].1 == encoded[j],
+            written == encoded@.take(walk.index() as int),
     {
-        let byte = encoded[i];
-        L64_RESULT[i].store(byte, Ordering::Relaxed);
+        slot.store(byte, Ordering::Relaxed);
         proof {
-            assert(written.push(byte) =~= encoded@.take(i as int + 1));
+            assert(written.push(byte) =~= encoded@.take(walk.index() as int + 1));
             written = written.push(byte);
         }
-        i += 1;
     }
     assert(written.len() == n + 1 && written[n as int] == 0);
     (&L64_RESULT[0] as *const AtomicU8) as *mut c_char

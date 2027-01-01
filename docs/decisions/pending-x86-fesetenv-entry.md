@@ -13,3 +13,7 @@ Selecting the default for a captured input or returning the wrong status
 must fail the applicable postcondition. `tests/fenv/smoke.c` calls the entry
 with a captured environment and `FE_DFL_ENV`. The comparison baseline is
 `61089ff16b9764250eea4076cffe87aa2a27e7c2b64165086bd10d150e3e469a`.
+
+The first x86-64 proof build (53132242407) emitted a public ghost-spec panic
+stub in `velc_bytes`. Capture validity now remains private to that module;
+the exported entry precondition still states it through the closed predicate.

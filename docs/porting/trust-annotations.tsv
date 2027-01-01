@@ -4671,7 +4671,7 @@ crates/velc-bytes/src/fenv.rs:fegetexceptflag:unsafe-block:d329f294ba	fa4c528acc
 crates/velc-bytes/src/fenv.rs:fegetexceptflag:unsafe-fn:554fa43baa	fa4c528acc	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:feholdexcept:unsafe-block:63aa844e2f	78a076d194	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:feholdexcept:unsafe-fn:8548eacb23	78a076d194	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
-crates/velc-bytes/src/fenv.rs:fesetenv:unsafe-fn:6006902d10	a26071b5e4	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
+crates/velc-bytes/src/fenv.rs:fesetenv:unsafe-fn:6006902d10	336826d8b7	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:fesetexceptflag:unsafe-block:257d4dbe29	f08850825a	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:fesetexceptflag:unsafe-fn:d87de3aa1a	f08850825a	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:feupdateenv:unsafe-block:de989cc89b	03b6ef3f26	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
@@ -4689,7 +4689,7 @@ crates/velc-bytes/src/fenv_aarch64.rs:fesetexceptflag:unsafe-fn:fcd9b89c01	9d18f
 crates/velc-bytes/src/fenv_aarch64.rs:feupdateenv:unsafe-block:de989cc89b	aca006ca25	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv_aarch64.rs:feupdateenv:unsafe-fn:7431a68402	aca006ca25	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-c/src/fenv.rs:fegetenv:unsafe-block:547fc94c6b	0840cb1ab2	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
-crates/velc-c/src/fenv.rs:fesetenv:unsafe-block:b835a07007	79ec3b41dd	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
+crates/velc-c/src/fenv.rs:fesetenv:unsafe-block:b835a07007	15e09f410f	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-c/src/fenv.rs:feholdexcept:unsafe-block:f55d0d1dea	29899e2b41	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-c/src/fenv.rs:feupdateenv:unsafe-block:20629ee401	c90e9bef9f	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-c/src/fenv.rs:fegetexceptflag:unsafe-block:9639d62d07	a668429b2e	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object

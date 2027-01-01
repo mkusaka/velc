@@ -58,12 +58,15 @@ for name in "${expected[@]}" velc_bytes.o velc_math.o velc_c.o; do
         [[ -s $pair/$side/$name ]] || { echo "missing $side object: $name" >&2; exit 1; }
     done
 done
+failed=0
 for object in "$pair/after/"*.o; do
     name=${object##*/}
-    if ! cmp "$pair/before/$name" "$object"; then
-        diff -u <(objdump -drw "$pair/before/$name" | tail -n +4) <(objdump -drw "$object" | tail -n +4) | head -100 || true
-        exit 1
+    if cmp "$pair/before/$name" "$object"; then
+        printf 'Identical %s: ' "$name"
+        sha256sum "$object" | cut -d' ' -f1
+    else
+        diff -u <(objdump -drw "$pair/before/$name" | tail -n +4) <(objdump -drw "$object" | tail -n +4) | head -40 || true
+        failed=1
     fi
-    printf 'Identical %s: ' "$name"
-    sha256sum "$object" | cut -d' ' -f1
 done
+exit "$failed"

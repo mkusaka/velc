@@ -181,7 +181,7 @@ pub unsafe fn fesetenv(env: *const Env) -> i32 {
 
 verus! {
 
-pub uninterp spec fn valid_capture_x86(words: [u32; 8]) -> bool;
+uninterp spec fn valid_capture_x86(words: [u32; 8]) -> bool;
 
 spec fn reset_words_x86() -> [u32; 8] { [0x37f, 0, 0xffff, 0, 0, 0, 0, 0x1f80] }
 

@@ -72,7 +72,7 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
 }"""
 FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_take())", "before, None")
 SRAND_INPUT = ("velc-c", "stdlib.rs", "srand", "rng::srand(seed)", "rng::srand(seed ^ 1)")
-L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", "while i <= n", "while i < n")
+L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", ".take(n + 1)", ".take(n)")
 ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [

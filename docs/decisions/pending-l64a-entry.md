@@ -12,3 +12,7 @@ No new executable trust or C precondition is intended.
 Skipping the terminator must fail the prefix assertion. The C callers in
 `tests/printable-long/fixture.c` and `tests/aarch64/gaps/texts.c` call `l64a`.
 The object baseline is `61089ff16b9764250eea4076cffe87aa2a27e7c2b64165086bd10d150e3e469a`.
+
+The x86-64 object pair (53132249432) refused the first version's indexed
+`while` loop: it changed the emitted code. The proof now uses the original
+zipped iterator and models its bounded prefix.
