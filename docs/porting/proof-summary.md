@@ -8,6 +8,10 @@ There are 1657 names in the libraries of musl 1.2.6.
 Only the first two columns are proofs. `By form` says that there is no loop, no circle of calls, no system call and no
 function of the program; it is about termination only.
 
+`U8` marks reachable emitted indirect calls. Program-supplied callbacks (for example cookie readers,
+exit and atfork hooks, comparators, or signal handlers) can call any C function. What those functions do,
+and any additional premises they need, are not counted here. An indirect marker does not identify its target.
+
 | target | question | proven by Verus | checked completely by Kani | by form | checked within limits by Kani | partly | not proven | not applicable |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | aarch64 | safety | 245 | 0 | 0 | 0 | 1316 | 60 | 36 |
