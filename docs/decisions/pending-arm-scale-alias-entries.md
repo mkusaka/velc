@@ -19,3 +19,9 @@ The first verifier jobs (53136264540 and 53136478059) matched the
 The inventory now names the four new Arm C contracts and their helpers.
 The global negative run (53137299799) exposed the corresponding boundary
 inventory entry, which now also names the four linker-only attributes.
+
+Arm 53136931898 verified both layers, 53136936684 rejected all eight
+alias controls among 17 selected controls, and 53137290025 passed the
+assembly audit. The x86-64 verifier and assembly audit passed in
+53136942008 and 53136462220. The Arm and x86-64 whole-object comparisons
+53136272213 and 53136471265 found no difference against the stated baseline.
