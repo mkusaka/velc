@@ -41,7 +41,7 @@ fn kernel(number: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: us
     unsafe {
         let previous = PROBE;
         kani::assert(previous.is_none(), "mutex probe issued twice");
-        if a != 0 && a == PI_SLOT {
+        if a != 0 && a == PI_SLOT.load(Ordering::Relaxed) {
             let lock = core::ptr::with_exposed_provenance::<u32>(a);
             kani::assert(
                 lock.read() == 0,
@@ -68,10 +68,13 @@ fn check_probe(choice: u8, n: i32, pi: i32, robust: i32) -> i32 {
         // musl pthread_mutexattr_setrobust.c and pthread_mutexattr_setprotocol.c.
         // The local addresses identify the objects, not the order supplied to raw.
         let (call, args) = if choice == 5 {
-            let [head, len] = unsafe { ROBUST_SLOTS };
+            let [head, len] = [0, 1].map(|i: usize| ROBUST_SLOTS[i].load(Ordering::Relaxed));
             (numbers::get_robust_list, [0, head, len, 0, 0, 0])
         } else {
-            (numbers::futex, [unsafe { PI_SLOT }, 6, 0, 0, 0, 0])
+            (
+                numbers::futex,
+                [PI_SLOT.load(Ordering::Relaxed), 6, 0, 0, 0, 0],
+            )
         };
         let [a, b, c, d, e, f] = words;
         let [wa, wb, wc, wd, we, wf] = args;
