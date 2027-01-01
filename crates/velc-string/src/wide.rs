@@ -746,7 +746,7 @@ unsafe fn substring(p:*const i32,q:*const i32,
     if cfg!(target_arch="aarch64")||m<=8 {
         let ghost n:int;
         proof{n=known_end(a,0);}
-        let found=if cfg!(target_arch="aarch64") {
+        let found=if cfg!(target_arch="aarch64")&&m>=4 {
             first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
         } else {
             unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
