@@ -25,4 +25,6 @@ slice, including both native object comparisons, follows separately.
 The first full construction matched Rust patterns against a Verus `int` in
 the mode selector and failed type checking on both targets. The selector
 now has a finite `u8` mode tag. Those compilation failures do not count as
-wrong-version refusals.
+wrong-version refusals. The next x86-64 build stopped at the reviewed
+cosh-source hash. The binary arithmetic used by that certificate is
+unchanged; the hash is refreshed for the scalar rounding additions.
