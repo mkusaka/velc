@@ -3,11 +3,11 @@ set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
 cp -R crates/velc-strtod/src/. "$d/"
-for fun in compact_shortcut radix_seed_cells;do
-    if [[ $fun == compact_shortcut ]]; then
-        sed 's/operation:if delta<0{1}else if delta>0{2}else{0}/operation:if delta<0{2}else if delta>0{2}else{0}/' crates/velc-strtod/src/lib.rs >"$d/lib.rs"
-        src=lib.rs
-        module=float_parse
+for fun in normalize80 radix_seed_cells;do
+    if [[ $fun == normalize80 ]]; then
+        sed 's/Decimal80::Short(first, power, 1)/Decimal80::Short(first, power, 2)/' crates/velc-strtod/src/ring_words.rs >"$d/ring_words.rs"
+        src=ring_words.rs
+        module=limbs::words
     else
         sed 's/(h as u32,m as u32,l as u32)/(h as u32,l as u32,m as u32)/' crates/velc-strtod/src/binary80.rs >"$d/binary80.rs"
         src=binary80.rs

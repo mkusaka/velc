@@ -321,9 +321,13 @@ both exact and halfway cases without floating arithmetic. No property of
 the approximate candidate is a proof premise. The certificate proves the
 radix seed and exponent passed to the assembly, not the assembly effects.
 The bounded `[-27,27]` certificate sends other scales, unavailable
-candidates and longer coefficients to the checked ring. The broader
-compact-entry proof coverage and general lexical composition are not yet
-established on that route.
+candidates and longer coefficients to the checked ring. Main's old compact
+plan proved an exact quotient and half cell on a wider decimal domain.
+The new fallback proves the value of the retained cells without a scaling
+replacement and the exact physical terminal cut (three cells, scale and
+occupied-tail class), not the old quotient theorem. The old plan is
+removed; general lexical composition and native x87 effects remain outside
+these contracts.
 
 There is a no-replacement counterexample to treating the ring's cut as
 an exact quotient for the old compact domain. `34000000000000000001862645150e-18`
@@ -333,11 +337,30 @@ fourth cell is exactly `10^9` because the literal sweep carries only when
 the intermediate exceeds `10^9`; the ring never exceeds five occupied
 cells. The aligned exact quotient is `0xfd51da8000000001` with remainder
 `63/152587890625` of one unit, but the physical cut has `0xfd51da8000000000`
-and an above-half marker. A direct x86-64 execution of pinned musl 1.2.6
-returns the latter significand under downward and toward-zero rounding,
-with INEXACT and unchanged errno. M111 cannot be used here: no carry
-replaces a low cell. This is a separate compact-path coverage question,
-not evidence for extending M111 or relaxing the exact-front certificate.
+and an above-half marker. M112 adopts musl's result. Native x86-64 run
+53173991622 recorded significand offsets from `0xfd51da8000000000` in order
+nearest, downward, upward, toward zero: old main `1,1,2,1`; pinned musl
+1.2.6 and the Rust ring `1,0,1,0`. All recorded INEXACT, unchanged errno
+and the same end character. M111 cannot apply: no carry replaces a cell.
+
+For a normal PC64 cut in this class, let `B=10^9` and `q` be the whole
+three-cell seed. A first fractional cell equal to `B` contributes exactly
+one. Each later cell is less than `2B`, so their total contribution is
+less than `2/(B-1)`, well below half a unit. For `2^63 <= q < 2^64`, both
+`q+1+rest` and the surrogate `q+3/4` round to `q+1` in nearest mode,
+including a carry into the next binade. At `q=2^63-1` the lower neighbor
+of `q+1` is half a unit away; `q+3/4` is its midpoint and ties to the even
+`q+1`. The last ordinary half cannot give a smaller whole seed in this
+class: before it the three-cell limit was exceeded, so the value after
+halving exceeds `2^63-1/2`; prior to any division the upscale stops with
+a head of at least 18. The tiny suffix bound then gives `q >= 2^63-1`.
+This explains nearest on this class, not all arithmetic orders or machine
+states. The native directed search (53174320353) checks 4,418,602 nearest
+results, offsets, errno and flags: main, draft and pinned musl all agree.
+It steps through scales −315 through 240, coefficient sizes through 92
+digits, candidates immediately below/at/above dyadic halfways, binade
+carries, both signs, and neighbors of the literal `10^9` carry threshold.
+The fixed differential corpus retains those carry-threshold neighbors.
 
 With main `6f7e6747`, the first native certificate trial 53169226764
 saved 8,475 B per scanner. Short and 19-digit text took 0.7291 and 0.2207

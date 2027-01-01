@@ -1453,6 +1453,8 @@ ROWS = [
     ("strtod", "ring_words.rs", "scale_up", "s.point += 9;", "s.point += 0;"),
     ("strtod", "ring_words.rs", "scale_down", "s.point -= 9;", "s.point += 9;"),
     ("strtod", "ring_words.rs", "cut80", "t == 500_000_000 && !more", "t == 500_000_000"),
+    ("strtod", "ring_words.rs", "cut80", "cells: [a, b, c]", "cells: [a, c, b]"),
+    ("strtod", "ring_words.rs", "normalize80", "Decimal80::Short(first, power, 1)", "Decimal80::Short(first, power, 2)"),
     ("intparse", "scanner.rs", "digit_in", "as u64 + 10", "as u64"),
     ("intparse", "scanner.rs", "digit_in", "base <= 10 || d < 10", "d < 100"),
     ("intparse", "scanner.rs", "leading", "v = v * base + d;", "v = v * base;"),

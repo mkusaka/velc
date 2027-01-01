@@ -18,8 +18,10 @@ def lines():
                 "12.345", "1.2345e1","1e1000000", "-1e1000000","1e-1000000","-1e-1000000",
                 "18446744073709551615","18446744073709551616","18446744073709551617","0x1.0000000000000001p0"]
     for neg in ("","-"):
-        # A noncanonical fourth cell from an exact 10^9 intermediate, without a merge.
-        yield neg + "34000000000000000001862645150e-18!"
+        # M112: the fourth cell is exactly 10^9 at offsets 0 and 1, without a merge.
+        # The other offsets straddle the multiplication carry threshold.
+        for delta in (-2, -1, 0, 1, 2):
+            yield f"{neg}{34000000000000000001862645150 + delta}e-18!"
         # M111: below and at the first full-ring replacement, in each direction.
         # The 2045-cell case merges 737098268 | 536733696 on the third upscale.
         for cells, point in ((2043, -9), (2044, -9), (2045, -9), (2042, 36), (2043, 36)):

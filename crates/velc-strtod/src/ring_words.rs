@@ -967,6 +967,9 @@ pub(super) fn cut80(words: &Words, s: &ScaleState, scan: bool) -> (r: Cut80)
             padding(words@, s.head as int, s.len as int, 2)),
         -1_000_000 <= s.exponent <= 1_400_000,
     ensures
+        r.cells@[0] == padding(words@, s.head as int, s.len as int, 0),
+        r.cells@[1] == padding(words@, s.head as int, s.len as int, 1),
+        r.cells@[2] == padding(words@, s.head as int, s.len as int, 2),
         r.cells@[0]*1_000_000_000int*1_000_000_000int + r.cells@[1]*1_000_000_000int + r.cells@[2]
             == mantissa80(words@, s.head as int, s.len as int) <= u64::MAX,
         r.tail == tail80(words@, s.head as int, s.len as int, s.sticky, scan) + if s.len > 3 { 4int } else { 0int },
@@ -1114,25 +1117,48 @@ pub(crate) fn scale80(words: &mut Words, full: usize, partial: u32, point: i32) 
 
 /// Normalize a bounded decimal span supplied by the lexical front. Reject
 /// an invalid span without taking a reference to uninitialized word storage.
-pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool) -> Option<Decimal80> {
+pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool) -> (r: Option<Decimal80>)
+    ensures match r {
+        Some(Decimal80::Short(word, factor, op)) =>
+            !sticky && 0 < word < 1_000_000_000 && 0 < factor <= 100_000_000 &&
+            (if op == 0 { factor == 1 }
+             else if op == 1 { 1 <= point < 9 && factor == pow(10, (9-point) as nat) }
+             else { op == 2 && 9 < point < 18 && factor == pow(10, (point-9) as nat) }),
+        _ => true,
+    },
+{
     if !matches!(point, -16573..=8222) { return None; }
     let mut words = [MaybeUninit::uninit(); LIMBS];
     if let Some((full, partial, nz)) = pack80(&mut words, src, sticky, true) {
         let digits = 9*full + partial as usize;
         if !sticky && (digits < 10 && point == digits as i32 || nz < 9 && nz as i32 <= point && point < 18) {
             let first = load(&words, 0, 0, Ghost(full as int + if partial == 0 { 0int } else { 1int }));
+            proof {
+                assert(first == word(words@, 0, 0) > 0);
+                if full == 0 {
+                    lemma_pow_increases(10, partial as nat, 9);
+                    assert(pow(10,9) == 1_000_000_000) by { reveal_with_fuel(pow, 10); }
+                }
+                assert(first < 1_000_000_000);
+            }
             if digits < 10 && point == digits as i32 {
                 return Some(Decimal80::Short(first, 1, 0));
             }
             let first = if full != 0 { first } else {
                 let (pad, _) = decimal_shift(partial as i32);
                 let ghost p = pow(10, partial as nat);
-                assert(first*pad < 1_000_000_000) by (nonlinear_arith)
-                    requires first < p, pad > 0, p*pad == 1_000_000_000;
+                assert(0 < first*pad < 1_000_000_000) by (nonlinear_arith)
+                    requires 0 < first < p, pad > 0, p*pad == 1_000_000_000;
                 first * pad
             };
             if point == 9 { return Some(Decimal80::Short(first, 1, 0)); }
-            let (power, unit) = decimal_shift(if point < 9 { point } else { point-9 });
+            let shift = if point < 9 { point } else { point-9 };
+            let (power, unit) = decimal_shift(shift);
+            proof {
+                assert(pow(10,8) == 100_000_000) by { reveal_with_fuel(pow, 9); }
+                if shift < 8 { lemma_pow_increases(10, shift as nat, 8); }
+                if shift > 1 { lemma_pow_increases(10, (9-shift) as nat, 8); }
+            }
             return Some(if point < 9 { Decimal80::Short(first, power, 1) } else { Decimal80::Short(first, unit, 2) });
         }
         Some(Decimal80::Cut(scale80(&mut words, full, partial, point)))
