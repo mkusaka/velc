@@ -51,13 +51,9 @@
 .type .Lvelc_owned_rem_medium80,@function
 .Lvelc_owned_rem_medium80:
     // scratch: fn 0, x 16, r 32, w 48, y0 64, temp 80/96,
-    // control words 112 and 114, integer quotient 116.
+    // integer quotient 116, output pointer 120.
     sub rsp,136
     mov qword ptr [rsp+120],rdi
-    fnstcw word ptr [rsp+112]
-    movzx eax,word ptr [rsp+112]
-    or eax,0xc00
-    mov word ptr [rsp+114],ax
     load80 144
     fld st(0)
     storeoff 16
@@ -65,10 +61,10 @@
     fmulp st(1),st(0)
     fadd dword ptr [rip+.Ltoint]
     fsub dword ptr [rip+.Ltoint]
+    // ToInt has a spacing of at least one at every supported x87 precision.
+    // The difference is integral, so fistp does not need a rounding-mode change.
     fld st(0)
-    fldcw word ptr [rsp+114]
     fistp dword ptr [rsp+116]
-    fldcw word ptr [rsp+112]
     storeoff 0
     mov eax,dword ptr [rsp+116]
     and eax,0x7fffffff
