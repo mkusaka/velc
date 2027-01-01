@@ -235,8 +235,8 @@ verus! {
 pub(super) fn rest<const D:usize>(x:&[u32;LIMBS],s:&Scaled)->(r:u32)
     requires s.first<LIMBS,s.end<LIMBS,D<=LIMBS
     ensures ({
-        let tail=(s.first as int + D as int)%LIMBS;
-        let last=(tail+1)%LIMBS==s.end;
+        let tail=(s.first as int + D as int)%(LIMBS as int);
+        let last=(tail+1)%(LIMBS as int)==s.end;
         let t=x@[tail];
         r==if tail==s.end {0u32} else if t<500_000_000 {
             if t!=0 || !last {1u32}else{0u32}
@@ -248,9 +248,10 @@ pub(super) fn rest<const D:usize>(x:&[u32;LIMBS],s:&Scaled)->(r:u32)
     assert(tail==at%2048 && tail<2048) by(bit_vector) requires tail==at&2047;
     if tail==s.end {return 0;}
     let t=x[tail];
-    let last=(at+1)&MASK==s.end;
-    assert((at+1)&2047==(tail+1)%2048) by(bit_vector)
-        requires tail==at&2047,at<4096;
+    let next=at+1;
+    let last=next&MASK==s.end;
+    assert(next&2047==tail.wrapping_add(1)%2048) by(bit_vector)
+        requires tail==at&2047,next==at.wrapping_add(1);
     if t<500_000_000 {(t!=0 || !last) as u32}
     else if t==500_000_000 && last {2}
     else {3}
