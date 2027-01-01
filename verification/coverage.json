@@ -4808,9 +4808,9 @@
       "os::rng::advance_r",
       "os::rng::output_r"
     ],
-    "property": "Exact 32-bit congruence and unsigned shift/mask tempering.",
-    "trust": "Caller lends one initialized exclusive seed.",
-    "remaining": "Nothing beyond the caller's borrow."
+    "property": "Writes the modulo-2^32 affine recurrence of the old seed to the actual seed word, and returns the 31-bit result of pinned musl's unsigned shift/mask tempering of that new word.",
+    "trust": "I1 lends one live initialized exclusive unsigned int seed. Both targets use a native 32-bit unsigned int; there is no global-state or atomic premise.",
+    "remaining": "None for the pinned reentrant result and seed update."
   },
   {
     "symbols": [

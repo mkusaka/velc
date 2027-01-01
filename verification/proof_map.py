@@ -122,8 +122,9 @@ towlower towupper towctrans __towlower_l __towupper_l __towctrans_l towlower_l t
 wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
-# Arm conjugation retains its Kani result; its scan for strspn still has an unchecked vector leaf.
-WHOLE_X86 = {"conj", "conjf", "strspn"}
+# Arm conjugation and rand_r retain their complete Kani results.
+# The Arm scan for strspn still has an unchecked vector leaf.
+WHOLE_X86 = {"conj", "conjf", "rand_r", "strspn"}
 ID = re.compile(r"\b[A-Z]\d+\b")
 CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and
@@ -1176,6 +1177,10 @@ def check_result_slice_premises(right):
             _, safety, result, ends, assumptions = right.verdicts(name, arch)
             if (result, ends) != (NATIVE, NATIVE) or safety == NATIVE or not need <= set(assumptions.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks its scoped native verdict or premises")
+    for arch, wanted in (("aarch64", COMPLETE), ("x86_64", PROVEN)):
+        _, safety, result, term, assumptions = right.verdicts("rand_r", arch)
+        if (safety, result, term, assumptions) != (PROVEN, wanted, PROVEN, "I1"):
+            raise SystemExit(f"--test: rand_r on {arch} lost its checked result, termination or seed premise")
     for name in "fdim fdimf fmin fminf fmax fmaxf".split():
         _, safety, result, _, assumptions = right.verdicts(name, "x86_64")
         if assumptions != "H1" or (kind(safety), kind(result)) != (PARTLY, PARTLY):

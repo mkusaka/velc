@@ -124,6 +124,8 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("velc-c", "stdlib.rs", "rand_r", "rng::rand_r(seed)", "rng::rand_r(seed) ^ 1"),
+    ("velc-os", "rng.rs", "rand_r", "*seed = next;", "*seed = next ^ 1;"),
     ("velc-misc", "subopt.rs", "getsubopt", "return i as i32;", "return (i as i32) ^ 1;"),
     ("velc-misc", "subopt.rs", "getsubopt", "p.with_addr(p.addr() + v)", "p.with_addr(p.addr() + v.saturating_sub(v))"),
     ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step.min(1)"),
