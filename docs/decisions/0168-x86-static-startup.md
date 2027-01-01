@@ -1,6 +1,6 @@
 # 0168: Separate x86-64 child startup cost from launch overhead
 
-**2027-01-01 · Measured**
+**2027-01-01 · Adopted**
 
 Two native runs (53169940700 and 53174282941) paired static Velc and musl
 1.2.6 empty programs on a pinned CPU, with an identical Velc A/A control,

@@ -181,7 +181,7 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0165 Prove the C results of wide memory search and comparison](0165-result-wide-memory.md) | Adopted | wmemchr and wmemcmp are proved to give the first match and the sign of the first difference. |
 | 2027-01-01 | [0166 Correct the step 120 result assurance inventory](0166-result-premises.md) | Adopted | The proof map shows every premise of the result proofs, and its self-test refuses a missing one. |
 | 2027-01-01 | [0167 Keep the first static thread record in process-lifetime storage](0167-builtin-static-tls.md) | Adopted | The first thread record is static storage, as in musl, so a static program starts without a mapping. |
-| 2027-01-01 | [0168 Separate x86-64 child startup cost from launch overhead](0168-x86-static-startup.md) | Measured | The startup gap of x86-64 was the mapping of the first thread record; this is the measurement behind 0167. |
+| 2027-01-01 | [0168 Separate x86-64 child startup cost from launch overhead](0168-x86-static-startup.md) | Adopted | The startup gap of x86-64 was the mapping of the first thread record; this is the measurement behind 0167. |
 | 2027-01-01 | [0169 Prove complex component results at the C entries](0169-result-complex-components.md) | Adopted | creal and cimag are proved to give their exact component, in every width that the record names. |
 | 2027-01-01 | [0170 Prove the C complex infinity projection](0170-result-complex-infinity.md) | Adopted | cproj is proved to send every value with an infinite part to the one infinity of C. |
 | 2027-01-01 | [0171 Prove the C categories and copied sign](0171-result-ieee-fields.md) | Adopted | The category and sign-copy functions are proved from the fields of the number. |
