@@ -15,63 +15,22 @@ type Properties = (u32, i32, i32);
 // Adjacent rows need only their last code point. The low byte selects the
 // mask and case deltas shared by all intervals with the same properties.
 struct Table {
-    ends: [u32; table::TABLE.len()],
+    ends: [u32; table::ENDS.len()],
     properties: [Properties; 256],
 }
 
-// Certify both the original intervals and the lossless encoding at compile time.
-static PACKED: Table = {
-    let mut ends = [0; table::TABLE.len()];
-    let mut properties = [(0, 0, 0); 256];
-    let mut used = 0;
-    let rows = table::TABLE;
-    assert!(!rows.is_empty() && rows[0].0 == 0);
-    let mut i = 0usize;
-    let mut next = 0u32;
-    while i < rows.len() {
-        let (lo, hi, mask, lower, upper) = rows[i];
-        assert!(lo == next && lo <= hi && hi <= 0x10ffff);
-        assert!(mask <= 0x0fff);
-        assert!(lo as i64 + lower as i64 >= 0 && hi as i64 + lower as i64 <= 0x10ffff);
-        assert!(lo as i64 + upper as i64 >= 0 && hi as i64 + upper as i64 <= 0x10ffff);
-        let mut key = 0;
-        while key < used {
-            let (m, l, u) = properties[key];
-            if m == mask && l == lower && u == upper {
-                break;
-            }
-            key += 1;
-        }
-        if key == used {
-            properties[key] = (mask, lower, upper);
-            used += 1;
-        }
-        ends[i] = (hi << 8) | key as u32;
-        next = hi + 1;
-        i += 1;
-    }
-    assert!(next == 0x110000);
-
-    // A later insertion could overwrite a shared slot. Decode only the finished table.
-    let packed = Table { ends, properties };
-    i = 0;
-    while i < rows.len() {
-        let (lo, hi, mask, lower, upper) = rows[i];
-        let start = if i == 0 {
-            0
-        } else {
-            (packed.ends[i - 1] >> 8) + 1
-        };
-        let end = packed.ends[i];
-        let (m, l, u) = packed.properties[(end & 255) as usize];
-        assert!(start == lo && end >> 8 == hi);
-        assert!(m == mask && l == lower && u == upper);
-        i += 1;
-    }
-    packed
-};
-
 verus! {
+exec static PACKED: Table
+    ensures rows(PACKED.ends@, PACKED.properties@) == packed_rows(),
+{
+    reveal(packed_rows);
+    Table { ends: table::ENDS, properties: table::PROPERTIES }
+}
+
+spec fn class_bit(tag: usize) -> u32 {
+    if 1 <= tag <= 12 { 1u32 << (tag-1) as u32 } else { 0u32 }
+}
+
 fn route(c:u32,a:u32,b:u32)->(r:u8)
  requires a<=b
  ensures r==if c<a {0u8}else if c>b {2u8}else{1u8}
@@ -94,7 +53,7 @@ fn wtob(c:u32,single:bool)->(r:i32)
 {if c<128 {c as i32}else if single && c>=0xdf80 && c<=0xdfff {(c-0xdf00) as i32}else{-1}}
 #[allow(clippy::manual_range_contains)]
 fn bit(tag:usize)->(v:u32)
- ensures v==if 1<=tag<=12 {1u32<< (tag-1) as u32}else{0u32}
+ ensures v == class_bit(tag),
 {if tag>=1 && tag<=12 {1u32<<(tag-1)}else{0}}
 fn shifted(c:u32,delta:i32)->(r:u32)
  ensures r as int==if 0<=c as int+delta as int<=u32::MAX as int {c as int+delta as int}else{c as int}
@@ -107,7 +66,7 @@ fn direction(tag:usize)->(r:u8)
 {if tag==1 {1}else if tag==2 {2}else{0}}
 }
 verus! {
-// Same finite conditions as the compile-time concrete TABLE certificate.
+// The generated intervals cover the domain without gaps or overlap.
 spec fn row_valid(row:Row)->bool {
     &&& row.0<=row.1<=0x10ffff
     &&& row.2<=0x0fff
@@ -170,6 +129,96 @@ spec fn rows(ends: Seq<u32>, properties: Seq<Properties>) -> Seq<Row> {
         let (mask, lower, upper) = properties[(ends[i] & 255u32) as int];
         (lo, ends[i] >> 8, mask, lower, upper)
     })
+}
+
+#[verifier::opaque]
+spec fn packed_rows() -> Seq<Row> {
+    rows(table::ENDS@, table::PROPERTIES@)
+}
+
+spec fn valid_slot(ends: Seq<u32>, properties: Seq<Properties>, i: int) -> bool {
+    let hi = (ends[i] >> 8) as int;
+    let lo = if i == 0 { 0int } else { (ends[i-1] >> 8) as int + 1 };
+    let (mask, lower, upper) = properties[(ends[i] & 255u32) as int];
+    lo <= hi <= 0x10ffff && mask <= 0xfff
+        && 0 <= lo + lower as int && hi + lower as int <= 0x10ffff
+        && 0 <= lo + upper as int && hi + upper as int <= 0x10ffff
+}
+
+spec fn valid_chunk(ends: Seq<u32>, props: Seq<Properties>, lo: int, hi: int) -> bool
+    decreases hi - lo,
+{
+    if hi <= lo {
+        true
+    } else if hi == lo + 1 {
+        valid_slot(ends, props, lo)
+    } else {
+        let mid = lo + (hi - lo) / 2;
+        valid_chunk(ends, props, lo, mid) && valid_chunk(ends, props, mid, hi)
+    }
+}
+
+proof fn chunk_slot(ends: Seq<u32>, props: Seq<Properties>, lo: int, hi: int, i: int)
+    requires lo <= i < hi, valid_chunk(ends, props, lo, hi),
+    ensures valid_slot(ends, props, i),
+    decreases hi - lo,
+{
+    if hi > lo + 1 {
+        let mid = lo + (hi - lo) / 2;
+        if i < mid { chunk_slot(ends, props, lo, mid, i); }
+        else { chunk_slot(ends, props, mid, hi, i); }
+    }
+}
+}
+
+// One proof obligation per chunk keeps evaluation and SMT within their default limits.
+macro_rules! certify_slots {
+    ($($check:ident: $lo:literal..$hi:literal),+ $(,)?) => {
+        verus! {
+        $(proof fn $check()
+            ensures valid_chunk(table::ENDS@, table::PROPERTIES@, $lo, $hi),
+        { assert(valid_chunk(table::ENDS@, table::PROPERTIES@, $lo, $hi)) by(compute_only); })+
+
+        proof fn packed_slot(i: int)
+            requires 0 <= i < table::ENDS.len(),
+            ensures valid_slot(table::ENDS@, table::PROPERTIES@, i),
+        {
+            $(if $lo <= i < $hi {
+                $check();
+                chunk_slot(table::ENDS@, table::PROPERTIES@, $lo, $hi, i);
+                return;
+            })+
+            assert(false);
+        }
+        }
+    };
+}
+certify_slots!(
+    slots0: 0..256, slots1: 256..512, slots2: 512..768, slots3: 768..1024,
+    slots4: 1024..1280, slots5: 1280..1536, slots6: 1536..1792, slots7: 1792..2048,
+    slots8: 2048..2304, slots9: 2304..2560, slots10: 2560..2816, slots11: 2816..3072,
+    slots12: 3072..3179,
+);
+
+verus! {
+proof fn packed_certificate()
+    ensures certificate(packed_rows()),
+{
+    reveal(packed_rows);
+    let t = packed_rows();
+    let e = table::ENDS@;
+    assert(table::ENDS[3178] >> 8 == 0x10ffffu32) by(compute_only);
+    assert forall |i: int| 0 <= i < t.len() implies row_valid(#[trigger] t[i]) by {
+        packed_slot(i);
+        if i > 0 {
+            let w = e[i - 1];
+            assert(w >> 8 <= 0x00ffffffu32) by(bit_vector);
+        }
+    }
+    assert forall |i: int| 0 < i < t.len() implies (#[trigger] t[i]).0 as int == t[i-1].1 as int + 1 by {
+        let w = e[i - 1];
+        assert(w >> 8 <= 0x00ffffffu32) by(bit_vector);
+    }
 }
 
 #[inline(always)]
@@ -236,11 +285,41 @@ fn find(ends: &[u32], properties: &[Properties; 256], c: u32) -> (r: Option<(usi
  }
  None
 }
+
+spec fn contains(t: Seq<Row>, i: int, c: u32) -> bool {
+    0 <= i < t.len() && t[i].0 <= c <= t[i].1
 }
+
+spec fn codepoint_row(c: u32) -> Option<Row> {
+    if c > 0x10ffff {
+        None
+    } else {
+        let t = packed_rows();
+        Some(t[choose |i: int| contains(t, i, c)])
+    }
+}
+
 // All the class predicates and case mappings use the same interval search.
 #[inline(never)]
-fn lookup(c: u32) -> Option<Row> {
-    find(&PACKED.ends, &PACKED.properties, c).map(|(_, row)| row)
+fn lookup(c: u32) -> (r: Option<Row>)
+    ensures r == codepoint_row(c),
+{
+    proof { packed_certificate(); }
+    match find(&PACKED.ends, &PACKED.properties, c) {
+        Some((i, row)) => {
+            proof {
+                let t = packed_rows();
+                assert(row_valid(t[i as int]));
+                assert(contains(t, i as int, c));
+                let j = choose |j: int| contains(t, j, c);
+                if j < i { row_before(t, j, i as int); }
+                if i < j { row_before(t, i as int, j); }
+            }
+            Some(row)
+        },
+        None => None,
+    }
+}
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn btowc(c: i32) -> u32 {
@@ -250,10 +329,26 @@ pub extern "C" fn btowc(c: i32) -> u32 {
 pub extern "C" fn wctob(c: u32) -> i32 {
     wtob(c, unsafe { __ctype_get_mb_cur_max() } == 1)
 }
+verus! {
+spec fn class_answer(c: u32, tag: usize) -> i32 {
+    let b = class_bit(tag);
+    if b != 0u32 && match codepoint_row(c) {
+        Some(row) => row.2 & b != 0u32,
+        None => false,
+    } { 1i32 } else { 0i32 }
+}
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn iswctype(c: u32, tag: usize) -> i32 {
+pub extern "C" fn iswctype(c: u32, tag: usize) -> (r: i32)
+    ensures r == class_answer(c, tag),
+{
     let b = bit(tag);
-    i32::from(b != 0 && lookup(c).is_some_and(|r| r.2 & b != 0))
+    if b != 0 && match lookup(c) {
+        Some(row) => row.2 & b != 0,
+        None => false,
+    } { 1 } else { 0 }
+}
 }
 macro_rules! classified {
  ($($fun:ident,$local:ident,$weak:ident,$tag:literal);* $(;)?) => {$(

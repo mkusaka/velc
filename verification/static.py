@@ -115,7 +115,7 @@ units = {
     "lgammar": (1, {"":"lgammar_quadrant"}),
     "gamma": (5, {"": "dispatch factorial_slot reduction_slot"}),
     "gamma80": (1, {"":"gamma80_degree"}),
-    "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find wctype wctrans __wctype_l __wctrans_l", "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
+    "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find lookup iswctype wctype wctrans __wctype_l __wctrans_l", "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (58, {
         "": "regfree",
@@ -996,7 +996,7 @@ def check_file(owner, path, prefix):
             "makeshim": "ctermid",
             "search": "insque remque",
             "avl": "tsearch",
-            "wctype": "wctype wctrans __wctype_l __wctrans_l",
+            "wctype": "iswctype wctype wctrans __wctype_l __wctrans_l",
             "mntent": "hasmntopt",
             "net_unit": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof", "wire": "ns_put16 ns_put32"}.get(path.stem, ""),

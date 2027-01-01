@@ -6,7 +6,7 @@ shift
 [[ $base =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || exit 2
 units=("$@")
 for unit in "${units[@]}"; do
-    [[ $unit == cpuclock || $unit == intparse ]] || exit 2
+    [[ $unit == cpuclock || $unit == intparse || $unit == wctype ]] || exit 2
 done
 case $(uname -sm) in
     'Linux x86_64') source tools/env.sh; expected=(default.o sse2.o avx2.o) ;;

@@ -2032,6 +2032,8 @@ ROWS = [
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(prev))).next = next;", "tracked_borrow_mut(prev))).prev = next;"),
     ("intparse", "standalone.rs", "a64l", "s as *const u8, i, Ghost", "s as *const u8, i + 1, Ghost"),
     ("intparse", "standalone.rs", "a64l", "w as i32 as i64", "w as i64"),
+    ("wctype", "standalone.rs", "lookup", "Some(row)", "Some((row.0, row.1, row.2 ^ 1, row.3, row.4))"),
+    ("wctype", "standalone.rs", "iswctype", "bit(tag)", "bit(tag ^ 1)"),
     ("wctype", "standalone.rs", "unpack", "(prev >> 8) + 1", "prev >> 8"),
     ("wctype", "standalone.rs", "unpack", "properties[(end & 255) as usize]", "properties[(end & 127) as usize]"),
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
