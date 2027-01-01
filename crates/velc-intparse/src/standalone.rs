@@ -159,8 +159,18 @@ proof fn decimal_exact(view: Seq<u8>, word: u64, narrow: bool)
                 );
             }
         }
-        assert(word as int == if v < 0 { v + 0x1_0000_0000_0000_0000int } else { v });
-        assert(word as i64 as int == v);
+        let signed = v as i64;
+        assert(signed as int == v);
+        if v < 0 {
+            let inv = (-1 - v) as u64;
+            assert(inv <= i64::MAX as u64 && inv as i64 as int == -1 - v);
+            assert(word == u64::MAX - inv);
+            assert(signed == word as i64) by(bit_vector)
+                requires signed == -1i64 - inv as i64, inv <= i64::MAX as u64, word == u64::MAX - inv;
+        } else {
+            assert(word == v);
+            assert(word as i64 == signed);
+        }
         assert(word as i64 as i32 == word as i32) by(bit_vector);
     }
 }
@@ -268,7 +278,21 @@ fn simple(s: *const c_char, Ghost(view): Ghost<Seq<u8>>, Tracked(bytes): Tracked
     let ghost data = s as *mut u8;
     assert(place(data, 0) == data);
     let tracked units = scanner::Units { cells: bytes, data, n: view.len() as int, from: 0 };
-    scanner::scan(s as *const u8, 10, false, true, Ghost(view), Tracked(&units)).value
+    let r = scanner::scan(s as *const u8, 10, false, true, Ghost(view), Tracked(&units));
+    proof {
+        let (p, stop) = choose |p: scanner::Prefix, stop: int|
+            scanner::prefix_ok(view, 10, p) && p.first <= stop < view.len() &&
+            #[trigger] scanner::good(view, p.first as int, stop, p.base) && scanner::digit(view[stop]) >= p.base &&
+            (if stop == p.first {
+                r.end == 0 && r.err == scanner::EINVAL && r.value == 0
+            } else {
+                let mag = scanner::magnitude(view, p.first as int, stop, p.base) % scanner::modulus();
+                r.end == stop && r.err == 0 &&
+                r.value == if p.neg { scanner::negative_bits(mag) } else { mag }
+            });
+        assert(decimal_word(view, p, stop, r.value));
+    }
+    r.value
 }
 }
 

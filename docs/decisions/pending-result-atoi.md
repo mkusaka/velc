@@ -13,3 +13,7 @@ The proof converts the live scanner residue to the mathematical signed
 value, including each signed minimum. Flip the actual return operand at
 each entry and require the result to fail. Use the existing integer
 fixtures and prove/compare both CPUs at the combined result-E tip.
+The initial x86-64 attempt did not establish the negative signed cast or
+instantiate the scanner's existential postcondition. The revision names
+the scanner witness and proves the signed cast using its complemented word
+on the negative path, without changing the executing scanner or casts.
