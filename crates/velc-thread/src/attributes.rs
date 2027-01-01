@@ -336,7 +336,9 @@ pub open spec fn admitted_word(k:WordAttr,n:i32)->bool {
 #[inline(always)]
 pub open spec fn updated_word(old:u32,k:WordAttr,n:i32)->u32 {
     let (mask, shift) = word_layout(k);
-    (old & !mask) | (((n as u32) << shift) & mask)
+    let value = n as u32;
+    let placed = if shift == 0 { value } else { value << shift };
+    (old & !mask) | (placed & mask)
 }
 
 #[inline(always)]
@@ -354,7 +356,6 @@ fn encode_word(old:u32,k:WordAttr,n:i32)->(r:u32)
             let r=pack(old,3,v);
             assert(r&3==v) by(bit_vector) requires r&3==v&3,v<=2;
             assert(word_layout(k)==(3u32,0u32));
-            assert(v << 0u32 == v) by(bit_vector);
             assert(word_observed(k,r)==v);
             assert(r & !3u32==old & !3u32);
             r
@@ -387,7 +388,6 @@ fn encode_word(old:u32,k:WordAttr,n:i32)->(r:u32)
             let r=pack(old,0x7fffffff,v);
             assert(r&0x7fffffff==v) by(bit_vector) requires r&0x7fffffff==v&0x7fffffff,v<=0x7fffffff;
             assert(word_layout(k)==(0x7fffffffu32,0u32));
-            assert(v << 0u32 == v) by(bit_vector);
             assert(word_observed(k,r)==v);
             assert(r & !0x7fffffffu32==old & !0x7fffffffu32);
             r

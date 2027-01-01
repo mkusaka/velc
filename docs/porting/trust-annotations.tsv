@@ -1516,8 +1516,8 @@ crates/velc-c/src/pthread.rs:pthread_rwlock_init:unsafe-block:fa5effea63	bce0824
 crates/velc-c/src/pthread.rs:__pthread_rwlock_unlock:unsafe-block:547bb91902	3d5a8f02a4	D	boundary: C caller	C caller		high	reading	C3 of docs/assumptions.md: only an owner unlocks
 crates/velc-c/src/pthread.rs:pthread_mutexattr_settype:unchecked-attribute:f47f555799	f47f555799	D	boundary: linker	none		high	reading	the attribute names the C entry
 crates/velc-c/src/pthread.rs:pthread_mutexattr_setpshared:unchecked-attribute:eb51aef6a3	eb51aef6a3	D	boundary: linker	none		high	reading	the attribute names the C entry
-crates/velc-c/src/pthread.rs:pthread_condattr_setclock:unchecked-attribute:b28f0456db	b28f0456db	D	boundary: linker	none		high	reading	the attribute names the C entry
-crates/velc-c/src/pthread.rs:pthread_condattr_setpshared:unchecked-attribute:d864e38f66	d864e38f66	D	boundary: linker	none		high	reading	the attribute names the C entry
+crates/velc-c/src/pthread.rs:pthread_condattr_setclock:unchecked-attribute:276663df33	276663df33	D	boundary: linker	none		high	reading	the attribute names the C entry
+crates/velc-c/src/pthread.rs:pthread_condattr_setpshared:unchecked-attribute:f360471957	f360471957	D	boundary: linker	none		high	reading	the attribute names the C entry
 crates/velc-c/src/pthread.rs:pthread_barrierattr_setpshared:unchecked-attribute:f282d779b2	f282d779b2	D	boundary: linker	none		high	reading	the attribute names the C entry
 crates/velc-thread/src/rwlock.rs:rwlock_init:unsafe-fn:eb10b4781d	f9b0530128	D	boundary: C caller	C caller		high	reading	the caller gives writable memory for a lock that no one uses and a null or initialized attribute
 crates/velc-thread/src/rwlock.rs:rwlock_init:unsafe-block:cd33ebe950	f9b0530128	D	boundary: C caller	C caller		high	reading	the caller gives writable memory for a lock that no one uses and a null or initialized attribute

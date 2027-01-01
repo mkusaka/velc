@@ -484,7 +484,7 @@ pub extern "C" fn pthread_mutexattr_setpshared(a: &mut u32, n: i32) -> (r: i32)
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_condattr_setclock(a: &mut u32, n: i32) -> (r: i32)
     ensures r == if n >= 0 && n != 2 && n != 3 { 0i32 } else { 22i32 },
-            *final(a) == if r == 0 { (*old(a) & 0x8000_0000u32) | ((n as u32) & 0x7fff_ffff) } else { *old(a) },
+            *final(a) == if r == 0 { (*old(a) & !0x7fff_ffffu32) | ((n as u32) & 0x7fff_ffff) } else { *old(a) },
 {
     update_word(a, WordAttr::Clock, n, 0)
 }
@@ -492,7 +492,7 @@ pub extern "C" fn pthread_condattr_setclock(a: &mut u32, n: i32) -> (r: i32)
 #[unsafe(no_mangle)]
 pub extern "C" fn pthread_condattr_setpshared(a: &mut u32, n: i32) -> (r: i32)
     ensures r == if 0 <= n <= 1 { 0i32 } else { 22i32 },
-            *final(a) == if r == 0 { (*old(a) & 0x7fff_ffffu32) | ((n as u32) << 31) } else { *old(a) },
+            *final(a) == if r == 0 { (*old(a) & !0x8000_0000u32) | (((n as u32) << 31) & 0x8000_0000) } else { *old(a) },
 {
     update_word(a, WordAttr::CondShared, n, 0)
 }
