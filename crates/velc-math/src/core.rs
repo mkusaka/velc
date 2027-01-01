@@ -7,6 +7,8 @@ use bits::*;
 use velc_math::representation::{
     decode_binary32, decode_binary64, encode_binary32, encode_binary64,
 };
+#[cfg(verus_keep_ghost)]
+use vstd::float::FloatBitsProperties;
 use vstd::prelude::*;
 
 verus! {
@@ -35,16 +37,26 @@ pub extern "C" fn copysign(x: f64, y: f64) -> (r: f64)
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __signbit(x: f64) -> (r: i32)
-    ensures r == (f64_to_bits(x) >> 63) as i32, 0 <= r <= 1,
+    ensures r == if x.is_sign_negative_spec() { 1i32 } else { 0i32 },
 {
+    proof {
+        let bits = f64_to_bits(x);
+        assert((bits >> 63) == if bits >= 0x8000_0000_0000_0000u64 { 1u64 } else { 0u64 }) by(bit_vector);
+    }
     sign64(encode_binary64(x))
 }
 
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn finite(x: f64) -> (r: i32)
-    ensures r == if (f64_to_bits(x) >> 52) % 2048 != 2047 { 1i32 } else { 0i32 },
+    ensures r == if x.is_finite_spec() { 1i32 } else { 0i32 },
 {
+    proof {
+        let bits = f64_to_bits(x);
+        assert(((bits >> 52) % 2048u64 != 2047u64) ==
+            ((if bits >= 0x8000_0000_0000_0000u64 { (bits - 0x8000_0000_0000_0000u64) as u64 } else { bits })
+                < 0x7ff0_0000_0000_0000u64)) by(bit_vector);
+    }
     finite64(encode_binary64(x))
 }
 
@@ -82,16 +94,25 @@ pub extern "C" fn copysignf(x: f32, y: f32) -> (r: f32)
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn __signbitf(x: f32) -> (r: i32)
-    ensures r == (f32_to_bits(x) >> 31) as i32, 0 <= r <= 1,
+    ensures r == if x.is_sign_negative_spec() { 1i32 } else { 0i32 },
 {
+    proof {
+        let bits = f32_to_bits(x);
+        assert((bits >> 31) == if bits >= 0x8000_0000u32 { 1u32 } else { 0u32 }) by(bit_vector);
+    }
     sign32(encode_binary32(x))
 }
 
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub extern "C" fn finitef(x: f32) -> (r: i32)
-    ensures r == if (f32_to_bits(x) >> 23) % 256 != 255 { 1i32 } else { 0i32 },
+    ensures r == if x.is_finite_spec() { 1i32 } else { 0i32 },
 {
+    proof {
+        let bits = f32_to_bits(x);
+        assert(((bits >> 23) % 256u32 != 255u32) ==
+            ((if bits >= 0x8000_0000u32 { (bits - 0x8000_0000u32) as u32 } else { bits }) < 0x7f80_0000u32)) by(bit_vector);
+    }
     finite32(encode_binary32(x))
 }
 

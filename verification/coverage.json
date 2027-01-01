@@ -2919,9 +2919,9 @@
     "anchors": [
       "math::bits::finite64"
     ],
-    "property": "Bit-level binary64 finite classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "finite returns 1 for every binary64 zero, subnormal or normal value and 0 for infinities and all NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -2931,9 +2931,9 @@
     "anchors": [
       "math::bits::sign64"
     ],
-    "property": "Bit-level binary64 sign projection.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__signbit returns 1 exactly when the binary64 representation has the negative sign, including negative zero and negative NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -2979,9 +2979,9 @@
     "anchors": [
       "math::bits::finite32"
     ],
-    "property": "Bit-level binary32 finite classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "finitef returns 1 for every binary32 zero, subnormal or normal value and 0 for infinities and all NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -2991,9 +2991,9 @@
     "anchors": [
       "math::bits::sign32"
     ],
-    "property": "Bit-level binary32 sign projection.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__signbitf returns 1 exactly when the binary32 representation has the negative sign, including negative zero and negative NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -9012,9 +9012,9 @@
       "net_unit::wire::ns_put16"
     ],
     "classification": "checked-logic",
-    "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "The C caller's 2 or 4 bytes.",
-    "remaining": "Nothing but the promise of the C caller."
+    "property": "The write initializes exactly two destination bytes with the low 16 bits of the argument, most significant octet first.",
+    "trust": "The caller lends two writable bytes without alignment or initialization requirements; U3 erases the writable loan.",
+    "remaining": "None for the C write effect on the supported targets."
   },
   {
     "symbols": [
@@ -9025,9 +9025,9 @@
       "net_unit::wire::ns_put32"
     ],
     "classification": "checked-logic",
-    "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "The C caller's 2 or 4 bytes.",
-    "remaining": "Nothing but the promise of the C caller."
+    "property": "The write initializes exactly four destination bytes with the low 32 bits of the LP64 argument, most significant octet first.",
+    "trust": "The caller lends four writable bytes without alignment or initialization requirements; U3 erases the writable loan.",
+    "remaining": "None for the C write effect on the supported targets."
   },
   {
     "symbols": [
@@ -9809,9 +9809,9 @@
     "symbols": ["__sched_cpucount"],
     "classification": "checked-logic",
     "anchors": ["thread_meta::__sched_cpucount", "thread_meta::cpu_count", "thread_meta::count_step", "thread_meta::count_byte"],
-    "property": "Counts the set bits in exactly the supplied bytes with wrapping C int accumulation; zero size reads no memory.",
-    "trust": "The caller lends the live initialized input range; each read borrows its cell. The ghost argument is erased by the C ABI.",
-    "remaining": "Does not query online CPUs or make a scheduler or migration guarantee."
+    "property": "Returns the population count of all bits in exactly the supplied bytes, narrowed once to the signed low 32 bits as in musl. Zero size returns zero without reading storage or requiring a loan.",
+    "trust": "For a nonempty range the caller lends live initialized bytes; each read borrows its cell. U3 erases the ghost loan.",
+    "remaining": "None for the CPU_COUNT_S result; querying online CPUs is not part of this interface."
   },
   {
     "symbols": [
