@@ -21,8 +21,9 @@ The merge keeps the active-mount rule from the preceding checker repair.
 `mutants.py --test` exercises the reviewer's test-only mount and requires the
 changed dependency's imports even if the caller would emit the expected
 rejection. The suite also rejects a resource-limit diagnostic as proof of
-refusal and recognizes a Verus proof or ownership error with the optional
-Z3 `WARNING: ` prefix. The mutation survey's dependent-crate diagnostic
+refusal. The original checker accepted the optional Z3 `WARNING: ` prefix
+on proof and ownership errors; [0141](0141-completed-refusals-and-indirect-scope.md)
+supersedes the ownership part. The mutation survey's dependent-crate diagnostic
 extractor uses the same prefix convention; other proof classifiers in
 `verification/` use JSON or already match the diagnostic without an anchor.
 
