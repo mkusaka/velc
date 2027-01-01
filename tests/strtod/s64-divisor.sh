@@ -25,7 +25,6 @@ for suite in s64-divisor s64-divisor-stack;do
 import gzip,sys
 from pathlib import Path
 from itertools import zip_longest
-from underflow_errno import expected
 p=Path(sys.argv[1]); old=(p/'old.gz').is_file()
 x=y=fix=0
 cols=['ref','next']+(['old'] if old else [])
@@ -35,17 +34,15 @@ for row in zip_longest(*(gzip.open(p/(f+'.gz'),'rt') for f in cols)):
  if r.startswith('rows='):
     assert all(r==v for v in row)
     continue
+ assert r==c,(r,c)
  t=r.split(':'); selected=int(t[1]) in (0,2) and int(t[4])<192
- if selected:
-    assert expected(r)==c,(r,c)
-    x+=1
-    if old:fix+=c!=row[2]
- else:
-    if old:assert c==row[2],(c,row[2])
-    y+=1
+ x+=selected; y+=not selected
+ if old:
+    assert row[2].split(':')[:8]==t[:8]
+    fix+=r!=row[2]
 assert x==1536 and y==3168
 if old:assert fix
-print(f'PASS wide divisor binary80: {x} pinned exact; {y} excluded from the pinned parity claim'
-      +(f'; excluded prior-locked, {fix} prior differences repaired' if old else ''))
+print(f'PASS wide divisor binary80: {x} focused and {y} other records match raw musl'
+      +(f'; {fix} move from prior policy' if old else ''))
 PY
 done

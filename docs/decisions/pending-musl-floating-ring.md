@@ -325,6 +325,20 @@ candidates and longer coefficients to the checked ring. The broader
 compact-entry proof coverage and general lexical composition are not yet
 established on that route.
 
+There is a no-replacement counterexample to treating the ring's cut as
+an exact quotient for the old compact domain. `34000000000000000001862645150e-18`
+aligns to `[34, 0, 1, 862645150]` at decimal point 18. One upscale gives
+`[18, 253611008, 0, 1000000000, 412876800]` with binary scale −29. The
+fourth cell is exactly `10^9` because the literal sweep carries only when
+the intermediate exceeds `10^9`; the ring never exceeds five occupied
+cells. The aligned exact quotient is `0xfd51da8000000001` with remainder
+`63/152587890625` of one unit, but the physical cut has `0xfd51da8000000000`
+and an above-half marker. A direct x86-64 execution of pinned musl 1.2.6
+returns the latter significand under downward and toward-zero rounding,
+with INEXACT and unchanged errno. M111 cannot be used here: no carry
+replaces a low cell. This is a separate compact-path coverage question,
+not evidence for extending M111 or relaxing the exact-front certificate.
+
 With main `6f7e6747`, the first native certificate trial 53169226764
 saved 8,475 B per scanner. Short and 19-digit text took 0.7291 and 0.2207
 of main; the same 19-digit scan took 0.3274. The wide case took 0.7642 of
