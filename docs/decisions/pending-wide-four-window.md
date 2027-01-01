@@ -21,21 +21,22 @@ The wrong versions skip the first full window or an eligible head start.
 
 The Arm matrix uses 2/3/4/5/6/8/12/16-word needles in 1,000 and 100,000 words,
 late hits and misses, 12 pinned rotated pairs, and static musl 1.2.6.
-Ratios below are ranges of per-case paired medians in 53132717441, where
-the final proof-only invariant was not yet written. A loss needs both
-more than 5% and more than 1 ns.
+Ratios below are ranges of per-case paired medians in 53134956335. A loss
+needs both more than 5% and more than 1 ns.
 
 | Shape | Cases | Old losses vs musl | New / old | New / musl |
 |---|---:|---:|---:|---:|
-| a..ab | 32 | 24 | 0.061–0.708 | 0.286–0.360 |
-| ab..b | 32 | 8 | 0.577–1.005 | 0.325–0.840 |
-| abab..c | 32 | 15 | 0.112–0.643 | 0.325–0.381 |
-| Distinct | 32 | 0 | 0.340–1.009 | 0.325–0.343 |
-| Natural text | 32 | 0 | 0.339–1.015 | 0.325–0.423 |
+| a..ab | 32 | 24 | 0.061–0.709 | 0.325–0.351 |
+| ab..b | 32 | 8 | 0.572–1.005 | 0.325–0.838 |
+| abab..c | 32 | 15 | 0.112–0.596 | 0.324–0.341 |
+| Distinct | 32 | 0 | 0.341–0.994 | 0.324–0.335 |
+| Natural text | 32 | 0 | 0.338–1.012 | 0.326–0.423 |
 
-No new case exceeds the musl threshold; natural and distinct cases also
-pass against the old Velc. The absent 16-word `a..ab` case in 100,000 words
-was 1,109.9 → 68.2 μs (musl 208.2 μs). This is not a universal bound.
+No Arm matrix case loses to musl; natural, distinct and the ten extra
+short-search controls also pass against the old Velc. The absent 16-word
+`a..ab` case in 100,000 words was 1,109.3 → 67.7 μs (musl 208.4 μs).
+Arm's isolated `wcsstr` link costs +192 B of text over the base. The two
+x86-64 archive hashes match; the old x86-64 gaps remain out of scope.
 
 Refused: rolling and repeated-run specializations helped the original
 case but not the broader matrix. Last-only and two-end screens reached
