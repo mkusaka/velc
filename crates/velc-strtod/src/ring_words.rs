@@ -59,11 +59,11 @@ pub(super) fn store(words: &mut Words, head: usize, offset: usize, v: u32)
     }
 }
 
-spec fn word(words: Seq<MaybeUninit<u32>>, head: int, i: int) -> u32 {
+pub(super) open spec fn word(words: Seq<MaybeUninit<u32>>, head: int, i: int) -> u32 {
     words[cell(head, i)].as_option().unwrap()
 }
 
-spec fn value(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int) -> int
+pub(super) open spec fn value(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int) -> int
     decreases hi - lo,
 {
     if lo >= hi { 0 } else {
@@ -131,7 +131,7 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
             let f = 536870912int;
             let p = pow(b, (n - i - 1) as nat);
             lemma_pow_adds(b, (n - i - 1) as nat, 1);
-            assert(pow(b, 1) == b) by (compute);
+            assert(pow(1_000_000_000, 1) == 1_000_000_000) by (compute);
             let old_rest = value(original, h, i + 1, n);
             let new_rest = value(words@, h, i + 1, n);
             let x = value(original, h, i, n);
