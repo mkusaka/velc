@@ -3677,6 +3677,8 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    ("core", STRING + "wide.rs", "zero_marks", "zero_words(block, Ghost(p)",
+     "zero_words(block.with_addr(block.addr() | 4), Ghost(p)"),
     ARM_RECORD_HEAD,
     ("mb", "lib.rs", "three", "if pair&0xc0c0!=0x8080 {return None;}",
      "if pair&0xc0c0!=0x8080 && !(128<=b&&192<=c) {return None;}"),

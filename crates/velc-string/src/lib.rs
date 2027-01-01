@@ -7,7 +7,7 @@ use vstd::prelude::*;
 
 #[cfg(target_arch = "aarch64")]
 #[path = "block_aarch64.rs"]
-mod block;
+pub(crate) mod block;
 #[cfg(target_arch = "x86_64")]
 #[path = "block_x86_64.rs"]
 mod block;
