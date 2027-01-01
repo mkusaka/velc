@@ -398,7 +398,10 @@ use core::sync::atomic::{AtomicU8, Ordering};
 #[cfg(verus_keep_ghost)]
 use vstd::std_specs::iter::IteratorSpec;
 verus! {
-exec static L64_RESULT: [AtomicU8; 7] = [const { AtomicU8::new(0) }; 7];
+exec static L64_RESULT: [AtomicU8; 7] = [
+    AtomicU8::new(0), AtomicU8::new(0), AtomicU8::new(0), AtomicU8::new(0),
+    AtomicU8::new(0), AtomicU8::new(0), AtomicU8::new(0),
+];
 
 /// The seven-byte buffer is reused. Callers must copy before another call or
 /// externally synchronize any concurrent use of the returned C buffer.
@@ -422,6 +425,6 @@ pub extern "C" fn l64a(x: c_long) -> *mut c_char {
         }
     }
     assert(written.len() == n + 1 && written[n as int] == 0);
-    (&L64_RESULT[0] as *const AtomicU8) as *mut c_char
+    core::ptr::from_ref(&L64_RESULT) as *mut c_char
 }
 }

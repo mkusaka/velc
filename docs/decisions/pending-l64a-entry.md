@@ -15,4 +15,8 @@ The object baseline is `61089ff16b9764250eea4076cffe87aa2a27e7c2b64165086bd10d15
 
 The x86-64 object pair (53132249432) refused the first version's indexed
 `while` loop: it changed the emitted code. The proof now uses the original
-zipped iterator and models its bounded prefix.
+zipped iterator and models its bounded prefix. The paired Arm and x86-64
+objects then matched `intparse.o` (53132930184, 53132943181), but both proofs
+(53132923776, 53132936265) stopped at a non-Copy array fill and an implicit
+borrow of its indexed cell. The buffer uses explicit initializers and its
+base address is obtained without indexing.

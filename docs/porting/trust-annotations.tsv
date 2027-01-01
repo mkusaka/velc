@@ -3603,7 +3603,7 @@ crates/velc-math/src/representation.rs:decode_binary32:external-body:e3a8fc019d	
 crates/velc-bytes/src/scale.rs:arm_scale_step64:external-body:5afdc2fc52	5afdc2fc52	D	boundary: AArch64 floating instruction; H3 of docs/assumptions.md	none		high	reading	one scalar FMUL by the given power of two; no rounding or flag claim
 crates/velc-bytes/src/scale.rs:arm_scale_step32:external-body:c6e51d64ee	c6e51d64ee	D	boundary: AArch64 floating instruction; H3 of docs/assumptions.md	none		high	reading	one scalar FMUL by the given power of two; no rounding or flag claim
 crates/velc-cpuclock/src/standalone.rs:convert_elapsed:external-body:954968a4e9	954968a4e9	D	boundary: native scalar conversion; H4 of docs/assumptions.md	none		high	reading	register conversion of the signed difference, with status effects outside the proof
-crates/velc-bytes/src/fenv.rs:install_fenv_image_x86:external-body:7e60dd30d7	7e60dd30d7	D	boundary: x86-64 floating environment; H5 of docs/assumptions.md	none		high	reading	supplied readable image only; no modeled hardware-state guarantee
+crates/velc-bytes/src/fenv.rs:install_fenv_image_x86:external-body:a0e0b4a521	a0e0b4a521	D	boundary: x86-64 floating environment; H5 of docs/assumptions.md	none		high	reading	supplied readable image only; no modeled hardware-state guarantee
 crates/velc-math/src/decomp_sse.rs:fp_effect64:external-body:3e14bf48c6	3e14bf48c6	D	boundary: x86-64 register-only floating effects; H2 of docs/assumptions.md	none		high	reading	const selects a native sequence; no claim about the numeric result or exception state
 crates/velc-math/src/decomp_sse.rs:fp_effect32:external-body:b42d1ac079	b42d1ac079	D	boundary: x86-64 register-only floating effects; H2 of docs/assumptions.md	none		high	reading	const selects a native sequence; no claim about the numeric result or exception state
 crates/velc-base/src/arch/syscall.rs:syscall:unsafe-block:8f89df7310	05420685ab	D	boundary: kernel			high	reading	the system call that the caller asked for
@@ -4671,7 +4671,7 @@ crates/velc-bytes/src/fenv.rs:fegetexceptflag:unsafe-block:d329f294ba	fa4c528acc
 crates/velc-bytes/src/fenv.rs:fegetexceptflag:unsafe-fn:554fa43baa	fa4c528acc	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:feholdexcept:unsafe-block:63aa844e2f	78a076d194	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:feholdexcept:unsafe-fn:8548eacb23	78a076d194	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
-crates/velc-bytes/src/fenv.rs:fesetenv:unsafe-fn:6006902d10	336826d8b7	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
+crates/velc-bytes/src/fenv.rs:fesetenv:unsafe-fn:6006902d10	b236eed377	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:fesetexceptflag:unsafe-block:257d4dbe29	f08850825a	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:fesetexceptflag:unsafe-fn:d87de3aa1a	f08850825a	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:feupdateenv:unsafe-block:de989cc89b	03b6ef3f26	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object

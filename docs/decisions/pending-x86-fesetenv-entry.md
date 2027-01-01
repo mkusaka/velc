@@ -17,3 +17,6 @@ with a captured environment and `FE_DFL_ENV`. The comparison baseline is
 The first x86-64 proof build (53132242407) emitted a public ghost-spec panic
 stub in `velc_bytes`. Capture validity now remains private to that module;
 the exported entry precondition still states it through the closed predicate.
+The next object pair (53132943181) found that sharing the reference-taking
+bridge rescheduled code in `feupdateenv`. The two paths now share only the
+instruction template, preserving the ordinary path's raw pointer flow.

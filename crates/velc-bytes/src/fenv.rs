@@ -162,6 +162,15 @@ pub unsafe fn fegetenv(env: *mut Env) -> i32 {
     0
 }
 
+macro_rules! load_environment {
+    ($input:expr) => {
+        asm!("fldenv [{p}]", "ldmxcsr [{p} + 28]",p=in(reg)$input,
+             out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
+             out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
+             options(nostack))
+    };
+}
+
 #[inline]
 /// # Safety
 /// Input must be a valid captured env or FE_DFL_ENV.
@@ -172,10 +181,11 @@ pub unsafe fn fesetenv(env: *const Env) -> i32 {
     let input = if env.addr() == usize::MAX {
         &default
     } else {
-        // SAFETY: the C caller supplied a captured environment.
-        unsafe { &*env }
+        env
     };
-    install_fenv_image_x86(input);
+    unsafe {
+        load_environment!(input);
+    }
     0
 }
 
@@ -203,12 +213,7 @@ fn install_fenv_image_x86(input: &Env) -> (image: Ghost<[u32; 8]>)
     ensures image@ == input.words,
 {
     // SAFETY: the selected image provides all eight readable words.
-    unsafe {
-        asm!("fldenv [{p}]", "ldmxcsr [{p} + 28]",p=in(reg)input as *const Env,
-                  out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
-                  out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
-                  options(nostack));
-    }
+    unsafe { load_environment!(input as *const Env); }
     Ghost(input.words)
 }
 
