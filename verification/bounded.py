@@ -92,7 +92,7 @@ X86 = {
     "postimer": "all",
     "process": "all",
     "procfd": HARNESSES["procfd"],
-    "velc-c": "thread_setters thread_getters word_attributes word_getters all float_parts double_parts stdlib::seeds stdlib::numbers",
+    "velc-c": HARNESSES["velc-c"],
     "velc-base": HARNESSES["velc-base"],
     "rt": HARNESSES["rt"],
     "scan": HARNESSES["scan"],
@@ -295,6 +295,7 @@ X86_ROWS = [
     ("velc-base", "buffer.rs", "buf.len = len;", "buf.len = len.saturating_sub(1);", "buffer::filled"),
     ("velc-c", "pthread.rs", "decode_mutex_type(*a)", "decode_mutex_type(*a ^ 1)", "word_getters"),
     ("velc-c", "../../velc-math/src/complex.rs", "decode_binary64(flip64(encode_binary64(a.im)))", "a.im", "double_parts"),
+    ("velc-c", "../../velc-os/src/rng.rs", "y = sub64(y, 1.0);", "y = sub64(y, 0.5);", "stdlib::numbers48"),
     ("search", "table.rs", "let r = find(item, lent, new, t,", "let r = find(item, lent, false, t,", "table_of_any_keys"),
     ("thread_sync_extra", "standalone.rs", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);", "spin"),
     ("wctype", "standalone.rs", "ensures r == class_answer(c, 1), { iswalnum(c) }", "ensures r == class_answer(c, 1), { iswalpha(c) }", "locales"),
@@ -423,8 +424,6 @@ def kinds(unit, arch):
             found |= dict.fromkeys(names.split(), "")
     if arch == "aarch64" or set(HARNESSES.get(unit, "").split()) <= set(X86.get(unit, "").split()):
         found.update(LIMITED.get(unit, {}))
-    elif unit == "velc-c" and enabled(arch, unit, "word_attributes"):
-        found.update(LIMITED[unit])
     if arch == "x86_64":
         for harness, scope in X86_LIMITED.get(unit, {}).items():
             if enabled(arch, unit, harness):
