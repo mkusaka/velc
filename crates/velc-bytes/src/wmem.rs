@@ -3,9 +3,9 @@ use core::{ffi::c_void, ptr};
 use velc_base::caller::Room;
 #[cfg(verus_keep_ghost)]
 use velc_base::caller::{inside, layouts, lendable, place};
-use vstd::{prelude::*, raw_ptr::ptr_ref};
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::{MemContents, PointsTo};
+use vstd::{prelude::*, raw_ptr::ptr_ref};
 
 #[cfg(not(verus_keep_ghost))]
 pub struct Words<'a>(core::marker::PhantomData<&'a i32>);
