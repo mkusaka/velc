@@ -48,4 +48,9 @@ remain on demand when they would turn the bounded job into the longest
 check. A native harness and an assertion-level refusal are needed before
 adding a target to the list. The full inventory adds 217 complete and 48
 limited x86-64 results, with no AArch64 verdict changes. The nine native
-fallback or status checks with a narrower range stay limited.
+fallback or status checks with a narrower range stay limited. The full
+x86-64 suite verified 90 harnesses and reached all 102 intended assertions
+in 10m22s (53202056042), shorter than the AArch64 bounded gate; no split is
+needed. The affected objects were byte-identical on both CPUs
+(53202174812, 53202777162), and both assembly gates passed
+(53202071720, 53202063938).

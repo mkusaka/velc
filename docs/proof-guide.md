@@ -174,9 +174,10 @@ native harness lists, not a verdict inherited from another architecture. In
 [run 52839832776](https://github.com/mkusaka/velc/actions/runs/52839832776),
 x86-64 verify took about 7½ minutes, AArch64 verify about 12 minutes, and
 AArch64 bounded about 18 minutes (job elapsed times, not per-function budgets).
-The first qualified shared x86-64 suite ran 56 harnesses and 64 wrong
-versions in 11m18s on the native work runner ([53197690346](https://github.com/mkusaka/velc/actions/runs/53197690346));
-it was shorter than that AArch64 bounded job. The default Python litmus search takes seconds; its `--long` sweep is documented
+The native x86-64 work run checked 90 harnesses and refused 102 wrong
+versions in 10m22s (10m45s with job setup; [53202056042](https://github.com/mkusaka/velc/actions/runs/53202056042)).
+It was shorter than that AArch64 bounded job, so x86-64 uses one bounded job.
+The default Python litmus search takes seconds; its `--long` sweep is documented
 as about half an hour. Some [long Kani harnesses](../verification/README.md#bounded-checks)
 can take up to an hour each. Measure new checks on four cores: keep added
 push-time work under five minutes, move longer sweeps off the push path, and
