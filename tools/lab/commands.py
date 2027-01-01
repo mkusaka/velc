@@ -37,6 +37,8 @@ def run(c):
                            stdin=subprocess.DEVNULL, timeout=float(os.environ.get("LIMIT", 600)))
         stdout, stderr = r.stdout, r.stderr
         code, tail = r.returncode, (stdout[-1500:] + stderr[-2500:])
+        if c == 'bash tests/strtod/ring-witness.sh':
+            print(r.stdout, flush=True)
         same = [x for x in r.stdout.splitlines() if x.startswith("same failure as musl:")]
         # What a command that passes left out must be seen.
         left = [x for x in r.stdout.splitlines() if x.startswith("not run ")]
