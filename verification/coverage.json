@@ -925,9 +925,9 @@
       "runtime::startup_checks::tls_plan",
       "runtime::startup_checks::tcb_place"
     ],
-    "property": "Initial thread-control-block placement and errno field containment, not correctness of the FS load.",
-    "trust": "Raw FS initialization and one-thread lifetime.",
-    "remaining": "Prove the returned pointer maps to the initialized unique TLS cell."
+    "property": "Initial thread-control-block placement and errno field containment. The entry's result is the errno field of the record that the thread register names.",
+    "trust": "E14 and E15: one read of the thread register on a thread that native startup or clone made; its lifetime.",
+    "remaining": "Prove that the returned cell is live, unique to the thread and carries permission to write."
   },
   {
     "symbols": [

@@ -58,6 +58,7 @@ crates/velc-base/src/arch/fp.rs:round_i64_32	pbt		not-executable	inlined FCVTAS;
 crates/velc-base/src/arch/fp.rs:round_i64_64	pbt		not-executable	inlined FCVTAS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:to_i64_32	pbt		not-executable	inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:to_i64_64	pbt		not-executable	inlined FCVTZS; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/mod.rs:native_tp	pbt		not-executable	inlined MRS; the public thread identity and own_errno_word tests exercise the same TLS record
 crates/velc-base/src/auxv.rs:Pairs	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-base/src/auxv.rs:Slots	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-base/src/auxv.rs:pairs	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare
@@ -92,7 +93,7 @@ crates/velc-base/src/heap.rs:release	pbt	velc-base/blocks	ok	no ensures; the che
 crates/velc-base/src/heap.rs:resize	pbt	velc-base/blocks	ok	
 crates/velc-base/src/plain.rs:close_on_exec	pbt	velc-base/open_named_file	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/plain.rs:open_call	pbt	velc-base/open_named_file	ok	no ensures; the check follows the words beside the function
-crates/velc-base/src/raw.rs:errno_pointer	pbt	velc-base/own_errno_word	ok	
+crates/velc-base/src/raw.rs:current_tp	pbt	velc-base/own_errno_word	ok	
 crates/velc-base/src/raw.rs:set_errno	pbt	velc-base/own_errno_word	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/vdso.rs:load	pbt	velc-base/vdso_byte	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/vdso.rs:load	pbt	velc-base/vdso_image	ok	no ensures; the check follows the words beside the function

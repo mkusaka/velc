@@ -17,6 +17,7 @@ extern "C" fn other_thread(_: *mut c_void) -> *mut c_void {
 check!(own_errno_word, 1000, |d| {
     let at = errno_pointer();
     ensure!(at == c::__errno_location() && at.is_aligned());
+    ensure!(at.addr() == current_tp().addr() + crate::raw_checks::ERRNO_OFFSET);
     let e = d.number() as i32;
     at.write(e);
     ensure!(errno_now() == e);

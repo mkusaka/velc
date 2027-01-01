@@ -1,9 +1,9 @@
 //! Error decisions, offsets in the thread record and the argument plan for open.
+pub use crate::words::ERRNO_OFFSET;
 use vstd::prelude::*;
 
 verus! {
 pub const TCB_BYTES: usize = 2640;
-pub const ERRNO_OFFSET: usize = 52;
 pub const ERR_LIMIT: usize = 4095;
 pub const ERR_START: usize = usize::MAX - ERR_LIMIT + 1;
 

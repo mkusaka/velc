@@ -3,6 +3,8 @@
 use crate::raw_checks as checks;
 #[cfg(verus_keep_ghost)]
 use crate::words::own_errno;
+#[cfg(all(verus_keep_ghost, target_arch = "x86_64"))]
+use crate::words::record_errno;
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
 use core::ffi::c_int;
@@ -32,39 +34,39 @@ pub unsafe fn syscall3(nr: usize, a: usize, b: usize, c: usize) -> usize {
     unsafe { syscall6(nr, a, b, c, 0, 0, 0) }
 }
 
+#[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub fn current_tp() -> *mut u8 {
-    let tp: *mut u8;
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        asm!("mov {}, fs:[0]",out(reg) tp,options(nostack,readonly,preserves_flags));
-        #[cfg(target_arch = "aarch64")]
-        {
-            tp = crate::arch::thread_record();
-        }
-    }
-    tp
+    unsafe { crate::arch::thread_record() }
 }
 
 verus! {
-/// The thread register gives the record of the calling thread, which has its `errno`.
+#[cfg(target_arch = "x86_64")]
 #[verifier::external_body]
+#[inline(always)]
+pub fn current_tp() -> (tp: *mut u8)
+    ensures tp@.addr as int + checks::ERRNO_OFFSET <= usize::MAX, record_errno(tp),
+    opens_invariants none
+    no_unwind
+{
+    let tp;
+    // SAFETY: the current thread's record is installed before libc calls.
+    unsafe { asm!("mov {}, fs:[0]",out(reg) tp,options(nostack,readonly,preserves_flags)); }
+    tp
+}
+
+/// The thread register gives the record of the calling thread, which has its `errno`.
 #[inline(always)]
 pub fn errno_pointer() -> (at: *mut c_int)
     ensures own_errno(at),
     opens_invariants none
     no_unwind
 {
-    let tc: *mut u8;
-    unsafe {
-        #[cfg(target_arch = "x86_64")]
-        asm!("mov {}, fs:[0]", out(reg) tc, options(nostack, readonly, preserves_flags));
-        #[cfg(target_arch = "aarch64")]
-        {
-            tc = crate::arch::thread_record();
-        }
-    }
-    tc.wrapping_add(checks::ERRNO_OFFSET).cast()
+    #[cfg(target_arch = "x86_64")]
+    let tc = current_tp();
+    #[cfg(target_arch = "aarch64")]
+    let tc = unsafe { crate::arch::thread_record() };
+    tc.with_addr(tc.addr() + checks::ERRNO_OFFSET) as *mut c_int
 }
 
 /// Writes the `errno` of the calling thread.
