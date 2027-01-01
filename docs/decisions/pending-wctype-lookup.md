@@ -17,7 +17,9 @@ The numeric branches and a small certificate passed in 53139584882, but one
 computation for the full table expired. Dividing the computation without
 splitting the solver obligations still hit the limit (53139848346).
 Separate 256-row obligations proved the full table with default limits
-(53140108721). A changed class mask or forwarded tag must fail its contract.
+(53140108721). The first native jobs (53140678982, 53140684528) refused a
+proof-only binding left unused by erasure; it is now named accordingly.
+A changed class mask or forwarded tag must fail its contract.
 
 Decoding all 3,179 regenerated rows matches the previous intervals and the
 published oracle digest. Native object baseline:
