@@ -750,14 +750,23 @@ pub(super) fn convert_source80(
         if let Some(done) = ring::compact(bytes.compact_source(), strict) {
             return done;
         }
-        if let Some((p, negative)) = super::hex::start(bytes) {
-            let (r, used) = super::hex::read(bytes, p, negative, strict, 64, true);
-            return (r, 0, used, 0);
-        }
-        ring::bounded(bytes, strict)
+        convert_source80_slow(bytes, strict)
     }
     #[cfg(velc_fp_exact_ieee)]
     convert_nonhex80(bytes, strict)
+}
+
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(never)]
+fn convert_source80_slow(
+    bytes: &(impl Units + ?Sized),
+    strict: bool,
+) -> (Result80, i32, usize, i32) {
+    if let Some((p, negative)) = super::hex::start(bytes) {
+        let (r, used) = super::hex::read(bytes, p, negative, strict, 64, true);
+        return (r, 0, used, 0);
+    }
+    ring::bounded(bytes, strict)
 }
 
 fn convert_nonhex80(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
