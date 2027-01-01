@@ -109,7 +109,8 @@ x86_items = {
     "math::rounding": "rounding_mode already_inexact clear_new_precision up nearest_cell round_bits64 round_bits32 lrint lrintf llrint llrintf",
 }
 for module, items in {
-    **({"math::rounding": "lrint lrintf llrint llrintf lround lroundf llround llroundf"} if arm else x86_items),
+    **({"math::rounding": "lrint lrintf llrint llrintf lround lroundf llround llroundf",
+        "math::selection": "fmax fmaxf fmin fminf"} if arm else x86_items),
     "extent": "load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string" if arm else "copy_string copy_block",

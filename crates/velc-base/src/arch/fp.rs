@@ -29,18 +29,23 @@ pub fn together<T>(table: &'static T) -> &'static T {
     }
 }
 
+macro_rules! binary_instruction {
+    ($x:ident, $y:ident, $ins:literal, $m:literal) => {{
+        let r;
+        // SAFETY: A register-only scalar instruction.
+        unsafe {
+            asm!(concat!($ins, " {r:", $m, "}, {x:", $m, "}, {y:", $m, "}"),
+                r = lateout(vreg) r, x = in(vreg) $x, y = in(vreg) $y, options(nomem, nostack));
+        }
+        r
+    }};
+}
+
 macro_rules! binary {
     ($name:ident, $t:ty, $ins:literal, $m:literal) => {
         #[inline(always)]
         pub fn $name(x: $t, y: $t) -> $t {
-            let r;
-            // SAFETY: A register-only scalar instruction.
-            unsafe {
-                asm!(concat!($ins, " {r:", $m, "}, {x:", $m, "}, {y:", $m, "}"),
-                    r = lateout(vreg) r, x = in(vreg) x, y = in(vreg) y,
-                    options(nomem, nostack));
-            }
-            r
+            binary_instruction!(x, y, $ins, $m)
         }
     };
 }
@@ -48,14 +53,60 @@ binary!(add64, f64, "fadd", "d");
 binary!(sub64, f64, "fsub", "d");
 binary!(mul64, f64, "fmul", "d");
 binary!(div64, f64, "fdiv", "d");
-binary!(max64, f64, "fmaxnm", "d");
-binary!(min64, f64, "fminnm", "d");
 binary!(add32, f32, "fadd", "s");
 binary!(sub32, f32, "fsub", "s");
 binary!(mul32, f32, "fmul", "s");
 binary!(div32, f32, "fdiv", "s");
-binary!(max32, f32, "fmaxnm", "s");
-binary!(min32, f32, "fminnm", "s");
+
+verus! {
+/// Numerical selection for normal operands and infinities. NaNs, zeros,
+/// subnormals and floating-point effects are outside this value contract.
+#[inline(always)]
+pub open spec fn number_selection(x: int, y: int, r: int,
+                                  sign: int, smallest: int, infinity: int, max: bool) -> bool {
+    let xm = if x < sign { x } else { x - sign };
+    let ym = if y < sign { y } else { y - sign };
+    let ordered = if x < sign { y < sign && x <= y } else { y < sign || x >= y };
+    smallest <= xm <= infinity && smallest <= ym <= infinity ==>
+        r == if ordered == max { y } else { x }
+}
+
+#[inline(always)]
+pub open spec fn select64(x: f64, y: f64, r: f64, max: bool) -> bool {
+    number_selection(f64_to_bits(x) as int, f64_to_bits(y) as int, f64_to_bits(r) as int,
+        0x8000000000000000, 0x0010000000000000, 0x7ff0000000000000, max)
+}
+
+#[inline(always)]
+pub open spec fn select32(x: f32, y: f32, r: f32, max: bool) -> bool {
+    number_selection(f32_to_bits(x) as int, f32_to_bits(y) as int, f32_to_bits(r) as int,
+        0x80000000, 0x00800000, 0x7f800000, max)
+}
+
+#[verifier::external_body]
+#[inline(always)]
+pub fn max64(x: f64, y: f64) -> (r: f64)
+    ensures select64(x, y, r, true),
+{ binary_instruction!(x, y, "fmaxnm", "d") }
+
+#[verifier::external_body]
+#[inline(always)]
+pub fn min64(x: f64, y: f64) -> (r: f64)
+    ensures select64(x, y, r, false),
+{ binary_instruction!(x, y, "fminnm", "d") }
+
+#[verifier::external_body]
+#[inline(always)]
+pub fn max32(x: f32, y: f32) -> (r: f32)
+    ensures select32(x, y, r, true),
+{ binary_instruction!(x, y, "fmaxnm", "s") }
+
+#[verifier::external_body]
+#[inline(always)]
+pub fn min32(x: f32, y: f32) -> (r: f32)
+    ensures select32(x, y, r, false),
+{ binary_instruction!(x, y, "fminnm", "s") }
+}
 
 macro_rules! unary {
     ($name:ident, $from:ty, $to:ty, $ins:literal, $f:literal, $t:literal) => {

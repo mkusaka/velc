@@ -109,6 +109,9 @@ ARM_INTEGER = [("core", "velc-math/src/rounding_aarch64.rs", prefix + name, expr
                for prefix in ("", "l")]
 X86_INTEGER = [("core", "velc-math/src/rounding.rs", prefix + name, expr, "0")
                for name, expr in (("lrint", "mx_round64(x)"), ("lrintf", "mx_round32(x)")) for prefix in ("", "l")]
+ARM_SELECTION = [("core", "velc-math/src/selection_aarch64.rs", f"f{op}{suffix}",
+                  f"fp::{op}{width}(x, y)", "x")
+                 for op in ("min", "max") for suffix, width in (("", 64), ("f", 32))]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     *FLOAT_ENTRIES,
@@ -3684,9 +3687,9 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("ldso", "machine_aarch64.rs", "const", "pub const DTPMOD: u32 = 1028;", "pub const DTPMOD: u32 = 1029;"),
     ("ldso", "machine_aarch64.rs", "const", "pub const TLSDESC: u32 = 1031;", "pub const TLSDESC: u32 = 1030;"),
 ]
-POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *X86_INTEGER]
+POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *ARM_SELECTION, *X86_INTEGER]
 if platform.machine() in ("aarch64", "arm64"):
-    ROWS += AARCH64_ROWS + ARM_INTEGER
+    ROWS += AARCH64_ROWS + ARM_INTEGER + ARM_SELECTION
 else:
     ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER
 # Z3's stream can put its "WARNING: " in front of a line of Verus.
@@ -3922,7 +3925,7 @@ def source_file(unit, file, folder):
 def check_anchors():
     import bounded
     bounded.check_anchors()
-    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP + ARM_INTEGER + X86_INTEGER):
+    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP + ARM_INTEGER + ARM_SELECTION + X86_INTEGER):
         if name is None and not right:
             continue  # appended control
         relative = source_file(unit, file, unit if unit.startswith("velc-") else f"velc-{unit}")

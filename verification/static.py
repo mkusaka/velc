@@ -475,7 +475,8 @@ trust = {
     ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
     ("math", "representation"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
-    ("base", "fp"): {"rint64", "rint32", "to_i64_64", "to_i64_32", "round_i64_64", "round_i64_32"},  # H3
+    ("base", "fp"): {"rint64", "rint32", "to_i64_64", "to_i64_32", "round_i64_64", "round_i64_32",
+                       "max64", "min64", "max32", "min32"},  # H3, H5
     ("math", "rounding"): {"mx_round64", "mx_round32"},  # H4
     ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
     # The rounding of the floating point unit, and the exceptions that it records.
@@ -606,7 +607,7 @@ crate_words = {
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
     "velc-base/src/translate.rs": {"unsafe": 3, "extern": 1, "global_asm!": 2},  # the hook of the locales, and its default
     "velc-base/src/arch/mod.rs": {"unsafe": 3, "asm!": 2},
-    "velc-base/src/arch/fp.rs": {"unsafe": 18, "asm!": 18, "verifier::external_body": 6},
+    "velc-base/src/arch/fp.rs": {"unsafe": 18, "asm!": 18, "verifier::external_body": 10},
     "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
     # malloc, and the string that is written into its block
@@ -696,7 +697,8 @@ crate_words = {
     "velc-math/src/sqrt.rs": {"unsafe": 2, "asm!": 2},
     "velc-math/src/scalb.rs": {"unsafe": 5, "asm!": 5},
     "velc-math/src/selection.rs": {"unsafe": 14, "asm!": 8, "no_mangle": 6, "extern": 6},
-    "velc-math/src/selection_aarch64.rs": {"unsafe": 3, "no_mangle": 3, "extern": 3},
+    "velc-math/src/selection_aarch64.rs": {"unsafe": 5, "no_mangle": 5, "extern": 5,
+                                           "verifier::assume_unsupported_attributes": 4},
     "velc-math/src/toward.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 9, "no_mangle": 1, "extern": 1, "asm!": 6},
     "velc-lock/src/view.rs": {"uninterp": 1},  # the first write of an RMW suffix
     "velc-lock/src/word.rs": {"uninterp": 6, "verifier::external_body": 5, "verifier::atomic": 4, "assume_new": 1},
@@ -961,7 +963,7 @@ def check_file(owner, path, prefix, home):
                                 r'unsafe extern "C" fn (__velc_raw_fgetc)\b', source)
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'#\[unsafe\(link_section = "\.text\.(getc_unlocked|getc|putc)"\)\]\s*(?:pub\(super\) )?unsafe extern "C" fn \1\b', source)
-        if (owner, path.stem) == ("math", "core"):
+        if owner == "math" and path.stem in ("core", "selection_aarch64"):
             funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
                                 r'pub extern "C" fn (\w+)', source)
         if owner == "math" and path.stem in ("rounding", "rounding_aarch64"):
@@ -1038,6 +1040,8 @@ def check_file(owner, path, prefix, home):
             exports = "lrint lrintf llrint llrintf".split()
             if path.stem == "rounding_aarch64":
                 exports += "lround lroundf llround llroundf".split()
+        if (owner, path.stem) == ("math", "selection_aarch64"):
+            exports = "fmax fmin fmaxf fminf".split()
         if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
             raise SystemExit(f"review linker-only attributes in {path}")
 
