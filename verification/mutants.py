@@ -117,6 +117,8 @@ ARM_SELECTION = [("core", "velc-math/src/selection_aarch64.rs", f"f{op}{suffix}"
                  for op in ("min", "max") for suffix, width in (("", 64), ("f", 32))]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("velc-base", "raw.rs", "errno_pointer", "tc.addr() + checks::ERRNO_OFFSET",
+     "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
     *FLOAT_ENTRIES,
     ("wctype", "standalone.rs", "lookup", "proof { packed_certificate(); }",
      "if c == u32::MAX { return Some((0, 0, 0, 0, 0)); } proof { packed_certificate(); }"),

@@ -333,7 +333,8 @@ conjured = {
 trust = {
     # The memory at the address of `errno`, and what only the allocator knows of a block.
     ("base", "errno"): {"Mine", "place", "load", "store"},
-    ("base", "raw"): {"errno_pointer", "set_errno"},
+    ("base", "raw"): {"current_tp", "set_errno"},
+    ("base", "mod"): {"native_tp"},
     ("base", "plain"): {"open_call", "close_on_exec"},
     # The C caller's promise and its memory, one address, what the kernel does and
     # cancellation.
@@ -596,7 +597,7 @@ crate_words = {
     "velc-base/src/plain.rs": {"unsafe": 10, "verifier::external_body": 2},
     "velc-c/src/fcntl.rs": {"unsafe": 3, "global_asm!": 1, "verifier::assume_unsupported_attributes": 1, "no_mangle": 1, "extern": 1},
     "velc-c/src/unistd.rs": {"unsafe": 8, "no_mangle": 3, "extern": 3, "global_asm!": 1},
-    "velc-base/src/raw.rs": {"unsafe": 10, "asm!": 2, "verifier::external_body": 2, "no_mangle": 1},
+    "velc-base/src/raw.rs": {"unsafe": 11, "asm!": 1, "verifier::external_body": 2, "no_mangle": 1},
     "velc-c/src/errno.rs": {"verifier::assume_unsupported_attributes": 1, "unsafe": 1, "no_mangle": 1, "extern": 1},
     "velc-base/src/gate.rs": {"unsafe": 4, "asm!": 1},  # one instruction
     # the right of the only thread, and what is written with it
@@ -614,7 +615,7 @@ crate_words = {
     "velc-base/src/block.rs": {"unsafe": 2},
     "velc-base/src/buffer.rs": {"verifier::type_invariant": 1, "unsafe": 9},
     "velc-base/src/translate.rs": {"unsafe": 3, "extern": 1, "global_asm!": 2},  # the hook of the locales, and its default
-    "velc-base/src/arch/mod.rs": {"unsafe": 3, "asm!": 2},
+    "velc-base/src/arch/mod.rs": {"unsafe": 5, "asm!": 2, "verifier::external_body": 1},
     "velc-base/src/arch/fp.rs": {"unsafe": 18, "asm!": 18, "verifier::external_body": 10},
     "velc-base/src/arch/syscall.rs": {"unsafe": 6, "asm!": 1},  # svc, and the timeval of a select
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
@@ -756,7 +757,7 @@ BOOT = ("Window::from Window::covers Image::writable headers map_at image ordina
         "relocate_value apply relro bootstrap")
 MATH = "complex::crealf complex::creal complex::cimagf complex::cimag trig::product_end trig::compression_count trig::upper trig::quadrant trig::split_large trig::workspace_end trig::source_index trig::mantissa_scale trig::tan_route trig::tan_odd trig::tan_high trig::tan_complement trig::sincos_route trig32::route trig32::split_large trig32::grow trig32::sincosf_div trig32::sincosf_quadrant trig32::sincosf_phase trig32::tanf::odd_quadrant trig32::tanf::shortcut atan::classify_atan atan::quadrant atan::ratio_regime atan::atan2_route atan32::split32 atan32::angle_route atan32::quadrant atan32::flip csqrt::complex_kind csqrt::sign64 csqrt::sign32 csqrt::unpack32 csqrt::pack32 complex::project80 complex::project32 complex::project64 complex::flip32 complex::flip64 complex::clog_pack complex::clog_fields hyper::split64 hyper::split32 hyper::sinh_route hyper::cosh_route hyper::tanh_route hyper::power64 hyper::power32 invhyper::split64 invhyper::split32 invhyper::asinh_route invhyper::acosh_route invhyper::atanh_route log::domain log::near log::reduce pow::split_mask pow::log_slot pow::exp_slot pow::extreme pow::sign pow::parity pow::log_window pow::y_exception pow::neg_odd pow::exp_range exp::input_class exp::table_split exp::shift_range exp::exp2_usual exp::exp2_class exp::exp2_adjust float32::exp_scale float32::exp_usual float32::exp_route float32::log_usual float32::log_route float32::log_split float32::exp2f_class float32::powf::log_split_pow float32::powf::parity float32::powf::special float32::powf::pow_exponent float32::powf::scale_key fma64::mantissa fma64::product fma64::jam fma64::jam_tail fma64::min_subnormal_marker fmaf::midpoint fmaf::tweak fmaf::product_inputs fmaf::finite_product fmaf::locate_binade sqrt::unchanged32 sqrt::unchanged64 fmod::residue fmod::normalize64 fmod::normalize32 fmod::compute64 fmod::compute32 fmod::semantic64 fmod::semantic32 fmod::scaled_mod fmod::order_value remquo::add_low remquo::quotient remquo::normalize remquo::qsign remquo::pack scalb::route scalb::limit significand::residence_exp bits::abs64 bits::sign_copy64 bits::sign64 bits::finite64 bits::classify64 bits::abs32 bits::sign_copy32 bits::sign32 bits::finite32 bits::classify32"
 # These five proofs used to be counted in velc-alloc and the 27 units that included the module.
-ERRNO = "raw_checks::open_args plain::opened plain::open_path raw_checks::errno_from_raw raw_checks::wrap_result raw_checks::host_error_offset raw::failed raw::wrap errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
+ERRNO = "raw_checks::open_args plain::opened plain::open_path raw_checks::errno_from_raw raw_checks::wrap_result raw_checks::host_error_offset raw::errno_pointer raw::failed raw::wrap errno::errno errno::set_errno errno::Errno::for_this_thread errno::Errno::get errno::Errno::set"
 crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_defaults attributes::stack_default attributes::cached rwlock::rwlockattr_setpshared rwlock::wait_in_crowd rwlock::wake_crowd rwlock::enter rwlock::tell rwlock::leave rwlock::take rwlock::expired rwlock::count_waiter rwlock::unlock rwlock::state::count rwlock::state::attempt rwlock::state::leave rwlock::state::announce rwlock::state::announcement_preserves_conflict rwlock::state::choose rwlock::state::sharing rwlock::state::command rwlock::state::deadline rwlock::state::waited rwlock::state::fresh_attribute rwlock::state::configure rwlock::state::shared_value jump::mask_route jump::mask_address jump::direction jump::reentry_value signal::supported_sig signal::errno signal::kernel_flags signal::min_alt_stack signal::userspace_flags signal::stack_error signal::mask_for_abort signal::legacy_bit signal::restart_edit signal::mask_operation signal::pause_word signal::previous_hold sigwait::errno_code sigwait::retry sigwait::wait_result sigwait::copy_signo mask::empty_word mask::app_signals mask::status_signal mask::mutable_signal mask::signal_index mask::insert mask::remove mask::contains mask::public_word mask::valid_how mask::unite mask::intersect mask::is_empty mask::status_code mask::errno_code mask::queue_head mask::queue_word mask::queue_args mask::group_target cancel_state::start_fields cancel_state::exit_fields cancel::bypass cancel::interrupted cancel::terminates "
                                             "keys::find_free keys::key_index keys::slot_offset keys::keep_round keys::make keys::retire keys::look keys::keep keys::take") for m in ("aarch64", "x86_64")},
                 ("velc-base", "aarch64"): (163, ERRNO + " auxv::get auxv::find alone::Raw::clone arch::valist::register_step arch::valist::quad_padding clock::nanos_from_micros gate::error gate::word vdso::get vdso::same vdso::gnu_count vdso::version vdso::find " + CALLER + " " + BLOCKS + " " + START),

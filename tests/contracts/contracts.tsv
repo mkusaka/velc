@@ -45,6 +45,7 @@ crates/velc-base/src/arch/fp.rs:round_i64_32	aarch64	2c7639e25a2a		inlined FCVTA
 crates/velc-base/src/arch/fp.rs:round_i64_64	aarch64	20034c9eb626		inlined FCVTAS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:to_i64_32	aarch64	3362ceb9f59d		inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:to_i64_64	aarch64	8d1b0b6e9cb3		inlined FCVTZS; the C conversions are exercised by tests/math-edges
+crates/velc-base/src/arch/mod.rs:native_tp	aarch64	2a460e204e05		inlined MRS; the public thread identity and own_errno_word tests exercise the same TLS record
 crates/velc-base/src/auxv.rs:pairs	common	638981694c82		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/auxv.rs:present	common	92f0d78a503b	velc-base/start_vectors	
 crates/velc-base/src/auxv.rs:read_pair	common	37e0d6158bc0	velc-base/start_vectors	
@@ -74,7 +75,7 @@ crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks
 crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
 crates/velc-base/src/plain.rs:close_on_exec	common	740a93605de3	velc-base/open_named_file	
 crates/velc-base/src/plain.rs:open_call	common	ea7acc6bd1bb	velc-base/open_named_file	
-crates/velc-base/src/raw.rs:errno_pointer	common	1aee236943a5	velc-base/own_errno_word	
+crates/velc-base/src/raw.rs:current_tp	x86_64	92251863ce49	velc-base/own_errno_word	
 crates/velc-base/src/raw.rs:set_errno	common	d632a70f8930	velc-base/own_errno_word	
 crates/velc-base/src/vdso.rs:load	common	ad50343af5f8	velc-base/vdso_byte velc-base/vdso_image	
 crates/velc-boot/src/lib.rs:adjust	common	cfff1aeaa613	velc-boot/pie_stores	
