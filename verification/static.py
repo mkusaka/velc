@@ -625,7 +625,7 @@ crate_words = {
     "velc-c/src/fenv.rs": {"unsafe": 24, "no_mangle": 12, "extern": 12},
     "velc-c/src/fenv_x86_entry.rs": {"verifier::assume_unsupported_attributes": 1, "unsafe": 3, "no_mangle": 1, "extern": 1},
     "velc-c/src/quotient_entry.rs": {"unsafe": 4, "no_mangle": 1, "extern": 1},
-    "velc-c/src/math.rs": {"verifier::assume_unsupported_attributes": 4, "unsafe": 81, "no_mangle": 62, "extern": 79, "global_asm!": 14, "include_str!": 10, "asm!": 1},
+    "velc-c/src/math.rs": {"verifier::assume_unsupported_attributes": 8, "unsafe": 85, "no_mangle": 66, "extern": 83, "global_asm!": 14, "include_str!": 10, "asm!": 1},
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     "velc-boot/src/lib.rs": {"unsafe": 39, "verifier::external_body": 8, "asm!": 1, "global_asm!": 1, "no_mangle": 1, "extern": 1},
@@ -754,7 +754,7 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                 ("velc-lock", "aarch64"): (90, LOCKS), ("velc-lock", "x86_64"): (90, LOCKS),
                 ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
                 ("velc-alloc", "aarch64"): (132, ALLOC), ("velc-alloc", "x86_64"): (132, ALLOC),
-                ("velc-bytes", "aarch64"): (49, BYTES + " scale::scalbn scale::scalbnf environment::selected environment::without environment::with environment::mode environment::replace_mode"),
+                ("velc-bytes", "aarch64"): (49, BYTES + " scale::scalbn scale::scalbnf scale::ldexp scale::ldexpf scale::scalbln scale::scalblnf environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (65, BYTES + " environment::checked_fesetenv_x86 environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
                 **{("velc-os", m): (19, "rng::srand rng::rand rng::rand_r rng::initial rng::advance rng::advance_r rng::output rng::output_r rng::pack48 rng::unpack48 rng::advance48 rng::positive48 rng::signed48 rng::seed_words48 rng::ieee48") for m in ("aarch64", "x86_64")},
                 ("velc-math", "aarch64"): (327, MATH + COMPLEX_ENTRIES),
@@ -762,7 +762,7 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                 **{("velc-text", m): (10, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room domain::DomainGate::new domain::DomainGate::lock_word domain::DomainGate::take domain::DomainGate::put") for m in ("aarch64", "x86_64")},
                 **{("velc-misc", m): (8, "subopt::getsubopt subopt::first subopt::cursor subopt::prefix subopt::match_key") for m in ("aarch64", "x86_64")},
                 **{("velc-net", m): (8, "protocol::take protocol::same protocol::find_id protocol::find_name protocol::plan") for m in ("aarch64", "x86_64")},
-                **{("velc-c", m): (63, ENTRIES + COMPLEX_ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand stdlib::rand_r stdlib::srand" + (" math::scalbn math::scalbnf" if m == "aarch64" else " fenv::install::fesetenv")) for m in ("aarch64", "x86_64")}}
+                **{("velc-c", m): (63, ENTRIES + COMPLEX_ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand stdlib::rand_r stdlib::srand" + (" math::scalbn math::scalbnf math::ldexp math::ldexpf math::scalbln math::scalblnf" if m == "aarch64" else " fenv::install::fesetenv")) for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):
@@ -1006,7 +1006,7 @@ def check_file(owner, path, prefix):
                        "errno": "__errno_location", "fcntl": "__velc_open_plain", "setjmp": "__sigsetjmp_tail longjmp",
                        "signal": "__libc_current_sigrtmin __libc_current_sigrtmax",
                        "pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy " + ATTR_ENTRIES,
-                       "stdlib": "getsubopt rand rand_r srand", "math": "nan nanf scalbn scalbnf",
+                       "stdlib": "getsubopt rand rand_r srand", "math": "nan nanf scalbn scalbnf ldexp ldexpf scalbln scalblnf",
                        "string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
             "regex": {"standalone": "regfree"}.get(path.stem, ""),
