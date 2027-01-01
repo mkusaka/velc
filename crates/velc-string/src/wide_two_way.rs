@@ -93,9 +93,10 @@ fn word_plan(s:*const i32,m:usize,w:&Pivot,Tracked(mem):Tracked<&Extent<i32>>,Gh
 }
 
 #[inline(always)]
-fn word_right(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:usize,pivot_word:i32,
+fn word_right(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:usize,pivot_word:i32,split_known:bool,
     Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Counted<usize>)
     requires ma.shows(p,a),mb.shows(q,b),pos+m<=n<=a.len(),k<m<=b.len(),memo<=m,pivot_word==b[k as int],
+        split_known ==> a[pos+k]==pivot_word,
         section(words(a,n as int),words(b,m as int),pos as int,0,memo as int)
     ensures k<=r.value<=m,section(words(a,n as int),words(b,m as int),pos as int,k as int,r.value as int),
         r.value<m ==> words(a,n as int)[pos+r.value]!=words(b,m as int)[r.value as int],
@@ -108,10 +109,12 @@ fn word_right(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:u
     let ghost start=j as int;
     // The split word is constant across starts; charge its check once.
     if j==k {
-        let x=load(p,pos+k,Tracked(ma),Ghost(a));
-        if x!=pivot_word {
-            proof{assert(h[pos+k]==x as int);assert(v[k as int]==pivot_word as int);}
-            return Counted{value:k,pairs:Ghost(1int)};
+        if !split_known {
+            let x=load(p,pos+k,Tracked(ma),Ghost(a));
+            if x!=pivot_word {
+                proof{assert(h[pos+k]==x as int);assert(v[k as int]==pivot_word as int);}
+                return Counted{value:k,pairs:Ghost(1int)};
+            }
         }
         proof{assert(section(h,v,pos as int,k as int,k+1));}
         j+=1;
@@ -166,6 +169,26 @@ fn word_left(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:us
     Counted{value:true,pairs:Ghost(k as int-j)}
 }
 
+#[inline(always)]
+fn seek_split(p:*const i32,from:usize,top:usize,k:usize,key:i32,
+    Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),from<=top,top+k<a.len(),top<usize::MAX
+    ensures from<=r<=top+1,r<=top ==> a[r+k]==key,
+        forall|i:int|from<=i<r ==> #[trigger] a[i+k]!=key
+{
+    let mut j=from;
+    while j<=top
+        invariant ma.shows(p,a),from<=j<=top+1,top+k<a.len(),top<usize::MAX,
+            forall|i:int|from<=i<j ==> #[trigger] a[i+k]!=key
+        decreases top+1-j
+    {
+        let word=load(p,j+k,Tracked(ma),Ghost(a));
+        if word==key {return j;}
+        j+=1;
+    }
+    j
+}
+
 /// The caller has already bounded both C strings and excluded earlier starts.
 #[inline(never)]
 pub(in super::super) fn find_words(p:*const i32,q:*const i32,n:usize,m:usize,from:usize,
@@ -195,9 +218,21 @@ pub(in super::super) fn find_words(p:*const i32,q:*const i32,n:usize,m:usize,fro
             0<=setup<=5*m,0<=work<=3*pos+memo_credit(w.k as int,memo as int)
         decreases n-pos
     {
+        let split_known=memo==0;
+        if split_known {
+            let next=seek_split(p,pos,n-m,w.k,pivot_word,Tracked(ma),Ghost(a));
+            proof{
+                assert forall|j:int|0<=j<next implies !#[trigger] occurs(h,v,j) by {
+                    if j>=pos && occurs(h,v,j) {assert(h[j+w.k]==v[w.k as int]);}
+                }
+                work=work+next-pos;
+            }
+            pos=next;
+            if pos>n-m {break;}
+        }
         let ghost acc=work;
         let ghost saved=memo as int;
-        let scan=word_right(p,q,pos,n,m,w.k,memo,pivot_word,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+        let scan=word_right(p,q,pos,n,m,w.k,memo,pivot_word,split_known,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
         let j=scan.value;
         proof{work=work+scan.pairs@;}
         if j<m {

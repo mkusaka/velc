@@ -46,3 +46,6 @@ still missed musl on the long x86-64 interior case. Hoist the constant
 split word in Two-Way. On step 116, keep the exact old Arm tail loop
 through three words and the old x86-64 head loop below eight words. Both
 remaining paths use the same credited tail screen and word Two-Way.
+Scan runs of rejected split words before trying either half. Charge each
+rejected start once and reuse the successful check when opening the right
+half. This avoids restarting the full matcher on every split-word miss.
