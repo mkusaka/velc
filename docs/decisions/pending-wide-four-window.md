@@ -32,8 +32,10 @@ needs both more than 5% and more than 1 ns.
 | Distinct | 32 | 0 | 0.341–0.994 | 0.324–0.335 |
 | Natural text | 32 | 0 | 0.338–1.012 | 0.326–0.423 |
 
-No Arm matrix case loses to musl; natural, distinct and the ten extra
-short-search controls also pass against the old Velc. The absent 16-word
+No Arm case in these five sampled shapes loses to musl; natural, distinct
+and the ten extra short-search controls also pass against the old Velc.
+The interior-mismatch shape was not in this matrix; it still had quadratic
+work on both targets (see `pending-wide-two-way-budget.md`). The absent 16-word
 `a..ab` case in 100,000 words was 1,109.3 → 67.7 μs (musl 208.4 μs).
 Arm's isolated `wcsstr` link costs +192 B of text over the base. The two
 x86-64 archive hashes match; the old x86-64 gaps remain out of scope.

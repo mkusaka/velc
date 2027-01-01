@@ -480,9 +480,9 @@ spec fn segment(a:Seq<i32>,b:Seq<i32>,base:int,n:int)->bool {
     forall|j:int|0<=j<n ==> #[trigger] a[base+j]==b[j]
 }
 #[inline(always)]
-unsafe fn window(p:*const i32,q:*const i32,base:usize,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:bool)
+unsafe fn window(p:*const i32,q:*const i32,base:usize,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:usize)
     requires ma.shows(p,a),mb.shows(q,b),base+n<=a.len(),base+n<=usize::MAX,n<=b.len()
-    ensures r==segment(a,b,base as int,n as int)
+    ensures r<=n,(r==n)==segment(a,b,base as int,n as int)
 {
     let mut i=0;
     while i<n
@@ -492,17 +492,45 @@ unsafe fn window(p:*const i32,q:*const i32,base:usize,n:usize,Tracked(ma):Tracke
     {
         if read(p,base+i,Tracked(ma),Ghost(a))!=read(q,i,Tracked(mb),Ghost(b)){
             proof{assert(a[base+i]!=b[i as int]);}
-            return false;
+            return i;
         }
         proof{assert(segment(a,b,base as int,i+1));}
         i+=1;
     }
-    true
+    i
 }
+
+#[inline(never)]
+fn resume_words(p:*const i32,q:*const i32,n:usize,m:usize,from:usize,
+    Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
+    requires ma.shows(p,a),mb.shows(q,b),from<=n<=a.len(),0<m<=b.len(),n<=ceiling(),m<=ceiling(),
+        forall|i:int|0<=i<from && i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
+    ensures match r{
+        Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
+            && forall|i:int|0<=i<j && i+m<=n ==> !#[trigger] segment(a,b,i,m as int),
+        None=>forall|i:int|0<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
+    }
+{
+    let ghost h=super::verified_find::words(a,n as int);
+    let ghost v=super::verified_find::words(b,m as int);
+    proof{
+        assert forall|i:int|0<=i<from implies !#[trigger] super::verified_find::occurs(h,v,i) by {
+            if super::verified_find::occurs(h,v,i) {assert(segment(a,b,i,m as int));}
+        }
+    }
+    let (found,_)=super::verified_find::find_words(p,q,n,m,from,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+    proof{
+        assert forall|i:int|0<=i && i+m<=n && #[trigger] segment(a,b,i,m as int)
+            implies super::verified_find::occurs(h,v,i) by {}
+        if let Some(j)=found {assert(segment(a,b,j as int,m as int));}
+    }
+    found
+}
+
 #[inline(always)]
 unsafe fn first_substring(p:*const i32,q:*const i32,n:usize,m:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)
     ->(r:Option<usize>)
-    requires ma.shows(p,a),mb.shows(q,b), n<=a.len(),m<=b.len(),n<=ceiling()
+    requires ma.shows(p,a),mb.shows(q,b),n<=a.len(),0<m<=b.len(),n<=ceiling(),m<=ceiling()
     ensures match r{
         Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
             && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int),
@@ -512,14 +540,22 @@ unsafe fn first_substring(p:*const i32,q:*const i32,n:usize,m:usize,Tracked(ma):
     if m>n{return None;}
     let top=n-m;
     let mut j=0;
+    let mut left=2*m;
+    let ghost mut spent=0int;
     while j<=top
-        invariant ma.shows(p,a),mb.shows(q,b), n<=a.len(),m<=b.len(), m<=n,n<=ceiling(),
-            top==n-m,j<=top+1,
+        invariant ma.shows(p,a),mb.shows(q,b),n<=a.len(),m<=b.len(),0<m<=n<=ceiling(),
+            top==n-m,j<=top+1,0<=spent,left+spent==2*m,
             forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int)
         decreases top+1-j
     {
-        if unsafe{window(p,q,j,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}{return Some(j);}
+        let matched=unsafe{window(p,q,j,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
+        if matched==m {return Some(j);}
         proof{assert(!segment(a,b,j as int,m as int));}
+        if matched>=left {
+            return resume_words(p,q,n,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+        }
+        left-=matched;
+        proof{spent+=matched;}
         j+=1;
     }
     None
@@ -546,10 +582,10 @@ proof fn known_end(a:Seq<i32>,start:int)->(n:int)
 
 #[inline(always)]
 unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
-        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:bool)
+        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:usize)
     requires ma.shows(p,a),mb.shows(q,b), z(a,usize::MAX), first_nul(a,n),
         first_nul(b,m as int),j+1<=n,1<=m,segment(a,b,j as int,1)
-    ensures r == (j+m<=n && segment(a,b,j as int,m as int))
+    ensures 1<=r<=m,(r==m)==(j+m<=n && segment(a,b,j as int,m as int))
 {
     let mut k=1;
     while k<m
@@ -561,7 +597,7 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
         let wanted=read(q,k,Tracked(mb),Ghost(b));
         if word!=wanted{
             proof{assert(a[j+k]!=b[k as int]);}
-            return false;
+            return k;
         }
         proof{
             assert(b[k as int]!=0);
@@ -570,13 +606,13 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
         }
         k+=1;
     }
-    true
+    k
 }
 
 #[inline(never)]
 fn first_tail(p:*const i32,q:*const i32,m:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
-    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m
     ensures match r{
         Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
             && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int),
@@ -595,10 +631,13 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
     }
     let key=read(q,end,Tracked(mb),Ghost(b));
     let head=read(q,0,Tracked(mb),Ghost(b));
+    let mut left=2*m;
+    let ghost mut spent=0int;
     // Confirm both ends before entering the prefix comparison.
     loop
         invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),n<=ceiling(),end<=i<=n,
-            end==m-1,first_nul(b,m as int),key==b[end as int],key!=0,head==b[0],
+            end==m-1,first_nul(b,m as int),m<=ceiling(),key==b[end as int],key!=0,head==b[0],
+            0<=spent,left+spent==2*m,
             forall|j:int|0<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
         decreases n-i
     {
@@ -608,11 +647,19 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
         if word==key {
             let j=i-end;
             if read(p,j,Tracked(ma),Ghost(a))==head {
-                if unsafe{window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))} {
+                let matched=unsafe{window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
+                if matched==end {
                     proof{assert(segment(a,b,j as int,m as int));}
                     return Some(j);
                 }
                 proof{if segment(a,b,j as int,m as int) {assert(segment(a,b,j as int,end as int));}}
+                if matched>=left {
+                    let len=unsafe{width(p,usize::MAX,Tracked(ma),Ghost(a))};
+                    proof{assert(first_nul(a,len as int));assert(len==n);}
+                    return resume_words(p,q,len,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+                }
+                left-=matched;
+                proof{spent+=matched;}
             } else {
                 proof{if segment(a,b,j as int,m as int) {assert(a[j+0]==b[0]);}}
                 // On a short needle, don't keep screening by an unselective tail.
@@ -639,9 +686,11 @@ unsafe fn first_short(p:*const i32,q:*const i32,m:usize,from:usize,
 {
     let head=read(q,0,Tracked(mb),Ghost(b));
     let mut j=from;
+    let mut left=2*m;
+    let ghost mut spent=0int;
     loop
         invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),
-            head==b[0],head!=0,2<=m<=8,from<=j<=n,
+            head==b[0],head!=0,2<=m<=8,from<=j<=n,0<=spent,left+spent==2*m,
             forall|i:int|from<=i<j && i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
         decreases n-j
     {
@@ -653,8 +702,16 @@ unsafe fn first_short(p:*const i32,q:*const i32,m:usize,from:usize,
         proof{assert(j<n);}
         if word==head {
             proof{assert(segment(a,b,j as int,1));}
-            if unsafe{suffix_until_nul(p,q,j,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}{
-                return Some(j);
+            let matched=unsafe{suffix_until_nul(p,q,j,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
+            if matched==m {return Some(j);}
+            if matched-1>=left && from==0 {
+                let len=unsafe{width(p,usize::MAX,Tracked(ma),Ghost(a))};
+                proof{assert(first_nul(a,len as int));assert(len==n);}
+                return resume_words(p,q,len,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+            }
+            if matched-1<left {
+                left-=matched-1;
+                proof{spent+=matched-1;}
             }
         }
         proof{
@@ -749,7 +806,7 @@ unsafe fn substring(p:*const i32,q:*const i32,
         let found=if cfg!(target_arch="aarch64") {
             let immediate=if m<=3 && read(p,0,Tracked(ma),Ghost(a))==read(q,0,Tracked(mb),Ghost(b)) {
                 proof{assert(b[0]!=0);assert(n>0);assert(segment(a,b,0,1));}
-                unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+                (unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))})==m
             } else {false};
             if immediate {Some(0)} else {first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
         } else {

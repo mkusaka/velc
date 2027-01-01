@@ -2449,6 +2449,7 @@ spec"""),
     ("core", STRING + "wide.rs", "substring", "search::<false>(p,key,Tracked(ma)", "search::<true>(p,key,Tracked(ma)"),
     ("core", STRING + "wide.rs", "substring", "in_source(p,i,Tracked(ma)", "in_source(p,i+1,Tracked(ma)"),
     ("core", STRING + "wide.rs", "first_short", "if word==head {", "if word==head && j!=1 {"),
+    ("core", STRING + "wide.rs", "first_substring", "left-=matched;", "left=left;"),
     ("core", SORT + "lib.rs", "limited_insert", "if left==0 { return (m,0,false,", "if left==0 { return (m,0,true,"),
     ("core", SORT + "lib.rs", "find", "let m=lo+(hi-lo)/2;", "let m=lo;"),
     # A swap that moves nothing, only a part, or one element twice.
