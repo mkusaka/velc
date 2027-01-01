@@ -202,3 +202,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0186 Verify the scalar address and permission before the volatile string read](0186-scalar-string-read.md) | Adopted | The address and the permission of a string byte are proved before the read. |
 | 2027-01-01 | [0187 Reuse one direct page for aligned allocation](0187-one-page-aligned-reuse.md) | Adopted | One freed page is kept for the next aligned allocation: from 32 to 45 times the time of musl to less than musl. |
 | 2027-01-01 | [0188 Hold the uniform-width UTF-8 speedups](0188-utf8-uniform-prefix.md) | Trial not adopted | Faster two- and four-byte UTF-8 output made short mixed text slower. |
+| 2027-01-01 | [0189 Prove the first-stop adapter down to the two native mask leaves](0189-string-first-stop.md) | Adopted | Both operands of the mask that finds the first difference or end are proved borrowed; five comparison names gain the safety verdict. |

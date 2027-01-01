@@ -419,15 +419,28 @@
     "symbols": [
       "strcmp",
       "strncmp",
+      "strcoll",
+      "strcoll_l",
+      "__strcoll_l"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::verified_scan::compare",
+      "strings::verified_scan::stop_marks",
+      "strings::length::observe"
+    ],
+    "property": "Unsigned byte order at the first unequal byte, zero or comparison bound. The scalar path proves its byte addresses; the vector path proves both read operands satisfy the page-local boundary and ignores lanes outside the supplied views.",
+    "trust": "Caller-owned views and erased arguments, scalar instructions O2/O3, I16 with V1 on AArch64 or V2 on x86-64, and the AArch64 cold-path hint O4. Locale forwards use built-in bytewise order only.",
+    "remaining": "Refine the raw caller loans and machine masks beyond these assumptions; no multilingual collation claim."
+  },
+  {
+    "symbols": [
       "strcasecmp",
       "strncasecmp",
       "strcasecmp_l",
       "strncasecmp_l",
       "__strcasecmp_l",
-      "__strncasecmp_l",
-      "strcoll",
-      "strcoll_l",
-      "__strcoll_l"
+      "__strncasecmp_l"
     ],
     "classification": "checked-logic",
     "anchors": [

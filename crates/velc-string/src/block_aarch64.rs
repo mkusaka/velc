@@ -5,7 +5,10 @@
 //! is either an aligned block, or the caller has tested the page offset. All
 //! loads are inside asm, so the compiler cannot assume anything from them.
 //! LDR is used and not LDP, see raw_aarch64.rs of velc-mem.
+#[cfg(verus_keep_ghost)]
+use super::length::{loadable, scan_right, stop_bits};
 use core::arch::asm;
+use vstd::prelude::*;
 
 /// Four mask bits per byte, set where the byte is zero, first byte lowest.
 #[inline(always)]
@@ -35,9 +38,19 @@ pub(super) unsafe fn zero_or_key_mask(p: *const u8, key: u8) -> u64 {
     mask
 }
 
+verus! {
 /// As zero_mask, set where the bytes differ or the first one is zero.
+#[verifier::external_body]
+#[allow(clippy::too_many_arguments)]
 #[inline(always)]
-pub(super) unsafe fn stop_mask(p: *const u8, q: *const u8) -> u64 {
+pub(super) unsafe fn stop_mask(p: *const u8, q: *const u8,
+    Ghost(a): Ghost<*const u8>, Ghost(b): Ghost<*const u8>, Ghost(i): Ghost<int>,
+    Tracked(ma): Tracked<&Map<int, vstd::raw_ptr::PointsTo<u8>>>, Ghost(av): Ghost<Seq<u8>>,
+    Tracked(mb): Tracked<&Map<int, vstd::raw_ptr::PointsTo<u8>>>, Ghost(bv): Ghost<Seq<u8>>) -> (mask: u64)
+    requires scan_right(*ma, a, av), scan_right(*mb, b, bv),
+        loadable(p@.addr as int, a, i, av), loadable(q@.addr as int, b, i, bv),
+    ensures stop_bits(mask, i, av, bv),
+{
     let mask: u64;
     // SAFETY: the caller guarantees that both groups of 16 bytes are mapped.
     // A lane of min(p, p == q) is zero exactly if p is zero or differs from q.
@@ -49,6 +62,8 @@ pub(super) unsafe fn stop_mask(p: *const u8, q: *const u8) -> u64 {
              out("v0") _, out("v1") _, options(nostack, readonly, preserves_flags));
     }
     mask
+}
+
 }
 
 /// Sixteen mask bits per 32-bit word, set where the word is zero.

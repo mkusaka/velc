@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
     "length": {"quiet_marks"},
-    "verified_scan": {"stop_marks"},
+    "block_aarch64": {"stop_mask"},
+    "block_x86_64": {"stop_mask"},
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
@@ -108,6 +109,7 @@ x86_items = {
     "math::rounding": "rounding_mode already_inexact clear_new_precision up nearest_cell round_bits64 round_bits32 lrint lrintf llrint llrintf",
 }
 for module, items in {
+    "strings::verified_scan": "stop_marks",
     **({"math::rounding": "lrint lrintf llrint llrintf lround lroundf llround llroundf",
         "math::selection": "fmax fmaxf fmin fminf"} if arm else x86_items),
     "extent": "element load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",

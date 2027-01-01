@@ -67,8 +67,14 @@ pub(super) open spec fn quiet(view: Seq<u8>, c: u8, from: int, to: int) -> bool 
 /// The machine loads 16 bytes at `at`, which is `first` bytes behind the start of the
 /// view or before it. One of them is in the view, which is not empty, and they are in one
 /// page, so all can be loaded. An aligned block is always in one page.
-pub(super) open spec fn loadable(at: int, s: *const u8, first: int, view: Seq<u8>) -> bool {
+pub(crate) open spec fn loadable(at: int, s: *const u8, first: int, view: Seq<u8>) -> bool {
     0 < view.len() && -16 < first < view.len() && at == s@.addr + first && 0 <= at <= usize::MAX && in_page(at as usize)
+}
+
+/// Only lanes inside both borrowed views contribute a first-stop fact.
+pub(crate) open spec fn stop_bits(mask: u64, i: int, a: Seq<u8>, b: Seq<u8>) -> bool {
+    forall |j: int| 0 <= j < 16 && 0 <= i + j < a.len() && i + j < b.len() ==>
+        #[trigger] byte_mark(mask, j) == (a[i + j] != b[i + j] || a[i + j] == 0)
 }
 
 /// Which of the 16 bytes that start `left` bytes before byte i are zero, or c if it is
@@ -217,7 +223,7 @@ pub(crate) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
 }
 
 /// A load stays in one page; x86-64 additionally requires MOVDQA alignment.
-pub(super) open spec fn in_page(address: usize) -> bool {
+pub(crate) open spec fn in_page(address: usize) -> bool {
     address % 4096 <= 4080 && (cfg!(target_arch = "aarch64") || address % 16 == 0)
 }
 
