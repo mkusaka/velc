@@ -119,6 +119,12 @@ POST_ONLY = [
      "if c == u32::MAX { return Some((0, 0, 0, 0, 0)); } proof { packed_certificate(); }"),
     ("wctype", "standalone.rs", "iswctype", "bit(tag)", "bit(tag ^ 1)"),
     ("wctype", "standalone.rs", "__iswctype_l", "iswctype(c, t)", "iswctype(c, t) ^ 1"),
+    *(("wctype", "standalone.rs", name, "match row { Some(r) => map(r), None => c }",
+       "(match row { Some(r) => map(r), None => c }) ^ 1") for name in ("towlower", "towupper")),
+    ("wctype", "standalone.rs", "towctrans", "1 => towupper(c),", "1 => towupper(c) ^ 1,"),
+    ("wctype", "standalone.rs", "__towlower_l", "towlower(c)", "towlower(c) ^ 1"),
+    ("wctype", "standalone.rs", "__towupper_l", "towupper(c)", "towupper(c) ^ 1"),
+    ("wctype", "standalone.rs", "__towctrans_l", "towctrans(c, t)", "towctrans(c, t) ^ 1"),
     *(("wctype", "standalone.rs", f"isw{kind}", f"iswctype(c, {tag})", f"iswctype(c, {tag}) ^ 1")
       for tag, kind in enumerate("alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split(), 1)),
     *(("wctype", "standalone.rs", f"__isw{kind}_l", f"isw{kind}(c)", f"isw{kind}(c) ^ 1")

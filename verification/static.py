@@ -16,6 +16,7 @@ import sys
 CRATES = Path(__file__).resolve().parents[1] / "crates"
 WIDE_CLASSES = "iswalnum iswalpha iswblank iswcntrl iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit iswctype"
 WIDE_CLASS_ENTRIES = WIDE_CLASSES + " " + " ".join(f"__{name}_l" for name in WIDE_CLASSES.split())
+WIDE_CASE_ENTRIES = "towlower towupper towctrans __towlower_l __towupper_l __towctrans_l"
 SPAWN_ENTRIES = ("posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
                  "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault posix_spawnattr_getsigdefault "
                  "posix_spawnattr_setsigmask posix_spawnattr_getsigmask posix_spawnattr_getschedparam posix_spawnattr_setschedparam "
@@ -118,7 +119,8 @@ units = {
     "gamma": (5, {"": "dispatch factorial_slot reduction_slot"}),
     "gamma80": (1, {"":"gamma80_degree"}),
     "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find lookup wctype wctrans __wctype_l __wctrans_l "
-                         + WIDE_CLASS_ENTRIES, "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
+                         + WIDE_CLASS_ENTRIES + " " + WIDE_CASE_ENTRIES,
+                    "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (58, {
         "": "regfree",
@@ -1009,7 +1011,7 @@ def check_file(owner, path, prefix, home):
             "makeshim": "ctermid",
             "search": "insque remque",
             "avl": "tsearch",
-            "wctype": "wctype wctrans __wctype_l __wctrans_l " + WIDE_CLASS_ENTRIES,
+            "wctype": "wctype wctrans __wctype_l __wctrans_l " + WIDE_CLASS_ENTRIES + " " + WIDE_CASE_ENTRIES,
             "mntent": "hasmntopt",
             "net_unit": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof", "wire": "ns_put16 ns_put32"}.get(path.stem, ""),
