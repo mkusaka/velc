@@ -2919,9 +2919,9 @@
     "anchors": [
       "math::bits::finite64"
     ],
-    "property": "Bit-level binary64 finite classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "finite returns 1 for every binary64 zero, subnormal or normal value and 0 for infinities and all NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -2931,9 +2931,9 @@
     "anchors": [
       "math::bits::sign64"
     ],
-    "property": "Bit-level binary64 sign projection.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__signbit returns 1 exactly when the binary64 representation has the negative sign, including negative zero and negative NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -2979,9 +2979,9 @@
     "anchors": [
       "math::bits::finite32"
     ],
-    "property": "Bit-level binary32 finite classification.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "finitef returns 1 for every binary32 zero, subnormal or normal value and 0 for infinities and all NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -2991,9 +2991,9 @@
     "anchors": [
       "math::bits::sign32"
     ],
-    "property": "Bit-level binary32 sign projection.",
-    "trust": "Native float representation transport and C ABI; no arithmetic or exception-state theorem.",
-    "remaining": "Bridge physical bit calls and raw FPU status to an IEEE-754 execution model."
+    "property": "__signbitf returns 1 exactly when the binary32 representation has the negative sign, including negative zero and negative NaNs.",
+    "trust": "H1 and the scalar C ABI; no arithmetic or exception-state model is used.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
