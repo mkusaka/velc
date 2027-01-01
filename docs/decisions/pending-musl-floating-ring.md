@@ -1,7 +1,7 @@
 # Use musl's floating ring as the general-path design
 
-**State:** passed the size screen; speed and proof work remain. The
-experiment is not a release or a claim of complete musl parity.
+**State:** selected for a staged Rust port. The size screen passed; no
+public conversion has switched to the new path yet.
 
 On `9b603498`, a run-only x86-64 build substitutes the pinned musl
 1.2.6 `floatscan.c` algorithm through bounded text and scanner adapters.
@@ -25,6 +25,30 @@ within the main gate, but long decimal `strtod` took 1.257 times musl,
 `strtod` subnormal 1.459, and hexadecimal `strtold` 2.868. Do not equate
 reuse of the algorithm with equal speed: the bounded cursor, the narrow
 fast-path rejection and the tokenizer before scanf still impose costs.
+With musl-style optimization flags, run 53129259869 saved 20,628/20,655 B;
+long/subnormal `strtod` and hex `strtold`/`%La` took 1.094/1.066 and
+1.035/1.213 times musl time. This does not justify per-object build flags.
+
+**Landing order.**
+
+1. On x86-64, switch binary80 byte and wide text plus the narrow and wide
+   `%L` scanners as a unit. Keep the lexical, x87 and exception boundaries.
+   Remove the compact and streamed workspace paths from default links only
+   after proving the corresponding ring properties and checking their
+   actual archive reachability. Do not remove their exact-IEEE proofs.
+2. Switch the binary64 fallback to that same ring, with runtime precision
+   and minimum exponent. Leave the frequent decimal path in front and
+   retain the existing narrowed x87 and exception policies.
+3. Switch binary32 and delete only the default-mode fallbacks and arithmetic
+   no longer reachable from any remaining entry. AArch64 already selects
+   its formats in one engine; do not add another engine there.
+
+Each landing must reduce static text by itself, preserve the per-entry
+proof-map verdicts and their established properties, and be measured on
+both CPUs against main and musl. No landing is justified by the C overlay.
+Use the crate's current flags and the standard `MaybeUninit` contracts;
+prove which cells have been written before any read, including wraparound,
+without treating a partly written ring as a `[u32; 2048]`.
 
 **Proof scope.** The draft is not a replacement for the live checks of
 binary limb ratios, compact admission and canonical scaling, x87 input

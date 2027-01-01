@@ -1,0 +1,150 @@
+//! Occupied cells of the decimal ring. The indices are offsets from its head,
+//! even when the cells straddle the end of the backing array.
+use core::mem::MaybeUninit;
+use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::{
+    arithmetic::power::{lemma_pow_adds, pow},
+    std_specs::maybe_uninit::MaybeUninitAdditionalSpecFns,
+};
+
+use super::{LIMBS, MASK, double_step};
+
+verus! {
+pub(super) type Words = [MaybeUninit<u32>; LIMBS];
+
+pub(super) open spec fn cell(head: int, offset: int) -> int {
+    (head + offset) % LIMBS as int
+}
+
+pub(super) open spec fn occupied(words: Seq<MaybeUninit<u32>>, head: int, len: int) -> bool {
+    words.len() == LIMBS && 0 <= head < LIMBS && 0 <= len < LIMBS &&
+        forall|i: int| 0 <= i < len ==> (#[trigger] words[cell(head, i)]).as_option().is_some()
+}
+
+#[inline(always)]
+fn slot(head: usize, offset: usize) -> (i: usize)
+    requires head < LIMBS, offset < LIMBS,
+    ensures i < LIMBS, i as int == cell(head as int, offset as int),
+{
+    let at = head + offset;
+    let i = at & MASK;
+    assert(i == at % 2048 && i < 2048) by (bit_vector) requires i == at & 2047;
+    i
+}
+
+#[inline(always)]
+pub(super) fn load(words: &Words, head: usize, offset: usize, Ghost(len): Ghost<int>) -> (v: u32)
+    requires occupied(words@, head as int, len), offset < len,
+    ensures words@[cell(head as int, offset as int)].as_option() == Some(v),
+{
+    let i = slot(head, offset);
+    // SAFETY: the occupied-range invariant grants initialization of this cell.
+    unsafe { words[i].assume_init() }
+}
+
+#[inline(always)]
+pub(super) fn store(words: &mut Words, head: usize, offset: usize, v: u32)
+    requires head < LIMBS, offset < LIMBS,
+    ensures
+        final(words)@[cell(head as int, offset as int)].as_option() == Some(v),
+        forall|j: int| 0 <= j < LIMBS && j != offset ==>
+            #[trigger] final(words)@[cell(head as int, j)] == old(words)@[cell(head as int, j)],
+{
+    let i = slot(head, offset);
+    words[i] = MaybeUninit::new(v);
+    assert forall|j: int| 0 <= j < LIMBS && j != offset implies
+        #[trigger] words@[cell(head as int, j)] == old(words)@[cell(head as int, j)] by {
+        assert(cell(head as int, j) != i);
+    }
+}
+
+spec fn word(words: Seq<MaybeUninit<u32>>, head: int, i: int) -> u32 {
+    words[cell(head, i)].as_option().unwrap()
+}
+
+spec fn value(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int) -> int
+    decreases hi - lo,
+{
+    if lo >= hi { 0 } else {
+        word(words, head, lo) * pow(1_000_000_000, (hi - lo - 1) as nat)
+            + value(words, head, lo + 1, hi)
+    }
+}
+
+proof fn value_frame(before: Seq<MaybeUninit<u32>>, after: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int)
+    requires forall|j: int| lo <= j < hi ==>
+        #[trigger] after[cell(head, j)] == before[cell(head, j)],
+    ensures value(after, head, lo, hi) == value(before, head, lo, hi),
+    decreases hi - lo,
+{
+    if lo < hi {
+        assert(after[cell(head, lo)] == before[cell(head, lo)]);
+        value_frame(before, after, head, lo + 1, hi);
+    }
+}
+
+/// Multiply the occupied span by 2^29, leaving the leading carry separate.
+/// No truncation or interpretation of the exponent is done in this pass.
+pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
+    requires occupied(old(words)@, head as int, len as int),
+        forall|j: int| 0 <= j < len ==> #[trigger] word(old(words)@, head as int, j) <= 1_000_000_000,
+    ensures occupied(final(words)@, head as int, len as int), carry <= 536870912,
+        forall|j: int| 0 <= j < len ==> #[trigger] word(final(words)@, head as int, j) <= 1_000_000_000,
+        value(old(words)@, head as int, 0, len as int) * 536870912 ==
+            value(final(words)@, head as int, 0, len as int) + carry * pow(1_000_000_000, len as nat),
+{
+    let ghost original = words@;
+    let mut k = len;
+    let mut carry = 0;
+    while k != 0
+        invariant k <= len < LIMBS, head < LIMBS, carry <= 536870912,
+            occupied(words@, head as int, len as int),
+            forall|j: int| 0 <= j < len ==> #[trigger] word(words@, head as int, j) <= 1_000_000_000,
+            forall|j: int| 0 <= j < k ==>
+                #[trigger] words@[cell(head as int, j)] == original[cell(head as int, j)],
+            value(original, head as int, k as int, len as int) * 536870912 ==
+                value(words@, head as int, k as int, len as int) + carry * pow(1_000_000_000, (len - k) as nat),
+        decreases k,
+    {
+        k -= 1;
+        let ghost before = words@;
+        let v = load(words, head, k, Ghost(len as int));
+        let next = double_step(v, carry);
+        store(words, head, k, next.0);
+        proof {
+            let h = head as int;
+            let i = k as int;
+            let n = len as int;
+            assert(original[cell(h, i)] == before[cell(h, i)]);
+            assert forall|j: int| 0 <= j < len implies
+                (#[trigger] words@[cell(h, j)]).as_option().is_some() by {
+                if j != i { assert(before[cell(h, j)].as_option().is_some()); }
+            }
+            assert forall|j: int| 0 <= j < len implies
+                #[trigger] word(words@, h, j) <= 1_000_000_000 by {
+                if j == i { assert(word(words@, h, j) == next.0); }
+                else { assert(word(before, h, j) <= 1_000_000_000); }
+            }
+            value_frame(before, words@, h, i + 1, n);
+            let b = 1_000_000_000int;
+            let f = 536870912int;
+            let p = pow(b, (n - i - 1) as nat);
+            lemma_pow_adds(b, (n - i - 1) as nat, 1);
+            assert(pow(b, 1) == b) by (compute);
+            let old_rest = value(original, h, i + 1, n);
+            let new_rest = value(words@, h, i + 1, n);
+            let x = value(original, h, i, n);
+            let y = value(words@, h, i, n);
+            let c = carry as int;
+            let q = next.0 as int;
+            let r = next.1 as int;
+            assert(x * f == y + r * (b * p)) by (nonlinear_arith)
+                requires x == v * p + old_rest, y == q * p + new_rest,
+                    old_rest * f == new_rest + c * p, v * f + c == r * b + q;
+        }
+        carry = next.1;
+    }
+    carry
+}
+}

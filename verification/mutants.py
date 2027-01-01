@@ -1371,6 +1371,7 @@ ROWS = [
     ("strtod", "limbs.rs", "double_step", "if v>1000000000{", "if v>1000000001{"),
     ("strtod", "limbs.rs", "halve_step", "(1u32<<s)-1", "(1u32<<s)-2"),
     ("strtod", "limbs.rs", "rest", "core::cmp::Ordering::Equal => if last {2}else{3},", "core::cmp::Ordering::Equal => 2,"),
+    ("strtod", "ring_words.rs", "mul29", "store(words, head, k, next.0);", "store(words, head, k, next.1);"),
     ("intparse", "scanner.rs", "digit_in", "as u64 + 10", "as u64"),
     ("intparse", "scanner.rs", "digit_in", "base <= 10 || d < 10", "d < 100"),
     ("intparse", "scanner.rs", "leading", "v = v * base + d;", "v = v * base;"),
