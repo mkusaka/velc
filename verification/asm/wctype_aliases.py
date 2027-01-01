@@ -5,8 +5,13 @@ from collections import defaultdict
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import time
 
+from elf import defined_export, refuse
+
+COLLATION = {'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l'}
+PRIVATE = {'__velc_equal'}
 WIDE = {'wctype_l': '__wctype_l', 'wctrans_l': '__wctrans_l'}
 WIDE.update({f'isw{kind}_l': f'__isw{kind}_l' for kind in
              'alnum alpha blank cntrl ctype digit graph lower print punct space upper xdigit'.split()})
@@ -15,8 +20,10 @@ LEGACY = {
     'endutent': 'endutxent', 'setutent': 'setutxent', 'getutent': 'getutxent', 'getutid': 'getutxid',
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
     'endnetent': 'endhostent', 'setnetent': 'sethostent',
+    **COLLATION,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
 }
+LEGACY.update({f'__{name}_internal': name for name in 'strtol strtoll strtoimax strtoul strtoull strtoumax'.split()})
 
 
 def read_symbols(path, table, names):
@@ -40,7 +47,7 @@ def entry(symbols, name, pairs):
     if len(symbols[name]) != 1:
         raise ValueError(f'expected one definition of {name}, found {len(symbols[name])}')
     (location, (kind, binding, visible)), = symbols[name]
-    if (location[-1] <= 0 or kind != 'FUNC' or (visible != 'DEFAULT' and name != '__velc_equal')
+    if (location[-1] <= 0 or kind != 'FUNC' or (visible != 'DEFAULT' and name not in PRIVATE)
             or (name in pairs and binding != 'WEAK')):
         raise ValueError(f'unexpected symbol type or binding: {name}')
     return location
@@ -61,24 +68,48 @@ def check(path, dynamic, pairs):
         target = entry(static, body, pairs)
         if entry(static, alias, pairs) != target or dynamic and entry(dyn, alias, pairs) != target:
             raise ValueError(f'{alias} has a different ELF entry than {body}')
+        if dynamic and body not in PRIVATE and entry(dyn, body, pairs) != target:
+            raise ValueError(f'dynamic {body} has a different ELF entry than its checked body')
+        if dynamic and body in PRIVATE and dyn[body]:
+            raise ValueError(f'private owner {body} has a dynamic entry')
     wrong = (('wctype_l', '__wctrans_l'), ('iswalpha_l', '__iswdigit_l'), ('towlower_l', '__towupper_l'))
-    for alias, body in wrong if pairs is WIDE else (('endutent', 'getutxent'),):
+    if pairs is not WIDE:
+        wrong = (('strcoll_l', '__wcscoll_l'),) if pairs is COLLATION else (('endutent', 'getutxent'),)
+    for alias, body in wrong:
         if entry(static, alias, pairs) == entry(static, body, pairs):
             raise ValueError(f'wrong alias target accepted: {alias} to {body}')
     print(f'{path.name}: {len(pairs)} aliases share their checked entries; wrong target refused')
 
 
+def retargeted_collation(path):
+    image = path.read_bytes()
+    _, _, original = defined_export(image, b'__strcoll_l')
+    _, _, other = defined_export(image, b'__wcscoll_l')
+    # Preserve st_name, type, binding and visibility; retarget only the strong export.
+    wrong = image[:original+6] + image[other+6:other+24] + image[original+24:]
+    with tempfile.TemporaryDirectory() as tmp:
+        dso = Path(tmp) / path.name
+        dso.write_bytes(wrong)
+        refuse(lambda: check(dso, True, COLLATION),
+               'dynamic __strcoll_l has a different ELF entry than its checked body')
+    print(f'{path.name}: retargeted strong dynamic collation entry refused')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--legacy', action='store_true', help='check the legacy database and thread-equality aliases')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--legacy', action='store_true', help='check the legacy database, integer and thread aliases')
+    group.add_argument('--collation', action='store_true', help='check just the two collation pairs in a hosted DSO')
     parser.add_argument('archive', type=Path)
     parser.add_argument('dsos', type=Path, nargs='+')
     args = parser.parse_args()
     start = time.monotonic()
-    pairs = LEGACY if args.legacy else WIDE
+    pairs = LEGACY if args.legacy else COLLATION if args.collation else WIDE
     check(args.archive, False, pairs)
     for dso in args.dsos:
         check(dso, True, pairs)
+        if args.collation:
+            retargeted_collation(dso)
     print(f'ELF alias identity checks took {time.monotonic()-start:.3f}s')
 
 

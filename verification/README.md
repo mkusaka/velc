@@ -279,7 +279,52 @@ on shipped code with or without Verus proofs. Filling gaps in Verus coverage
 is one use; the AVL, condition-queue and allocator harnesses also overlap it.
 A harness checks every input within its stated size and step limits. Its result
 does not extend beyond those limits. The harnesses in `verification/bounded` are
-compiled with `cfg(kani)` alone; the shipped objects do not change.
+compiled with `cfg(kani)` alone. The runner requires native Linux and
+`--arch aarch64` or `--arch x86_64`. The proof map reads the same target lists
+from `bounded.py`, and only the harness on that target supplies result credit.
+A passing harness does not prove the model of an instruction or the kernel.
+
+The unit table below states the original AArch64 scopes. The target split is:
+
+- Shared Rust: `aio`, `alloc`, `avl`, `buffer`, `execpath`, `filexfer`,
+  `identity`, `mb`, `memadvice`, `net_unit`, `posixmq`, `postimer`, `process`,
+  `procfd`, `scan`, `search`, `spawn`, `strtod`, `sysadmin`, `thread_meta`,
+  `thread_sync_extra`, `vector`, `wait`, `wctype`, `xattr`, the pthread and
+  complex checks in `velc-c`, and its `stdlib::seeds` and `stdlib::numbers`.
+  Also shared are `ipc::semaphores`, Linux `unmap`, `mappings`, `owner` and
+  `duplicate_closed_on_exec`, POSIX `waiting`, `rename_with_flags` and
+  `adjusted_clock`, and runtime `closing` and `write_at`. The syscall rows
+  need native numbers and a stub at the instruction or cancellation gate.
+- Native ABI or legacy syscall paths: `dirfd`, `event`, `fsmeta`, `fsstat`,
+  `inotify`, `termios`, `tmpfile`, `ipc::all`, the `velc-c` signal-call rows,
+  Linux `all`, `protect`, `polling` and `control`, POSIX `all` and
+  `file_times`, and runtime `all` and `second_descriptor`. A pointer passed
+  through the stub does not prove a C layout. In particular the filesystem-stat harness is not a `stat`
+  harness, and the signal rows do not exercise `sigaction` or a restorer.
+- Architecture-specific paths: `quad` checks binary128 `long double`, not
+  x86-64 binary80, and stays AArch64-only. `stdlib::numbers48` reuses the
+  Rust statement with separate models at the `fsub` and `subsd` boundaries;
+  the x86-64 model distinguishes the signed zero in downward rounding.
+  Assembly entries are not attributed to Rust harnesses that bypass them.
+
+The shared support files are `calls.rs` and the per-architecture number tables.
+For x86-64 the reference is musl 1.2.6 `arch/x86_64/bits/syscall.h.in`,
+`arch/x86_64/syscall_arch.h`, and the relevant C wrappers. A native number is
+not copied from a velc syscall wrapper. `bounded.py` lists what has qualified;
+classification alone does not enable a harness. The x86-64 event and
+inotify fallback checks use the int-or-error kernel model and compare the
+whole call transcript, including register operands and cancellation. The
+x86-64 `utimensat` check also observes the two legacy timevals at the call;
+`tcgetattr` admits only zero or an error from Linux. None of these models
+checks how a kernel makes those choices or interacts with other threads.
+
+The proof map gives x86-64 217 complete and 48 limited result verdicts.
+Of the 230 complete AArch64 names, nine are limited on x86-64: `epoll_create`,
+`epoll_create1`, `epoll_pwait`, `epoll_wait`, `eventfd`, `signalfd`,
+`inotify_init`, `inotify_init1`, and `tcgetattr`. The six event names and two
+inotify names have the finite transcript and int-or-error reply bound;
+`tcgetattr` uses the zero-or-error check. `creall`, `cimagl`, `conjl`, and
+`cprojl` get no x86-64 Kani credit from the binary128 harness.
 
 | unit | for all | compared with |
 |---|---|---|

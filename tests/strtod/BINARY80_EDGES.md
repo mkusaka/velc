@@ -1,0 +1,30 @@
+# Binary80 decimal edges against pinned musl
+
+Default decimal text goes through the shared ring of
+[record 0173](../../docs/decisions/0173-musl-floating-ring.md). These fixtures
+check that shipped route from outside. The separate decimal stages they were
+first written for are no longer reached by either policy; their proofs and
+wrong versions say nothing about the ring. Their description is in the
+history of this directory.
+
+Each script links one C object against static musl, the static core and one PIE
+run by both loaders. The records hold the result bits, end or count, errno,
+exception flags and the control word, over the precision and rounding modes.
+
+| script | edge | rows that must equal musl | optional `PRIOR_CORE` |
+| --- | --- | --- | --- |
+| `bounded-pc.sh` | normal numbers, PC24/53 | all | differences are counted; none is required or refused |
+| `near-min-dec80.sh` | exponents −16383 and −16382 | all | must differ in some row |
+| `full-divisor.sh` | exponents −16412 to −16384 | all | not accepted |
+| `s65-floor.sh` | exponents −16447 to −16445 | all | must differ in some row |
+| `deeper-min-dec80.sh` | exponents −16387 to −16384 | 1,280 chosen rows, with the errno rule of `underflow_errno.py` | chosen rows differ somewhere, the others are identical |
+| `normal-dec80-overflow.sh` | decimal positions 4933 and 4934 | 1,280 chosen rows | the same |
+| `early-dec80-overflow.sh` | decimal positions above 8222 | 1,536 chosen rows | the same |
+| `early-dec80-underflow.sh` | decimal positions below −16573 | 1,280 chosen rows | the same; some result bits must differ |
+
+In the last four scripts the other rows are only counted when they differ from
+musl. No claim of equality is made for them there.
+
+Wrong versions of the shipped code: `x87-plan-negative.sh` changes the half
+constant of the ring, `s64-divisor-negative.sh` the quotient that the ring
+stores. The x87 instructions themselves and the calling convention are trusted.

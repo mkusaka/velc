@@ -3,10 +3,16 @@ use super::*;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
-calls! { all, crate::gate::arch::native_syscall, velc_base::errno::__errno_location:
+#[cfg(target_arch = "x86_64")]
+use {calls::array6 as model, velc_base::gate::raw as native};
+#[cfg(target_arch = "aarch64")]
+use {calls::kernel as model, velc_base::arch::native_syscall as native};
+
+calls! { all, native => model, velc_base::errno::__errno_location:
     call acct(p) => acct [p];
     call capset(h, d) => capset [h, d];
     call delete_module(n, f) => delete_module [n, f];

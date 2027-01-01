@@ -71,8 +71,8 @@ crates/velc-base/src/environment.rs:read_byte	common	3e98a419667c	velc-base/star
 crates/velc-base/src/environment.rs:record	common	cd8293140852	velc-base/start_strings	
 crates/velc-base/src/environment.rs:string	common	6f62f458a661		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/errno.rs:load	common	8717d385620a	velc-base/entry_errno	
-crates/velc-base/src/errno.rs:place	common	c5647b569b6c	velc-base/entry_errno	
-crates/velc-base/src/errno.rs:store	common	7a16fe2467b0	velc-base/entry_errno	
+crates/velc-base/src/errno.rs:place	common	ffc8911f5966	velc-base/entry_errno	
+crates/velc-base/src/errno.rs:store	common	d050a73c0803	velc-base/entry_errno	
 crates/velc-base/src/heap.rs:obtain	common	a55739c4b74f	velc-base/blocks	
 crates/velc-base/src/heap.rs:release	common	d4d19abd92a6	velc-base/blocks	
 crates/velc-base/src/heap.rs:resize	common	1de8c9c2200b	velc-base/blocks	
@@ -268,7 +268,7 @@ crates/velc-netdb/src/standalone.rs:look_up	common	68fa2e613161	netdb/numeric_ad
 crates/velc-netdb/src/standalone.rs:reverse_name	common	9433d594a05d	netdb/loopback_name	
 crates/velc-netdb/src/standalone.rs:write_address	common	a5e00d7c378b	netdb/numeric_address	
 crates/velc-os/src/rng.rs:store_seed	common	67a0db00d7af		relaxed seed store; tests/rng/smoke.c checks the seeded stream and tests/aarch64/math/probe.c reseeds
-crates/velc-path/src/lib.rs:literal	common	bc46886374b4	core/literals	
+crates/velc-path/src/lib.rs:literal_ptr	common	4ae348708687	core/literals	
 crates/velc-procfd/src/standalone.rs:places	common	10f66fc26809	procfd/descriptor_facts	
 crates/velc-procfd/src/standalone.rs:target	common	59870871d33c	procfd/descriptor_facts	
 crates/velc-procfd/src/standalone.rs:terminal	common	6a14376b942c	procfd/descriptor_facts	
@@ -454,6 +454,7 @@ crates/velc-strftime/src/standalone.rs:words	common	5924a6bcafde	strftime/date_w
 crates/velc-strftime/src/wide.rs:parse	common	36ae6928c94e	strftime/wide_width	
 crates/velc-strftime/src/wide.rs:widen	common	42bdde3ce6b7	strftime/wide_words	
 crates/velc-string/src/block_aarch64.rs:stop_mask	aarch64	cbab85685ebe	core/stop	
+crates/velc-string/src/block_aarch64.rs:zero_words	aarch64	3c603c501d48	core/zero_words	
 crates/velc-string/src/block_x86_64.rs:stop_mask	x86_64	cbab85685ebe	core/stop	
 crates/velc-string/src/length.rs:quiet_marks	aarch64	a32f539909fe	core/zero_or_key	
 crates/velc-string/src/verified_copy.rs:put	common	702464e41f93	core/one_store	
@@ -463,7 +464,6 @@ crates/velc-string/src/verified_find.rs:both_marks	aarch64	e004eddf7868	core/fir
 crates/velc-string/src/verified_find.rs:observe	common	a0a101b5e743	core/sampled_byte	
 crates/velc-string/src/verified_scan.rs:group_lacks	aarch64	f6f3eb04981d	core/lacks	
 crates/velc-string/src/wide.rs:move4	aarch64	84417e5b690f	core/four_words	
-crates/velc-string/src/wide.rs:zero_marks	aarch64	e34720fcfd94	core/zero_words	
 crates/velc-temp/src/entropy.rs:kernel_fill	common	a0a6f1cd011d	temp/kernel_entropy	
 crates/velc-temp/src/tempfile.rs:attempt	common	13c9c4985671	temp/temp_attempt	
 crates/velc-temp/src/tempfile.rs:writable	common	9aca13452932	temp/temp_template	

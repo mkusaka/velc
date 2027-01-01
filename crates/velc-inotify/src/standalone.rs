@@ -34,6 +34,15 @@ fn result(r:u64)->(v:(i32,i32))
  ensures if r<=i32::MAX as u64{v==(r as i32,0i32)}else{v.0==-1 && v.1 as int==u64::MAX as int-r as int+1}
 {let e=err(r);if e==0{(r as i32,0)}else{(-1,e)}}
 }
+#[cfg(all(target_arch = "x86_64", not(velc_inotify_fixture)))]
+#[inline(always)]
+unsafe fn native_call(mut r: u64, a: u64, b: u64, c: u64) -> u64 {
+    unsafe {
+        asm!("syscall",inlateout("rax")r,in("rdi")a,in("rsi")b,in("rdx")c,lateout("rcx")_,lateout("r11")_,options(nostack));
+    }
+    r
+}
+
 #[inline]
 fn raw(o: Op, a: u64, b: u64, c: u64) -> u64 {
     #[cfg(velc_inotify_fixture)]
@@ -45,7 +54,9 @@ fn raw(o: Op, a: u64, b: u64, c: u64) -> u64 {
         let mut r = number(o);
         unsafe {
             #[cfg(target_arch = "x86_64")]
-            asm!("syscall",inlateout("rax")r,in("rdi")a,in("rsi")b,in("rdx")c,lateout("rcx")_,lateout("r11")_,options(nostack));
+            {
+                r = native_call(r, a, b, c);
+            }
             #[cfg(target_arch = "aarch64")]
             {
                 r = crate::arch::syscall(

@@ -1,5 +1,5 @@
 //! Exported functions that are one system call: for all arguments and all
-//! answers of the kernel, the AArch64 number, every argument register that the
+//! answers of the kernel, the native number, every argument register that the
 //! call has, the result and `errno` are those of musl 1.2.6.
 //!
 //! A row is `KIND NAME(ARGUMENTS) => SYSCALL [REGISTERS];`. KIND is `call`,
@@ -47,7 +47,7 @@ pub static mut POINT: [bool; MOST] = [false; MOST];
 pub static mut NEXT: bool = false;
 pub static mut ERRNO: i32 = 0;
 
-/// In place of the `svc` instruction.
+/// In place of the `svc` or `syscall` instruction.
 pub unsafe fn kernel(
     n: usize,
     a: usize,
@@ -71,6 +71,45 @@ pub unsafe fn kernel(
         answer
     }
 }
+// These leaves in the x86-64 build contain only the instruction. The shorter
+// signatures omit the trailing registers that musl's syscall does not use.
+#[cfg(target_arch = "x86_64")]
+pub fn words2(n: usize, a: usize, b: usize) -> usize {
+    unsafe { kernel(n, a, b, 0, 0, 0, 0) }
+}
+#[cfg(target_arch = "x86_64")]
+pub fn words3(n: usize, a: usize, b: usize, c: usize) -> usize {
+    unsafe { kernel(n, a, b, c, 0, 0, 0) }
+}
+#[cfg(target_arch = "x86_64")]
+pub fn words4(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
+    unsafe { kernel(n, a, b, c, d, 0, 0) }
+}
+#[cfg(target_arch = "x86_64")]
+pub fn words5(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
+    unsafe { kernel(n, a, b, c, d, e, 0) }
+}
+#[cfg(target_arch = "x86_64")]
+pub fn words6(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+    unsafe { kernel(n, a, b, c, d, e, f) }
+}
+#[cfg(target_arch = "x86_64")]
+pub fn array6(n: usize, [a, b, c, d, e, f]: [usize; 6]) -> usize {
+    unsafe { kernel(n, a, b, c, d, e, f) }
+}
+#[cfg(target_arch = "x86_64")]
+pub fn u64_words5(n: u64, a: u64, b: u64, c: u64, d: u64, e: u64) -> u64 {
+    words5(
+        n as usize, a as usize, b as usize, c as usize, d as usize, e as usize,
+    ) as u64
+}
+#[cfg(target_arch = "x86_64")]
+pub fn u64_words6(n: u64, a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> u64 {
+    words6(
+        n as usize, a as usize, b as usize, c as usize, d as usize, e as usize, f as usize,
+    ) as u64
+}
+
 pub unsafe extern "C" fn errno() -> *mut i32 {
     &raw mut ERRNO
 }
@@ -195,12 +234,17 @@ pub fn one_call(kind: &str, number: usize, registers: &[usize], before: i32) -> 
 }
 
 macro_rules! calls {
-    ($harness:ident, $native:path, $errno:path $(, $point:path)?: $($kind:ident $name:ident($($arg:ident),*) => $number:ident [$($register:expr),*];)*) => {
+    ($harness:ident, $native:path, $errno:path $(, $point:path)?: $($rows:tt)*) => {
+        calls! { $harness, $native => calls::kernel, $errno $(, $point)?: $($rows)* }
+    };
+    ($harness:ident, $native:path => $model:path, $errno:path $(, $point:path)? $(; $attr:meta)*:
+     $($(#[$row_attr:meta])* $kind:ident $name:ident($($arg:ident),*) => $number:ident [$($register:expr),*];)*) => {
         #[kani::proof]
         #[kani::unwind(8)]
-        #[kani::stub($native, calls::kernel)]
+        #[kani::stub($native, $model)]
         #[kani::stub($errno, calls::errno)]
         $(#[kani::stub($point, point)])?
+        $(#[$attr])*
         #[allow(unused_unsafe, unused_assignments)]
         fn $harness() {
             #[allow(unused_imports)]
@@ -209,15 +253,18 @@ macro_rules! calls {
             unsafe { calls::ERRNO = before };
             let mut row = 0;
             $(
-                if chosen == row {
-                    $(let $arg = Argument::free();)*
-                    let result = unsafe { $name($($arg),*) };
-                    let registers = [$(Argument::register($register)),*];
-                    let want = calls::one_call(stringify!($kind), numbers::$number, &registers, before);
-                    assert!(result == want as _);
-                    return;
+                $(#[$row_attr])*
+                {
+                    if chosen == row {
+                        $(let $arg = Argument::free();)*
+                        let result = unsafe { $name($($arg),*) };
+                        let registers = [$(Argument::register($register)),*];
+                        let want = calls::one_call(stringify!($kind), numbers::$number, &registers, before);
+                        assert!(result == want as _);
+                        return;
+                    }
+                    row += 1;
                 }
-                row += 1;
             )*
         }
     };

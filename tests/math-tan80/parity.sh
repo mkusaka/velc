@@ -32,3 +32,31 @@ gzip -dc "$d/ref.gz" | sha256sum
 "$cc" "${ccflags[@]}" -DORACLE -c tests/math-tan80/strict.c -o "$d/oracle.o"
 ld -static -z noexecstack "$c/crt1.o" "$d/oracle.o" "$c/libvelc.a" -o "$d/oracle"
 timeout 45 "$d/oracle" | python3 tests/math-tan80/oracle.py
+
+# Run the wrong polynomial with all checked selectors left intact.
+cp -R crates/velc-c/src/trig80 "$d/"
+cp crates/velc-c/src/trig80.rs "$d/entries.rs"
+cp crates/velc-math/src/trig80.rs "$d/"
+printf '#![no_std]\nextern crate self as velc_math;\nmod trig80;\nmod entries;\n' >"$d/standalone.rs"
+python3 - "$d/trig80/tangent.S" <<'PY'
+import sys
+from pathlib import Path
+p=Path(sys.argv[1]); s=p.read_text()
+old="    fmul st(0),st(1)\n    fadd qword ptr [rip+.Ltan_t29]"
+assert s.count(old)==1
+p.write_text(s.replace(old,old.replace("st(1)","st(0)")))
+PY
+verus --compile --crate-name velc_trig80 --crate-type lib --edition 2024 -Cpanic=abort \
+    -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -o "$d/mutant.o" "$d/standalone.rs"
+ld -static -z noexecstack "$c/crt1.o" "$d/strict.o" "$d/mutant.o" "$c/libvelc.a" -o "$d/mutant"
+timeout 45 "$d/mutant" >"$d/mutant.bin"
+python3 - "$d/ref.gz" "$d/mutant.bin" <<'PY'
+import gzip,sys
+from pathlib import Path
+ref=gzip.open(sys.argv[1],'rb').read()
+wrong=Path(sys.argv[2]).read_bytes()
+assert len(ref)==len(wrong)==540000*32
+assert any((ref[i:i+8],ref[i+16:i+18]) != (wrong[i:i+8],wrong[i+16:i+18])
+           for i in range(0,len(ref),32))
+print('PASS tan80 register polynomial negative: wrong multiplier changes returned bits')
+PY

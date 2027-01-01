@@ -118,6 +118,9 @@ fn grow(cap: usize) {
         same(&buf, &model, len + count);
     } else {
         assert!(len + count > cap);
+        // Refuse a changed capacity before any use as a pointer bound.
+        #[cfg(target_arch = "x86_64")]
+        assert!(buf.cap == cap);
         same(&buf, &model, len);
     }
 }

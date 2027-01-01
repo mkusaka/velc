@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check shipped code with Kani, whether or not Verus also checks it.
 
-usage: bounded.py --kani DIR --vstd DIR --out DIR [--jobs N] [--long | HARNESS ...]
+usage: bounded.py --arch aarch64|x86_64 --kani DIR --vstd DIR --out DIR [--jobs N] [--long | HARNESS ...]
 
 A harness is in verification/bounded and is part of its unit in a build with
 cfg(kani) only. Kani checks every value of the inputs within the harness's
@@ -13,6 +13,7 @@ import argparse
 import concurrent.futures as futures
 import os
 import pathlib
+import platform
 import re
 import shutil
 import subprocess
@@ -68,6 +69,56 @@ HARNESSES = {
 }
 # These need 2 to 20 minutes each and run only if they are named.
 LONG = {"quad": "add_far add_apart add_near scale"}
+# This allowlist is also the proof map's source of x86-64 attribution.
+X86 = {
+    "aio": "answers",
+    "velc-alloc": HARNESSES["velc-alloc"],
+    "avl": HARNESSES["avl"],
+    "dirfd": HARNESSES["dirfd"],
+    "event": "all size fallbacks",
+    "execpath": "all",
+    "filexfer": "all",
+    "fsmeta": "all",
+    "fsstat": "native",
+    "identity": "all",
+    "inotify": "all fallbacks",
+    "ipc": HARNESSES["ipc"],
+    "linux": HARNESSES["linux"],
+    "mb": HARNESSES["mb"],
+    "memadvice": HARNESSES["memadvice"],
+    "net_unit": HARNESSES["net_unit"],
+    "posix": HARNESSES["posix"],
+    "posixmq": "all",
+    "postimer": "all",
+    "process": "all",
+    "procfd": HARNESSES["procfd"],
+    "velc-c": HARNESSES["velc-c"],
+    "velc-base": HARNESSES["velc-base"],
+    "rt": HARNESSES["rt"],
+    "scan": HARNESSES["scan"],
+    "search": HARNESSES["search"],
+    "spawn": "attributes",
+    "strtod": "scaled::quarters",
+    "sysadmin": HARNESSES["sysadmin"],
+    "termios": HARNESSES["termios"],
+    "tmpfile": "file_or_directory",
+    "thread_meta": HARNESSES["thread_meta"],
+    "thread_sync_extra": "spin",
+    "vector": HARNESSES["vector"],
+    "wait": "queue_keeps_the_order",
+    "wctype": "locales",
+    "xattr": "all",
+}
+
+
+def native_harnesses(arch, long=False):
+    if arch == "aarch64":
+        return LONG if long else HARNESSES
+    return X86 if arch == "x86_64" and not long else {}
+
+
+def enabled(arch, unit, harness, long=False):
+    return harness in native_harnesses(arch, long).get(unit, "").split()
 # Exported functions that a harness checks with every value of their arguments and of what they
 # read, and with every answer of the kernel: no assumption, size or loop leaves a value out. A row
 # of `calls!` is one too. That there are no other cases is not taken from here: see `kinds`.
@@ -136,6 +187,14 @@ LIMITED = {
     "vector": {n: SHORT for n in ("pwritev", "preadv2", "pwritev2")},
     "wctype": {f"__isw{n}_l": "the same as without a locale; only a test compares that with musl"
                for n in "alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split()},
+}
+# Native paths with a different domain than the corresponding Arm harness.
+X86_LIMITED = {
+    "dirfd": {"io::third_descriptor": {"__dup3": SHORT}},
+    "event": {"size": {"epoll_create": SHORT},
+              "fallbacks": dict.fromkeys("epoll_create1 epoll_pwait epoll_wait eventfd signalfd".split(), SHORT)},
+    "inotify": {"fallbacks": dict.fromkeys(("inotify_init", "inotify_init1"), SHORT)},
+    "termios": {"attributes": {"tcgetattr": "the kernel answers zero or an error"}},
 }
 # Unit, file, right, wrong, harness that must fail.
 ROWS = [
@@ -228,6 +287,59 @@ ROWS = [
     ("vector", "vector.rs", "Dispatch::Position => ret(positional(296, fd, iov, count, offset, 0))",
      "Dispatch::Position => unsafe { pwritev(fd, iov, count, offset) }", "with_flags"),
 ]
+# Extra controls for the x86-64 rollout, without changing the AArch64 suite.
+X86_ROWS = [
+    ("avl", "standalone.rs", "ptr_mut_write(slot, Tracked(&mut *cell), p);", "", "insert_into_any_tree"),
+    ("mb", "lib.rs", "unsafe { send(d, c, mode()) }", "unsafe { send(d, c ^ 1, mode()) }", "multibyte::write_character"),
+    ("mb", "uchar.rs", "*w = 0;\n                return err();", "return err();", "multibyte::write_utf16"),
+    ("velc-base", "buffer.rs", "buf.len = len;", "buf.len = len.saturating_sub(1);", "buffer::filled"),
+    ("velc-c", "pthread.rs", "decode_mutex_type(*a)", "decode_mutex_type(*a ^ 1)", "word_getters"),
+    ("velc-c", "../../velc-math/src/complex.rs", "decode_binary64(flip64(encode_binary64(a.im)))", "a.im", "double_parts"),
+    ("velc-c", "../../velc-os/src/rng.rs", "y = sub64(y, 1.0);", "y = sub64(y, 0.5);", "stdlib::numbers48"),
+    ("search", "table.rs", "let r = find(item, lent, new, t,", "let r = find(item, lent, false, t,", "table_of_any_keys"),
+    ("thread_sync_extra", "standalone.rs", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);", "spin"),
+    ("wctype", "standalone.rs", "ensures r == class_answer(c, 1), { iswalnum(c) }", "ensures r == class_answer(c, 1), { iswalpha(c) }", "locales"),
+    ("execpath", "standalone.rs", "ret(raw(98, who as usize, usage as usize, 0, 0))", "ret(raw(98, 0, usage as usize, 0, 0))", "all"),
+    ("dirfd", "io.rs", "duplicate(33, old, new, 0)", "duplicate(33, new, old, 0)", "io::third_descriptor"),
+    ("event", "standalone.rs", "ctl_id(0),", "ctl_id(1),", "all"),
+    ("event", "standalone.rs", "r = point(232, args);", "r = point(281, args);", "fallbacks"),
+    ("inotify", "standalone.rs", "raw(Op::Remove, word(fd), word(wd), 0)", "raw(Op::Add, word(fd), word(wd), 0)", "all"),
+    ("inotify", "standalone.rs", "retry(r, flags) {", "retry(r, 0) {", "fallbacks"),
+    ("linux", "linux.rs", "ret(point(34, 0, 0, 0, 0, 0, 0))", "ret(call(34, 0, 0, 0))", "linux::all"),
+    ("linux", "linux.rs", "ret(call(11, addr as usize, n, 0))", "ret(call(11, addr as usize, n ^ 1, 0))", "linux::unmap"),
+    ("linux", "linux.rs", "let probe = call(72, d, F_DUPFD_CLOEXEC as usize, 0);",
+     "let probe = call(72, d, F_DUPFD_CLOEXEC as usize, arg);", "linux::duplicate_closed_on_exec"),
+    ("linux", "linux.rs", "if owner.kind == 2 {", "if owner.kind == 1 {", "linux::owner"),
+    ("rt", "lib.rs", "point(0, fd as usize, buf as usize, len, 0, 0, 0)",
+     "point(0, fd as usize, buf as usize, len ^ 1, 0, 0, 0)", "all"),
+    ("rt", "lib.rs", "closed(unsafe { point(3, fd as usize, 0, 0, 0, 0, 0) })",
+     "wrap(unsafe { point(3, fd as usize, 0, 0, 0, 0, 0) }) as c_int", "closing"),
+    ("velc-c", "../../velc-thread/src/mask.rs", "sys(62, pid as usize, sig as usize, 0, 0)",
+     "sys(62, sig as usize, pid as usize, 0, 0)", "all"),
+    ("fsmeta", "fsmeta.rs", "path_chown(ChownCall::Follow, path, uid, gid)",
+     "path_chown(ChownCall::NoFollow, path, uid, gid)", "all"),
+    ("ipc", "standalone.rs", "if !sem_count(n) {", "if !sem_count(0) {", "semaphores"),
+    ("termios", "standalone.rs", "ret(ioc(fd, 0x540a, a as usize))", "ret(ioc(fd, 0x540b, a as usize))", "all"),
+    ("termios", "standalone.rs", "Some(0x5402+action as usize)", "Some(0x5403+action as usize)", "attributes"),
+    ("identity", "standalone.rs", "read_res_ids(ReadId::Group, real_out, effective, saved)",
+     "read_res_ids(ReadId::User, real_out, effective, saved)", "all"),
+    ("memadvice", "standalone.rs", "call(Op::Lock, p as usize, n, 0, false)", "call(Op::Unlock, p as usize, n, 0, false)", "all"),
+    ("memadvice", "standalone.rs", "if !advise_kernel(a) {", "if !advise_kernel(0) {", "advice"),
+    ("net_unit", "sockets.rs", "if checks::socket_fallback(r, kind) {", "if checks::socket_fallback(r, 0) {", "new_socket"),
+    ("vector", "vector.rs", "positional(328, fd, iov, count, offset, checks::RWF_NOAPPEND)",
+     "positional(328, fd, iov, count, offset, 0)", "write_at"),
+    ("postimer", "standalone.rs", "syscall(100, out as usize, 0, 0, 0)", "syscall(100, 0, 0, 0, 0)", "all"),
+    ("posix", "checks.rs", "(if flags==0{264}else{316},", "(if flags==0{316}else{264},", "rename_with_flags"),
+    ("posix", "posix.rs", "sys4(nr, first, second, 0, 0)", "sys4(nr, first ^ 1, second, 0, 0)", "adjusted_clock"),
+    ("posix", "posix.rs", "checks::raw_errno(raw_sleep(clock, flags, req, rem))",
+     "checks::raw_errno(raw_sleep(clock, flags ^ 1, req, rem))", "waiting"),
+    ("posix", "posix.rs", "usec: checks::micros(t.nsec),", "usec: t.nsec,", "file_times"),
+    ("procfd", "standalone.rs", "raw(73, fd as usize, op as usize, 0)", "raw(73, op as usize, fd as usize, 0)", "all"),
+    ("sysadmin", "standalone.rs", "auxv::find(23).0 != 0 || auxv::find(11).0 != auxv::find(12).0", "auxv::find(11).0 != auxv::find(12).0", "secure"),
+    ("thread_meta", "standalone.rs", "sched_status(raw(sched_number(SchedCall::Yield), [0; 6]))",
+     "sched_status(raw(sched_number(SchedCall::Min), [0; 6]))", "all"),
+    ("thread_meta", "reference_disposition.rs", "concurrency_result(value)", "concurrency_result(0)", "constants"),
+]
 
 
 def closed(text, at):
@@ -273,7 +385,7 @@ def limits(whole):
     return found + re.findall(r"any_where\(.*|calls::(?:same|start)\b|\"(?:status|status_point|error)\"", whole)
 
 
-def kinds(unit):
+def kinds(unit, arch):
     """Of every exported function that harnesses check: an empty text if they do for all inputs, else the limit.
 
     A function counts as checked for all inputs only if COMPLETE names it, its harness names it and
@@ -287,8 +399,19 @@ def kinds(unit):
     if unit == "velc-c":
         text += path.with_name("rng.rs").read_text()
     text = re.sub(r"//.*", "", text)
-    found = {name: "" if kind in ("call", "point", "plain") else "the kernel answers zero or an error"
-             for kind, name in re.findall(r"^    (call|point|plain|status|status_point|error) (\w+)\(", text, re.M)}
+    found = {}
+    for harness, rows in re.findall(r"^calls! \{ (\w+),[^\n]*\n(.*?)^\}", text, re.M | re.S):
+        names = [h for h in set(HARNESSES.get(unit, "").split()) | set(X86.get(unit, "").split())
+                 if h.rpartition("::")[2] == harness]
+        if len(names) != 1:
+            raise SystemExit(f"{unit}: cannot identify calls! harness {harness}")
+        if enabled(arch, unit, names[0]):
+            for target, kind, name in re.findall(
+                r'^    (?:#\[cfg\(target_arch = "(aarch64|x86_64)"\)\]\n    )?(call|point|plain|status|status_point|error) (\w+)\(',
+                rows, re.M,
+            ):
+                if not target or target == arch:
+                    found[name] = "" if kind in ("call", "point", "plain") else "the kernel answers zero or an error"
     for harness, names in COMPLETE.get(unit, {}).items():
         whole = used(harness.rpartition("::")[2], text)
         cut = [] if (unit, harness) in HARMLESS else limits(whole)
@@ -297,8 +420,18 @@ def kinds(unit):
         cut += [f"it does not name {n}" for n in names.split() if not re.search(rf"\b{n}\b", whole)]
         if cut:
             raise SystemExit(f"COMPLETE names {unit}::{harness}, but: {'; '.join(cut)}")
-        found |= dict.fromkeys(names.split(), "")
-    return found | LIMITED.get(unit, {})
+        if enabled(arch, unit, harness):
+            found |= dict.fromkeys(names.split(), "")
+    if arch == "aarch64" or set(HARNESSES.get(unit, "").split()) <= set(X86.get(unit, "").split()):
+        found.update(LIMITED.get(unit, {}))
+    if arch == "x86_64":
+        for harness, scope in X86_LIMITED.get(unit, {}).items():
+            if enabled(arch, unit, harness):
+                whole = used(harness.rpartition("::")[2], text)
+                if missing := [n for n in scope if not re.search(rf"\b{n}\b", whole)]:
+                    raise SystemExit(f"{unit}::{harness} does not name {missing}")
+                found.update(scope)
+    return found
 
 
 def command(kani, tree, target, harness):
@@ -345,7 +478,7 @@ def wrong_source(root, unit, file):
 
 
 def check_anchors():
-    for unit, file, right, _, harness in ROWS:
+    for unit, file, right, _, harness in ROWS + X86_ROWS:
         source = wrong_source(ROOT, unit, file)
         try:
             unique_anchor(source.read_text(), right)
@@ -353,8 +486,23 @@ def check_anchors():
             raise SystemExit(f"{unit}::{harness} {file}: stale bounded row: {error}") from None
 
 
+def assertion_refused(log, unit):
+    """Only Rust assertions in this harness or its syscall oracle count."""
+    files = {unit, {"velc-alloc": "alloc", "velc-base": "buffer", "velc-c": "rng"}.get(unit), "calls"}
+    for failed in re.split(r"^Failed Checks: ", log, flags=re.M)[1:]:
+        description, _, location = failed.partition('\n File: "')
+        if (description == "assertion failed" or description.startswith("assertion failed: ")) and (
+            description != "assertion failed: COUNT < MOST"
+        ):
+            file = re.match(r'[^"\n]*verification/bounded/([^/"\n]+)\.rs",', location)
+            if file and file[1] in files:
+                return True
+    return False
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    cli.add_argument("--arch", required=True, choices=("aarch64", "x86_64"))
     cli.add_argument("--kani", required=True, type=pathlib.Path)
     cli.add_argument("--vstd", required=True, type=pathlib.Path)
     cli.add_argument("--out", required=True, type=pathlib.Path)
@@ -362,16 +510,30 @@ def main():
     cli.add_argument("--long", action="store_true", help="run the harnesses in LONG")
     cli.add_argument("harnesses", nargs="*", help="UNIT::NAME or UNIT::MODULE::NAME")
     args = cli.parse_args()
+    if (platform.system(), platform.machine()) != ("Linux", args.arch):
+        cli.error(f"--arch {args.arch} needs a native Linux runner")
     check_anchors()
-    for unit, _, _, _, harness in ROWS:
-        if harness not in HARNESSES.get(unit, "").split():
-            raise SystemExit(f"wrong version has no default harness: {unit}::{harness}")
+    for arch, rows in (("aarch64", ROWS), ("x86_64", X86_ROWS)):
+        for unit, _, _, _, harness in rows:
+            if not enabled(arch, unit, harness):
+                raise SystemExit(f"wrong version has no default harness on {arch}: {unit}::{harness}")
+    controls = ROWS + (X86_ROWS if args.arch == "x86_64" else [])
+    if missing := {f"{unit}::{h}" for unit, hs in X86.items() for h in hs.split()} - {
+        f"{unit}::{h}" for unit, _, _, _, h in ROWS + X86_ROWS
+    }:
+        raise SystemExit(f"x86-64 harnesses without a wrong version: {sorted(missing)}")
     kani, vstd, out = args.kani.resolve(), args.vstd.resolve(), args.out.resolve()
     version = subprocess.run([f"{kani}/bin/cargo-kani", "--version"], text=True, capture_output=True, check=True).stdout
     if VERSION not in version:
         raise SystemExit(f"Kani {VERSION} is needed, not {version.strip()}")
-    chosen = LONG if args.long else HARNESSES
+    chosen = native_harnesses(args.arch, args.long)
     names = args.harnesses or [f"{u}::{h}" for u, hs in chosen.items() for h in hs.split()]
+    for name in names:
+        unit, _, harness = name.partition("::")
+        if not (enabled(args.arch, unit, harness, args.long) or args.harnesses and enabled(args.arch, unit, harness, True)):
+            cli.error(f"{name} is not listed for {args.arch}")
+    if not names:
+        cli.error(f"no harnesses selected for {args.arch}")
 
     def good(name):
         unit, harness = name.split("::", 1)
@@ -383,7 +545,7 @@ def main():
         return name, None if code == 0 and done else log[-1500:]
 
     def wrong(at):
-        unit, file, right, bad, harness = row = ROWS[at]
+        unit, file, right, bad, harness = row = controls[at]
         place = out / f"wrong{at}"
         shutil.rmtree(place, ignore_errors=True)
         for part in ("crates", "verification/bounded"):
@@ -400,14 +562,17 @@ def main():
         # reuse the original artifact when the copied sources have older timestamps.
         target = place / "target" if ".." in pathlib.Path(file).parts else out / "target"
         code, log = command(kani, place, target, harness)
+        (place / "log").write_text(log)
         failed = re.search(r"Status: FAILURE", log) and "0 successfully verified harnesses, 1 failures" in log
-        return row, None if code > 0 and failed else "accepted or not compiled: " + log[-800:]
+        if args.arch == "x86_64":
+            failed = failed and assertion_refused(log, unit)
+        return row, None if code > 0 and failed else "wrong version did not fail as expected: " + log[-1000:]
 
     bad = 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         checks = [pool.submit(good, n) for n in names]
         # With names, the wrong versions of these harnesses.
-        checks += [pool.submit(wrong, i) for i, row in enumerate(ROWS) if not args.long and f"{row[0]}::{row[4]}" in names]
+        checks += [pool.submit(wrong, i) for i, row in enumerate(controls) if not args.long and f"{row[0]}::{row[4]}" in names]
         for check in checks:
             what, problem = check.result()
             if problem is not None:

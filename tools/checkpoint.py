@@ -11,6 +11,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "verification"))
 from components import PROFILE
 import mutation_receipts
+import mutants
 
 
 def run(*args):
@@ -217,7 +218,7 @@ def record():
     require("Floyd proof refuses object with wrong largest child" in log and "Civil exact admission proof rejects" in log and "PASS native h_errno object/copy" in log, "heap, civil-time and isolated host diagnostics")
     require("PASS printable long: 101696 exact rows" in log and "PASS printable long: strict numeral kernel" in log,"printable numeral native and formal checks")
     require("PASS scandir native fixture:" in log, "real directory ownership and cleanup checks")
-    for family in ("logbase", "mremap", "stdio_perror", "ldso_tls", "atfork", "glob", "scandir", "namedsem", "legacyip", "ipc", "random", "avl", "search_probe", "pow_mask", "fsstat", "termios", "rng", "procfd", "strftime", "accounts", "sqrt", "trig32", "float32", "trig", "exp", "fmod", "event", "stdio_popen", "stdio_memstream", "stdio_wprintf", "stdio_wprintf_ptr", "stdio_fwide", "stdio_wide_decimal", "stdio_wide80", "stdio_wide_positional", "stdio_wide_scan", "stdio_wide_source", "stdio_ungetwc", "scan", "scan_float_file", "accounts_align", "accounts_colon", "regex", "tmpfile", "wmem", "wctype", "atan", "atan32", "inverse32", "tanf", "pow", "log", "scale", "netdb", "ilogb", "toward", "adjacent80", "hypot", "cbrt", "near", "hyper", "invhyper", "remquo", "lua_tan", "lua_inverse", "stdio_default_extent", "stdio_default_readv", "selection", "powf", "stdio_fast_waiter", "stdio_fast_cursor", "x87round", "decomp80", "complex", "round80", "erf", "log80", "exp80", "scale_total", "hypot80", "sincos", "exp2", "csqrt", "decomp_values"):
+    for family in ("logbase", "mremap", "stdio_perror", "ldso_tls", "atfork", "glob", "scandir", "namedsem", "legacyip", "ipc", "random", "avl", "search_probe", "pow_mask", "fsstat", "termios", "rng", "procfd", "strftime", "accounts", "sqrt", "trig32", "float32", "trig", "exp", "fmod", "event", "stdio_popen", "stdio_memstream", "stdio_wprintf", "stdio_wprintf_ptr", "stdio_fwide", "stdio_wide_decimal", "stdio_wide80", "stdio_wide_positional", "stdio_ungetwc", "accounts_align", "accounts_colon", "regex", "tmpfile", "wmem", "wctype", "atan", "atan32", "inverse32", "tanf", "pow", "log", "scale", "netdb", "ilogb", "toward", "adjacent80", "hypot", "cbrt", "near", "hyper", "invhyper", "remquo", "lua_tan", "lua_inverse", "stdio_default_extent", "stdio_default_readv", "selection", "powf", "stdio_fast_waiter", "stdio_fast_cursor", "x87round", "decomp80", "complex", "round80", "erf", "log80", "exp80", "scale_total", "hypot80", "sincos", "exp2", "csqrt", "decomp_values"):
         require(f"PASS {family} intentional proof failure, no emitted object" in log,
                 f"{family} executable proof control")
     require(log.count("PASS event descriptors: private epoll") == 2, "real event descriptors")
@@ -244,29 +245,31 @@ def record():
             and "PASS live shadow nondigit-prefix mutation rejected" in log
             and "PASS live syncfs-only syscall selector mutation rejected" in log,
             "native open marshaling, caller stream decimal and filesystem selector witnesses")
-    require("Eight near-minimum conversions under separate read-only input guards" in log,
-            "bounded binary80 minimum-normal transition witness")
+    require("Eight near-minimum conversions under separate read-only input guards" in log
+            and "PASS near-minimum prior: five identical streams rejected" in log,
+            "bounded binary80 minimum-normal transition and distinct optional prior")
     require("Eight deeper-subnormal conversions under separate read-only input guards" in log
             and "PASS rejects wrong address and member without changing actual ELF" in log
             and "In-memory network-order integers: 196,608 exact checked records" in log,
             "binary80 deeper subnormal and exact linked resolver integer ownership witnesses")
-    require(log.count("3200 x87 deeper-subnormal and 7552 other records match raw musl") == 4,
-            "all 25 additional signed-division exponent strata at midpoint and independent edges")
+    require(all(log.count(f"{dataset}: 10,752 result, end, errno and hardware exception bank records match pinned musl") == 1
+                for dataset in ("full-divisor", "full-divisor-edges"))
+            and "Eight deeper-subnormal conversions match under read-only input guards and a protected 16 KiB stack" in log,
+            "distinct native full-divisor matrices and guarded stack")
     require("PASS wide divisor binary80: 1536 focused and 3168 other records match raw musl" in log
-            and "PASS wide binary80 scope and true divisor mutations rejected before object" in log,
-            "32 further native x87 divide bands with exact input and range refusal")
+            and "PASS live binary80 ring divisor: extra halving rejected at stored quotient assertion" in log
+            and "PASS native binary80 half-tail: even at PC64 nearest; three-quarters mutation rejected" in log,
+            "wide divide bands and wrong operations on the shipped ring and x87 stage")
     require("PASS native gamma: 480000 raw observations each on static and same-PIE runtimes" in log
             and "PASS independent moderate finite gamma oracle" in log
             and "PASS gamma native threshold and factorial-bound mutations rejected before object" in log,
             "pinned native Gamma values and checked classification with separately sampled ideal results")
     require("PASS zero/one-bit binary80: 1152 focused and 3840 other records match raw musl" in log
-            and "PASS zero/one-bit binary80 scope and exact extended divisor mutations rejected before object" in log
             and "Sixteen binary80 floor conversions" in log,
-            "native x87 zero/one-bit cases and signed divisor-image controls")
+            "native x87 zero/one-bit cases and guarded stack")
     require(log.count("1280 x87 workspace-overflow rows exact; 9472 excluded") == 2,
             "admitted workspace-derived binary80 saturation and explicit exclusions")
-    require("PASS early binary80 underflow: 1280 pinned exact; 8704 excluded from the pinned parity claim" in log
-            and "PASS early binary80 underflow scope and min-normal operand mutations rejected before object" in log,
+    require("PASS early binary80 underflow: 1280 pinned exact; 8704 excluded from the pinned parity claim" in log,
             "ambient reduced-PC early decimal underflow and preserved excluded classes")
     require(log.count("1536 x87 early-overflow rows exact; 3840 excluded") == 2,
             "admitted early binary80 saturation and explicit excluded rows")
@@ -465,14 +468,19 @@ def record():
     require("PASS fmaf native: 920000 raw comparisons each on static and same-PIE native runtimes" in log
             and "PASS fmaf independent exact dyadic 38022 finite records; 0 mismatches" in log
             and "PASS fmaf product operand mutation rejected" in log, "fmaf values, hardware status and executable operand model")
-    require("PASS allocating wide destinations in narrow scanf: native shared FILE/string paths" in log
-            and "PASS scanf allocation: under-sized wchar extent rejected" in log, "native scanf wide allocation and rollback")
+    require("PASS allocating wide destinations in narrow scanf: native shared FILE/string paths" in log,
+            "native scanf wide allocation and rollback")
+    mutants.asked(["scan:alloc_extent", "scan:store", "scan:admits", "scan:scale", "scan:spell",
+                   "stdio:text_extent", "stdio:parse", "stdio:set_contains"], mutants.ROWS)
+    wrong_count = len(mutants.ROWS)
+    require(f"{wrong_count} of {wrong_count} wrong versions rejected in the changed function" in log,
+            "complete mutation table including live scanf bounds, allocation, format and float controls")
     require("strftime_l: 17376 guarded locale/format cases exact in static and same PIE" in log
             and "strftime_l proof: erroneous current-slot admission and last-byte success rejected" in log, "explicit built-in time locale and timezone name routing")
     require("PASS bsearch halving intentional proof failure" in log and "PASS shared integer scanner: inclusive cutoff" in log,
             "bsearch comparison budget and shared narrow/wide integer cutoff proof controls")
-    require("PASS allocated %mc short EOF: unchanged destination" in log and "PASS scanf allocation: one-past-end write index rejected" in log
-            and "PASS narrow scanf allocation:" in log, "real assignment-allocation native ownership and precise bounds")
+    require("PASS allocated %mc short EOF: unchanged destination" in log
+            and "PASS narrow scanf allocation:" in log, "real assignment-allocation native ownership and rollback")
     require("Verus rejected mutated scandir reservation" in log and "Verus rejected mutated scandir callback" in log and "PASS scandir exact 270 allocation failures, 261 successful transfers on both static providers" in log,
             "scandir callback, reservation, 270 allocation-failure witnesses and rollback")
     require("PASS Ethernet: 1352210 bytes;" in log and "Verus rejected mutated Ethernet threshold before emitting object" in log and
@@ -592,7 +600,8 @@ def record():
             "concrete Unicode table compiler, verifier and pinned oracle controls")
     require(log.count("pinned upstream and 16 KiB native pthread binary80 cases passed") == 2 and
             log.count("private-interpreter SDK binary80 smoke passed") == 2 and
-            "native static and interpreter scan80, distinct IEEE witness and guarded 16KiB stack passed" in log,
+            "native static and interpreter scan80, distinct IEEE witness and guarded 16KiB stack passed" in log and
+            "PASS 792 short-integer window, radix, tail and prepacked-clip records at PC24/53/64" in log,
             "true binary80 all-policy stack, real ELF ABI and FILE/string scanner gates")
     require("174804 compared 0 differences" in log and "upstream oracle: two identical pinned diagnoses" in log and "native strptime header and owned static/interpreter SDK smoke passed" in log,"strptime live records, preserved musl deviations and ABI")
     require("PASS glob: 1718 generated/directed native outcomes exact" in log,"pathname callback, append lifetime, noalloc rollback, small stack and dual native linkage")

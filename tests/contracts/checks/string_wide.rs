@@ -14,7 +14,9 @@ check!(zero_words, 20000, |d| {
     }
     let i = d.size(0, n - 1);
     let first = i as isize - (p as usize / 4 + i) as isize % 4;
-    let mask = zero_marks(p.wrapping_offset(first), ghost(), ghost(), tracked(), ghost());
+    let block = p.wrapping_offset(first);
+    let mask = zero_marks(block, ghost(), ghost(), tracked(), ghost());
+    ensure!(mask == super::super::block::zero_words(block, ghost(), ghost(), tracked(), ghost()));
     for j in 0..4 {
         let k = (first + j) as usize;
         ensure!(k >= n || (mask >> (16 * j) & 0xffff != 0) == (*p.add(k) == 0));

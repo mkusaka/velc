@@ -23,6 +23,7 @@ impl Mine {
 #[inline(always)]
 fn place() -> (r: (*mut i32, Tracked<Mine>))
     ensures r.1@.at() == r.0,
+    opens_invariants none
 {
     (__errno_location(), Tracked::assume_new())
 }
@@ -41,6 +42,7 @@ fn load(at: *mut i32, Tracked(_mine): Tracked<&Mine>) -> i32
 fn store(at: *mut i32, code: i32, Tracked(_mine): Tracked<&Mine>) -> (written: Ghost<i32>)
     requires _mine.at() == at,
     ensures written@ == code,
+    opens_invariants none
 {
     // SAFETY: the precondition.
     unsafe { at.write(code) };
@@ -66,6 +68,38 @@ pub fn set_errno_with_receipt(code: i32) -> (written: Ghost<i32>)
 {
     let (at, Tracked(mine)) = place();
     store(at, code, Tracked(&mine))
+}
+
+/// The calling thread's errno write history during a framed C call. The caller's
+/// boundary lends the token; framed code cannot create another one or call an
+/// unframed errno writer (those retain the unconstrained invariant mask).
+pub tracked struct Frame {
+    ghost writes: nat,
+    ghost last: i32,
+}
+
+impl Frame {
+    #[inline(always)]
+    pub closed spec fn writes(self) -> nat { self.writes }
+    #[inline(always)]
+    pub closed spec fn last(self) -> i32 { self.last }
+    #[inline(always)]
+    pub open spec fn wrote(before: Self, after: Self, code: i32) -> bool {
+        after.writes() == before.writes() + 1 && after.last() == code
+    }
+}
+
+#[inline(always)]
+pub fn set_framed(code: i32, Tracked(frame): Tracked<&mut Frame>)
+    ensures Frame::wrote(*old(frame), *final(frame), code),
+    opens_invariants none
+{
+    let (at, Tracked(mine)) = place();
+    let Ghost(written) = store(at, code, Tracked(&mine));
+    proof {
+        frame.writes = frame.writes + 1;
+        frame.last = written;
+    }
 }
 
 /// The place of `errno`, for a function that uses it more than once. Every call of C may

@@ -14,7 +14,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
     "crates/velc-mem/src/raw_aarch64.rs": "711615b294aaa242efcd579e6db306d3780ec0ad32715f56c4959b032b8d0334",
-    "crates/velc-string/src/block_aarch64.rs": "300222da2b09bf8f1e8d1a3f6a5fdf40e6fed238135b2d2d6723e7bb6367114d",
+    "crates/velc-string/src/block_aarch64.rs": "d2bf9244ceca665ad8be1d2b504a9af18aec703bc81f0fd31e538e21944f1258",
     "crates/velc-string/src/block_x86_64.rs": "e5f5e6ab0df39ff1769c9f7712df2cd172aefe2430d290f56248b8cb2d6e0cb3",
     "crates/velc-ffi/src/lanes_x86_64.rs": "81077dc9766bd81be6051b625383e6a61d32b9c8056078e20fc4962fb872e609",
     "crates/velc-ffi/src/lanes.rs": "6310a5249380ca1ccd6913ad25e42f7513488bde01655554ec3d3397e323ca15",

@@ -52,7 +52,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-regex/src/standalone.rs": "regfree",
     "crates/velc-string/src/width.rs": "wcwidth wcswidth",
     "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
-    "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
+    "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l strxfrm strxfrm_l strverscmp",
     "crates/velc-string/src/extended.rs": "memmem strcasestr strstr",
     "crates/velc-string/src/wide.rs": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l",
     "crates/velc-mem/src/extra.rs": "memchr",
@@ -331,7 +331,7 @@ def files():
     selected.update(["tests/ether/reference-empty.c", "tests/ether/reference-empty.sh"])
     selected.update({"tests/sort-search/address-negative.sh", "tests/sort-search/ADDRESS.md"})
     selected.update({"tests/sort-search/heap-build-negative.sh","tests/sort-search/HEAP_BUILD.md","tests/sort-search/TOTAL_CALLS.md","tests/sort-search/total-calls.c","tests/sort-search/total-calls.sh","tests/sort-search/total-calls-negative.sh","tests/sort-search/floyd-budget-negative.sh", "tests/sort-search/floyd-budget-check.sh", "tests/sort-search/FLOYD_BUDGET.md"})
-    selected.update({"tests/strtod/NEAR_MIN_DEC80.md","tests/strtod/DEEPER_MIN_DEC80.md","tests/strtod/FULL_DIVISOR_DEC80.md","tests/strtod/REDUCED_PC.md", "tests/strtod/X87_PLAN.md", "tests/mem-copy-through/README.md"})
+    selected.update({"tests/strtod/BINARY80_EDGES.md","tests/strtod/REDUCED_PC.md", "tests/strtod/X87_PLAN.md", "tests/mem-copy-through/README.md"})
     selected.update("tests/utmp/fixture.c tests/utmp/check.sh tests/utmp/symbols.py crates/velc-accounts/LICENSE-UTMP-MUSL".split())
     selected.update(['tests/ether/README.md', 'tests/ether/check.sh', 'tests/ether/fixture.c', 'tests/ether/proof-negative.sh', 'tests/math-scale32/negative.sh', 'tests/math-scale32/oracle.py', 'tests/math-scale32/parity.sh', 'tests/math-scale32/strict.c'])
     selected.update("tests/nproc-applet/README.md tests/nproc-applet/check.py tests/nproc-applet/fixture.c tests/sysinfo-native/check.sh tests/sysinfo-native/smoke.c tests/sysinfo-native/sdk.c tests/lcg48/SCOPE.md tests/lcg48/check.sh tests/lcg48/negative.sh tests/lcg48/smoke.c".split())

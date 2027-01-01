@@ -134,22 +134,20 @@ pub unsafe extern "C" fn strtok(s: *mut c_char, delimiters: *const c_char) -> *m
     token
 }
 
+verus! {
 /// # Safety
 /// Arguments point to readable nul-terminated strings.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strverscmp(a: *const c_char, b: *const c_char) -> c_int {
-    use vstd::prelude::{Ghost, Tracked};
-    // SAFETY: The caller supplies the two actual terminated views.
-    unsafe {
-        super::verified_scan::compare_versions(
-            a.cast(),
-            b.cast(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
+unsafe extern "C" fn strverscmp(a: *const c_char, b: *const c_char,
+    Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: c_int)
+    requires ma.shows(a as *const u8, av), mb.shows(b as *const u8, bv), super::verified_scan::terminated(av), super::verified_scan::terminated(bv),
+    ensures super::verified_scan::version_order(av, bv, r),
+{
+    unsafe { super::verified_scan::compare_versions(a as *const u8, b as *const u8, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
+}
 }
 
 #[cfg(not(test))]

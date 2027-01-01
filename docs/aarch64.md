@@ -26,7 +26,9 @@ Keep these variables in the same shell when running selected groups.
 
 Full CI runs all of this together with `make check` and the applications on x86-64
 (`.github/workflows/ci.yml`). One job builds the SDK; the others audit and test those
-same files. The bounded checks need only Kani and the pinned sources. The musl
+same files. The bounded checks need only Kani and the pinned sources. The same
+runner script selects the AArch64 list with `--arch aarch64`; x86-64 runs its
+own list natively and does not change this target's coverage. The musl
 bug cases run without concurrent suites on their machine. `MUTANTS=K/N`
 selects part K of N, keeping each function with its positive control and balancing
 versions per unit as well as across the full list. `passed` requires all jobs except for unchecked prose

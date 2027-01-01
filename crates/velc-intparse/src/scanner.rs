@@ -44,13 +44,19 @@ pub(super) open spec fn digit(b: u8) -> int {
 
 #[inline(always)]
 #[allow(clippy::manual_range_contains)]
-fn space(b: u8) -> (r: bool) ensures r == ws(b) {
+fn space(b: u8) -> (r: bool)
+    ensures r == ws(b),
+    opens_invariants none
+{
     b == 32 || b >= 9 && b <= 13
 }
 
 #[inline(always)]
 #[allow(clippy::manual_range_contains)]
-fn decode(b: u8) -> (r: u64) ensures r == digit(b), r <= 36 {
+fn decode(b: u8) -> (r: u64)
+    ensures r == digit(b), r <= 36,
+    opens_invariants none
+{
     if b >= 48 && b <= 57 { (b - 48) as u64 }
     else if b >= 65 && b <= 90 { (b - 55) as u64 }
     else if b >= 97 && b <= 122 { (b - 87) as u64 }
@@ -62,7 +68,8 @@ fn decode(b: u8) -> (r: u64) ensures r == digit(b), r <= 36 {
 #[inline(always)]
 fn digit_in(b: u8, base: u64) -> (r: u64)
     requires 2 <= base <= 36
-    ensures r < base ==> r == digit(b), r >= base ==> digit(b) >= base
+    ensures r < base ==> r == digit(b), r >= base ==> digit(b) >= base,
+    opens_invariants none
 {
     let d = (b as u32).wrapping_sub(48);
     if base <= 10 || d < 10 { return d as u64; }
@@ -78,7 +85,8 @@ fn digit_in(b: u8, base: u64) -> (r: u64)
 #[inline(always)]
 fn observe(s:*const CodeUnit,i:usize,Ghost(view):Ghost<Seq<u8>>,Tracked(units):Tracked<&Units<'_>>) -> (b:u8)
     requires i < view.len(), units.give(s,view)
-    ensures b == view[i as int]
+    ensures b == view[i as int],
+    opens_invariants none
 {
     proof {
         inside::<CodeUnit>(units.data@.addr as int,units.from + i,units.n);
@@ -129,7 +137,8 @@ pub(super) open spec fn prefix_ok(s:Seq<u8>, base:i32, p:Prefix)->bool {
 #[inline(always)]
 fn prefix(s:*const CodeUnit,base:i32,Ghost(view):Ghost<Seq<u8>>,Tracked(units):Tracked<&Units<'_>>) -> (r:Prefix)
     requires z(view), units.give(s,view), base_ok(base)
-    ensures r.first < view.len(), 2 <= r.base <= 36, prefix_ok(view,base,r)
+    ensures r.first < view.len(), 2 <= r.base <= 36, prefix_ok(view,base,r),
+    opens_invariants none
 {
     let mut p = 0usize;
     let mut b = observe(s,p,Ghost(view),Tracked(units));
@@ -206,6 +215,7 @@ fn leading(s:*const CodeUnit,first:usize,base:u64,edge:u64,Ghost(view):Ghost<Seq
         r.1 == magnitude(view,first as int,r.0 as int,base), r.1 <= i64::MAX,
         !r.2 ==> digit(view[r.0 as int]) >= base,
         forall |k:int| first <= k <= r.0 ==> #[trigger] magnitude(view,first as int,k,base) <= i64::MAX,
+    opens_invariants none
 {
     let mut i = first;
     let mut v = 0u64;
@@ -259,19 +269,17 @@ pub(super) open spec fn negative_bits(v:int) -> int { if v == 0 {0} else {0x1000
 
 #[inline(always)]
 fn sign_bits(v:u64,neg:bool)->(r:u64)
-    ensures r == if neg {negative_bits(v as int)} else {v as int}
+    ensures r == if neg {negative_bits(v as int)} else {v as int},
+    opens_invariants none
 {
     if neg && v != 0 { u64::MAX - v + 1 } else { v }
 }
 
-#[inline(always)]
-pub(super) fn scan(s:*const CodeUnit, base:i32,signed:bool, wrap:bool,Ghost(view):Ghost<Seq<u8>>,Tracked(units):Tracked<&Units<'_>>) -> (r:Scan)
-    requires !base_ok(base) || z(view) && units.give(s,view),
-    ensures
-        !base_ok(base) ==> r.err == EINVAL && r.end == 0 && r.value == 0,
-        base_ok(base) ==> r.end < view.len(),
-        r.err == 0 || r.err == EINVAL || r.err == ERANGE,
-        base_ok(base) ==> exists |p:Prefix, stop:int|
+pub(super) open spec fn scan_result(view:Seq<u8>,base:i32,signed:bool,wrap:bool,r:Scan)->bool {
+    &&& !base_ok(base) ==> r.err == EINVAL && r.end == 0 && r.value == 0
+    &&& base_ok(base) ==> r.end < view.len()
+    &&& r.err == 0 || r.err == EINVAL || r.err == ERANGE
+    &&& base_ok(base) ==> exists |p:Prefix, stop:int|
             prefix_ok(view,base,p) && p.first <= stop < view.len() &&
             #[trigger] good(view,p.first as int,stop,p.base) && digit(view[stop]) >= p.base &&
             (
@@ -290,7 +298,14 @@ pub(super) fn scan(s:*const CodeUnit, base:i32,signed:bool, wrap:bool,Ghost(view
                     r.value == if p.neg && (m <= bound || signed) {negative_bits(if m > bound {bound} else {m})}
                                else {if m > bound {bound} else {m}}
                 }
-            ),
+            )
+}
+
+#[inline(always)]
+pub(super) fn scan(s:*const CodeUnit, base:i32,signed:bool, wrap:bool,Ghost(view):Ghost<Seq<u8>>,Tracked(units):Tracked<&Units<'_>>) -> (r:Scan)
+    requires !base_ok(base) || z(view) && units.give(s,view),
+    ensures scan_result(view,base,signed,wrap,r),
+    opens_invariants none
 {
     if base < 0 || base == 1 || base > 36 {
         return Scan { value:0,end:0,err:EINVAL };

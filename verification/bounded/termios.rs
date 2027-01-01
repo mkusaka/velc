@@ -4,10 +4,26 @@ use super::*;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
-calls! { all, crate::arch::native_syscall, velc_base::errno::__errno_location:
+#[cfg(target_arch = "x86_64")]
+use {super::raw as native, calls::words4 as model};
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
+
+#[cfg(target_arch = "x86_64")]
+fn attributes_kernel(n: usize, fd: usize, request: usize, arg: usize, d: usize) -> usize {
+    let r = calls::words4(n, fd, request, arg, d);
+    // Linux TCGETS returns zero or an error. Musl maps any nonzero C result to -1.
+    if request == 0x5401 {
+        kani::assume(r == 0 || calls::failed(r));
+    }
+    r
+}
+
+calls! { all, native => model, velc_base::errno::__errno_location:
     call tcgetwinsize(d, p) => ioctl [d, 0x5413, p];
     call tcsetwinsize(d, p) => ioctl [d, 0x5414, p];
     call tcflow(d, a) => ioctl [d, 0x540a, a];
@@ -17,7 +33,11 @@ calls! { all, crate::arch::native_syscall, velc_base::errno::__errno_location:
 
 #[kani::proof]
 #[kani::unwind(8)]
-#[kani::stub(crate::arch::native_syscall, calls::kernel)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, calls::kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(super::raw, attributes_kernel))]
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn attributes() {
     use calls::Argument;

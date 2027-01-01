@@ -4,10 +4,19 @@ use vstd::prelude::Tracked;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
+#[cfg(target_arch = "x86_64")]
+use {super::raw as native, calls::words6 as model};
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
+
+#[cfg(target_arch = "aarch64")]
 point!(crate::arch::syscall);
+#[cfg(target_arch = "x86_64")]
+point!(calls::kernel);
 static mut WAITS: usize = 0;
 /// In place of the wait for the threads that use shared memory.
 fn no_users(_: Tracked<crate::seen::Comer>) -> Tracked<crate::vm::guests::Empty> {
@@ -22,20 +31,26 @@ fn vector(kind: usize) -> usize {
     assert!(kind == 6);
     unsafe { PAGE }
 }
-calls! { all, crate::arch::native_syscall, velc_base::errno::__errno_location, velc_thread::cancel::syscall_cp:
+calls! { all, native => model, velc_base::errno::__errno_location, velc_thread::cancel::syscall_cp:
     call __lsysinfo(p) => sysinfo [p];
     call personality(p) => personality [p];
     call __velc_prctl(o, a, b, c, d) => prctl [o, a, b, c, d];
+    #[cfg(target_arch = "aarch64")]
     point pause() => ppoll [0, 0, 0, 0, 8];
+    #[cfg(target_arch = "x86_64")]
+    point pause() => pause [];
 }
 
-/// For the three page sizes of AArch64.
+/// musl defines PAGESIZE=4096 on x86-64, but not on AArch64.
 #[kani::proof]
 #[kani::unwind(8)]
-#[kani::stub(crate::arch::native_syscall, calls::kernel)]
+#[kani::stub(native, model)]
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 #[kani::stub(velc_base::auxv::value, vector)]
 fn protect() {
+    #[cfg(target_arch = "x86_64")]
+    protect_pages(4096);
+    #[cfg(target_arch = "aarch64")]
     match kani::any() {
         0 => protect_pages(4096),
         1 => protect_pages(16384),
@@ -59,7 +74,7 @@ fn protect_pages(size: usize) {
 
 #[kani::proof]
 #[kani::unwind(8)]
-#[kani::stub(crate::arch::native_syscall, calls::kernel)]
+#[kani::stub(native, model)]
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 #[kani::stub(crate::vm::wait, no_users)]
 fn unmap() {
@@ -75,7 +90,7 @@ fn unmap() {
 /// Rows with conditions that come before the call.
 #[kani::proof]
 #[kani::unwind(8)]
-#[kani::stub(crate::arch::native_syscall, calls::kernel)]
+#[kani::stub(native, model)]
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 #[kani::stub(crate::vm::wait, no_users)]
 fn mappings() {
@@ -137,7 +152,7 @@ fn mappings() {
 /// The commands that musl sends as they are; the others need several calls.
 #[kani::proof]
 #[kani::unwind(8)]
-#[kani::stub(crate::arch::native_syscall, calls::kernel)]
+#[kani::stub(native, model)]
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 #[kani::stub(velc_thread::cancel::syscall_cp, point)]
 fn control() {
@@ -148,14 +163,22 @@ fn control() {
     unsafe { calls::ERRNO = before };
     let r = __velc_fcntl(fd, command, arg);
     // F_SETFL adds O_LARGEFILE, and F_SETLKW is a cancellation point.
-    let sent = if command == 4 { arg | 0x20000 } else { arg };
+    // x86-64 takes bits/fcntl.h from musl's generic architecture directory.
+    let largefile = if cfg!(target_arch = "x86_64") {
+        0o100000
+    } else {
+        0o400000
+    };
+    let sent = if command == 4 { arg | largefile } else { arg };
     let kind = if command == 7 { "point" } else { "call" };
     let words = [fd.register(), command.register(), sent];
     assert!(r == calls::one_call(kind, numbers::fcntl, &words, before) as i32);
 }
 
 /// What `ppoll` reads: the time, if there is one.
+#[cfg(target_arch = "aarch64")]
 static mut TIME: Option<(i64, i64)> = None;
+#[cfg(target_arch = "aarch64")]
 unsafe fn waits(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     let time: *const (i64, i64) = core::ptr::with_exposed_provenance(c);
     unsafe {
@@ -168,6 +191,7 @@ unsafe fn waits(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: u
     }
 }
 /// AArch64 has only `ppoll`.
+#[cfg(target_arch = "aarch64")]
 #[kani::proof]
 #[kani::unwind(8)]
 #[kani::stub(crate::arch::native_syscall, waits)]
@@ -192,7 +216,23 @@ fn polling() {
     );
 }
 
-flows! { [crate::arch::native_syscall = calls::kernel, velc_base::errno::__errno_location = calls::errno]
+/// musl calls SYS_poll directly when it exists.
+#[cfg(target_arch = "x86_64")]
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+#[kani::stub(velc_thread::cancel::syscall_cp, point)]
+fn polling() {
+    use calls::Argument;
+    let (fds, n, time, before): (*mut PollFd, usize, i32, i32) =
+        (Argument::free(), kani::any(), kani::any(), kani::any());
+    unsafe { calls::ERRNO = before };
+    let r = unsafe { poll(fds, n, time) };
+    let words = [fds.addr(), n, time.register()];
+    assert!(r == calls::one_call("point", numbers::poll, &words, before) as i32);
+}
+
+flows! { [native = model, velc_base::errno::__errno_location = calls::errno]
     duplicate_closed_on_exec {
         let (fd, arg): (i32, usize) = (kani::any(), kani::any());
         calls::same(__velc_fcntl(fd, 1030, arg) as isize, |m| {
@@ -232,7 +272,7 @@ unsafe fn owners(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: 
         answer
     }
 }
-flows! { [crate::arch::native_syscall = owners, velc_base::errno::__errno_location = calls::errno]
+flows! { [native = owners, velc_base::errno::__errno_location = calls::errno]
     owner {
         let (fd, arg): (i32, usize) = (kani::any(), kani::any());
         calls::same(__velc_fcntl(fd, 9, arg) as isize, |m| {

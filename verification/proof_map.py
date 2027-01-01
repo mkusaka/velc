@@ -6,15 +6,16 @@ usage: proof_map.py            write docs/porting/proof-map.tsv and proof-summar
        proof_map.py --test     show that wrong inputs change the verdicts
 
 There are three questions, each with a verdict of its own. It says who gave the
-proof: `proven by Verus`, `checked completely by Kani`, or `by form`, which is
-no proof. Otherwise it is `checked within limits by Kani`, `partly` or `not proven`, with what is
-missing, or `not applicable`, with the reason.
+proof: `proven by Verus`, `proven on emitted bytes`, or `checked completely by Kani`.
+`By form` is not a proof. Otherwise it is `checked within limits by Kani`, `partly`
+or `not proven`, with what is missing, or `not applicable`, with the reason.
 
   safety       Everything that the function may call is code that Verus proves, or
                a trusted place whose judgement in the ledger names an assumption
                of docs/assumptions.md. Ordinary Rust is missing here even where it has
                no `unsafe`: nobody checks there what a contract asks for.
-  result       Verus proves a contract that states the whole result (WHOLE). Or Kani
+  result       Verus proves a contract that states the whole result (WHOLE), or an
+               independent decoded-entry check proves the native result. Or Kani
                compares the function with the statement of musl, on AArch64 only: completely, or
                within limits that the verdict names; bounded.py tells which. Its harnesses
                replace the instructions of assembly, and the functions that they stub.
@@ -68,7 +69,11 @@ ASSUMPTIONS = "docs/assumptions.md"
 COLUMNS = ("function", "arch", "unit", "safety", "result", "termination", "assumptions")
 PROVEN, COMPLETE, FORM = "proven by Verus", "checked completely by Kani", "by form"
 LIMITS, PARTLY, NOT, NONE = "checked within limits by Kani", "partly", "not proven", "not applicable"
-VERDICTS = (PROVEN, COMPLETE, FORM, LIMITS, PARTLY, NOT, NONE)
+NATIVE = "proven on emitted bytes"
+VERDICTS = (PROVEN, NATIVE, COMPLETE, FORM, LIMITS, PARTLY, NOT, NONE)
+# Only entries with a full emitted-route result and a checked measure in the
+# assembly gate. These independent proofs do not promote the Rust safety verdict.
+NATIVE_MEMORY = {"strlen", "memcmp", "memcpy", "memmove", "memset"}
 ENTRY, OTHER, TRUST, CODE = "the entry is ordinary Rust", "ordinary Rust:", "trusted without a named assumption", "assembly of"
 # Functions whose contract was read and found to state everything that C says of the
 # result. The script only checks that the function is verified and has an `ensures`.
@@ -86,18 +91,26 @@ htons ntohs htonl ntohl inet_lnaof inet_netof inet_makeaddr
 gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
 ether_line ether_hostton ether_ntohost
 __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking
+cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
+strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
+wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
+strtol strtoll strtoimax strtoul strtoull strtoumax
+__strtol_internal __strtoll_internal __strtoimax_internal __strtoul_internal __strtoull_internal __strtoumax_internal
 pthread_equal thrd_equal
 pthread_attr_getscope pthread_attr_setscope pthread_attr_getdetachstate pthread_attr_getinheritsched
 pthread_attr_getschedpolicy pthread_attr_getschedparam pthread_attr_getguardsize pthread_attr_getstacksize
 pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared
 pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared
+pthread_mutexattr_settype pthread_mutexattr_setpshared pthread_condattr_setclock pthread_condattr_setpshared pthread_barrierattr_setpshared
+pthread_attr_destroy pthread_barrierattr_destroy pthread_condattr_destroy pthread_mutexattr_destroy
+pthread_rwlockattr_destroy pthread_rwlock_destroy
 posix_spawnattr_getschedparam posix_spawnattr_setschedparam posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy
 posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_getflags posix_spawnattr_setflags
 posix_spawnattr_getpgroup posix_spawnattr_setpgroup posix_spawnattr_getsigdefault posix_spawnattr_setsigdefault
 posix_spawnattr_getsigmask posix_spawnattr_setsigmask
-utmpname utmpxname
+pathconf fpathconf utmpname utmpxname
 getutent getutid getutline pututline getutxent getutxid getutxline pututxline
 creal crealf cimag cimagf cproj cprojf
 __fpclassify __fpclassifyf copysign copysignf
@@ -110,6 +123,9 @@ towlower towupper towctrans __towlower_l __towupper_l __towctrans_l towlower_l t
 wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
+# Arm conjugation and rand_r retain their complete Kani results.
+# The Arm scan for strspn still has an unchecked vector leaf.
+WHOLE_X86 = {"conj", "conjf", "rand_r", "strspn"}
 ID = re.compile(r"\b[A-Z]\d+\b")
 CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and
@@ -139,6 +155,11 @@ OPERATORS = {"add", "sub", "mul", "div", "rem", "neg", "eq", "ne", "cmp", "parti
 TRANSPORT = re.compile(r"\{\s*(?:\w+\(\s*\w+\s*::\s*[A-Z][A-Z_0-9]*\s*\)\s*\}|"
                        r"unsafe\s*\{\s*(?:\w+::)*transmute\s*::\s*<[\w\s,]+>\s*\(\s*\w+\s*\)\s*\}\s*\})")
 NOMINAL = re.compile(r"(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+\s*::\s*)*\w+)(?:\s*<[^>]*>)?")
+
+
+def result_notes(groups):
+    return {(symbol, arch): group.get("remaining_by_target", {}).get(arch, group["remaining"])
+            for group in groups for symbol in group["symbols"] for arch in ledger.ARCHES}
 
 
 def named(texts, limit=3):
@@ -517,7 +538,7 @@ class Everything:
         self.entries = collections.defaultdict(list)
         for row in entries:
             self.entries[row["function"], row["arch"]].append(row)
-        self.left = {s: g["remaining"] for g in json.loads((ROOT / "verification/coverage.json").read_text()) for s in g["symbols"]}
+        self.left = result_notes(json.loads((ROOT / "verification/coverage.json").read_text()))
 
     def function(self, key):
         return self.source.facts[key[0]]["functions"][key[1]]
@@ -831,18 +852,16 @@ class Everything:
         owner = entry["unit"]
         unit = owner.replace("_", "-") if owner.startswith("velc_") else next(
             (p.split("/")[1].removeprefix("velc-") for n, p, _ in self.source.units if n == owner), "")
-        checked = self.harness_kinds(unit)
+        checked = self.harness_kinds(unit, arch)
         by_kani = [checked[n] for n in (symbol, *(n.rpartition("::")[2] for n in entry["names of the place"].split())) if n in checked]
-        if symbol in self.whole:
+        if symbol in self.whole or arch == "x86_64" and symbol in WHOLE_X86:
             if not stated:
-                raise SystemExit(f"{symbol}: WHOLE names it, but it is not verified with an `ensures`")
+                raise SystemExit(f"{symbol}: whole-result inventory names it without a verified `ensures`")
             result = self.verdict(lacks, True)
-        elif by_kani and arch != "aarch64":
-            result = f"{PARTLY}: Kani compares it with musl for AArch64 only"
         elif by_kani:
             result = f"{LIMITS}: {'; '.join(sorted(set(by_kani)))}" if any(by_kani) else COMPLETE
         elif any(self.verified(key) and "ensures" in self.function(key)["mentions"] for _, key in credit):
-            result = f"{PARTLY}: {self.left.get(symbol) or 'no contract states the whole result'}"
+            result = f"{PARTLY}: {self.left.get((symbol, arch)) or 'no contract states the whole result'}"
         else:
             result = f"{NOT}: no contract about it"
 
@@ -869,6 +888,12 @@ class Everything:
                 ends = f"{FORM}, not by Verus" + (f"; by Verus only the loops of {named(measured)}" if measured else "")
             if symbol == "mbsnrtowcs" and arch == "aarch64" and kind(ends) in (FORM, PROVEN):
                 ends = f"{PARTLY}: the shipped C entry has no direct termination evidence"
+        if symbol in NATIVE_MEMORY:
+            if owner != "core" or entry["kind"] != "code" or marks & {"!system-call", "!pointer-call"}:
+                raise SystemExit(f"{symbol} on {arch}: native proof entry or call scope changed")
+            if "V3" not in used:
+                raise SystemExit(f"{symbol} on {arch}: native proof must disclose V3")
+            result, ends = NATIVE, NATIVE
         return entry["unit"], safety, result, ends, " ".join(sorted(used, key=lambda n: (n[0], int(n[1:])))) or "-"
 
     @staticmethod
@@ -934,7 +959,8 @@ def summary(rows):
              "Made by `verification/proof_map.py` from [the map](proof-map.tsv); do not edit.",
              "The script says at its start what the words mean.",
              "", f"There are {len(public())} names in the libraries of musl 1.2.6.", "",
-             "Only the first two columns are proofs. `By form` says that there is no loop, no circle of calls, no system call and no",
+             "Only the first three columns are proofs. The emitted-byte result and termination checks run in the assembly gate.",
+             "`By form` says that there is no loop, no circle of calls, no system call and no",
              "function of the program; it is about termination only.", "",
              f"`{CALLBACK_SCOPE}` marks reachable emitted indirect calls. Program-supplied callbacks (for example cookie readers,",
              "exit and atfork hooks, comparators, or signal handlers) can call any C function. What those functions do,",
@@ -1111,7 +1137,7 @@ def wrong_decomposition(right):
 
 
 def check_result_slice_premises(right):
-    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp".split()
+    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp cfgetispeed cfgetospeed cfmakeraw".split()
     descriptors = [f"{prefix}{stem}{suffix}" for stem in ("wctype", "wctrans")
                    for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
     case = [f"{prefix}{stem}{suffix}" for stem in ("towlower", "towupper", "towctrans")
@@ -1126,9 +1152,12 @@ def check_result_slice_premises(right):
             "condattr_getclock condattr_getpshared barrierattr_getpshared"
         ).split()
     ]
-    attr_sets = [spawn + n for n in "setflags setpgroup setsigdefault setsigmask".split()]
+    attr_sets = [spawn + n for n in "setflags setpgroup setsigdefault setsigmask".split()] + [
+        "pthread_" + n for n in "mutexattr_settype mutexattr_setpshared condattr_setclock condattr_setpshared barrierattr_setpshared".split()
+    ]
+    wide_order = "wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l".split()
     for arch in ledger.ARCHES:
-        for names, wanted in ((borrowed + descriptors + attr_gets, "I1 U3"), (attr_sets, "I1"), (case, "O1"),
+        for names, wanted in ((wide_order, "I14 O2 U3"), (borrowed + descriptors + attr_gets, "I1 U3"), (attr_sets, "I1"), (case, "O1"),
                               ("__signbit __signbitf finite finitef".split(), "H1"),
                               ("__freadable __fwritable __flbf".split(), "I29 U3"),
                               ("__fbufsize __fpending __freadahead".split(), "I31 U3"),
@@ -1138,10 +1167,64 @@ def check_result_slice_premises(right):
                 _, safety, result, _, assumptions = right.verdicts(name, arch)
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):
                     raise SystemExit(f"--test: {name} on {arch} needs full result and premises {wanted}, got {safety}; {result}; {assumptions}")
+    for arch in ledger.ARCHES:
+        mask = "O4 U3 V1" if arch == "aarch64" else "U3 V2"
+        for name in "strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp".split():
+            expected = "I14 O2 O3 U3" if name == "strverscmp" else f"I14 I16 O2 O3 {mask}"
+            _, safety, result, _, assumptions = right.verdicts(name, arch)
+            if (safety, result, assumptions) != (PROVEN, PROVEN, expected):
+                raise SystemExit(f"--test: {name} on {arch} lacks its checked result or exact view premises")
+        for name in NATIVE_MEMORY:
+            need = {"V3", "I14", "I16"} if name == "strlen" else {"V3", "I15"}
+            if arch == "x86_64" and name in {"memcmp", "memcpy", "memmove"}:
+                need.add("I17")
+            _, safety, result, ends, assumptions = right.verdicts(name, arch)
+            if (result, ends) != (NATIVE, NATIVE) or safety == NATIVE or not need <= set(assumptions.split()):
+                raise SystemExit(f"--test: {name} on {arch} lacks its scoped native verdict or premises")
+    for arch, tls in (("aarch64", "A9 E14 E16"), ("x86_64", "A9 E15")):
+        for name in ("pathconf", "fpathconf"):
+            _, safety, result, _, used = right.verdicts(name, arch)
+            if (safety, result, used) != (PROVEN, PROVEN, tls + " U3"):
+                raise SystemExit(f"--test: {name} on {arch} needs the framed errno proof and exact premises")
+        for name in "strtol strtoll strtoimax strtoul strtoull strtoumax".split():
+            for spelling in (name, f"__{name}_internal"):
+                _, safety, result, _, used = right.verdicts(spelling, arch)
+                if (safety, result, used) != (PROVEN, PROVEN, tls + " I1 U3"):
+                    raise SystemExit(f"--test: {spelling} on {arch} needs the framed conversion proof and exact premises")
+    for arch, wanted in (("aarch64", COMPLETE), ("x86_64", PROVEN)):
+        if kind(right.verdicts("getsubopt", arch)[2]) != PARTLY:
+            raise SystemExit(f"--test: getsubopt on {arch} must leave overlapping option and key bytes open")
+        _, safety, result, term, assumptions = right.verdicts("rand_r", arch)
+        if (safety, result, term, assumptions) != (PROVEN, wanted, PROVEN, "I1"):
+            raise SystemExit(f"--test: rand_r on {arch} lost its checked result, termination or seed premise")
     for name in "fdim fdimf fmin fminf fmax fmaxf".split():
         _, safety, result, _, assumptions = right.verdicts(name, "x86_64")
         if assumptions != "H1" or (kind(safety), kind(result)) != (PARTLY, PARTLY):
             raise SystemExit(f"--test: {name} must name H1 without crediting its x86-64 C entry or hardware result")
+
+
+def check_ring_premise(right, rows):
+    # Scan aliases are separate entries, not inferred from a single %Lf call.
+    scan = "fscanf scanf sscanf vfscanf vscanf vsscanf fwscanf swscanf vfwscanf vswscanf vwscanf wscanf".split()
+    text = ("strtold", "strtold_l", "__strtold_l", "wcstold")
+    related = set(text) | set(scan) | {"__isoc99_" + name for name in scan}
+    for name in related:
+        for arch in ledger.ARCHES:
+            if (name, arch) not in right.entries:
+                continue
+            _, _, result, _, assumptions = right.verdicts(name, arch)
+            if ("M111" in assumptions.split()) != (arch == "x86_64"):
+                raise SystemExit(f"--test: M111 has the wrong scope for {name} on {arch}: {assumptions}")
+            if arch == "aarch64" and ("x87" in result or "ring replacement" in result or "default ring" in result):
+                raise SystemExit(f"--test: Arm result notes for {name} mention the x86-64 ring: {result}")
+    for name in ("strtod", "strtof", "wcstod", "wcstof"):
+        for arch in ledger.ARCHES:
+            _, _, result, _, assumptions = right.verdicts(name, arch)
+            if "M111" in assumptions.split() or arch == "aarch64" and "x87" in result:
+                raise SystemExit(f"--test: incorrect ring or result scope for {name} on {arch}")
+    stripped = re.sub(r"(?m)^\| M111 \|.*\n", "", (ROOT / ASSUMPTIONS).read_text())
+    if "M111" in Everything(rows, assumptions=stripped).verdicts("strtold", "x86_64")[4].split():
+        raise SystemExit("--test: M111 survived removal of the assumption row")
 
 
 def wrong():
@@ -1162,6 +1245,7 @@ def wrong():
     wrong_attribution(rows, right)
     wrong_decomposition(right)
     check_result_slice_premises(right)
+    check_ring_premise(right, rows)
     for arch in ledger.ARCHES:
         for name in ("fgetc", "exit", "fork", "bsearch"):
             if CALLBACK_SCOPE not in right.verdicts(name, arch)[4].split():
@@ -1244,16 +1328,36 @@ def wrong():
         except SystemExit:
             return
         raise SystemExit(f"--test: accepted {what}")
+    for arch in ledger.ARCHES:
+        for name in ("aio_error", "getpid"):
+            if kind(right.verdicts(name, arch)[2]) != COMPLETE:
+                raise SystemExit(f"--test: {name} lost its bounded result on {arch}")
+        expected = COMPLETE if arch == "aarch64" else LIMITS
+        if kind(right.verdicts("epoll_create", arch)[2]) != expected:
+            raise SystemExit(f"--test: epoll_create needs {expected} on {arch}")
+    saved_x86 = bounded.X86
+    try:
+        bounded.X86 = {unit: names for unit, names in saved_x86.items() if unit != "aio"}
+        right.harness_kinds.cache_clear()
+        if (kind(right.verdicts("aio_error", "aarch64")[2]) != COMPLETE
+                or kind(right.verdicts("aio_error", "x86_64")[2]) in (COMPLETE, LIMITS)):
+            raise SystemExit("--test: an AArch64-only harness credited x86-64 aio_error")
+    finally:
+        bounded.X86 = saved_x86
+        right.harness_kinds.cache_clear()
+    if (kind(right.verdicts("creall", "aarch64")[2]) != COMPLETE
+            or kind(right.verdicts("creall", "x86_64")[2]) in (COMPLETE, LIMITS)):
+        raise SystemExit("--test: the AArch64 quad harness must not credit x86-64 creall")
     limited = {**bounded.COMPLETE, "rt": {"closing": "close"}}
     absent = {**bounded.COMPLETE, "aio": {"answers": "aio_error aio_return aio_read"}}
     saved = bounded.COMPLETE
     for what, table_, unit in (("a harness with a limit as complete", limited, "rt"), ("a function that the harness does not name", absent, "aio")):
         bounded.COMPLETE = table_
-        refused(what, lambda: bounded.kinds(unit))
+        refused(what, lambda: bounded.kinds(unit, "aarch64"))
     bounded.COMPLETE = saved
     marked = [{**r, "code names": "!system-call"} if r["function"] == "abs" else r for r in rows]
     refused("an object with a system call that the source does not show", lambda: verdict("abs", 3, rows=marked))
-    print(f"{len(cases)} wrong inputs lose the verdict, 3 are refused")
+    print(f"{len(cases)} wrong inputs lose the verdict, 3 are refused; bounded results stay on their targets")
 
 
 def main():

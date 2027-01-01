@@ -47,11 +47,21 @@ source tools/aarch64/check.sh "$1" "$1" "$1" "$2"
     (root / 'log/bounded.log').mkdir()
     assert arm('bounded')
 
-    with patch.object(sys, 'argv', ['bounded', '--out', tmp, '--kani', tmp, '--vstd', tmp, 'test::one']), \
+    with patch.object(sys, 'argv', ['bounded', '--arch', 'aarch64', '--out', tmp, '--kani', tmp,
+                                    '--vstd', tmp, 'thread_sync_extra::spin']), \
+            patch.object(bounded.platform, 'system', return_value='Linux'), \
+            patch.object(bounded.platform, 'machine', return_value='aarch64'), \
             patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, bounded.VERSION)):
         for code in (-9, 0, 1):
             with patch.object(bounded, 'command', return_value=(code, '')):
                 assert bounded.main()
+    refusal = ('Failed Checks: assertion failed: result == expected\n'
+               ' File: "../../../verification/bounded/aio.rs", line 10, in bounded::answers\n')
+    assert bounded.assertion_refused(refusal, 'aio')
+    assert not bounded.assertion_refused(refusal, 'event')
+    assert not bounded.assertion_refused(refusal.replace('assertion failed: result == expected', 'unwinding assertion'), 'aio')
+    assert not bounded.assertion_refused(refusal.replace('result == expected', 'COUNT < MOST'), 'aio')
+    assert not bounded.assertion_refused('resource limit', 'aio')
     with patch.object(sys, 'argv', ['verify', '--out', tmp, '--verus', tmp]), \
             patch.object(verify.crates, 'of') as crates, patch.object(verify.build, 'units', return_value=[]):
         crates.return_value.make.return_value = 0
@@ -67,7 +77,9 @@ source tools/aarch64/check.sh "$1" "$1" "$1" "$2"
         ids = re.findall(r'C\((M\d+(?:_\w+)?)\)', '\n'.join(active))
         assert len(ids) == len(set(ids)) == (66 if arch == 'aarch64' else 65)
         velc = ''.join(f'{i} right\n' for i in ids)
-        musl = ''.join(f'{i} wrong signal 11\n' for i in ids)
+        # These cases agree with musl on binary80, not on AArch64 binary128.
+        agree = {'M27_long', 'M105_long', 'M106_long'} if arch == 'x86_64' else set()
+        musl = ''.join(f'{i} {"right" if i in agree else "wrong signal 11"}\n' for i in ids)
         def check(v, m):
             (root / 'velc.txt').write_text(v)
             (root / 'musl.txt').write_text(m)

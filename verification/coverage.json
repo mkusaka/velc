@@ -261,42 +261,47 @@
     "remaining": "Built-in C and C.UTF-8 text only; no resolver lookup, host catalogs or DNS."
   },
   {
-    "symbols": [
-      "memcpy",
-      "memmove",
-      "bcopy",
-      "mempcpy"
-    ],
+    "symbols": ["memcpy", "memmove"],
     "classification": "checked-logic",
-    "anchors": [
-      "memory::transfer::move_bytes",
-      "memory::transfer::forward",
-      "memory::transfer::backward",
-      "memory::extra::byte_position"
-    ],
-    "property": "Snapshot and frame across direction-sensitive and grouped copies, offsets and return selection. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
-    "trust": "Valid ranges, disjointness except move/bcopy, mapping C memory to ghost cells, x86 block transfer and REP semantics. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
-    "remaining": "Refine machine block contracts against a byte-level ISA model and a mutable C memory refinement."
+    "anchors": ["memory::transfer::move_bytes", "memory::transfer::forward", "memory::transfer::backward"],
+    "property": "The shipped entry returns the destination and copies the original source byte image to exactly the destination range. memcpy requires disjoint ranges; memmove permits overlap and equality. The emitted loops have finite measures.",
+    "trust": "I15 and V3 for stable ordinary byte ranges and the emitted proof; x86-64 also uses I17 for dispatch and the native DF-clear ABI. O4 is the Arm Rust placement hint. No ghost arguments cross these C entries.",
+    "remaining": "No promotion of the Rust pointer-safety or abstract provenance verdict. The result and termination are checked by the native memcpy/memmove assembly proofs."
   },
   {
-    "symbols": [
-      "memset",
-      "bzero",
-      "explicit_bzero"
-    ],
+    "symbols": ["bcopy", "mempcpy"],
     "classification": "checked-logic",
-    "anchors": [
-      "memory::fill::set_bytes"
-    ],
+    "anchors": ["memory::transfer::move_bytes", "memory::transfer::forward", "memory::transfer::backward", "memory::extra::byte_position"],
+    "property": "Checked snapshot/frame core and numeric offset/provenance of the materialized pointer.",
+    "trust": "Valid ranges, disjointness except bcopy, mapping C memory to ghost cells, machine block effects and compiler pointer lowering.",
+    "remaining": "Check the wrapper entry, forwarding and return against the native copy proof."
+  },
+  {
+    "symbols": ["memset"],
+    "classification": "checked-logic",
+    "anchors": ["memory::fill::set_bytes"],
+    "property": "The emitted entry writes the low eight bits to exactly the requested range and returns the destination. A zero length makes no store. The loop countdowns terminate.",
+    "trust": "I15 and V3 for ordinary writable memory, the native ABI including DF clear on x86-64, and the gated 64-byte DC ZVA operation on Arm. O4 is the Arm Rust placement hint.",
+    "remaining": "No promotion of Rust pointer safety. The emitted fill result and progress are checked by memset_arm.py and memset_x86.py."
+  },
+  {
+    "symbols": ["bzero", "explicit_bzero"],
+    "classification": "checked-logic",
+    "anchors": ["memory::fill::set_bytes"],
     "property": "Low-byte fill and surrounding frame; explicit wipe issues the barrier.",
     "trust": "Writable span, stores, byte representation, barrier effects and compiler lowering.",
-    "remaining": "Verify store and barrier refinement; prove no dead-store elimination for each supported compiler profile."
+    "remaining": "Verify wrapper forwarding and barrier refinement; prove no dead-store elimination for each supported compiler profile."
   },
   {
-    "symbols": [
-      "memcmp",
-      "bcmp"
-    ],
+    "symbols": ["memcmp"],
+    "classification": "checked-logic",
+    "anchors": ["memory::compare::compare_bytes", "memory::compare::difference", "memory::compare::scan64"],
+    "property": "The emitted entry returns zero for equal bytes or the first unequal unsigned-byte difference, without reading beyond either range. Each loop advances its cursor or switches to a narrower scan.",
+    "trust": "I15 and V3 for stable readable (possibly overlapping) ranges and the ABI; x86-64 dispatch uses I17. No assertion about initialization of indeterminate bytes.",
+    "remaining": "No promotion of Rust pointer safety or proof of the dispatch detector itself. The emitted routes and measures are checked by memcmp_arm.py and memcmp_x86.py."
+  },
+  {
+    "symbols": ["bcmp"],
     "classification": "checked-logic",
     "anchors": [
       "memory::compare::compare_bytes",
@@ -304,7 +309,7 @@
       "memory::compare::scan64",
       "memory::compare::decoded"
     ],
-    "property": "First unequal unsigned byte subtraction, with equality exactly zero under modeled observations. The actual four SSE2 mismatch quarters and two inverted AVX2 equality halves occupy their corresponding low-to-high bit positions. The verified 64-byte scan now derives its first differing byte or the all-equal sentinel from the observed lane bits; the two public C entries guarantee the signed [-255,255] result range and zero for zero length or identical pointers.",
+    "property": "First unequal unsigned byte subtraction, with equality exactly zero under modeled observations. The actual four SSE2 mismatch quarters and two inverted AVX2 equality halves occupy their corresponding low-to-high bit positions. The verified 64-byte scan derives its first differing byte or the all-equal sentinel from the observed lane bits; the bcmp wrapper uses the comparison core.",
     "trust": "Readable stable storage, raw SIMD and scalar loads/comparisons, the relationship between one hardware mismatch bit and the corresponding modeled byte equality, ISA dispatch/CPU support and the pinned compiler/vstd primitive contracts.",
     "remaining": "Raw machine observation and smaller scalar/16-byte offset adapters are not formally refined to a CPU semantics; the 64-byte trailing-zero-to-first-index control itself is now proved."
   },
@@ -402,17 +407,22 @@
     "remaining": "Refine raw argument-to-view adapters and account for separate NUL discovery loads; no instruction count or timing theorem."
   },
   {
-    "symbols": [
-      "strlen",
-      "strnlen"
-    ],
+    "symbols": ["strlen"],
+    "classification": "checked-logic",
+    "anchors": ["strings::strlen", "strings::verified_scan::length"],
+    "property": "The emitted entry returns the index of the first NUL; aligned probes advance by sixteen after a miss and must reach that byte under the terminated-input premise.",
+    "trust": "I14, I16 and V3 for stable bounded string data, page-local loads and native ISA semantics. The source proof also uses U3 and O2/O3 for erased caller loans and scalar observations.",
+    "remaining": "No promotion of Rust pointer safety. The native result and loop measure are checked by strlen_arm.py and strlen_x86.py."
+  },
+  {
+    "symbols": ["strnlen"],
     "classification": "checked-logic",
     "anchors": [
       "strings::verified_scan::length",
       "strings::length::observe"
     ],
     "property": "Bounded prefix, first terminator or truncation and unrolled length scan bounds. The scalar read uses the proved address and permission for the selected byte.",
-    "trust": "Caller-owned prefix, in-bounds pointer addition (O2), one volatile read (O3), and the vector mask boundary. On x86-64 the aligned mask consumes the actual borrowed bytes under I16 and V4.",
+    "trust": "Caller-owned prefix, in-bounds pointer addition (O2), one volatile read (O3), and the vector mask boundary. On x86-64 the aligned mask consumes the actual borrowed bytes under I16 and V5.",
     "remaining": "Refine the C-to-view attachment and the AArch64 zero-mask adapter."
   },
   {
@@ -425,13 +435,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "strings::verified_scan::compare",
-      "strings::verified_scan::stop_marks",
-      "strings::length::observe"
+      "strings::strcmp", "strings::strncmp", "strings::compatibility::strcoll", "strings::compatibility::strcoll_l",
+      "strings::verified_scan::compare", "strings::verified_scan::stop_marks"
     ],
-    "property": "Unsigned byte order at the first unequal byte, zero or comparison bound. The scalar path proves its byte addresses; the vector path proves both read operands satisfy the page-local boundary and ignores lanes outside the supplied views.",
-    "trust": "Caller-owned views and erased arguments, scalar instructions O2/O3, I16 with V1 on AArch64 or V2 on x86-64, and the AArch64 cold-path hint O4. Locale forwards use built-in bytewise order only.",
-    "remaining": "Refine the raw caller loans and machine masks beyond these assumptions; no multilingual collation claim."
+    "property": "Returns the exact unsigned-byte difference at the first mismatch or zero, or zero when strncmp exhausts its bound. The pinned collation forwards use that byte order, including the weak locale alias.",
+    "trust": "I14 for stable terminated or bounded views, U3 for erasure, O2/O3 for scalar observations, I16 with V1 and O4 on AArch64 or V2 on x86-64. Native ELF checks strcoll_l against __strcoll_l separately.",
+    "remaining": "None for the pinned C result under these premises. No locale-dependent weights or extra machine-load refinement is claimed."
   },
   {
     "symbols": [
@@ -469,7 +478,7 @@
       "strings::length::observe"
     ],
     "property": "First or last occurrence and terminator option, modeled pointer selection. The returned pointer uses pinned with_addr; scalar observations prove the read address and permission.",
-    "trust": "Caller-owned readable view, alias and wrapper forwarding, scalar primitives O2/O3, and vector masks. The aligned x86-64 mask is scoped to the actual borrowed bytes under I16 and V4.",
+    "trust": "Caller-owned readable view, alias and wrapper forwarding, scalar primitives O2/O3, and vector masks. The aligned x86-64 mask is scoped to the actual borrowed bytes under I16 and V5.",
     "remaining": "Prove all external aliases dispatch to the intended implementation and preserve pointer validity."
   },
   {
@@ -482,9 +491,9 @@
       "strings::verified_scan::scan_set",
       "strings::length::observe"
     ],
-    "property": "Membership bitmap and length of the maximal prefix of accepted bytes. Each scalar read is proved at the actual byte address with its initialized permission.",
-    "trust": "Caller-owned input and set, erased arguments, Rust pointer addition (O2), and one volatile read (O3).",
-    "remaining": "The x86-64 safety path is proved under these assumptions. Refinement of C view attachment and the AArch64 vector scan remain outside this proof."
+    "property": "Returns the length of the maximal initial run of nonzero bytes in the acceptance string, including zero for an empty set.",
+    "trust": "I14 for the stable terminated strings, U3 for erasure, O2/O3 for scalar reads; Arm also reaches the I16 page-local vector path.",
+    "remaining": "None for the x86-64 result under these premises. The AArch64 vector leaf remains outside the full result verdict."
   },
   {
     "symbols": [
@@ -498,7 +507,7 @@
       "strings::length::observe"
     ],
     "property": "Membership bitmap and length of the maximal prefix excluding all rejected bytes.",
-    "trust": "Caller-owned input and set, erased arguments, one-byte primitives O2/O3 and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V4.",
+    "trust": "Caller-owned input and set, erased arguments, one-byte primitives O2/O3 and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V5.",
     "remaining": "Connect the readable views to concrete C arrays and machine loads."
   },
   {
@@ -515,7 +524,7 @@
       "strings::length::observe"
     ],
     "property": "First matching byte with source provenance and exact offset, or null at the terminator.",
-    "trust": "Caller-owned input and set, erased arguments, scalar primitives O2/O3, result pointer materialization and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V4.",
+    "trust": "Caller-owned input and set, erased arguments, scalar primitives O2/O3, result pointer materialization and vector masks. The x86-64 key/zero mask uses the actual byte loans under I16 and V5.",
     "remaining": "Connect the readable views and derived pointer to concrete C arrays and machine loads."
   },
   {
@@ -616,12 +625,10 @@
       "strverscmp"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "strings::verified_scan::compare_versions"
-    ],
-    "property": "Digit runs, leading zeros and exact result at version boundary.",
-    "trust": "Terminated stable input and raw one-byte reads.",
-    "remaining": "Formalize argument-to-view boundary and differential coverage of long runs."
+    "anchors": ["strings::compatibility::strverscmp", "strings::verified_scan::compare_versions", "strings::verified_scan::end_digits"],
+    "property": "The C entry returns the pinned ordering at the first differing unsigned byte, with the integral digit-run length decision and the leading-zero digit order. Equal terminated inputs return zero.",
+    "trust": "I14 for the two stable terminated inputs, U3 for the erased views and permissions, and O2/O3 for the addressed single-byte observations. No callback or vector-mask premise.",
+    "remaining": "None for the pinned C result under the named premises."
   },
   {
     "symbols": [
@@ -749,13 +756,12 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "intparse::scanner::prefix",
-      "intparse::scanner::scan",
-      "intparse::convert"
+      "intparse::strtol", "intparse::strtoll", "intparse::strtoimax", "intparse::strtoul", "intparse::strtoull", "intparse::strtoumax",
+      "intparse::scanner::prefix", "intparse::scanner::scan", "intparse::convert", "intparse::store_end", "intparse::report", "base::errno::set_framed"
     ],
-    "property": "Sign and base, maximal consumed digit span, exact magnitude when representable, first mathematical overflow digit (every preceding prefix fits), saturated result and selected end offset/errno.",
-    "trust": "C-string binding, raw reads, end pointer and TLS errno stores, linker aliases.",
-    "remaining": "Prove slot write frame, static alias call ABI and errno state transition."
+    "property": "Pinned base/sign selection, exact value or saturated endpoint, and maximal digit span. With a valid base the stored pointer names the selected initialized byte of the original input, including its terminator when selected; on an invalid base it is the unexamined start. A successful conversion leaves errno unchanged; the error branch stores the selected EINVAL or ERANGE once.",
+    "trust": "I1 for the initialized stable prefix on valid bases and separate writable non-null end slot, U3 for erased rights, A9 for the current-thread write frame and operand, E14 and E16 (AArch64) or E15 (x86-64) for slot identity. The archive and DSO identify six weak names with their checked owners.",
+    "remaining": "No concurrent signal-handler errno claim."
   },
   {
     "symbols": ["atoi"],
@@ -2513,6 +2519,7 @@
     "anchors": [
       "path::basename",
       "path::dirname",
+      "path::literal",
       "path::scans::width",
       "path::scans::reverse",
       "path::scans::offset",
@@ -2521,8 +2528,8 @@
       "path::scans::clear_tail"
     ],
     "property": "Checked exact dot/root versus same-input pointer selection from the first C terminator and maximal non-slash component. For nonempty paths the executable workers prove complete returned modeled byte image: basename zeros precisely the trailing slash interval; dirname either keeps all bytes and returns the selected literal, or zeroes exactly one parent separator and returns the original pointer. Includes all-slash paths and correct source provenance.",
-    "trust": "Per-call raw C memory observation, individual byte reads/store image update, actual read-only literal address/content and availability of writable input and lifetime; no OS path access or cross-call memory model.",
-    "remaining": "Independently connect the primitive C memory and literal observations to the compiler and hardware memory model."
+    "trust": "Per-call C memory observation, byte reads and stores, writable input and lifetime. O5 projects the actual immutable static pair without a write loan; it does not guarantee address identity across calls.",
+    "remaining": "No whole public result proof. The AArch64 dirname scan separately depends on its quiet block mask."
   },
   {
     "symbols": [
@@ -3800,11 +3807,12 @@
     "anchors": [
       "strings::wide::wcslen",
       "strings::wide::forward",
+      "strings::wide::zero_marks",
       "extent::element"
     ],
     "property": "Index of the first NUL in wide words; each scalar element address is proved in bounds with the caller pointer's provenance.",
-    "trust": "Caller-owned word view, Rust pointer addition (O2), and the AArch64 vector word load and mask.",
-    "remaining": "Refine the abstract word view to the native C buffer; the AArch64 path additionally needs its vector word load and zero mask proved."
+    "trust": "Caller-owned word view, Rust pointer addition (O2), and the AArch64 aligned word mask for the visible lanes (I16 and V4).",
+    "remaining": "Refine the abstract word view to the native C buffer without inferring any value for lanes outside it."
   },
   {
     "symbols": [
@@ -3833,8 +3841,8 @@
       "extent::element"
     ],
     "property": "The signed result equals the order at the first unequal wchar or NUL. Wide words are signed on x86-64 and unsigned on AArch64.",
-    "trust": "Caller-owned word extents and Rust pointer addition (O2); the scalar addresses are proved in bounds with unchanged provenance.",
-    "remaining": "Connect to the exact C object representation."
+    "trust": "Stable initialized wchar_t pairs through the first decision (I14), in-bounds pointer addition (O2), and erasure of the loans (U3). Each native wchar_t is one 32-bit word.",
+    "remaining": "None for the pinned lexical result."
   },
   {
     "symbols": [
@@ -3850,8 +3858,8 @@
       "extent::element"
     ],
     "property": "The signed result equals the order at the unique stopping position (first unequal wchar, NUL, or bound). Wide words are signed on x86-64 and unsigned on AArch64.",
-    "trust": "Caller-owned word extents and Rust pointer addition (O2); the scalar addresses are proved in bounds with unchanged provenance.",
-    "remaining": "Connect to the exact C object representation."
+    "trust": "Stable initialized wchar_t pairs through the first decision, at most n and none for n=0 (I14), in-bounds pointer addition (O2), and erasure of the loans (U3). Each native wchar_t is one 32-bit word.",
+    "remaining": "None for the pinned lexical result."
   },
   {
     "symbols": [
@@ -4801,9 +4809,9 @@
       "os::rng::advance_r",
       "os::rng::output_r"
     ],
-    "property": "Exact 32-bit congruence and unsigned shift/mask tempering.",
-    "trust": "Caller lends one initialized exclusive seed.",
-    "remaining": "Nothing beyond the caller's borrow."
+    "property": "Writes the modulo-2^32 affine recurrence of the old seed to the actual seed word, and returns the 31-bit result of pinned musl's unsigned shift/mask tempering of that new word.",
+    "trust": "I1 lends one live initialized exclusive unsigned int seed. Both targets use a native 32-bit unsigned int; there is no global-state or atomic premise.",
+    "remaining": "None for the pinned reentrant result and seed update."
   },
   {
     "symbols": [
@@ -4827,7 +4835,7 @@
       "os::rng::ieee48",
       "os::rng::seed_words48"
     ],
-    "property": "Exact little-word composition and inverse, modular 48-bit affine step, integer output bounds and exact binary64 encoding before subtraction, low-32-bit srand seed initialization.",
+    "property": "Exact little-word composition and inverse, modular 48-bit affine step, integer output bounds and exact binary64 encoding before subtraction, low-32-bit srand seed initialization. Kani checks composed results on both targets over a modeled subtraction; the x86-64 model includes either sign of exact zero as selected by the rounding mode.",
     "trust": "FFI pointer bounds/lifetime, externally serialized C state and saved seed access, x86-64 SSE2 exact subtraction and rounding-mode fenv effects. No security claim.",
     "remaining": "Verify global pointer transitions with a C memory model and SSE2 instruction behavior."
   },
@@ -4981,7 +4989,7 @@
       "event::decode"
     ],
     "classification": "checked-logic",
-    "property": "Positive legacy size and exact error/fallback decisions.",
+    "property": "Positive legacy size and exact error/fallback decisions. The x86-64 Kani check follows both syscall routes within the int-or-error kernel-answer model.",
     "trust": "Kernel effects, raw syscall register mapping, descriptor lifetime, C buffers and thread cancellation are not proved.",
     "remaining": "Refine native calls/byte buffers to kernel contracts; implement/test POSIX cancellation."
   },
@@ -4995,7 +5003,7 @@
       "event::decode"
     ],
     "classification": "checked-logic",
-    "property": "Native errors and legacy fallback only for ENOSYS with allowed flags.",
+    "property": "Native errors and legacy fallback only for ENOSYS with allowed flags. Kani checks the x86-64 fallback transcript against musl within the int-or-error kernel-answer model.",
     "trust": "Kernel effects, raw syscall register mapping, descriptor lifetime, C buffers and thread cancellation are not proved.",
     "remaining": "Refine native calls/byte buffers to kernel contracts; implement/test POSIX cancellation."
   },
@@ -5299,6 +5307,9 @@
     ],
     "property": "Executable exponent and limb bounds, candidate rounding and x87 compatibility guard branch selection. The integer path proves maximal bounded decimal span, rejection of exponent/radix/point continuations, and exact binary32/64 exponent, fraction, and sign decomposition for its integer range. On x86-64 only, the scaled window proves the three-word input cut and the shift and sticky bit for omitted whole words given the active length. The scaled path proves the increment decision given the rounding cut and normal encoding given the rounded significand and exponent, not that scaling delivers those inputs.",
     "trust": "C string validity, locale ABI pointers, x87 control status, BigInt refinement, and actual fenv hook implementation.",
+    "remaining_by_target": {
+      "aarch64": "Compose the native text lexer and end pointer with software binary128 scaling and destination rounding. Prove the range, rounding-mode and FPSR effects of the selected path."
+    },
     "remaining": "On x86-64 only, the low-bit walk identifies the least set bit of a nonzero coefficient; AArch64 does not compile it. The full append loop proves carry propagation, exact little-endian value, untouched suffix and exact discarded carry only when full. Live subtract-and-trim proves the exact radix-width difference with borrow and the untouched suffix. Live comparison proves exact three-way order of active limb values, even with redundant top zeros. Live left shift proves each retained limb, zero padding, canonical length and whole non-clipping integer value. The actual quotient alignment proves identical shifted value when the canonical source product fits the numerical limb capacity. The executed quotient iteration proves exact conditional subtraction (including equality), no borrow, Euclidean denominator halving, and the correct quotient-mask update. The executed bit lengths establish actual input ordering, aligned divisor capacity and the first-step residual bound. The composed small quotient proves Euclidean quotient and remainder for canonical operands with a positive divisor and representable u64 quotient (including an initially rejected index-64 trial). Remaining: prove external converter stages establish these conditions and the full rounding specification; prove universal caller capacity and empirical x87 refinement."
   },
   {
@@ -6419,9 +6430,9 @@
       "termios::cfgetispeed",
       "termios::speed_get"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Extracts the pinned CIBAUD bits from the live control word and converts them to the public speed encoding.",
+    "trust": "I1 for one initialized, stable control word at its checked native offset; U3 for the erased read loan.",
+    "remaining": "None for the input speed observation."
   },
   {
     "symbols": [
@@ -6432,9 +6443,9 @@
       "termios::cfgetospeed",
       "termios::speed_get"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Returns the control word masked by the pinned CBAUD bits, with no other fields read or written.",
+    "trust": "I1 for one initialized, stable control word at its checked native offset; U3 for the erased read loan.",
+    "remaining": "None for the output speed observation."
   },
   {
     "symbols": [
@@ -6445,9 +6456,9 @@
       "termios::cfmakeraw",
       "termios::raw_flags"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Applies the pinned masks to the four flags, sets CS8, writes VTIME=0 and VMIN=1 and leaves the other bytes of the object alone.",
+    "trust": "I1 for the four initialized flag words and two writable character bytes, and U3 for the erased exclusive loans.",
+    "remaining": "None for the C object update. Applying the object to a live terminal is separate."
   },
   {
     "symbols": [
@@ -6508,8 +6519,8 @@
     "classification": "checked-logic",
     "anchors": ["termios::grantpt"],
     "property": "Returns zero without checking the descriptor, making a system call, or touching errno.",
-    "trust": "Native C ABI; Linux devpts owns PTY permission initialization outside this entry.",
-    "remaining": "Does not validate a PTY or establish permissions; the entry itself performs no policy action."
+    "trust": "No descriptor loan or named runtime premise. Linux devpts initializes PTY permissions outside this entry.",
+    "remaining": "None for the pinned return. The entry does not validate a PTY or set its permissions."
   },
   {
     "symbols": [
@@ -6665,7 +6676,7 @@
     "anchors": [
       "termios::errno_from"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
+    "property": "Native TCGETS forwarding and errno. The x86-64 Kani scope is zero or an error from Linux; it does not model writes through the termios pointer.",
     "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
     "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
   },
@@ -6882,7 +6893,7 @@
     "anchors": [
       "fsstat::error"
     ],
-    "property": "Native Linux syscall result and errno interpretation.",
+    "property": "Kani checks native syscall operands, the zeroed fstatfs buffer, result and errno on AArch64 and x86-64. The kernel's field values remain unmodeled.",
     "trust": "Native C buffers, reads/writes, filesystem stats and kernel effect; live counters can change.",
     "remaining": "Connect raw pointers and syscall effects to a kernel/FFI model; no historical divergent-ID emulation."
   },
@@ -6907,7 +6918,7 @@
     "anchors": [
       "fsstat::error"
     ],
-    "property": "Native Linux syscall result and errno interpretation.",
+    "property": "Kani checks native syscall operands, the zeroed statfs buffer, result and errno on AArch64 and x86-64. The kernel's field values remain unmodeled.",
     "trust": "Native C buffers, reads/writes, filesystem stats and kernel effect; live counters can change.",
     "remaining": "Connect raw pointers and syscall effects to a kernel/FFI model; no historical divergent-ID emulation."
   },
@@ -7552,6 +7563,9 @@
     ],
     "property": "Default x86-64 binary80: exact lexical coefficient and exponent on the one-word front, and exact quotient, remainder class, three radix seed cells and binary scale on a certified cut (scale -27 through 27). The decimal fallback checks packed cells of the supplied projection, initialized spans, scaling loop measures, exact retained value before replacement, the terminal three cells, scale and occupied-tail class, and short-operation operand bounds. The physical cut is not an exact quotient of the original decimal for noncanonical cells (M112). The hex window checks the supplied bit cut.",
     "trust": "Raw C input and endptr provenance, the general lexer supplying the projection and clipping state, native x87 ABI/assembly and fenv effects, and M111 only after an actual full-ring replacement.",
+    "remaining_by_target": {
+      "aarch64": "Compose the native long-double lexer and end pointer with the software binary128 conversion, range rules and FPSR effects."
+    },
     "remaining": "Compose the general lexer and entry with the checked projection and scaling, refine the same clipped recurrence to musl without the replacement premise, and prove x87 transport and effects. The old broader compact exact-quotient theorem is not claimed for the default ring."
   },
   {
@@ -8170,17 +8184,17 @@
     "symbols": ["pathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
-    "property": "Proves the pinned selector result and the EINVAL operand on the unsupported branch. The executing source and native checks show that supported selectors do not store errno, including valid minus-one results. The pathname is unused.",
-    "trust": "Pinned musl selector values, A9 for the store operand, and E14 and E16 (AArch64) or E15 (x86-64) for slot identity.",
-    "remaining": "No proof of errno preservation for supported selectors. Pathname-specific limits are not queried."
+    "property": "Returns the pinned table value without a store on supported selectors, including valid minus-one results. Otherwise returns minus one and stores EINVAL once. The pathname is unused.",
+    "trust": "A9 for the framed current-thread word and real store operand, E14 and E16 (AArch64) or E15 (x86-64) for slot identity, U3 for erased history loan. Unframed writers are outside the checked invariant mask.",
+    "remaining": "No pathname-specific query or concurrent signal-handler errno claim."
   },
   {
     "symbols": ["fpathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
-    "property": "Proves the pinned selector result and the EINVAL operand on the unsupported branch. The executing source and native checks show that supported selectors do not store errno, including valid minus-one results. The descriptor is unused.",
-    "trust": "Pinned musl selector values, A9 for the store operand, and E14 and E16 (AArch64) or E15 (x86-64) for slot identity.",
-    "remaining": "No proof of errno preservation for supported selectors. Descriptor-specific limits are not queried."
+    "property": "Returns the pinned table value without a store on supported selectors, including valid minus-one results. Otherwise returns minus one and stores EINVAL once. The descriptor is unused.",
+    "trust": "A9 for the framed current-thread word and real store operand, E14 and E16 (AArch64) or E15 (x86-64) for slot identity, U3 for erased history loan. Unframed writers are outside the checked invariant mask.",
+    "remaining": "No descriptor-specific query or concurrent signal-handler errno claim."
   },
   {
     "symbols": [
@@ -8241,6 +8255,9 @@
     ],
     "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent, original wchar_t end offset and the binary32/64 rounding increment decision. On x86-64 only, the scaled decimal coefficient cut is checked given the active length.",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, hardware fenv/x87 staging and machine ABI.",
+    "remaining_by_target": {
+      "aarch64": "Compose the wchar_t projection and end pointer with the software binary128 intermediate, rounding to the destination, and FPSR effects."
+    },
     "remaining": "Prove full wide lexical and numeric composition; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
   },
   {
@@ -8270,6 +8287,9 @@
     ],
     "property": "Source-backed wide ASCII projection, keyword/exponent primitives and original wchar_t end offset. Default x86-64 binary80 shares the one-word exact cut certificate and the occupied-ring contracts with strtold: packing, value preservation without a scaling replacement, loop measures, exact terminal cells, scale and occupied-tail class, not a general exact quotient of the original number (M112).",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, the general lexical join, x87 staging and machine ABI, and M111 only after an actual full-ring replacement.",
+    "remaining_by_target": {
+      "aarch64": "Compose the wchar_t projection and end pointer with the software binary128 conversion, range rules and FPSR effects."
+    },
     "remaining": "Prove full wide lexical and numeric composition and x87 effects; no _l symbols in pinned ABI, arbitrary locale radix, or other architectures."
   },
   {
@@ -8393,8 +8413,8 @@
       "extent::element"
     ],
     "property": "The entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
-    "trust": "The views may overlap and remain readable and unchanged through the first unequal pair or zero on either side, inclusive. Scalar addresses are proved in bounds under Rust pointer addition (O2).",
-    "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
+    "trust": "I14 lends overlapping stable 32-bit wchar_t pairs through the first unequal pair or zero; scalar addresses use in-bounds addition (O2) and loans erase (U3).",
+    "remaining": "None for the pinned locale-independent ordering; no multilingual collation claim."
   },
   {
     "symbols": ["wcscoll_l", "__wcscoll_l"],
@@ -8408,24 +8428,24 @@
       "extent::element"
     ],
     "property": "The shared locale entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
-    "trust": "The views may overlap and remain readable and unchanged through the first unequal pair or zero on either side, inclusive. Scalar addresses are proved in bounds under Rust pointer addition (O2). The valid locale handle is not dereferenced. The linker supplies the locale alias.",
-    "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
+    "trust": "I14 lends overlapping stable 32-bit wchar_t pairs through the first unequal pair or zero; scalar addresses use O2 and loans erase under U3. The handle is not dereferenced. Native ELF identity connects the weak name to the checked body.",
+    "remaining": "None for the pinned locale-independent ordering; no multilingual collation claim."
   },
   {
     "symbols": ["wcsxfrm"],
     "classification": "checked-logic",
     "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm", "extent::copy_prefix", "extent::element"],
     "property": "The entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
-    "trust": "The caller lends the initialized source and disjoint destination prefix, Rust pointer addition follows O2, and the AArch64 source length still uses the raw vector word load and mask.",
-    "remaining": "No separate raw-buffer refinement; the AArch64 source length additionally needs its vector word load and mask proved. Truncation describes the implementation, not a portable result when the destination is too small."
+    "trust": "The caller lends the initialized source and disjoint destination prefix, Rust pointer addition follows O2, and the AArch64 source length uses an aligned mask under I16 and V4.",
+    "remaining": "No separate raw-buffer refinement. Truncation describes the implementation, not a portable result when the destination is too small."
   },
   {
     "symbols": ["wcsxfrm_l", "__wcsxfrm_l"],
     "classification": "checked-logic",
     "anchors": ["strings::wide::key_plan", "strings::wide::transform", "strings::wide::width", "strings::wide::wcsxfrm_l", "extent::copy_prefix", "extent::element"],
     "property": "The shared locale entry returns the original length and writes the built-in key including its zero for positive capacity, preserving the unused suffix. Zero capacity needs no destination loan.",
-    "trust": "Caller-owned source and disjoint output prefix, Rust pointer addition (O2), and the AArch64 vector word load and mask. The aliases share one entry, which does not read the locale.",
-    "remaining": "Non-built-in locale keys are not proved, and truncation is implementation-specific. The AArch64 source length additionally needs its vector word load and mask proved."
+    "trust": "Caller-owned source and disjoint output prefix, Rust pointer addition (O2), and the AArch64 aligned word mask for the visible lanes (I16 and V4). The aliases share one entry, which does not read the locale.",
+    "remaining": "Non-built-in locale keys are not proved, and truncation is implementation-specific."
   },
   {
     "symbols": [
@@ -9110,9 +9130,9 @@
       "misc::subopt::getsubopt",
       "c::stdlib::getsubopt"
     ],
-    "property": "First separator, cursor, first matching representable key index or failure, exact value pointer and unchanged other bytes.",
-    "trust": "The caller lends the string, pointer slots, table and key strings.",
-    "remaining": "Physical lifetime and separation of the caller's writable objects."
+    "property": "Replaces the first comma (if present) with zero, advances the cursor past it or to the existing terminator, preserves other bytes and returns the first matching key index or -1 for no representable match. The value slot receives the source pointer just after '=' for a value, otherwise null.",
+    "trust": "I1 for the live writable option string, separate cursor and output slots, and stable initialized key table and key strings through their terminators. U3 for view and permission erasure.",
+    "remaining": "Partial: the existing separate loans do not cover a key string sharing bytes with the writable option string. Native errno observations are not a proof of an errno frame."
   },
   {
     "symbols": [
@@ -9346,20 +9366,20 @@
     "remaining": "None for the C result on the supported targets."
   },
   {
-    "symbols": [
-      "cprojl",
-      "conj",
-      "conjf"
-    ],
+    "symbols": ["cprojl"],
     "classification": "checked-logic",
-    "anchors": [
-      "velc_math::complex::project80",
-      "velc_math::complex::flip32",
-      "velc_math::complex::flip64"
-    ],
-    "property": "Proved binary80 infinity selection and the sign-only conjugation of the binary32 and binary64 paths, including their target-specific NaN cases.",
+    "anchors": ["velc_math::complex::project80"],
+    "property": "Checked binary80 infinity selection.",
     "trust": "SysV complex aggregates and x87 loads/stores are native compared, not operationally proved.",
     "remaining": "Mechanize ST0/ST1 transport and status semantics."
+  },
+  {
+    "symbols": ["conj", "conjf"],
+    "classification": "checked-logic",
+    "anchors": ["c::complex::conj", "c::complex::conjf", "velc_math::complex::conj", "velc_math::complex::conjf"],
+    "property": "Preserves every real-component bit and flips only the imaginary sign bit on x86-64, including signed zeros and NaNs. The Arm contract also permits retaining a NaN sign under alternate handling.",
+    "trust": "H1 and the native binary32/binary64 complex C ABI. No floating-point exception or status promise.",
+    "remaining": "None for the x86-64 C value. Arm keeps its existing Kani result; the checked relation does not select the FPCR.AH path."
   },
   {
     "symbols": [
@@ -9999,29 +10019,20 @@
     "remaining": "No connection between separate C calls or proof of the lifetime token's creation by mtx_init."
   },
   {
-    "symbols": [
-      "cnd_destroy",
-      "pthread_rwlockattr_destroy",
-      "pthread_rwlock_destroy"
-    ],
+    "symbols": ["cnd_destroy"],
     "classification": "unverified",
     "anchors": [],
-    "property": "Pinned lifetime terminators have distinct public addresses and a no-op body for these valid private unused objects; rwlock variants return constant success.",
-    "trust": "Caller owns a live unused C object at destruction. ABI address and ordinary defined calls are checked in native differential.",
-    "remaining": "No active-waiter, scheduling, lifetime or resource-reclamation proof."
+    "property": "The pinned lifetime terminator has a distinct public address and a no-op body for valid unused objects.",
+    "trust": "Caller owns a live unused C object at destruction. The native comparison checks ABI identity and defined calls.",
+    "remaining": "No whole-effect contract."
   },
   {
-    "symbols": [
-      "pthread_attr_destroy",
-      "pthread_barrierattr_destroy",
-      "pthread_condattr_destroy",
-      "pthread_mutexattr_destroy"
-    ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "Remaining constant destruction status, not object lifetime or resource management.",
-    "trust": "C storage and field projections.",
-    "remaining": "Raw lifetime and actual memory writes not verified. No closure claim for constant-only destroys."
+    "symbols": ["pthread_attr_destroy", "pthread_barrierattr_destroy", "pthread_condattr_destroy", "pthread_mutexattr_destroy", "pthread_rwlockattr_destroy", "pthread_rwlock_destroy"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_attr_destroy", "c::pthread::pthread_barrierattr_destroy", "c::pthread::pthread_condattr_destroy", "c::pthread::pthread_mutexattr_destroy", "c::pthread::pthread_rwlockattr_destroy", "c::pthread::pthread_rwlock_destroy"],
+    "property": "The pinned no-ops return zero without reading or writing the opaque object or errno. Native addresses remain distinct.",
+    "trust": "No object loan or named runtime premise for these bodies. Native C and ELF checks cover valid calls and symbol identity.",
+    "remaining": "None for these no-op dispositions. They do not check that the object is unused or prove a subsequent lifetime transition."
   },
   {
     "symbols": [
@@ -10091,18 +10102,21 @@
   {
     "symbols": [
       "pthread_mutexattr_setrobust",
-      "pthread_mutexattr_setprotocol",
-      "pthread_mutexattr_settype",
-      "pthread_mutexattr_setpshared",
-      "pthread_condattr_setclock",
-      "pthread_condattr_setpshared",
-      "pthread_barrierattr_setpshared"
+      "pthread_mutexattr_setprotocol"
     ],
     "classification": "checked-logic",
     "anchors": ["thread::attributes::word_admit", "thread::attributes::encode_word", "thread::attributes::update_word"],
-    "property": "The packed setter lenses encode accepted values, preserve the whole word on rejection, and preserve ignored bits on success except for the barrier, which overwrites its word.",
+    "property": "The shared packed setter checks status and the word image once the native robust or priority capability result is supplied.",
     "trust": "Valid initialized C attribute storage, kernel priority/robust capability probe outcomes and atomic cached publication.",
-    "remaining": "Bit contracts do not establish support at pthread_mutex_init/runtime or kernel scheduling behavior."
+    "remaining": "The C result still depends on unproved native capability probes."
+  },
+  {
+    "symbols": ["pthread_mutexattr_settype", "pthread_mutexattr_setpshared", "pthread_condattr_setclock", "pthread_condattr_setpshared", "pthread_barrierattr_setpshared"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_mutexattr_settype", "c::pthread::pthread_mutexattr_setpshared", "c::pthread::pthread_condattr_setclock", "c::pthread::pthread_condattr_setpshared", "c::pthread::pthread_barrierattr_setpshared", "thread::attributes::update_word"],
+    "property": "Rejects invalid kind, clock or sharing values with EINVAL and an unchanged word. On success updates exactly the pinned mask and preserves other bits; the barrier setter replaces the complete word.",
+    "trust": "I1 for the initialized exclusive native attribute word. No kernel probe or erased ABI argument is used.",
+    "remaining": "None for these value and memory results; later lock initialization and runtime use are separate."
   },
   {
     "symbols": ["pthread_mutexattr_gettype", "pthread_mutexattr_getrobust", "pthread_mutexattr_getprotocol", "pthread_mutexattr_getpshared", "pthread_condattr_getclock", "pthread_condattr_getpshared", "pthread_barrierattr_getpshared"],
@@ -11802,7 +11816,7 @@
     "symbols": ["aio_error"],
     "classification": "checked-logic",
     "anchors": ["aio::aio_error", "aio::visible_status"],
-    "property": "The entry proves the correct field access and a nonnegative result. It calls the exact sign-bit mask on the result of one acquire load; Kani checks the composed result.",
+    "property": "The entry proves the correct field access and a nonnegative result. It calls the exact sign-bit mask on the result of one acquire load; Kani checks the composed result on AArch64 and x86-64.",
     "trust": "Live aligned initialized atomic status field, Linux aiocb layout, and the atomic load model.",
     "remaining": "No proof of which concurrent store the load observes or when the operation completes."
   },
@@ -11810,7 +11824,7 @@
     "symbols": ["aio_return"],
     "classification": "checked-logic",
     "anchors": ["aio::aio_return"],
-    "property": "Returns the exact signed value of the initialized result field, without reading the rest of the block.",
+    "property": "Returns the exact signed value of the initialized result field, without reading the rest of the block. Kani checks the result on AArch64 and x86-64.",
     "trust": "Linux aiocb layout and a stable readable field after observing completion.",
     "remaining": "No proof of the worker supplying this field or of the caller observing completion."
   },
@@ -11818,7 +11832,7 @@
     "symbols": ["issetugid"],
     "classification": "checked-logic",
     "anchors": ["sysadmin::issetugid"],
-    "property": "The entry proves a result of 0 or 1. The Kani secure harness separately checks AT_SECURE and real/effective ID mismatches against a modeled startup vector.",
+    "property": "The entry proves a result of 0 or 1. The Kani secure harness separately checks AT_SECURE and real/effective ID mismatches against a modeled startup vector on AArch64 and x86-64.",
     "trust": "The startup auxiliary vector and its kernel and loader origin.",
     "remaining": "No Verus relation to the actual startup vector or a claim about current credentials."
   },
@@ -13071,11 +13085,12 @@
       "scan::scanner::scan",
       "scan::scanner::space",
       "scan::scanner::width_digit",
+      "strtod::limbs::words::prepacked_short80",
       "strtod::limbs::words::scale80",
       "strtod::limbs::words::cut80",
       "strtod::scaled::exact_cut80::certify"
     ],
-    "property": "The byte scanner starting at zero counts at most half the format length for formats up to UINT32_MAX bytes. Without a percent sign it preserves the count and argument cursor. An empty format succeeds with the input item unchanged. The final input-failure rule is checked separately. For default x86-64 binary80, the shared ring checks scaling of admitted occupied cells, its termination and the exact physical cut; the admitted one-word front certifies the exact quotient and half cell.",
+    "property": "The byte scanner starting at zero counts at most half the format length for formats up to UINT32_MAX bytes. Without a percent sign it preserves the count and argument cursor. An empty format succeeds with the input item unchanged. The final input-failure rule is checked separately. For default x86-64 binary80, the shared ring checks prepacked small-integer admission, scaling of admitted occupied cells, its termination and the exact physical cut; the admitted one-word front certifies the exact quotient and half cell.",
     "trust": "Pointers, memory, system calls, locks and the composition of the steps; the cross-unit input shape, x87 ABI and effects, and M111 only after an actual binary80 scaling replacement.",
     "remaining": "A contract for the whole function."
   },
@@ -13867,6 +13882,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strtod::limbs::words::prepacked_short80",
       "strtod::limbs::words::scale80",
       "strtod::limbs::words::cut80",
       "strtod::scaled::exact_cut80::certify",

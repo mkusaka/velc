@@ -4,7 +4,7 @@
 #
 #   verify UNIT...     prove and lint the units, and compare the objects of Verus and rustc
 #   mutants UNIT...    the wrong versions of the units; MUTANTS=K/N for a part
-#   bounded HARNESS... Kani (AArch64)
+#   bounded HARNESS... Kani (native Linux) via the work workflow
 #   orders TEST...     the weak memory search with Loom (AArch64)
 #   shuttle TEST...    longer sequentially consistent schedules (AArch64)
 #   liveness MODEL... temporal proofs and their wrong versions (AArch64)
@@ -64,7 +64,7 @@ P
         exit "$code" ;;
     mutants) python3 verification/mutants.py --verus "$verus" --jobs "$jobs" "$@" ;;
     bounded)
-        python3 verification/bounded.py --kani "$REFS/kani" --vstd "$REFS/verus/source/vstd" --out "$out/bounded" \
+        python3 verification/bounded.py --arch aarch64 --kani "$REFS/kani" --vstd "$REFS/verus/source/vstd" --out "$out/bounded" \
             --jobs $((jobs / 2 + 1)) "$@" ;;
     orders|shuttle)
         model=()
