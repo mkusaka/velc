@@ -296,6 +296,31 @@ jobs:
         run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --shipped --velc target/velc
       - name: Replay with the instrumented units
         run: tools/lab/ci-x86.sh bash tests/fuzz/x86.sh replay --jobs 4 --velc target/velc
+  x86_64-bounded:
+    permissions:
+      contents: read
+    name: x86_64 / bounded
+    needs: tested
+    if: needs.tested.outputs.run == '' && needs.tested.outputs.prose != 'true'
+    runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch pinned Kani and vstd
+        run: tools/aarch64/refs.sh "$RUNNER_TEMP/bounded-refs" bounded
+      - name: Try the harnesses and wrong versions
+        run: |
+          refs=$RUNNER_TEMP/bounded-refs
+          time python3 verification/bounded.py --arch x86_64 --kani "$refs/kani" \
+            --vstd "$refs/verus/source/vstd" --out "$RUNNER_TEMP/bounded"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x86_64-bounded
+          if-no-files-found: error
+          path: ${{ runner.temp }}/bounded/*/log
   aarch64-bounded:
     permissions:
       contents: read
@@ -535,7 +560,7 @@ jobs:
       contents: read
     # Only prose on check branches and pull requests skips both preparations.
     # On main a full check of the same commit skips the checks alone.
-    needs: [tested, x86_64-prepare, aarch64-prepare, x86_64-verify, x86_64-mutants, x86_64-check, x86_64-applications, x86_64-fuzz, aarch64-bounded, aarch64-check, aarch64-mutation, herd]
+    needs: [tested, x86_64-prepare, aarch64-prepare, x86_64-verify, x86_64-mutants, x86_64-check, x86_64-applications, x86_64-fuzz, x86_64-bounded, aarch64-bounded, aarch64-check, aarch64-mutation, herd]
     if: always()
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
@@ -546,7 +571,7 @@ jobs:
           SCOPE: ${{ needs.tested.result }}
           PROSE: ${{ needs.tested.outputs.prose }}
           TOOLS: ${{ needs.x86_64-prepare.result }} ${{ needs.aarch64-prepare.result }}
-          CHECKS: ${{ needs.x86_64-verify.result }} ${{ needs.x86_64-mutants.result }} ${{ needs.x86_64-check.result }} ${{ needs.x86_64-applications.result }} ${{ needs.x86_64-fuzz.result }} ${{ needs.aarch64-bounded.result }} ${{ needs.aarch64-check.result }} ${{ needs.aarch64-mutation.result }} ${{ needs.herd.result }}
+          CHECKS: ${{ needs.x86_64-verify.result }} ${{ needs.x86_64-mutants.result }} ${{ needs.x86_64-check.result }} ${{ needs.x86_64-applications.result }} ${{ needs.x86_64-fuzz.result }} ${{ needs.x86_64-bounded.result }} ${{ needs.aarch64-bounded.result }} ${{ needs.aarch64-check.result }} ${{ needs.aarch64-mutation.result }} ${{ needs.herd.result }}
         run: |
           echo "prose: ${PROSE:-no}; tools: $TOOLS; checks: $CHECKS; tested before: ${TESTED:-no}"
           test "$SCOPE" = success

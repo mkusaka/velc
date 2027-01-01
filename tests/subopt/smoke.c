@@ -43,6 +43,8 @@ int main(void){
    for(unsigned j=0;j<3;j++)if(fixture(s,ks[j]))return 2;
   }
  }
- printf("getsubopt 11718 generated input/key-table combinations %016lx\n",(unsigned long)hash);
+ char shared[]="x,rest",*p=shared,*value=(char*)1,*keys[]={shared,0};
+ if(getsubopt(&p,keys,&value)!=0 || value || p!=shared+2 || shared[1] || strcmp(p,"rest"))return 3;
+ printf("getsubopt 11718 generated combinations and a shared key %016lx\n",(unsigned long)hash);
  return 85;
 }

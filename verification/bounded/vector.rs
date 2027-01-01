@@ -3,18 +3,28 @@ use crate::vector::*;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
+#[cfg(target_arch = "x86_64")]
+use {crate::vector::raw as native, calls::words6 as model};
+
+#[cfg(target_arch = "aarch64")]
 point!(crate::arch::syscall);
-calls! { all, crate::arch::native_syscall, crate::vector::__errno_location, velc_thread::cancel::syscall_cp:
+#[cfg(target_arch = "x86_64")]
+point!(calls::kernel);
+
+calls! { all, native => model, crate::vector::__errno_location, velc_thread::cancel::syscall_cp:
     point readv(d, v, n) => readv [d, v, n];
     point writev(d, v, n) => writev [d, v, n];
     call __velc_writev_plain(d, v, n) => writev [d, v, n];
     point preadv(d, v, n, o) => preadv [d, v, n, o, o >> 32];
 }
 
-flows! { [crate::arch::native_syscall = calls::kernel, crate::vector::__errno_location = calls::errno,
+flows! { [native = model, crate::vector::__errno_location = calls::errno,
           velc_thread::cancel::syscall_cp = point]
     write_at {
         let (fd, v, n, mut at): (i32, *const Iovec, i32, i64) = (kani::any(), Argument::free(), kani::any(), kani::any());

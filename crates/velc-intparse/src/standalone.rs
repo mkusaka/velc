@@ -225,7 +225,7 @@ pub unsafe extern "C" fn atoll(s: *const c_char, Ghost(view): Ghost<Seq<u8>>, Tr
 #[inline(always)]
 unsafe fn associate<'a>(s:*const u8) -> (r:(Ghost<Seq<u8>>,Tracked<scanner::Units<'a>>))
     requires pointing(s as *mut u8),
-    ensures r.1@.give(s,r.0@), scanner::z(r.0@),
+    ensures r.1@.give(s,r.0@), scanner::z(r.0@), r.1@.from == 0,
 {
     // SAFETY: the contract.
     let (Ghost(n),Tracked(cells)) = unsafe { string(s) };
@@ -240,11 +240,20 @@ unsafe fn associate<'a>(s:*const u8) -> (r:(Ghost<Seq<u8>>,Tracked<scanner::Unit
 /// # Safety
 /// `end` is a pointer that may be written, and `s` has more than `offset` characters.
 #[inline(always)]
-unsafe fn store_end(s:*const c_char, end:*mut *mut c_char, offset:usize)
-    requires lendable(end,1),
+unsafe fn store_end(s: *const c_char, end: *mut *mut c_char, offset: usize,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(units): Tracked<&scanner::Units<'_>>)
+    requires lendable(end, 1), units.give(s as *const u8, view), units.from == 0,
+        offset < view.len(),
 {
-    // SAFETY: the contract.
-    unsafe { Room::new(end,1) }.set(0,(s as *mut c_char).with_addr(s.addr().wrapping_add(offset)));
+    let at = (s as *mut c_char).with_addr(s.addr().wrapping_add(offset));
+    proof {
+        caller::layouts();
+        assert(at as *mut u8 == place(units.data, offset as int));
+        assert(units.cells.map.dom().contains(offset as int));
+        assert(units.cells.map[offset as int].ptr() == at as *mut u8);
+    }
+    // SAFETY: the contract lends the output slot; `at` identifies a cell of the borrowed input.
+    unsafe { Room::new(end, 1) }.set(0, at);
 }
 
 #[inline(never)]
@@ -255,17 +264,17 @@ unsafe fn convert<const SIGNED:bool>(s: *const c_char,end: *mut *mut c_char,base
     let (Ghost(view),Tracked(units)) = unsafe { associate(s as *const u8) };
     let r = scanner::scan(s as *const u8,base,SIGNED,false,Ghost(view),Tracked(&units));
     if end != core::ptr::null_mut() {
-        unsafe { store_end(s,end,r.end) };
+        unsafe { store_end(s, end, r.end, Ghost(view), Tracked(&units)) };
     }
     if r.err != 0 {
-        return unsafe { report(r.err,r.value) };
+        return report(r.err,r.value);
     }
     r.value
 }
 /// Out of line, so that a conversion without an error needs no stack frame.
 #[cold]
 #[inline(never)]
-unsafe fn report(err:i32,value:u64)->(r:u64) ensures r==value {
+fn report(err:i32,value:u64)->(r:u64) ensures r==value {
     set_errno(err);
     value
 }

@@ -1,5 +1,10 @@
 # Decimal converter multiword subtraction
 
+> The callers named here are those of the time of writing. Since
+> [record 0173](../../docs/decisions/0173-musl-floating-ring.md) default binary80
+> text goes through the shared ring instead. The lemma about the shared integer
+> operation is unchanged.
+
 The live subtraction in the quotient selection loop of the shared
 binary32/64 and binary80 decimal converter now establishes its complete
 little-endian difference over the active width. Each word accounts for
