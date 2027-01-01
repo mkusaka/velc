@@ -315,6 +315,10 @@ ROWS = [
     ("velc-c", "../../velc-os/src/rng.rs", "unsafe { seed48(words.as_ptr()) };",
      "unsafe { global48().cast::<[u16; 3]>().write(words) };",
      "stdlib::seeds", ("rng", "srand48 saves the preceding seed")),
+    ("velc-c", "../../velc-os/src/rng.rs", "[0, 0, 0, 0xe66d, 0xdeec, 5, 11]",
+     "[0, 0, 0, 0xe66d, 0xdeec, 5, 0]", "stdlib::seeds", ("rng", "first seed48 uses musl's initial image")),
+    ("velc-c", "../../velc-os/src/rng.rs", "[0, 0, 0, 0xe66d, 0xdeec, 5, 11]",
+     "[0, 0, 0, 0xe66d, 0xdeec, 5, 0]", "stdlib::numbers48", ("rng", "first rand48 draw uses musl's initial image")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [
