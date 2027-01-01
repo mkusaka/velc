@@ -40,4 +40,7 @@ proof-only view (53139522403). Scope the import to ghost builds. Both
 native comparisons then reached musl in the whole expanded matrix
 (53140083163), but a fixed budget switched some sparse matches too early.
 Credit one comparison per skipped start, up to the original cap; the paid
-prefix work is still linear in haystack plus needle length.
+prefix work is still linear in haystack plus needle length. Endpoint
+checks protected the x86-64 frequent shapes (53141686707) but that build
+still missed musl on the long x86-64 interior case. Hoist the constant
+split word in Two-Way and keep the bounded short head scan unchanged.

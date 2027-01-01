@@ -623,10 +623,10 @@ proof fn known_end(a:Seq<i32>,start:int)->(n:int)
 
 #[inline(always)]
 unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
-        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:usize)
+        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:bool)
     requires ma.shows(p,a),mb.shows(q,b), z(a,usize::MAX), first_nul(a,n),
         first_nul(b,m as int),j+1<=n,1<=m,segment(a,b,j as int,1)
-    ensures 1<=r<=m,(r==m)==(j+m<=n && segment(a,b,j as int,m as int))
+    ensures r == (j+m<=n && segment(a,b,j as int,m as int))
 {
     let mut k=1;
     while k<m
@@ -638,7 +638,7 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
         let wanted=read(q,k,Tracked(mb),Ghost(b));
         if word!=wanted{
             proof{assert(a[j+k]!=b[k as int]);}
-            return k;
+            return false;
         }
         proof{
             assert(b[k as int]!=0);
@@ -647,7 +647,7 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
         }
         k+=1;
     }
-    k
+    true
 }
 
 #[inline(never)]
@@ -731,12 +731,9 @@ unsafe fn first_short(p:*const i32,q:*const i32,m:usize,from:usize,
 {
     let head=read(q,0,Tracked(mb),Ghost(b));
     let mut j=from;
-    let mut left=2*m;
-    let mut charged=0usize;
-    let ghost mut spent=0int;
     loop
         invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),
-            head==b[0],head!=0,2<=m<=8,from<=j<=n,charged<=j,left<=2*m,0<=spent,left+spent<=2*m+charged,
+            head==b[0],head!=0,2<=m<=8,from<=j<=n,
             forall|i:int|from<=i<j && i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
         decreases n-j
     {
@@ -748,17 +745,8 @@ unsafe fn first_short(p:*const i32,q:*const i32,m:usize,from:usize,
         proof{assert(j<n);}
         if word==head {
             proof{assert(segment(a,b,j as int,1));}
-            let matched=unsafe{suffix_until_nul(p,q,j,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
-            if matched==m {return Some(j);}
-            if from==0 && m>=4 && matched>1 {
-                let Some(rest)=debit(left,j-charged,2*m,matched-1) else {
-                    let len=unsafe{width(p,usize::MAX,Tracked(ma),Ghost(a))};
-                    proof{assert(first_nul(a,len as int));assert(len==n);}
-                    return resume_words(p,q,len,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
-                };
-                left=rest;
-                charged=j;
-                proof{spent=spent+matched-1;}
+            if unsafe{suffix_until_nul(p,q,j,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}{
+                return Some(j);
             }
         }
         proof{
@@ -853,7 +841,7 @@ unsafe fn substring(p:*const i32,q:*const i32,
         let found=if cfg!(target_arch="aarch64") {
             let immediate=if m<=3 && read(p,0,Tracked(ma),Ghost(a))==read(q,0,Tracked(mb),Ghost(b)) {
                 proof{assert(b[0]!=0);assert(n>0);assert(segment(a,b,0,1));}
-                (unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))})==m
+                unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
             } else {false};
             if immediate {Some(0)}
             else if m<=3 {first_tail::<false>(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}

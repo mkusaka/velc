@@ -93,9 +93,9 @@ fn word_plan(s:*const i32,m:usize,w:&Pivot,Tracked(mem):Tracked<&Extent<i32>>,Gh
 }
 
 #[inline(always)]
-fn word_right(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:usize,
+fn word_right(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:usize,pivot_word:i32,
     Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Counted<usize>)
-    requires ma.shows(p,a),mb.shows(q,b),pos+m<=n<=a.len(),k<m<=b.len(),memo<=m,
+    requires ma.shows(p,a),mb.shows(q,b),pos+m<=n<=a.len(),k<m<=b.len(),memo<=m,pivot_word==b[k as int],
         section(words(a,n as int),words(b,m as int),pos as int,0,memo as int)
     ensures k<=r.value<=m,section(words(a,n as int),words(b,m as int),pos as int,k as int,r.value as int),
         r.value<m ==> words(a,n as int)[pos+r.value]!=words(b,m as int)[r.value as int],
@@ -106,6 +106,16 @@ fn word_right(p:*const i32,q:*const i32,pos:usize,n:usize,m:usize,k:usize,memo:u
     let _=n;
     let mut j=if memo>k {memo}else{k};
     let ghost start=j as int;
+    // The split word is constant across starts; charge its check once.
+    if j==k {
+        let x=load(p,pos+k,Tracked(ma),Ghost(a));
+        if x!=pivot_word {
+            proof{assert(h[pos+k]==x as int);assert(v[k as int]==pivot_word as int);}
+            return Counted{value:k,pairs:Ghost(1int)};
+        }
+        proof{assert(section(h,v,pos as int,k as int,k+1));}
+        j+=1;
+    }
     while j<m
         invariant ma.shows(p,a),mb.shows(q,b),pos+m<=n<=a.len(),m<=b.len(),
             h==words(a,n as int),v==words(b,m as int),k<=start<=j<=m,
@@ -171,6 +181,7 @@ pub(in super::super) fn find_words(p:*const i32,q:*const i32,n:usize,m:usize,fro
     let w=word_pivot(q,m,Tracked(mb),Ghost(b));
     let plan=word_plan(q,m,&w,Tracked(mb),Ghost(b));
     let (step,periodic)=plan.value;
+    let pivot_word=load(q,w.k,Tracked(mb),Ghost(b));
     let ghost setup=w.pairs@+plan.pairs@;
     let ghost mut work=0int;
     let mut pos=from;
@@ -178,7 +189,7 @@ pub(in super::super) fn find_words(p:*const i32,q:*const i32,n:usize,m:usize,fro
     while pos<=n-m
         invariant ma.shows(p,a),mb.shows(q,b),n<=a.len(),m<=b.len(),0<m<=n,
             h==words(a,n as int),v==words(b,m as int),pos<=n,
-            chosen(v,w),step_ok(v,w,step as int),periodic==full(v,w),
+            chosen(v,w),step_ok(v,w,step as int),periodic==full(v,w),pivot_word as int==v[w.k as int],
             memo<=m,pos+memo<=n,excluded(h,v,pos as int),
             section(h,v,pos as int,0,memo as int),!periodic ==> memo==0,
             0<=setup<=5*m,0<=work<=3*pos+memo_credit(w.k as int,memo as int)
@@ -186,7 +197,7 @@ pub(in super::super) fn find_words(p:*const i32,q:*const i32,n:usize,m:usize,fro
     {
         let ghost acc=work;
         let ghost saved=memo as int;
-        let scan=word_right(p,q,pos,n,m,w.k,memo,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+        let scan=word_right(p,q,pos,n,m,w.k,memo,pivot_word,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
         let j=scan.value;
         proof{work=work+scan.pairs@;}
         if j<m {
