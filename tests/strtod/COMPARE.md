@@ -1,5 +1,10 @@
 # Active-limb numeric comparison
 
+> The callers named here are those of the time of writing. Since
+> [record 0173](../../docs/decisions/0173-musl-floating-ring.md) default binary80
+> text goes through the shared ring instead. The lemma about the shared integer
+> operation is unchanged.
+
 The live Big comparator now proves that it returns exactly -1, 0 or 1
 according to the numeric values of the two bounded little-endian active
 prefixes. Equal-width comparison removes equal high words from the

@@ -1,12 +1,17 @@
 # Exact compact binary80 decimal quotient and residual staging
 
+> The callers named here are those of the time of writing. Since
+> [record 0173](../../docs/decisions/0173-musl-floating-ring.md) default binary80
+> text goes through the shared ring instead. The lemma about the shared integer
+> operation is unchanged.
+
 The executed Big ratio exponent, shared by binary32/64 and binary80,
 now establishes 2^floor <= A/D < 2^(floor+1) for positive canonical
 operands. Bit lengths and the checked finite-array alignment prove the
 crossing comparison in either direction, including a negative floor.
 
-The actual compact binary80 default decimal policy consumes the
-checked helper before constructing the x87 stage. With positive
+Before record 0173 the compact binary80 default decimal policy consumed
+the checked helper before constructing its x87 stage. With positive
 canonical input operands and a spare denominator limb, normalizing
 the ratio by 2^(63-floor) guarantees a quotient fit: the normalized
 ratio is in [2^63, 2^64). The same theorem proves both normalization
