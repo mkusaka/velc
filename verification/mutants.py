@@ -124,6 +124,20 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("velc-thread", "attributes.rs", "update_word", "*w=encode_word(*w,k,n);", "*w=encode_word(*w,k,n) ^ 1;"),
+    *(("velc-c", "pthread.rs", f"pthread_{name}", f"update_word(a, WordAttr::{field}, n, 0)",
+       f"update_word(a, WordAttr::{field}, n ^ 1, 0)") for name, field in (
+        ("mutexattr_settype", "Kind"), ("mutexattr_setpshared", "Shared"), ("condattr_setclock", "Clock"),
+        ("condattr_setpshared", "CondShared"), ("barrierattr_setpshared", "BarrierShared"),
+    )),
+    ("termios", "standalone.rs", "grantpt", "\n    0\n", "\n    -1\n"),
+    ("termios", "standalone.rs", "cfgetispeed", "Tracked(c)), true)", "Tracked(c)), false)"),
+    ("termios", "standalone.rs", "cfgetospeed", "Tracked(c)), false)", "Tracked(c)), true)"),
+    ("termios", "standalone.rs", "cfmakeraw", "Tracked(cc), [0, 1]", "Tracked(cc), [1, 0]"),
+    ("termios", "standalone.rs", "cfmakeraw", "Tracked(flags), [i, o, c, l]", "Tracked(flags), [o, i, c, l]"),
+    *(("velc-math", "complex.rs", name, f"im: decode_binary{width}(flip{width}(encode_binary{width}(a.im)))", "im: a.im")
+      for name, width in (("conj", 64), ("conjf", 32))),
+    *(("velc-c", "complex.rs", name, f"complex::{name}(a)", "a") for name in ("conj", "conjf")),
     *(("netdb", "reference_empty.rs", name, "core::ptr::null_mut()", "core::ptr::null_mut::<u8>().with_addr(1)")
       for name in "gethostent getnetent getnetbyaddr getnetbyname getservent".split()),
     *(("stdio", "stdio_ext.rs", name, right, wrong) for name, right, wrong in (
@@ -170,6 +184,10 @@ POST_ONLY = [
       for field in "detachstate inheritsched schedpolicy schedparam guardsize".split()),
     ("velc-c", "pthread.rs", "pthread_attr_getstacksize", "ptr_mut_write(size, Tracked(p), value)",
      "ptr_mut_write(size, Tracked(p), value ^ 1)"),
+    *(("velc-c", "pthread.rs", f"pthread_{kind}_destroy", "{0}", "{1}")
+      for kind in "attr mutexattr condattr barrierattr".split()),
+    *(("velc-c", "pthread.rs", f"pthread_{kind}_destroy", "\n    0\n", "\n    1\n")
+      for kind in ("rwlockattr", "rwlock")),
     ("thread_unit", "standalone.rs", "__velc_equal", "(a.addr() == b.addr()) as i32", "(a.addr() == a.addr()) as i32"),
     *(("intparse", "standalone.rs", name, f"\n    word as {ty}\n", f"\n    (word ^ 1) as {ty}\n")
       for name, ty in (("atoi", "c_int"), ("atol", "c_long"), ("atoll", "c_longlong"))),
@@ -218,12 +236,10 @@ POST_ONLY = [
     ("velc-os", "rng.rs", "srand", "store_seed(&STATE, initial(seed))", "store_seed(&STATE, 0)"),
     ("cpuclock", "standalone.rs", "difftime", "seconds_difference(t, base)", "seconds_difference(base, t)"),
     ("intparse", "standalone.rs", "l64a", "l64a_buffer_address()", "core::ptr::null_mut()"),
-    ("velc-math", "complex.rs", "conj", "im: decode_binary64(flip64(encode_binary64(a.im)))", "im: a.im"),
-    ("velc-math", "complex.rs", "conjf", "im: decode_binary32(flip32(encode_binary32(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "cproj", "project64(encode_binary64(a.re), encode_binary64(a.im))", "project64(encode_binary64(a.im), encode_binary64(a.re))"),
     ("velc-math", "complex.rs", "cprojf", "project32(encode_binary32(a.re), encode_binary32(a.im))", "project32(encode_binary32(a.im), encode_binary32(a.re))"),
     *(("velc-c", "complex.rs", name, f"complex::{name}(a)", "a")
-      for name in ("conj", "conjf", "cproj", "cprojf")),
+      for name in ("cproj", "cprojf")),
     ("core", "velc-math/src/decomp.rs", "modf", "decode_binary64(whole));", "decode_binary64(frac));"),
     ("core", "velc-math/src/decomp.rs", "modff", "decode_binary32(whole));", "decode_binary32(frac));"),
     ("confquery", "standalone.rs", "confstr", "\n    total\n", "\n    copied\n"),
@@ -3128,11 +3144,7 @@ spec"""),
     ("velc-base", "caller.rs", "advance", "        requires k <= old(self).rest().len(),\n", ""),
     ("velc-base", "caller.rs", "advance", "from: Ghost(self.from@ + k)", "from: Ghost(self.from@)"),
     ("velc-base", "caller.rs", "span", "most: Ghost(usize::MAX + self.from@)", "most: Ghost(self.n@)"),
-    ("termios", "standalone.rs", "grantpt", "\n    0\n", "\n    -1\n"),
-    ("termios", "standalone.rs", "cfgetispeed", "Tracked(c)), true)", "Tracked(c)), false)"),
     ("termios", "standalone.rs", "cfgetospeed", "p.addr() + 8", "p.addr() + 4"),
-    ("termios", "standalone.rs", "cfmakeraw", "Tracked(cc), [0, 1]", "Tracked(cc), [1, 0]"),
-    ("termios", "standalone.rs", "cfmakeraw", "Tracked(flags), [i, o, c, l]", "Tracked(flags), [o, i, c, l]"),
     ("termios", "standalone.rs", "name_bytes", "rest != 0 && len < 20", "len < 20"),
     ("termios", "standalone.rs", "name_bytes", "    let mut len = 10usize;", "    let mut len = 11usize;"),
     ("termios", "standalone.rs", "name_bytes", "    while i > 9\n", "    while i > 10\n"),

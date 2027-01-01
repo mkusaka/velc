@@ -6419,9 +6419,9 @@
       "termios::cfgetispeed",
       "termios::speed_get"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Extracts the pinned CIBAUD bits from the live control word and converts them to the public speed encoding.",
+    "trust": "I1 for one initialized, stable control word at its checked native offset; U3 for the erased read loan.",
+    "remaining": "None for the input speed observation."
   },
   {
     "symbols": [
@@ -6432,9 +6432,9 @@
       "termios::cfgetospeed",
       "termios::speed_get"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Returns the control word masked by the pinned CBAUD bits, with no other fields read or written.",
+    "trust": "I1 for one initialized, stable control word at its checked native offset; U3 for the erased read loan.",
+    "remaining": "None for the output speed observation."
   },
   {
     "symbols": [
@@ -6445,9 +6445,9 @@
       "termios::cfmakeraw",
       "termios::raw_flags"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Applies the pinned masks to the four flags, sets CS8, writes VTIME=0 and VMIN=1 and leaves the other bytes of the object alone.",
+    "trust": "I1 for the four initialized flag words and two writable character bytes, and U3 for the erased exclusive loans.",
+    "remaining": "None for the C object update. Applying the object to a live terminal is separate."
   },
   {
     "symbols": [
@@ -6508,8 +6508,8 @@
     "classification": "checked-logic",
     "anchors": ["termios::grantpt"],
     "property": "Returns zero without checking the descriptor, making a system call, or touching errno.",
-    "trust": "Native C ABI; Linux devpts owns PTY permission initialization outside this entry.",
-    "remaining": "Does not validate a PTY or establish permissions; the entry itself performs no policy action."
+    "trust": "No descriptor loan or named runtime premise. Linux devpts initializes PTY permissions outside this entry.",
+    "remaining": "None for the pinned return. The entry does not validate a PTY or set its permissions."
   },
   {
     "symbols": [
@@ -9346,20 +9346,20 @@
     "remaining": "None for the C result on the supported targets."
   },
   {
-    "symbols": [
-      "cprojl",
-      "conj",
-      "conjf"
-    ],
+    "symbols": ["cprojl"],
     "classification": "checked-logic",
-    "anchors": [
-      "velc_math::complex::project80",
-      "velc_math::complex::flip32",
-      "velc_math::complex::flip64"
-    ],
-    "property": "Proved binary80 infinity selection and the sign-only conjugation of the binary32 and binary64 paths, including their target-specific NaN cases.",
+    "anchors": ["velc_math::complex::project80"],
+    "property": "Checked binary80 infinity selection.",
     "trust": "SysV complex aggregates and x87 loads/stores are native compared, not operationally proved.",
     "remaining": "Mechanize ST0/ST1 transport and status semantics."
+  },
+  {
+    "symbols": ["conj", "conjf"],
+    "classification": "checked-logic",
+    "anchors": ["c::complex::conj", "c::complex::conjf", "velc_math::complex::conj", "velc_math::complex::conjf"],
+    "property": "Preserves every real-component bit and flips only the imaginary sign bit on x86-64, including signed zeros and NaNs. The Arm contract also permits retaining a NaN sign under alternate handling.",
+    "trust": "H1 and the native binary32/binary64 complex C ABI. No floating-point exception or status promise.",
+    "remaining": "None for the x86-64 C value. Arm keeps its existing Kani result; the checked relation does not select the FPCR.AH path."
   },
   {
     "symbols": [
@@ -9999,29 +9999,20 @@
     "remaining": "No connection between separate C calls or proof of the lifetime token's creation by mtx_init."
   },
   {
-    "symbols": [
-      "cnd_destroy",
-      "pthread_rwlockattr_destroy",
-      "pthread_rwlock_destroy"
-    ],
+    "symbols": ["cnd_destroy"],
     "classification": "unverified",
     "anchors": [],
-    "property": "Pinned lifetime terminators have distinct public addresses and a no-op body for these valid private unused objects; rwlock variants return constant success.",
-    "trust": "Caller owns a live unused C object at destruction. ABI address and ordinary defined calls are checked in native differential.",
-    "remaining": "No active-waiter, scheduling, lifetime or resource-reclamation proof."
+    "property": "The pinned lifetime terminator has a distinct public address and a no-op body for valid unused objects.",
+    "trust": "Caller owns a live unused C object at destruction. The native comparison checks ABI identity and defined calls.",
+    "remaining": "No whole-effect contract."
   },
   {
-    "symbols": [
-      "pthread_attr_destroy",
-      "pthread_barrierattr_destroy",
-      "pthread_condattr_destroy",
-      "pthread_mutexattr_destroy"
-    ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "Remaining constant destruction status, not object lifetime or resource management.",
-    "trust": "C storage and field projections.",
-    "remaining": "Raw lifetime and actual memory writes not verified. No closure claim for constant-only destroys."
+    "symbols": ["pthread_attr_destroy", "pthread_barrierattr_destroy", "pthread_condattr_destroy", "pthread_mutexattr_destroy", "pthread_rwlockattr_destroy", "pthread_rwlock_destroy"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_attr_destroy", "c::pthread::pthread_barrierattr_destroy", "c::pthread::pthread_condattr_destroy", "c::pthread::pthread_mutexattr_destroy", "c::pthread::pthread_rwlockattr_destroy", "c::pthread::pthread_rwlock_destroy"],
+    "property": "The pinned no-ops return zero without reading or writing the opaque object or errno. Native addresses remain distinct.",
+    "trust": "No object loan or named runtime premise for these bodies. Native C and ELF checks cover valid calls and symbol identity.",
+    "remaining": "None for these no-op dispositions. They do not check that the object is unused or prove a subsequent lifetime transition."
   },
   {
     "symbols": [
@@ -10091,18 +10082,21 @@
   {
     "symbols": [
       "pthread_mutexattr_setrobust",
-      "pthread_mutexattr_setprotocol",
-      "pthread_mutexattr_settype",
-      "pthread_mutexattr_setpshared",
-      "pthread_condattr_setclock",
-      "pthread_condattr_setpshared",
-      "pthread_barrierattr_setpshared"
+      "pthread_mutexattr_setprotocol"
     ],
     "classification": "checked-logic",
     "anchors": ["thread::attributes::word_admit", "thread::attributes::encode_word", "thread::attributes::update_word"],
-    "property": "The packed setter lenses encode accepted values, preserve the whole word on rejection, and preserve ignored bits on success except for the barrier, which overwrites its word.",
+    "property": "The shared packed setter checks status and the word image once the native robust or priority capability result is supplied.",
     "trust": "Valid initialized C attribute storage, kernel priority/robust capability probe outcomes and atomic cached publication.",
-    "remaining": "Bit contracts do not establish support at pthread_mutex_init/runtime or kernel scheduling behavior."
+    "remaining": "The C result still depends on unproved native capability probes."
+  },
+  {
+    "symbols": ["pthread_mutexattr_settype", "pthread_mutexattr_setpshared", "pthread_condattr_setclock", "pthread_condattr_setpshared", "pthread_barrierattr_setpshared"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_mutexattr_settype", "c::pthread::pthread_mutexattr_setpshared", "c::pthread::pthread_condattr_setclock", "c::pthread::pthread_condattr_setpshared", "c::pthread::pthread_barrierattr_setpshared", "thread::attributes::update_word"],
+    "property": "Rejects invalid kind, clock or sharing values with EINVAL and an unchanged word. On success updates exactly the pinned mask and preserves other bits; the barrier setter replaces the complete word.",
+    "trust": "I1 for the initialized exclusive native attribute word. No kernel probe or erased ABI argument is used.",
+    "remaining": "None for these value and memory results; later lock initialization and runtime use are separate."
   },
   {
     "symbols": ["pthread_mutexattr_gettype", "pthread_mutexattr_getrobust", "pthread_mutexattr_getprotocol", "pthread_mutexattr_getpshared", "pthread_condattr_getclock", "pthread_condattr_getpshared", "pthread_barrierattr_getpshared"],

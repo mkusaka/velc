@@ -86,6 +86,7 @@ htons ntohs htonl ntohl inet_lnaof inet_netof inet_makeaddr
 gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
 ether_line ether_hostton ether_ntohost
 __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking
+cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 atoi atol atoll
 pthread_equal thrd_equal
@@ -93,6 +94,9 @@ pthread_attr_getscope pthread_attr_setscope pthread_attr_getdetachstate pthread_
 pthread_attr_getschedpolicy pthread_attr_getschedparam pthread_attr_getguardsize pthread_attr_getstacksize
 pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol pthread_mutexattr_getpshared
 pthread_condattr_getclock pthread_condattr_getpshared pthread_barrierattr_getpshared
+pthread_mutexattr_settype pthread_mutexattr_setpshared pthread_condattr_setclock pthread_condattr_setpshared pthread_barrierattr_setpshared
+pthread_attr_destroy pthread_barrierattr_destroy pthread_condattr_destroy pthread_mutexattr_destroy
+pthread_rwlockattr_destroy pthread_rwlock_destroy
 posix_spawnattr_getschedparam posix_spawnattr_setschedparam posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy
 posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_getflags posix_spawnattr_setflags
 posix_spawnattr_getpgroup posix_spawnattr_setpgroup posix_spawnattr_getsigdefault posix_spawnattr_setsigdefault
@@ -110,6 +114,8 @@ towlower towupper towctrans __towlower_l __towupper_l __towctrans_l towlower_l t
 wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
+# Arm conjugation permits the alternative FPCR.AH NaN routing; retain its Kani result.
+WHOLE_X86 = {"conj", "conjf"}
 ID = re.compile(r"\b[A-Z]\d+\b")
 CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and
@@ -833,9 +839,9 @@ class Everything:
             (p.split("/")[1].removeprefix("velc-") for n, p, _ in self.source.units if n == owner), "")
         checked = self.harness_kinds(unit)
         by_kani = [checked[n] for n in (symbol, *(n.rpartition("::")[2] for n in entry["names of the place"].split())) if n in checked]
-        if symbol in self.whole:
+        if symbol in self.whole or arch == "x86_64" and symbol in WHOLE_X86:
             if not stated:
-                raise SystemExit(f"{symbol}: WHOLE names it, but it is not verified with an `ensures`")
+                raise SystemExit(f"{symbol}: whole-result inventory names it without a verified `ensures`")
             result = self.verdict(lacks, True)
         elif by_kani and arch != "aarch64":
             result = f"{PARTLY}: Kani compares it with musl for AArch64 only"
@@ -1111,7 +1117,7 @@ def wrong_decomposition(right):
 
 
 def check_result_slice_premises(right):
-    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp".split()
+    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp cfgetispeed cfgetospeed cfmakeraw".split()
     descriptors = [f"{prefix}{stem}{suffix}" for stem in ("wctype", "wctrans")
                    for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
     case = [f"{prefix}{stem}{suffix}" for stem in ("towlower", "towupper", "towctrans")
@@ -1126,7 +1132,9 @@ def check_result_slice_premises(right):
             "condattr_getclock condattr_getpshared barrierattr_getpshared"
         ).split()
     ]
-    attr_sets = [spawn + n for n in "setflags setpgroup setsigdefault setsigmask".split()]
+    attr_sets = [spawn + n for n in "setflags setpgroup setsigdefault setsigmask".split()] + [
+        "pthread_" + n for n in "mutexattr_settype mutexattr_setpshared condattr_setclock condattr_setpshared barrierattr_setpshared".split()
+    ]
     for arch in ledger.ARCHES:
         for names, wanted in ((borrowed + descriptors + attr_gets, "I1 U3"), (attr_sets, "I1"), (case, "O1"),
                               ("__signbit __signbitf finite finitef".split(), "H1"),
