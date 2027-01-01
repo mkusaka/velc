@@ -71,6 +71,8 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
     write(y, 1, Relaxed, Tracked(q), Tracked(eyes));
 }"""
 FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_take())", "before, None")
+SRAND_INPUT = ("velc-c", "stdlib.rs", "srand", "rng::srand(seed)", "rng::srand(seed ^ 1)")
+ASSERT_ONLY = [SRAND_INPUT]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
     ("core", "velc-math/src/core.rs", name, right, wrong)
@@ -101,6 +103,7 @@ X86_DECOMP = [
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     *FLOAT_ENTRIES,
+    ("velc-os", "rng.rs", "srand", "let value = initial(seed);", "let value = initial(seed ^ 1);"),
     ("velc-math", "complex.rs", "conj", "im: decode_binary64(flip64(encode_binary64(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "conjf", "im: decode_binary32(flip32(encode_binary32(a.im)))", "im: a.im"),
     ("velc-math", "complex.rs", "cproj", "re: decode_binary64(x), im: decode_binary64(y)", "re: decode_binary64(y), im: decode_binary64(x)"),
@@ -129,6 +132,7 @@ POST_ONLY = [
 X86_RECORD_HEAD = ("rt", "startup_checks.rs", "new_record", "head:tp+ROBUST_HEAD", "head:tp+(ROBUST_HEAD+8)")
 ARM_RECORD_HEAD = ("rt", "tls_above.rs", "place", "head: record + ROBUST_HEAD", "head: record + (ROBUST_HEAD + 8)")
 ROWS = [
+    *ASSERT_ONLY,
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     # An entry says more than the definition does, or the definition less.
     ("velc-alloc", ENTRY, None, "at@.addr % 16 == 0", "at@.addr % 32 == 0"),
@@ -3667,8 +3671,8 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("ldso", "machine_aarch64.rs", "const", "pub const TLSDESC: u32 = 1031;", "pub const TLSDESC: u32 = 1030;"),
 ]
 ARM_SCALING = [
-    ("velc-bytes", "scale.rs", "scalbn/2", "u64::from(p.final_word) << 52", "u64::from(p.stage) << 52"),
-    ("velc-bytes", "scale.rs", "scalbnf/2", "scale32_word(p.final_word)", "stage"),
+    ("velc-bytes", "scale.rs", "scalbn/2", "let p = plan(n, 1023, 53);", "let p = plan(0, 1023, 53);"),
+    ("velc-bytes", "scale.rs", "scalbnf/2", "let p = plan32(n);", "let p = plan32(0);"),
     ("velc-c", "math.rs", "scalbn/2", "scale::scalbn(x, n)", "scale::scalbn(x, 0)"),
     ("velc-c", "math.rs", "scalbnf/2", "scale::scalbnf(x, n)", "scale::scalbnf(x, 0)"),
 ]
@@ -3747,9 +3751,9 @@ def module(root, path):
     return "::".join(places.pop()) if len(places) == 1 else None
 
 
-def failed_post(run, path, first, last):
+def failed_post(run, path, first, last, expected="postcondition"):
     return {kind for kind, p, line in REJECTED.findall(run.stderr)
-            if pathlib.Path(p).name == path.name and first <= int(line) <= last} == {"postcondition"}
+            if pathlib.Path(p).name == path.name and first <= int(line) <= last} == {expected}
 
 
 def failed_file_admission(run, path):
@@ -3764,6 +3768,8 @@ def refused(run, path, row, first, last):
     if row == FILE_CALL and not failed_file_admission(run, path):
         return False
     if row in POST_ONLY and not failed_post(run, path, first, last):
+        return False
+    if row in ASSERT_ONLY and not failed_post(run, path, first, last, "assertion"):
         return False
     moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
     if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode:
@@ -3875,6 +3881,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
+        if row in ASSERT_ONLY and not failed_post(run, path, first, last, "assertion"):
+            return label, "expected only an assertion failure: " + run.stderr[:300]
         moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
         if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode and not target.exists():
             return label, None

@@ -12,3 +12,11 @@ implementation remains outside this proof.
 The C and inner entries each have a wrong exponent or factor control.
 The comparison baseline is `61089ff16b9764250eea4076cffe87aa2a27e7c2b64165086bd10d150e3e469a`.
 `tests/math-edges` calls both functions; the Arm math probe also names both.
+
+The first Arm verifier run (53130519264) stopped at invalid quantifier
+syntax; a named schedule predicate supplies the trigger. Rustc matched
+x86-64 (53130536051) and the Arm `velc_bytes` object, but the initial Arm
+`velc_c` object differed (53130525007). The wrappers now stay beside the
+old definitions. The x86-64 work verifier stopped at the math-source hash
+(53130529615). The two certificate consumers still see the same modeled
+source expressions, and only that file's certificate hash is renewed.

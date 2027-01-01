@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "verification/reviewed.json"
 EXPECTED_LINKER_ATTRS = {
     "crates/velc-wctype/src/standalone.rs": "wctype wctrans __wctype_l __wctrans_l",
-    "crates/velc-c/src/stdlib.rs": "getsubopt rand rand_r",
+    "crates/velc-c/src/stdlib.rs": "getsubopt rand rand_r srand",
     "crates/velc-mntent/src/standalone.rs": "hasmntopt",
     "crates/velc-search/src/standalone.rs": "insque remque",
     "crates/velc-avl/src/standalone.rs": "tsearch",

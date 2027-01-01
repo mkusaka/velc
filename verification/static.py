@@ -560,7 +560,7 @@ crate_words = {
     "velc-net/src/protocol.rs": {"unsafe": 18},
     "velc-c/src/netdb.rs": {"unsafe": 16, "no_mangle": 6, "extern": 6},
     "velc-misc/src/subopt.rs": {"unsafe": 1},
-    "velc-c/src/stdlib.rs": {"verifier::assume_unsupported_attributes": 3, "unsafe": 40, "no_mangle": 15, "extern": 15, "link_section": 1},
+    "velc-c/src/stdlib.rs": {"verifier::assume_unsupported_attributes": 4, "unsafe": 40, "no_mangle": 15, "extern": 15, "link_section": 1},
     "velc-text/src/domain.rs": {"verifier::type_invariant": 1},
     "velc-text/src/mo.rs": {"unsafe": 7},
     "velc-c/src/libintl.rs": {"global_asm!": 1, "unsafe": 6, "no_mangle": 2, "extern": 2},
@@ -752,13 +752,13 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                 ("velc-alloc", "aarch64"): (132, ALLOC), ("velc-alloc", "x86_64"): (132, ALLOC),
                 ("velc-bytes", "aarch64"): (49, BYTES + " scale::scalbn scale::scalbnf environment::selected environment::without environment::with environment::mode environment::replace_mode"),
                 ("velc-bytes", "x86_64"): (65, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
-                **{("velc-os", m): (19, "rng::rand rng::rand_r rng::initial rng::advance rng::advance_r rng::output rng::output_r rng::pack48 rng::unpack48 rng::advance48 rng::positive48 rng::signed48 rng::seed_words48 rng::ieee48") for m in ("aarch64", "x86_64")},
+                **{("velc-os", m): (19, "rng::srand rng::rand rng::rand_r rng::initial rng::advance rng::advance_r rng::output rng::output_r rng::pack48 rng::unpack48 rng::advance48 rng::positive48 rng::signed48 rng::seed_words48 rng::ieee48") for m in ("aarch64", "x86_64")},
                 ("velc-math", "aarch64"): (327, MATH + COMPLEX_ENTRIES),
                 ("velc-math", "x86_64"): (368, MATH + COMPLEX_ENTRIES + " trig80::split_exponent trig80::source_index trig80::product_end trig80::grow trig80::accepted_chunks trig80::refine80 trig80::quadrant80 trig80::tan_odd80 hyper80::sinh_route hyper80::cosh_route hyper80::tanh_route cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
                 **{("velc-text", m): (10, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room domain::DomainGate::new domain::DomainGate::lock_word domain::DomainGate::take domain::DomainGate::put") for m in ("aarch64", "x86_64")},
                 **{("velc-misc", m): (8, "subopt::getsubopt subopt::first subopt::cursor subopt::prefix subopt::match_key") for m in ("aarch64", "x86_64")},
                 **{("velc-net", m): (8, "protocol::take protocol::same protocol::find_id protocol::find_name protocol::plan") for m in ("aarch64", "x86_64")},
-                **{("velc-c", m): (63, ENTRIES + COMPLEX_ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand stdlib::rand_r" + (" math::scalbn math::scalbnf" if m == "aarch64" else "")) for m in ("aarch64", "x86_64")}}
+                **{("velc-c", m): (63, ENTRIES + COMPLEX_ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand stdlib::rand_r stdlib::srand" + (" math::scalbn math::scalbnf" if m == "aarch64" else "")) for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):
@@ -1000,7 +1000,7 @@ def check_file(owner, path, prefix):
                        "errno": "__errno_location", "fcntl": "__velc_open_plain", "setjmp": "__sigsetjmp_tail longjmp",
                        "signal": "__libc_current_sigrtmin __libc_current_sigrtmax",
                        "pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy " + ATTR_ENTRIES,
-                       "stdlib": "getsubopt rand rand_r", "math": "nan nanf scalbn scalbnf",
+                       "stdlib": "getsubopt rand rand_r srand", "math": "nan nanf scalbn scalbnf",
                        "string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
             "regex": {"standalone": "regfree"}.get(path.stem, ""),

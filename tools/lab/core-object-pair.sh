@@ -48,7 +48,10 @@ for name in "${expected[@]}" velc_bytes.o velc_math.o velc_c.o; do
 done
 for object in "$pair/after/"*.o; do
     name=${object##*/}
-    cmp "$pair/before/$name" "$object"
+    if ! cmp "$pair/before/$name" "$object"; then
+        diff -u <(objdump -drw "$pair/before/$name" | tail -n +4) <(objdump -drw "$object" | tail -n +4) | head -100 || true
+        exit 1
+    fi
     printf 'Identical %s: ' "$name"
     sha256sum "$object" | cut -d' ' -f1
 done

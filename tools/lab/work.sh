@@ -13,6 +13,7 @@
 #   suites GROUP...    AArch64: groups of tools/aarch64/check.sh
 #                      x86-64: the commands of make check that match one of these patterns
 #   suites core-object-pair BASE  compare core objects at BASE and HEAD on the native CPU
+#   suites static-fixtures NAME...  x86-64: run named groups of tests/static.sh
 #   script COMMAND     a command with the tools but without a library, such as tests/syncfs/negative.sh
 #   command COMMAND    a command after a build, with MUSL and SDK set
 #
@@ -131,6 +132,12 @@ asm)
     time -p bash verification/asm/check.sh x86_64 target "$VERUS_DIR/z3" ;;
 suites)
     build
+    if [[ ${1:-} == static-fixtures ]]; then
+        shift
+        (($#)) || unknown
+        for group; do bash tests/static.sh target/velc pool "$group"; done
+        exit
+    fi
     pattern=$(IFS='|'; echo "$*")
     python3 tools/lab/commands.py . "target/work.json" 2 "$pattern" ;;
 script) parser; bash -euo pipefail -c "$*" ;;

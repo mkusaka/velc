@@ -174,26 +174,30 @@ spec fn prefix32(x: f32, stage: u32, count: nat, y: f32) -> bool
     else { exists|prev: f32| #[trigger] arm_product32(prev, stage, y) && prefix32(x, stage, (count - 1) as nat, prev) }
 }
 
+spec fn schedule64(x: f64, stage: u32, last: u32, count: u32, y: f64, r: f64) -> bool {
+    prefix64(x, (stage as u64) << 52, count as nat, y) && arm_product64(y, (last as u64) << 52, r)
+}
+
+spec fn schedule32(x: f32, stage: u32, last: u32, count: u32, y: f32, r: f32) -> bool {
+    prefix32(x, stage << 23, count as nat, y) && arm_product32(y, last << 23, r)
+}
+
 #[inline(always)]
 pub closed spec fn scaled64(x: f64, n: i32, r: f64) -> bool {
     exists|stage: u32, last: u32, count: u32, y: f64| {
-        #![trigger prefix64(x, (stage as u64) << 52, count as nat, y), arm_product64(y, (last as u64) << 52, r)]
         1 <= stage <= 2046 && 1 <= last <= 2046 && count <= 2 &&
         scale_sum(last as int, stage as int, count as int, 1023) ==
             clamped_power(n as int, plan_low(1023, 53), 3069) &&
-        prefix64(x, (stage as u64) << 52, count as nat, y) &&
-        arm_product64(y, (last as u64) << 52, r)
+        #[trigger] schedule64(x, stage, last, count, y, r)
     }
 }
 
 #[inline(always)]
 pub closed spec fn scaled32(x: f32, n: i32, r: f32) -> bool {
     exists|stage: u32, last: u32, count: u32, y: f32| {
-        #![trigger prefix32(x, stage << 23, count as nat, y), arm_product32(y, last << 23, r)]
         1 <= stage <= 254 && 1 <= last <= 254 && count <= 2 &&
         scale_sum(last as int, stage as int, count as int, 127) == clamped_power(n as int, -330, 381) &&
-        prefix32(x, stage << 23, count as nat, y) &&
-        arm_product32(y, last << 23, r)
+        #[trigger] schedule32(x, stage, last, count, y, r)
     }
 }
 
@@ -214,7 +218,9 @@ pub fn scalbn(x: f64, n: i32) -> (r: f64)
         y = next;
         i += 1;
     }
-    arm_scale_step64(y, u64::from(p.final_word) << 52)
+    let r = arm_scale_step64(y, u64::from(p.final_word) << 52);
+    assert(schedule64(x, p.stage, p.final_word, p.repeat, y, r));
+    r
 }
 
 #[inline]
@@ -234,7 +240,9 @@ pub fn scalbnf(x: f32, n: i32) -> (r: f32)
         y = next;
         i += 1;
     }
-    arm_scale_step32(y, scale32_word(p.final_word))
+    let r = arm_scale_step32(y, scale32_word(p.final_word));
+    assert(schedule32(x, p.stage, p.final_word, p.repeat, y, r));
+    r
 }
 
 }
