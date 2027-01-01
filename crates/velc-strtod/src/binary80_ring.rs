@@ -20,14 +20,6 @@ unsafe extern "C" {
         scale: i32,
         negative: bool,
     ) -> Result80;
-    fn __velc_ring_hex80(
-        first: u32,
-        next: u64,
-        n: u32,
-        sticky: bool,
-        scale: i32,
-        negative: bool,
-    ) -> Result80;
 }
 
 #[inline(always)]
@@ -50,30 +42,7 @@ fn early(overflow: bool, negative: bool) -> Result80 {
 }
 
 #[inline(never)]
-fn hex(a: &Num<24>) -> Result80 {
-    let scale = a
-        .scale
-        .saturating_add(4 * a.digits as i64)
-        .saturating_sub(32)
-        .clamp(-16574, 16446);
-    let (front, _, cut) = crate::float_parse::hex_window(&a.n.d, a.n.bits() as usize);
-    let sticky = a.sticky || (crate::float_parse::low_bit(&a.n.d, a.n.n) as usize) < cut;
-    // `hex_window` leaves the first eight digits above the nine fractional
-    // digits. Lower digits contribute only the sticky bit.
-    unsafe {
-        __velc_ring_hex80(
-            (front >> 36) as u32,
-            (front as u64) & ((1 << 36) - 1),
-            a.digits.saturating_sub(8).min(9) as u32,
-            sticky,
-            scale as i32,
-            a.negative,
-        )
-    }
-}
-
-#[inline(never)]
-fn decimal(bytes: &(impl Units + ?Sized), a: &Num<24>) -> Result80 {
+fn decimal(bytes: &(impl Units + ?Sized), a: &Num<0>) -> Result80 {
     let point = a.scale.saturating_add(a.digits as i64);
     if !(-16573..=8222).contains(&point) {
         return early(point > 8222, a.negative);
@@ -91,15 +60,13 @@ fn decimal(bytes: &(impl Units + ?Sized), a: &Num<24>) -> Result80 {
 #[inline(never)]
 #[cold]
 pub(super) fn bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
-    let mut parsed = parse::<24, { (LIMBS - 3) * 9 }, false>(bytes, strict);
+    let mut parsed = parse::<0, { (LIMBS - 3) * 9 }, false>(bytes, strict);
     let a = match number_or_special(&mut parsed) {
         Ok(a) => a,
         Err(done) => return done,
     };
     let r = if a.digits == 0 {
         Result80::from_parts(0, 0, a.negative)
-    } else if a.hex {
-        hex(a)
     } else {
         decimal(bytes, a)
     };
