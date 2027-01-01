@@ -354,13 +354,19 @@ pub closed spec fn digits(s: *const c_char, n: int, bytes: caller::Cells<u8>) ->
         (in_alphabet(#[trigger] bytes.map[i].value()) <==> i < n)
 }
 
+spec fn digit_at(bytes: caller::Cells<u8>, n: int, i: int) -> u8 {
+    if i < n {
+        let c = bytes.map[i].value();
+        (if c <= b'9' { c as int - 46 } else if c <= b'Z' { c as int - 53 } else { c as int - 59 }) as u8
+    } else { 0u8 }
+}
+
 #[inline(always)]
 pub closed spec fn decoded(bytes: caller::Cells<u8>, n: int, r: i64) -> bool {
-    exists|q: [u8; 6]| {
-        &&& forall|j: int| 0 <= j < 6 ==> #[trigger] q[j] < 64 &&
-            (if j < n { glyph_of(q[j]) == bytes.map[j].value() } else { q[j] == 0 })
-        &&& r == (#[trigger] image_word(q[0], q[1], q[2], q[3], q[4], q[5])) as i32 as i64
-    }
+    let w = r as u32;
+    &&& r == w as i32 as i64
+    &&& forall |i: int| 0 <= i < 6 ==> #[trigger] limb_value(w, i) ==
+        (if i < 5 { digit_at(bytes, n, i) } else { digit_at(bytes, n, i) & 3u8 })
 }
 
 /// # Safety
@@ -390,6 +396,14 @@ pub unsafe extern "C" fn a64l(s: *const c_char, Ghost(n): Ghost<int>, Tracked(by
         }
     }
     let w = a64_join(q[0], q[1], q[2], q[3], q[4], q[5]);
+    proof {
+        assert((w as i32 as i64) as u32 == w) by(bit_vector);
+        assert forall |j: int| 0 <= j < 6 implies #[trigger] limb_value(w, j) ==
+            (if j < 5 { digit_at(*bytes, n, j) } else { digit_at(*bytes, n, j) & 3u8 }) by {
+            assert(q[j] == digit_at(*bytes, n, j));
+            assert(j == 0 || j == 1 || j == 2 || j == 3 || j == 4 || j == 5);
+        }
+    }
     w as i32 as i64
 }
 }

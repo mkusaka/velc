@@ -11,6 +11,9 @@ static uint64_t h=UINT64_C(1469598103934665603);
 static unsigned count;
 static void record(unsigned x){h=(h^x)*UINT64_C(1099511628211);count++;}
 static int test(void){
+ wchar_t overlap[]={1,1,(wchar_t)-1,1};
+ int expected=overlap[1]<overlap[2]?-1:1;
+ if(wmemcmp(overlap,overlap+1,3)!=expected||wmemcmp(overlap+1,overlap,3)!=-expected||wmemcmp(overlap,overlap,4))return 114;
  wchar_t a[150],b[150],c[150];static const wchar_t vals[]={0,1,-1,INT_MIN,INT_MAX,0x01010101,0x12345678,-12345678,0x7f7f7f7f,(int)0x80808080u};
  for(int n=0;n<=68;n++)for(unsigned v=0;v<sizeof vals/sizeof vals[0];v++)for(int off=0;off<8;off++){
    for(int j=0;j<150;j++)a[j]=b[j]=c[j]=vals[(j+3)%10];

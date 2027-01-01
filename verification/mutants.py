@@ -79,7 +79,8 @@ SRAND_INPUT = ("velc-c", "stdlib.rs", "srand", "rng::srand(seed)", "rng::srand(s
 L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", ".take(n + 1)", ".take(n)")
 L64A_STORE = ("intparse", "standalone.rs", "l64a", "store_digit(slot, byte)", "store_digit(slot, 0)")
 CPU_COUNT_BYTE = ("thread_meta", "standalone.rs", "count_step", "count_byte(byte)", "count_byte(byte ^ 1)")
-ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE]
+A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q[3], q[4], q[5])", "a64_join(q[0], q[1], q[2], q[3], q[4], 0)")
+ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
     ("core", "velc-math/src/core.rs", name, right, wrong)
@@ -126,6 +127,9 @@ POST_ONLY = [
      "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
     *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")
       for name in "isalnum isalpha isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper".split()),
+    ("intparse", "standalone.rs", "a64l", "\n    w as i32 as i64\n", "\n    w as i64\n"),
+    ("velc-bytes", "wmem.rs", "wmemchr", "source.addr() + i * 4", "source.addr() + i * 0"),
+    ("velc-bytes", "wmem.rs", "wmemcmp", "cmp(a, b, n, Tracked(words))", "cmp(b, a, n, Tracked(words))"),
     ("net_unit", "wire.rs", "ns_put16", "Tracked(out), [a, b]", "Tracked(out), [b, a]"),
     ("net_unit", "wire.rs", "ns_put32", "Tracked(out), [a, b, c, d]", "Tracked(out), [a, b, d, c]"),
     *(("net_unit", "ip.rs", name, f"checks::swap{width}(x)", f"checks::swap{width}(x ^ 1)")
@@ -2080,7 +2084,6 @@ ROWS = [
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(next))).prev = prev;", "tracked_borrow_mut(next))).prev = item;"),
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(prev))).next = next;", "tracked_borrow_mut(prev))).prev = next;"),
     ("intparse", "standalone.rs", "a64l", "s as *const u8, i, Ghost", "s as *const u8, i + 1, Ghost"),
-    ("intparse", "standalone.rs", "a64l", "w as i32 as i64", "w as i64"),
     ("wctype", "standalone.rs", "unpack", "(prev >> 8) + 1", "prev >> 8"),
     ("wctype", "standalone.rs", "unpack", "properties[(end & 255) as usize]", "properties[(end & 127) as usize]"),
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
@@ -3037,14 +3040,14 @@ spec"""),
     ("velc-c", "pthread.rs", "pthread_mutexattr_getrobust", "decode_mutex_robust(*a)", "decode_mutex_protocol(*a)"),
     ("velc-c", "pthread.rs", "pthread_mutexattr_init", "ptr_mut_write(a, Tracked(p), value);", "ptr_mut_write(a, Tracked(p), 1);"),
     ("velc-c", "pthread.rs", "pthread_rwlockattr_init", "ptr_mut_write(a, Tracked(p), rwlock::fresh_attribute());", ""),
-    ("velc-c", "wchar.rs", "wmemchr", "source@.addr % 4 == 0 && ", ""),
-    ("velc-c", "wchar.rs", "wmemcmp", "b@.addr != 0 && ", ""),
+    ("velc-c", "wchar.rs", "wmemchr", " && wmem::readable(*words->0, source, n as int)", ""),
+    ("velc-c", "wchar.rs", "wmemcmp", " && wmem::readable(*words->0, b, n as int)", ""),
     ("velc-c", "string.rs", "strdup", "requires 0 < p@.addr < usize::MAX,", "requires p@.addr != 0,"),
     ("velc-c", "string.rs", "strndup", "requires n == 0 || 0 < p@.addr < usize::MAX,", "requires true,"),
     ("velc-bytes", "wmem.rs", "cmp", "{-1}else{1}", "{1}else{-1}"),
-    ("velc-bytes", "wmem.rs", "cmp", "look(b,i,", "look(a,i,"),
+    ("velc-bytes", "wmem.rs", "cmp", "read_word(b,i,", "read_word(a,i,"),
     ("velc-bytes", "wmem.rs", "wmemchr", " || span(n).is_none()", ""),
-    ("velc-bytes", "wmem.rs", "wmemcmp", "show(b, n)", "show(b, n + 1)"),
+    ("velc-bytes", "wmem.rs", "wmemcmp", "cmp(a, b, n, Tracked(words))", "cmp(a, b, n + 1, Tracked(words))"),
     ("namedsem", "standalone.rs", "shared", "at_mut(&mut p,9+k)", "at_mut(&mut p,8+k)"),
     ("namedsem", "standalone.rs", "shared", "p[8]=47;", ""),
     ("namedsem", "standalone.rs", "shared", "requires 1<=name.len()<=255\n", "requires 1<=name.len()<=257\n"),

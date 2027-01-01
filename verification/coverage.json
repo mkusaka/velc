@@ -5332,9 +5332,9 @@
       "bytes::wmem::span",
       "bytes::wmem::first"
     ],
-    "property": "Every word before the first equal one is ruled out, and all of them on a miss. Only the n words of the caller are read.",
-    "trust": "The C caller's array.",
-    "remaining": "State the address of the result."
+    "property": "Returns the first matching word's address with the original pointer provenance, or null if none matches. An empty span returns null without reading.",
+    "trust": "I1 initialized readable input and U3 erasure of its conditional shared loan.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -5347,9 +5347,9 @@
       "bytes::wmem::span",
       "bytes::wmem::cmp"
     ],
-    "property": "The result is zero exactly if all words are equal; otherwise the first different word gives the order of wchar_t. Only the n words of each array are read.",
-    "trust": "The C caller's arrays.",
-    "remaining": "Join the statements of the parts with the C result."
+    "property": "Returns zero for equal inputs or an empty span, otherwise the sign of the first differing pair under native wchar_t order (signed on x86-64, unsigned on AArch64). The spans may overlap.",
+    "trust": "I1 initialized readable inputs and U3 erasure of their shared loan; no non-overlap premise.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -10470,9 +10470,9 @@
       "intparse::a64_digit",
       "intparse::a64_join"
     ],
-    "property": "a64l checks the input scan and decoded result, including the two useful bits of the sixth digit.",
-    "trust": "The caller lends six digits, or a shorter digit prefix and its first non-digit. Signed C long transport is trusted.",
-    "remaining": "Mechanize the C input boundary and the signed long transport."
+    "property": "Decodes the musl alphabet least-significant digit first, stopping at six digits or the first non-digit. The sixth contributes only its low two bits; the signed 32-bit value is sign-extended to LP64 long.",
+    "trust": "I1 readable digits through the first non-digit when fewer than six, and U3 erasure of the prefix witness and read loan.",
+    "remaining": "None for the C result on the supported LP64 targets."
   },
   {
     "symbols": [
