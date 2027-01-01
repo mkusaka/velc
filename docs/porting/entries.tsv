@@ -782,7 +782,7 @@ __velc_stream_release	aarch64	stdio	code	-	!system-call
 __velc_stream_release	x86_64	stdio	code	-	!system-call
 __velc_stream_write	aarch64	stdio	code	-	__velc_writev_plain
 __velc_stream_write	x86_64	stdio	code	-	__velc_writev_plain
-__velc_strtold80	x86_64	strtod	code	-	__errno_location feraiseexcept strlen velc_strtod::float_parse::binary80::ring::bounded::<[u8]> velc_strtod::float_parse::binary80::ring::compact
+__velc_strtold80	x86_64	strtod	code	-	__errno_location feraiseexcept strlen velc_strtod::float_parse::binary80::native_hex80 velc_strtod::float_parse::binary80::ring::bounded::<[u8]> velc_strtod::float_parse::binary80::ring::compact
 __velc_synccall	aarch64	setxid	code	-	!pointer-call !system-call pthread_setcancelstate velc_lock::threads::LIST velc_lock::threads::MODE velc_setxid::CALLER velc_setxid::CONTEXT velc_setxid::LEAVE velc_setxid::RUN velc_setxid::TARGET velc_setxid::held velc_setxid::nothing
 __velc_synccall	x86_64	setxid	code	-	!pointer-call !system-call __velc_synccall_return pthread_setcancelstate velc_lock::threads::LIST velc_lock::threads::MODE velc_setxid::CALLBACK velc_setxid::CALLER velc_setxid::CONTEXT velc_setxid::LEAVE velc_setxid::RUN velc_setxid::TARGET velc_setxid::held velc_setxid::nothing
 __velc_synccall_return	x86_64	setxid	code	-	!system-call
@@ -858,7 +858,7 @@ __velc_vmon_l	aarch64	stdio	code	-	!pointer-call velc_stdio::stdio::monetary::di
 __velc_vmon_l	x86_64	stdio	code	-	!pointer-call velc_stdio::stdio::monetary::dispatch
 __velc_vsyslog	aarch64	stdio	code	vsyslog	!pointer-call !system-call __asctime_r __errno_location __velc_cancel_mode_metadata close connect dprintf getpid gmtime_r memset open send snprintf socket time velc_stdio::stdio::plan velc_stdio::stdio::render velc_stdio::syslog::ADDRESS velc_stdio::syslog::LOCK velc_stdio::syslog::STATE
 __velc_vsyslog	x86_64	stdio	code	vsyslog	!pointer-call !system-call __asctime_r __errno_location __velc_cancel_mode_metadata close connect dprintf getpid gmtime_r memset open send snprintf socket time velc_stdio::stdio::plan velc_stdio::stdio::render velc_stdio::syslog::ADDRESS velc_stdio::syslog::LOCK velc_stdio::syslog::STATE
-__velc_wcstold80	x86_64	strtod	code	-	__errno_location feraiseexcept iswspace velc_strtod::float_parse::binary80::ring::bounded::<[i32]> velc_strtod::float_parse::binary80::ring::compact velc_strtod::float_parse::hex::read::<[i32]> wcslen
+__velc_wcstold80	x86_64	strtod	code	-	__errno_location feraiseexcept iswspace velc_strtod::float_parse::binary80::convert_source80_slow::<[i32]> velc_strtod::float_parse::binary80::ring::compact wcslen
 __velc_write_plain	aarch64	velc_c	code	-	!system-call
 __velc_write_plain	x86_64	velc_c	code	-	!system-call
 __velc_writev_plain	aarch64	vector	code	-	!system-call __errno_location
