@@ -398,4 +398,8 @@ mutants stay on both targets. The broad x86-64 trial (53175823788) passed
 binary80 tie result. Native 53177324348 established that the two
 nearest results are `0x40000000` and `0x40000002` units, not main's
 `0x40000001` in both cases. The fixture applies that expectation only
-where `long double` is binary80.
+where `long double` is binary80. A read-only proof-map comparison after
+updating the affected trust annotations found unchanged safety, result
+and termination labels for 70 public-name/target rows. That check is a
+ledger consistency check, not a replacement for the narrower result
+contract or for native evidence.
