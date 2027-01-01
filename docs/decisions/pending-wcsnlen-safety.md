@@ -22,3 +22,12 @@ musl. The initial step merge (`bf504b9b`) had conflict markers in the
 contract table; the original native trial (53217247320) does not
 qualify that gate. The repaired base retains the Arm-only quiet-mask
 receipt and the padding receipt.
+
+Against `6482e8c6`, the first rerun matched all 112 Arm unit and 13
+packaged paths and 222 paths in every x86-64 profile; assembly passed on
+both (53217715480). The x86-64 guard matrix, proof/parity and wrong
+operand passed. The later boundary gate refused the unlisted linker
+exemption: register `wcsnlen` for the same reviewed `no_mangle` scope
+as `wcslen`, without exempting its body. On Arm the musl link needed
+its compiler's binary128 helpers; link the oracle with libgcc as the
+existing Arm memory/string harness does.
