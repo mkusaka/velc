@@ -6296,9 +6296,9 @@
       "wctype::wctrans",
       "wctype::__wctrans_l"
     ],
-    "property": "Exact first transformation descriptor or zero from the caller's name, independent of locale.",
-    "trust": "The caller shares a terminated name.",
-    "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
+    "property": "The exact name toupper or tolower returns its corresponding transform descriptor; every other name returns zero. The locale argument is unused.",
+    "trust": "The caller shares the name through its terminating byte. The erased loan and native weak entry identity are checked separately.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [
@@ -6314,9 +6314,9 @@
       "wctype::wctype",
       "wctype::__wctype_l"
     ],
-    "property": "Exact first class descriptor or zero from the caller's name, independent of locale.",
-    "trust": "The caller shares a terminated name.",
-    "remaining": "ELF alias identity and physical lifetime of the caller's bytes."
+    "property": "Each of the twelve supported names returns its corresponding class descriptor; every other name returns zero. The locale argument is unused.",
+    "trust": "The caller shares the name through its terminating byte. The erased loan and native weak entry identity are checked separately.",
+    "remaining": "None for the C result."
   },
   {
     "symbols": [

@@ -479,10 +479,7 @@ pub open spec fn supplied(name: *const u8, bytes: Cells<u8>) -> bool {
 }
 #[inline(always)]
 pub open spec fn descriptor_result(bytes: Cells<u8>, class: bool, r: usize) -> bool {
-    exists|t: Seq<(&[u8], usize)>| {
-        &&& if class { descriptor::classes(t) } else { descriptor::transforms(t) }
-        &&& #[trigger] descriptor::answer(t, caller::content(bytes, extent(bytes)), r)
-    }
+    descriptor::named_result(caller::content(bytes, extent(bytes)), class, r)
 }
 
 /// # Safety
@@ -497,7 +494,7 @@ pub unsafe extern "C" fn wctype(name: *const u8, Tracked(bytes): Tracked<&Cells<
     let text = Text::known(name, Ghost(extent(*bytes)), Tracked(bytes));
     let table = &descriptor::CLASS;
     let r = descriptor::value(table, &text);
-    assert(descriptor::answer(table@, text.rest(), r));
+    proof { descriptor::named_answer(table@, text.rest(), true, r); }
     r
 }
 /// # Safety
@@ -512,7 +509,7 @@ pub unsafe extern "C" fn wctrans(name: *const u8, Tracked(bytes): Tracked<&Cells
     let text = Text::known(name, Ghost(extent(*bytes)), Tracked(bytes));
     let table = &descriptor::TRANS;
     let r = descriptor::value(table, &text);
-    assert(descriptor::answer(table@, text.rest(), r));
+    proof { descriptor::named_answer(table@, text.rest(), false, r); }
     ptr::null::<i32>().with_addr(r)
 }
 

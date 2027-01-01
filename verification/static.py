@@ -120,7 +120,7 @@ units = {
     "gamma80": (1, {"":"gamma80_degree"}),
     "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find lookup wctype wctrans __wctype_l __wctrans_l "
                          + WIDE_CLASS_ENTRIES + " " + WIDE_CASE_ENTRIES,
-                    "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
+                    "descriptor": "same first value named_answer", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (58, {
         "": "regfree",

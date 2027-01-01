@@ -88,6 +88,7 @@ __iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l
 iswctype_l iswalnum_l iswalpha_l iswblank_l iswcntrl_l iswdigit_l iswgraph_l iswlower_l
 iswprint_l iswpunct_l iswspace_l iswupper_l iswxdigit_l
 towlower towupper towctrans __towlower_l __towupper_l __towctrans_l towlower_l towupper_l towctrans_l
+wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 ID = re.compile(r"\b[A-Z]\d+\b")
