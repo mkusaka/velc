@@ -5,11 +5,26 @@ source "$here/../../tools/env.sh"
 core=$(realpath "${1:-$ROOT/target/velc}")
 t=$(mktemp -d); trap 'rm -rf -- "$t"' EXIT
 m="$MUSL_PREFIX/lib"
+archive="$core/libvelc.a"
+extra=()
+if [[ $(uname -m) == aarch64 ]]; then
+    archive="$core/libc.a"
+    # The fixture's printf pulls in musl's binary128 conversions on Arm.
+    extra+=("$(gcc -print-libgcc-file-name)")
+fi
 "$MUSL_PREFIX/bin/musl-gcc" -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fPIE -c "$here/fixture.c" -o "$t/same.o"
-ld -static -z noexecstack -Map "$t/ref.map" "$m/crt1.o" "$t/same.o" "$m/libc.a" -o "$t/ref"
-ld -static -z noexecstack -Map "$t/velc.map" "$core/crt1.o" "$t/same.o" "$core/libvelc.a" -o "$t/velc"
-sed -n 's/^LOAD //p' "$t/ref.map"|cmp - <(printf '%s\n' "$m/crt1.o" "$t/same.o" "$m/libc.a")
-sed -n 's/^LOAD //p' "$t/velc.map"|cmp - <(printf '%s\n' "$core/crt1.o" "$t/same.o" "$core/libvelc.a")
+ld -static -z noexecstack -Map "$t/ref.map" "$m/crt1.o" "$t/same.o" "$m/libc.a" "${extra[@]}" -o "$t/ref"
+ld -static -z noexecstack -Map "$t/velc.map" "$core/crt1.o" "$t/same.o" "$archive" "${extra[@]}" -o "$t/velc"
+providers() {
+    # GNU ld on Arm records internally generated veneers as a synthetic LOAD.
+    if [[ $(uname -m) == aarch64 ]]; then
+        sed -n '/^LOAD linker stubs$/d; s/^LOAD //p' "$1"
+    else
+        sed -n 's/^LOAD //p' "$1"
+    fi
+}
+providers "$t/ref.map" | diff -u <(printf '%s\n' "$m/crt1.o" "$t/same.o" "$m/libc.a" "${extra[@]}") -
+providers "$t/velc.map" | diff -u <(printf '%s\n' "$core/crt1.o" "$t/same.o" "$archive" "${extra[@]}") -
 "$MUSL_PREFIX/bin/musl-gcc" -pie "-Wl,--dynamic-linker,$t/owner" "$t/same.o" -o "$t/same-pie"
 test "$(readelf -dW "$t/same-pie" |grep -c '(NEEDED).*\[libc.so\]')" = 1
 distinct(){
@@ -39,8 +54,8 @@ sha256sum "$t/same.o"
 # Both NULs touch an inaccessible following page; use one object and one
 # ordinary PIE for the pinned and candidate owners, as in the baseline gate.
 "$MUSL_PREFIX/bin/musl-gcc" -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fPIE -c "$here/short-window.c" -o "$t/guarded.o"
-ld -static -z noexecstack "$m/crt1.o" "$t/guarded.o" "$m/libc.a" -o "$t/guarded-ref"
-ld -static -z noexecstack "$core/crt1.o" "$t/guarded.o" "$core/libvelc.a" -o "$t/guarded-velc"
+ld -static -z noexecstack "$m/crt1.o" "$t/guarded.o" "$m/libc.a" "${extra[@]}" -o "$t/guarded-ref"
+ld -static -z noexecstack "$core/crt1.o" "$t/guarded.o" "$archive" "${extra[@]}" -o "$t/guarded-velc"
 "$MUSL_PREFIX/bin/musl-gcc" -pie "-Wl,--dynamic-linker,$t/owner" "$t/guarded.o" -o "$t/guarded-pie"
 for owner in ref velc; do
     so="$m/libc.so"
