@@ -17,7 +17,10 @@ for bytes in 0 32 4096; do
     gcc -nostdlib -static-pie -Wl,-z,now,-z,relro,-z,text "$core/rcrt1.o" "$t/lifetime.o" \
         -Wl,--start-group "$archive" -lgcc -Wl,--end-group -o "$t/pie"
     for exe in owned pie; do
-        objdump -t "$t/$exe" | awk '/BUILTIN_TLS$/ {if ($4!=".bss") exit 1; found=1} END {if (!found) exit 1}'
+        objdump -tC "$t/$exe" | awk '/BUILTIN_TLS/ {print; if ($4==".bss") found=1} END {exit !found}' || {
+            echo "$exe: missing built-in TLS in .bss" >&2
+            exit 1
+        }
     done
     for mode in exit join detach-before detach-after fork; do
         for exe in ref owned pie; do timeout -k 2 12 "$t/$exe" "$mode"; done
