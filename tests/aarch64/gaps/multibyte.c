@@ -29,11 +29,11 @@ static size_t bytes(char *s, size_t most)
 {
 	static const char *const parts[] = {"a", "z", "\x7f", "\xc3\xa9", "\xe3\x81\x82", "\xf0\x9f\x98\x80", "\xf4\x8f\xbf\xbf", "\xed\x9f\xbf", "\xee\x80\x80",
 		"\x80", "\xbf", "\xc0\x80", "\xc1\xbf", "\xc2", "\xe0\x80\x80", "\xe0\x9f\xbf", "\xed\xa0\x80", "\xe3\x81", "\xf0\x8f\xbf\xbf", "\xf4\x90\x80\x80", "\xf5\x80\x80\x80",
-		"\xf0\x9f", "\xf0\x9f\x98", "\xfe", "\xff"};
+		"\xf0\x9f", "\xf0\x9f\x98", "\xfe", "\xff", "\xe7z\xab", "\xe7\x8c\xc0", "\xf0\x9f\x99z"};
 	size_t n = 0;
 	int good = rnd() % 2;
 	for (int k = rnd() % 8; k > 0; k--) {
-		const char *p = parts[rnd() % (good ? 9 : 25)];
+		const char *p = parts[rnd() % (good ? 9 : sizeof parts / sizeof *parts)];
 		size_t l = strlen(p);
 		if (n + l >= most) break;
 		memcpy(s + n, p, l);
