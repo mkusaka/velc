@@ -1149,28 +1149,24 @@ def check_result_slice_premises(right):
             raise SystemExit(f"--test: {name} must name H1 without crediting its x86-64 C entry or hardware result")
 
 
-def check_ring_premise(right, rows):
+def check_float_text_premises(right, rows):
     # Scan aliases are separate entries, not inferred from a single %Lf call.
     scan = "fscanf scanf sscanf vfscanf vscanf vsscanf fwscanf swscanf vfwscanf vswscanf vwscanf wscanf".split()
-    text = ("strtold", "strtold_l", "__strtold_l", "wcstold")
-    related = set(text) | set(scan) | {"__isoc99_" + name for name in scan}
-    for name in related:
+    ring = {"strtold", "strtold_l", "__strtold_l", "wcstold", *scan} | {"__isoc99_" + name for name in scan}
+    hex_text = ring | set("atof strtod strtof strtod_l strtof_l __strtod_l __strtof_l wcstod wcstof".split())
+    for name in hex_text:
         for arch in ledger.ARCHES:
             if (name, arch) not in right.entries:
                 continue
             _, _, result, _, assumptions = right.verdicts(name, arch)
-            if ("M111" in assumptions.split()) != (arch == "x86_64"):
-                raise SystemExit(f"--test: M111 has the wrong scope for {name} on {arch}: {assumptions}")
+            expected = ({"M111", "H10"} if name in ring else {"H10"}) if arch == "x86_64" else set()
+            if set(assumptions.split()) & {"M111", "H10"} != expected:
+                raise SystemExit(f"--test: wrong floating-text premise scope for {name} on {arch}: {assumptions}")
             if arch == "aarch64" and ("x87" in result or "ring replacement" in result or "default ring" in result):
-                raise SystemExit(f"--test: Arm result notes for {name} mention the x86-64 ring: {result}")
-    for name in ("strtod", "strtof", "wcstod", "wcstof"):
-        for arch in ledger.ARCHES:
-            _, _, result, _, assumptions = right.verdicts(name, arch)
-            if "M111" in assumptions.split() or arch == "aarch64" and "x87" in result:
-                raise SystemExit(f"--test: incorrect ring or result scope for {name} on {arch}")
-    stripped = re.sub(r"(?m)^\| M111 \|.*\n", "", (ROOT / ASSUMPTIONS).read_text())
-    if "M111" in Everything(rows, assumptions=stripped).verdicts("strtold", "x86_64")[4].split():
-        raise SystemExit("--test: M111 survived removal of the assumption row")
+                raise SystemExit(f"--test: Arm result notes for {name} mention the x86-64 floating path: {result}")
+    stripped = re.sub(r"(?m)^\| (?:M111|H10) \|.*\n", "", (ROOT / ASSUMPTIONS).read_text())
+    if set(Everything(rows, assumptions=stripped).verdicts("strtold", "x86_64")[4].split()) & {"M111", "H10"}:
+        raise SystemExit("--test: a floating-text premise survived removal of its assumption row")
 
 
 def wrong():
@@ -1191,7 +1187,7 @@ def wrong():
     wrong_attribution(rows, right)
     wrong_decomposition(right)
     check_result_slice_premises(right)
-    check_ring_premise(right, rows)
+    check_float_text_premises(right, rows)
     for arch in ledger.ARCHES:
         for name in ("fgetc", "exit", "fork", "bsearch"):
             if CALLBACK_SCOPE not in right.verdicts(name, arch)[4].split():
