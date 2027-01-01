@@ -33,6 +33,7 @@ pub(super) const MASK: usize = LIMBS - 1;
 fn divide_step(limb:u32,power:u32,unit:u32,carry:u32)->(r:(u32,u32))
     requires power>0,unit>0,power*unit==1000000000,limb<=1000000000,carry<=1000000000-unit
     ensures limb*unit+carry*1000000000==r.0*1000000000+r.1,
+        r.0 as int == limb as int / power as int + carry, r.1 as int == unit * (limb as int % power as int),
         carry<=r.0<=1000000000,limb<1000000000 ==> r.0<1000000000,r.1<=1000000000-unit
 {
     let ghost (l,p,u,q,m)=(limb as int,power as int,unit as int,limb as int/power as int,limb as int%power as int);
@@ -52,6 +53,9 @@ fn divide_step(limb:u32,power:u32,unit:u32,carry:u32)->(r:(u32,u32))
 fn double_step(limb:u32,carry:u32)->(r:(u32,u32))
     requires limb<0x40000000,carry<0x40000000
     ensures limb*536870912+carry==r.1*1000000000+r.0,r.0<=1000000000,r.1<0x40000000,
+        ({ let v = limb*536870912int+carry;
+            if v > 1_000_000_000 { r.0 as int == v % 1_000_000_000 && r.1 as int == v / 1_000_000_000 }
+            else { r.0 as int == v && r.1 == 0 } }),
         r.0==1000000000 ==> r.1==0,
         limb<=1000000000 && carry<=536870912 ==> r.1<=536870912,
 {
@@ -67,6 +71,7 @@ fn halve_step(limb:u32,shift:i32,carry:u32)->(r:(u32,u32))
     ensures ({let unit=if shift==1{500000000int}else{1953125};
         limb*unit+carry*1000000000==r.0*1000000000+r.1&&r.1<=1000000000-unit}),
         r.0 as int == limb as int / (if shift==1 {2int}else{512}) + carry as int,
+        r.1 as int == (if shift==1 {500000000int}else{1953125}) * (limb as int % (if shift==1 {2int}else{512})),
         r.0<0x40000000,
         limb<=1000000000 ==> r.0<=1000000000,limb<1000000000 ==> r.0<1000000000
 {
