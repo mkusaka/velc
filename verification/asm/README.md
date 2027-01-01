@@ -1373,9 +1373,9 @@ and `getegid` in each native split archive and interpreter. The archive
 index and ELF export address must select the exact pinned, relocation-free
 function. This does not check dynamic-loader symbol lookup.
 
-`__errno_location` compares with the address that the trusted body of
-`errno_pointer` computes: the current thread record plus 52. The contract of that
-body only gives `own_errno`, which is not checked here. Musl 1.2.6
+`__errno_location` compares with the address that the proved body of
+`errno_pointer` computes: the current thread record plus 52. Its contract
+`errno_field` names that field only; whose record it is, is not checked here. Musl 1.2.6
 `src/errno/__errno_location.c` computes its own `struct pthread` field;
 its corresponding `arch/*/pthread_arch.h` supplies the same `fs:0` load
 or `mrs ...,tpidr_el0`. Velc does the following:
@@ -1388,7 +1388,7 @@ or `mrs ...,tpidr_el0`. Velc does the following:
 The query quantifies over all thread pointer and memory words and checks
 both the segment-relative byte address of the x86-64 load and the returned
 64-bit pointer arithmetic. It does not prove the thread pointer premises,
-allocation, provenance, or the erased `own_errno` right. The routines
+allocation, provenance, or any right to the word. The routines
 make no data writes; x86-64 `add` changes arithmetic flags, not DF, and
 Arm `sub` does not change NZCV.
 
