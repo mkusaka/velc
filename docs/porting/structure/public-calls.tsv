@@ -26,6 +26,7 @@ crates/velc-c/src/fma80.S	fmal	feraiseexcept	src/math/fmal
 crates/velc-round80/src/round80.S	nearbyintl	feclearexcept	src/math/nearbyintl	
 crates/velc-strtod/src/lib.rs	conversion_rational	feraiseexcept		strtod
 crates/velc-strtod/src/wide_source.rs	__velc_wcstold80	feraiseexcept		strtod
+crates/velc-strtod/src/binary80.rs	convert_source80_slow	feraiseexcept		strtod
 crates/velc-strtod/src/binary80.rs	__velc_strtold80	feraiseexcept		strtod
 crates/velc-strtod/src/binary80.rs	__velc_scan_float80	feraiseexcept		strtod
 crates/velc-strtod/src/binary80.rs	__velc_scan_limbs	feraiseexcept		strtod
