@@ -5638,59 +5638,28 @@
     "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
-    "symbols": [
-      "__towctrans_l"
-    ],
+    "symbols": ["__towctrans_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::direction",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::__towctrans_l", "wctype::towctrans", "wctype::lookup"],
+    "property": "The strong locale entry returns towctrans's upper or lower mapping for tags 1 or 2, and the input for other tags. It reads neither the descriptor nor the unused locale pointer.",
+    "trust": "Pinned musl case data and O1 for Option dispatch on a selected case path, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
-    "symbols": [
-      "__towlower_l"
-    ],
+    "symbols": ["__towlower_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::__towlower_l", "wctype::towlower", "wctype::lookup"],
+    "property": "The strong locale entry returns towlower's pinned lower-case mapping, or the unchanged input on a miss, without reading the locale pointer.",
+    "trust": "Pinned musl case data and O1 for Option dispatch, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
-    "symbols": [
-      "__towupper_l"
-    ],
+    "symbols": ["__towupper_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::__towupper_l", "wctype::towupper", "wctype::lookup"],
+    "property": "The strong locale entry returns towupper's pinned upper-case mapping, or the unchanged input on a miss, without reading the locale pointer.",
+    "trust": "Pinned musl case data and O1 for Option dispatch, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
     "symbols": [
@@ -6173,114 +6142,52 @@
     "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
   },
   {
-    "symbols": [
-      "towctrans"
-    ],
+    "symbols": ["towctrans"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::direction",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::towctrans", "wctype::direction", "wctype::towlower", "wctype::towupper"],
+    "property": "The C entry returns the upper or lower case mapping for descriptor tags 1 or 2, and preserves the input for other tags. The descriptor address is compared without a dereference.",
+    "trust": "Pinned musl case data and O1 for Option dispatch on a selected case path, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
-    "symbols": [
-      "towctrans_l"
-    ],
+    "symbols": ["towctrans_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::direction",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::__towctrans_l"],
+    "property": "Returns the proved strong entry's upper or lower mapping for tags 1 or 2, or the unchanged input otherwise; the locale is unused.",
+    "trust": "Pinned musl case data and O1 on selected case paths. verification/asm/wctype_aliases.py separately checks ELF identity with __towctrans_l on both targets.",
+    "remaining": "None for the C result with the pinned case data and checked alias."
   },
   {
-    "symbols": [
-      "towlower"
-    ],
+    "symbols": ["towlower"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::towlower", "wctype::lookup", "wctype::shifted"],
+    "property": "The C entry returns the pinned lower-case mapping from the unique covering interval, or the unchanged input when no interval covers it.",
+    "trust": "Pinned musl case data and O1 for Option dispatch, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
-    "symbols": [
-      "towlower_l"
-    ],
+    "symbols": ["towlower_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::__towlower_l"],
+    "property": "Returns the proved strong entry's lower-case mapping, or the unchanged input on a miss; the locale is unused.",
+    "trust": "Pinned musl case data and O1 for Option dispatch. verification/asm/wctype_aliases.py separately checks ELF identity with __towlower_l on both targets.",
+    "remaining": "None for the C result with the pinned case data and checked alias."
   },
   {
-    "symbols": [
-      "towupper"
-    ],
+    "symbols": ["towupper"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::towupper", "wctype::lookup", "wctype::shifted"],
+    "property": "The C entry returns the pinned upper-case mapping from the unique covering interval, or the unchanged input when no interval covers it.",
+    "trust": "Pinned musl case data and O1 for Option dispatch, plus the native C ABI.",
+    "remaining": "None for the C result with the pinned case data."
   },
   {
-    "symbols": [
-      "towupper_l"
-    ],
+    "symbols": ["towupper_l"],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::shifted",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::__towupper_l"],
+    "property": "Returns the proved strong entry's upper-case mapping, or the unchanged input on a miss; the locale is unused.",
+    "trust": "Pinned musl case data and O1 for Option dispatch. verification/asm/wctype_aliases.py separately checks ELF identity with __towupper_l on both targets.",
+    "remaining": "None for the C result with the pinned case data and checked alias."
   },
   {
     "symbols": [
@@ -8793,12 +8700,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "math::selection::bits32",
+      "math::selection::bits64",
       "math::selection::choose64",
       "math::selection::choose32"
     ],
-    "property": "Machine-checked exact raw NaN argument precedence, opposite-sign ordering including signed zero, and the explicit same-sign and difference hardware routes.",
-    "trust": "x86 SSE MIN/MAX equality and DAZ/FTZ, scalar compare/subtraction rounding and status effects are outside this proof.",
-    "remaining": "Prove IEEE hardware refinement of the arithmetic branch; masked hardware behavior is tested on native artifacts."
+    "property": "On x86-64, the live MOVD/MOVQ path carries the exact binary32 or binary64 bits to the checked NaN, signed-zero, opposite-sign and hardware-route decisions. No new AArch64 claim.",
+    "trust": "H1 on x86-64 for the register bit transport; existing Arm min/max contracts use H9 for normal and infinite operands. SSE MIN/MAX equality, DAZ/FTZ, compare/subtraction rounding and status effects are not modeled.",
+    "remaining": "The C entry and hardware result verdicts are unchanged. Prove the native arithmetic branch and status effects; masked behavior is tested on native artifacts."
   },
   {
     "symbols": [
