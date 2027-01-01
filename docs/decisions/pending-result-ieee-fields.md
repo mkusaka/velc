@@ -13,4 +13,7 @@ existing bit transport H1. Nothing here models arithmetic or flags.
 The wrong classifiers clear an exponent bit before the live call;
 the sign-copy controls exchange the live operands. Both must lose
 the public result. Check the existing native math fixtures and object
-pairs on the combined result-D tip.
+pairs on the combined result-D tip. The first x86 run (53176504006)
+proved the crate but found erased-proof panic stubs in the object.
+Mark the two exported proof helpers inline so neither compiler emits
+an executable copy.

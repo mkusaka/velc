@@ -7,6 +7,7 @@ use vstd::prelude::*;
 
 verus! {
 
+#[inline(always)]
 pub proof fn ieee_fields64(x: f64)
     ensures x.to_bits_abs_spec() as int == f64_to_bits(x) as int % 0x8000_0000_0000_0000int,
         x.is_sign_negative_spec() == (f64_to_bits(x) >> 63 != 0),
@@ -17,6 +18,7 @@ pub proof fn ieee_fields64(x: f64)
     assert((b >> 63 != 0) == (b >= 0x8000_0000_0000_0000u64)) by(bit_vector);
 }
 
+#[inline(always)]
 pub proof fn ieee_fields32(x: f32)
     ensures x.to_bits_abs_spec() as int == f32_to_bits(x) as int % 0x8000_0000int,
         x.is_sign_negative_spec() == (f32_to_bits(x) >> 31 != 0),
