@@ -190,7 +190,7 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0174 Prove the representable signed decimal result](0174-result-atoi.md) | Adopted | `atoi`, `atol` and `atoll` return the value of the text wherever C defines it. |
 | 2027-01-01 | [0175 Prove the two native thread identifier comparisons](0175-result-thread-equality.md) | Adopted | `pthread_equal` and `thrd_equal` return whether the two identifiers are the same. |
 | 2027-01-01 | [0176 Prove the thread attribute scope result](0176-result-pthread-scope.md) | Adopted | The scope attribute accepts only the system scope, as in musl. |
-| 2027-01-01 | [0177 Check the errno results of four pinned stubs](0177-result-errno-stubs.md) | Adopted | `pathconf`, `fpathconf` and the two utmp pathname names return the value and the error number of musl. |
+| 2027-01-01 | [0177 Check the errno results of four pinned stubs](0177-result-errno-stubs.md) | Adopted | The two utmp pathname names are proved in full; of `pathconf` and `fpathconf` the value and the refusal are, and that success leaves `errno` alone is tested. |
 | 2027-01-01 | [0178 Credit the pinned legacy database dispositions](0178-result-empty-databases.md) | Adopted | Functions of databases that musl keeps empty return its fixed answers. |
 | 2027-01-01 | [0179 Credit the complete unlocked stdio observations](0179-result-stdio-observations.md) | Adopted | Nine queries of a stream return its state; they say nothing about later calls. |
 | 2027-01-01 | [0180 Credit by-value legacy IPv4 class results](0180-result-legacy-ipv4-classes.md) | Adopted | Three class operations on IPv4 addresses are proved in full. |
@@ -203,3 +203,17 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0187 Reuse one direct page for aligned allocation](0187-one-page-aligned-reuse.md) | Adopted | One freed page is kept for the next aligned allocation: from 32 to 45 times the time of musl to less than musl. |
 | 2027-01-01 | [0188 Hold the uniform-width UTF-8 speedups](0188-utf8-uniform-prefix.md) | Trial not adopted | Faster two- and four-byte UTF-8 output made short mixed text slower. |
 | 2027-01-01 | [0189 Prove the first-stop adapter down to the two native mask leaves](0189-string-first-stop.md) | Adopted | Both operands of the mask that finds the first difference or end are proved borrowed; five comparison names gain the safety verdict. |
+| 2027-01-01 | [0190 Verify selection of the read-only path literal](0190-path-literal.md) | Adopted | The pointer to the constant "/" or "." of `dirname` and `basename` is proved to name that text. |
+| 2027-01-01 | [0191 Reuse the realpath walk buffer for getcwd](0191-realpath-cwd-scratch.md) | Adopted | `realpath` uses its walk buffer again for `getcwd`, as musl does, and copies 4,097 bytes less. |
+| 2027-01-01 | [0192 Parse strptime's fixed time without recursive dispatch](0192-strptime-fixed-time.md) | Adopted | `strptime` reads `%T` directly; the ISO form takes a third less time and still trails musl a little. |
+| 2027-01-01 | [0193 Credit the pinned pthread destruction stubs](0193-result-pthread-destroy-stubs.md) | Adopted | The destroy functions that do nothing in musl are proved to return zero. |
+| 2027-01-01 | [0194 Check exact pthread attribute word updates](0194-result-pthread-word-updates.md) | Adopted | Five setters of packed attribute words change only their field. |
+| 2027-01-01 | [0195 Credit the local terminal values and raw-mode update](0195-result-termios-values.md) | Adopted | The speeds and the raw mode of a terminal record are proved in full. |
+| 2027-01-01 | [0196 Credit exact x86-64 complex conjugation](0196-result-x86-conjugation.md) | Adopted | `conj` and `conjf` flip only the sign of the imaginary part on x86-64. |
+| 2027-01-01 | [0197 Credit the pinned string comparison, version and span results](0197-result-string-order-and-span.md) | Adopted | Comparison, collation and version order of byte strings are proved in full, and `strspn` on x86-64. |
+| 2027-01-01 | [0198 Expose the shipped memory-entry proofs in the public map](0198-result-native-memory-verdicts.md) | Adopted | `strlen`, `memcmp`, `memcpy`, `memmove` and `memset` have full results and termination on the shipped bytes. |
+| 2027-01-01 | [0199 Record the wide comparison results](0199-result-wide-order.md) | Adopted | Five wide comparison names follow the word order of musl on each CPU. |
+| 2027-01-01 | [0200 Record the exact x86-64 rand_r result](0200-result-rand-r.md) | Adopted | `rand_r` is proved on x86-64: the seed step and the returned number. |
+| 2027-01-01 | [0201 Keep getsubopt partial for overlapping keys](0201-result-getsubopt.md) | Refused | `getsubopt` stays partial: the proof does not cover a key that shares memory with the input. |
+| 2027-01-01 | [0202 Run bounded Kani checks on the native target they cover](0202-bounded-x86-64.md) | Adopted | Kani compares functions with musl on x86-64 too; the earlier limit to AArch64 was a choice, not a limit of the tool. |
+| 2027-01-01 | [0203 Prove the stored integer end pointer stays in the input loan](0203-integer-end-safety.md) | Adopted | The end pointer that `strtol` and its eleven relatives store is proved to lie in the input. |

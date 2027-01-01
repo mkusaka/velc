@@ -12,9 +12,13 @@ The paired matrix checks both built-in locales, four rounding modes,
 ten field widths, assigned and suppressed, string, memory FILE and
 nonseekable pipe variants. It compares success, end and %n positions,
 errno, fenv, sixteen destination bytes and remaining FILE byte. Separate
-hard witnesses require the IEEE-policy build to use mathematical
-binary80 bits where the pinned compatibility build differs, and both
-perform actual long-double precision above binary64. Precisely 16 KiB
+hard witnesses require the linked IEEE override to return one subnormal
+unit with `ERANGE` and underflow plus inexact at the upward hexadecimal
+edge. Musl and the default build return two units, preserve `errno`, and
+raise only inexact. The decimal window matrix checks result bits, `%n`,
+`errno`, flags and control-word preservation across the 816-digit handover
+for string, stream and wide `%Lf` at PC24/53/64 in all four rounding modes.
+Precisely 16 KiB
 caller-supplied stack between inaccessible guard pages exercises the
 real sscanf/fscanf fronts with compact and 20 KB paths under both
 policies. The existing FILE token ENOMEM/size limits remain; there is no

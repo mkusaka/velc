@@ -24,6 +24,11 @@ for seed in 3253390657 1266833141; do
     fi
     python3 tests/strtod/near-min-dec80.py "${args[@]}"
 done
+if python3 tests/strtod/near-min-dec80.py "$d/ref.gz"{,,,,} >"$d/self.log" 2>&1; then
+    echo 'identical near-minimum prior stream accepted' >&2; exit 1
+fi
+grep -Fxq 'AssertionError: prior stream matches current policy' "$d/self.log" || { cat "$d/self.log" >&2; exit 1; }
+echo 'PASS near-minimum prior: five identical streams rejected'
 cc -nostdinc -isystem abi/musl/include -std=c11 -O2 -Wall -Wextra -Werror -fno-builtin -fPIC -c tests/strtod/near-min-dec80-stack.c -o "$d/stack.o"
 ld -static -z noexecstack -o "$d/musl-stack" "$M/crt1.o" "$d/stack.o" "$M/libc.a"
 ld -static -z noexecstack -o "$d/velc-stack" "$core/crt1.o" "$d/stack.o" "$core/libvelc.a"

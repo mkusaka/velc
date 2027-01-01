@@ -325,7 +325,6 @@ fn compound(t: u8) -> Option<&'static [u8]> {
         b'D' => b"%m/%d/%y",
         b'r' => locale(T_FMT_AMPM),
         b'R' => b"%H:%M",
-        b'T' => b"%H:%M:%S",
         b'x' => locale(D_FMT),
         b'X' => locale(T_FMT),
         _ => return None,
@@ -398,6 +397,26 @@ unsafe fn run(s: &[u8], f: &[u8], tm: &mut Tm, depth: u8) -> Option<usize> {
                 return None;
             }
             p = end;
+            continue;
+        }
+        if field == b'T' {
+            if depth == 15 {
+                return None;
+            }
+            for (part, len) in [(b'H', 24), (b'M', 60), (b'S', 61)] {
+                let (value, ok, end) = read_range(s, p, 0, len, 0)?;
+                put(tm, part, value);
+                if !ok {
+                    return None;
+                }
+                p = end;
+                if part != b'S' {
+                    if get(s, p) != b':' {
+                        return None;
+                    }
+                    p += 1;
+                }
+            }
             continue;
         }
         if let Some(sub) = compound(field) {

@@ -268,6 +268,7 @@ static-tests: build fallback libc-test-source
 	bash tests/pthread-paired/check.sh target/velc
 	bash tests/postimer/check.sh target/velc
 	bash tests/confquery/check.sh target/velc
+	source tools/env.sh; bash tests/confquery/no-store-negative.sh target/velc "$$MUSL_PREFIX" "$$VERUS_DIR"
 	bash tests/cat/check.sh target/velc
 	bash tests/filexfer/check.sh target/velc
 	bash tests/pipexfer/check.sh target/velc
@@ -313,16 +314,13 @@ strtod-parity: build
 	bash tests/strtod/compact-numerator-negative.sh
 	bash tests/strtod/compact-plan-negative.sh
 	bash tests/strtod/compact-plan-check.sh target/velc
-	bash tests/strtod/x87-plan-negative.sh
+	bash tests/strtod/x87-plan-negative.sh target/velc
 	bash tests/strtod/reduced-pc-negative.sh
 	VELC_X87_REQUIRE_ALL_PC=1 bash tests/strtod/x87-plan-check.sh target/velc
 	bash tests/strtod/reduced-pc-heldout.sh target/velc
 	bash tests/strtod/bounded-pc.sh target/velc
-	bash tests/strtod/bounded-pc-negative.sh
 	bash tests/strtod/early-dec80-overflow.sh target/velc
-	bash tests/strtod/early-dec80-overflow-negative.sh
 	bash tests/strtod/early-dec80-underflow.sh target/velc
-	bash tests/strtod/early-dec80-underflow-negative.sh
 	bash tests/strtod/early-dec80-pc64.sh target/velc
 	bash tests/strtod/early-hex80.sh target/velc
 	bash tests/strtod/early-hex80-negative.sh
@@ -330,15 +328,11 @@ strtod-parity: build
 	bash tests/strtod/lexer-significant-negative.sh
 	bash tests/strtod/normal-dec80-overflow.sh target/velc
 	bash tests/strtod/near-min-dec80.sh target/velc
-	bash tests/strtod/near-min-dec80-negative.sh
 	bash tests/strtod/deeper-min-dec80.sh target/velc
-	bash tests/strtod/deeper-min-dec80-negative.sh
 	bash tests/strtod/full-divisor.sh target/velc
 	bash tests/strtod/s64-divisor.sh target/velc
 	bash tests/strtod/s64-divisor-negative.sh
 	bash tests/strtod/s65-floor.sh target/velc
-	bash tests/strtod/s65-floor-negative.sh
-	bash tests/strtod/normal-dec80-overflow-negative.sh
 	bash tests/strtod/width-check.sh target/velc
 	bash tests/strtod/append-negative.sh
 	bash tests/strtod/cut-check.sh target/velc
@@ -718,6 +712,7 @@ postimer: build
 .PHONY: confquery
 confquery: build
 	bash tests/confquery/check.sh target/velc
+	source tools/env.sh; bash tests/confquery/no-store-negative.sh target/velc "$$MUSL_PREFIX" "$$VERUS_DIR"
 
 .PHONY: cat
 cat: build

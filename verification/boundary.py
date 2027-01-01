@@ -52,7 +52,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-regex/src/standalone.rs": "regfree",
     "crates/velc-string/src/width.rs": "wcwidth wcswidth",
     "crates/velc-string/src/lib.rs": "strlen strnlen strcmp strncmp strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
-    "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
+    "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l strxfrm strxfrm_l strverscmp",
     "crates/velc-string/src/extended.rs": "memmem strcasestr strstr",
     "crates/velc-string/src/wide.rs": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l",
     "crates/velc-mem/src/extra.rs": "memchr",
