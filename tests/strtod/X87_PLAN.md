@@ -1,5 +1,11 @@
 # Compact decimal x87 input image and precision boundary
 
+> Historical for the default policy: since [record 0173](../../docs/decisions/0173-musl-floating-ring.md)
+> default decimal text goes through the shared ring, and the compatibility
+> stages described here are not reached. "Actual", "live" and "default" below
+> mean the code before that record. The fixtures still compare the shipped
+> result with musl.
+
 The actual compact decimal branch now constructs its x87 operand image
 with a checked, independently usable Rust constructor. A 64-bit
 normalized integer quotient is the exact bulk significand. The
