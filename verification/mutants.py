@@ -1377,6 +1377,7 @@ ROWS = [
     ("strtod", "ring_words.rs", "div_pass", "carry = next.1;", "carry = 0;"),
     ("strtod", "ring_words.rs", "scale_up", "s.point += 9;", "s.point += 0;"),
     ("strtod", "ring_words.rs", "scale_down", "s.point -= 9;", "s.point += 9;"),
+    ("strtod", "ring_words.rs", "cut80", "t == 500_000_000 && s.len == 4", "t == 500_000_000"),
     ("intparse", "scanner.rs", "digit_in", "as u64 + 10", "as u64"),
     ("intparse", "scanner.rs", "digit_in", "base <= 10 || d < 10", "d < 100"),
     ("intparse", "scanner.rs", "leading", "v = v * base + d;", "v = v * base;"),

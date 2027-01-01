@@ -59,6 +59,27 @@ Short decimal `strtold`, `sscanf %Lf`, and wide decimal `strtold` were
 1.7418 (1.7330–1.7635), 1.4936 (1.4719–1.5242), and 1.2530
 (1.2378–1.2661) times musl. The two-pass lexical join, scaling termination
 and normalized rounding cut are not proved by the pointwise passes.
+For the same run, short decimal `strtold` and `sscanf %Lf` took 2.8388
+(2.8211–2.8596) and 2.2441 (2.2177–2.2559) times main, respectively.
+
+Profile 53138807351 attributes 1,639/2,048 direct and 1,375/2,048 scan
+samples to the inlined decimal path. Hot instructions are in the threshold
+checks of normalization, its divide-by-two sweep, and digit packing, not
+predominantly in the final x87 stage. The binary64 path's instruction bytes
+and scanner object matched main. The changed relocations refer to the same
+format bytes and `nan` string at different locations. The `fscanf %lf` timing
+shift on that draft is a placement effect, not a dispatcher change.
+
+The first scaled-front draft changed the shared `numeric` instructions
+(5,608 to 5,594 B). The next trial (53140112719) left that function and
+the binary64 path unchanged: it calls the existing scaled kernel with a
+65-bit truncating format. The low bit of the truncated word and its
+inexact bit give the binary80 half-cell order; the existing x87 stage
+rounds and sets flags. Short and 19-digit `strtold` took 0.6114 and
+0.1883 times main; the corresponding `%Lf` cases took 0.7060 and
+0.2873. All 20 timed inputs agreed. Keeping the compact route reachable
+for reduced x87 precision grew each scanner link by 696 B, and the wide
+coefficient case still took 1.2841 times musl. The trial is not a landing.
 
 **Proof scope.** The draft is not a replacement for the live checks of
 binary limb ratios, compact admission and canonical scaling, x87 input
@@ -80,6 +101,16 @@ needs to model the noncanonical tail and prove its effect at the cut,
 or prove that a different tail representation preserves the required
 results. Do not assume the merged cell satisfies the ordinary bound or
 replace the OR by a bit without proof.
+
+A sticky interval should be stated at an aligned **rounding** unit. It does
+not, by itself, give a new floor at every finer intermediate limb boundary:
+`1.1` and `1.9` occupy the same unit with sticky set, but after multiplication
+by 2^29 they are on opposite sides of 10^9. Also, the literal OR in the
+witness above can raise the representative above the true value. Prove
+that a discard lies within an aligned cell of the rounding grid before
+coarsening the interval. The local coarsening lemma needs only one sticky
+bit once alignment is established. Neither example shows a public musl
+rounding mismatch by itself.
 
 **Policy.** Keep `velc_fp_exact_ieee` and its existing controls in their
 separate build. The default production path still needs explicit

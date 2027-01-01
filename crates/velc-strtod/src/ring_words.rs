@@ -382,6 +382,19 @@ fn append_carry(words: &mut Words, head: usize, len: usize, carry: u32) -> (n: u
     n
 }
 
+pub(super) open spec fn padding(words: Seq<MaybeUninit<u32>>, head: int, len: int, i: int) -> u32 {
+    if i < len { word(words, head, i) } else { 0 }
+}
+
+pub(super) open spec fn fits80(a: u32, b: u32, c: u32) -> bool {
+    a < 18 || a == 18 && (b < 446744073 || b == 446744073 && c <= 709551615)
+}
+
+pub(super) open spec fn mantissa80(words: Seq<MaybeUninit<u32>>, head: int, len: int) -> int {
+    (padding(words, head, len, 0) * 1_000_000_000 + padding(words, head, len, 1)) * 1_000_000_000
+        + padding(words, head, len, 2)
+}
+
 /// Downscale to three whole cells whose integer fits in a binary80 mantissa.
 pub(super) fn scale_down(words: &mut Words, mut s: ScaleState) -> (r: ScaleState)
     requires bounded_span(old(words)@, s.head as int, s.len as int),
@@ -389,6 +402,9 @@ pub(super) fn scale_down(words: &mut Words, mut s: ScaleState) -> (r: ScaleState
         27 <= s.point <= 4934, s.point % 9 == 0, -1_000_000 <= s.exponent <= 0,
     ensures bounded_span(final(words)@, r.head as int, r.len as int),
         r.point == 27, r.len > 0, word(final(words)@, r.head as int, 0) > 0,
+        fits80(padding(final(words)@, r.head as int, r.len as int, 0),
+            padding(final(words)@, r.head as int, r.len as int, 1),
+            padding(final(words)@, r.head as int, r.len as int, 2)),
         -1_000_000 <= r.exponent <= 1_400_000,
 {
     let mut head_word = prefix_cell(words, s.head, s.len, 0);
@@ -441,6 +457,44 @@ pub(super) fn scale_down(words: &mut Words, mut s: ScaleState) -> (r: ScaleState
         proof { down_progress(old_point as int, old_word as int, s.point as int, head_word as int); }
         s.exponent += shift;
     }
+}
+
+pub(super) open spec fn tail80(words: Seq<MaybeUninit<u32>>, head: int, len: int) -> u64 {
+    let d = padding(words, head, len, 3);
+    if len <= 3 || len == 4 && d == 0 { 0 }
+    else if d < 500000000 { 1 }
+    else if d == 500000000 && len == 4 { 2 }
+    else { 3 }
+}
+
+/// Read the half-cell marker at the normalized position. This is a statement
+/// about the retained words, not yet about a tail discarded while scaling.
+pub(super) fn cut80(words: &Words, s: &ScaleState) -> (r: (u64, u64, i32))
+    requires bounded_span(words@, s.head as int, s.len as int), s.point == 27,
+        fits80(padding(words@, s.head as int, s.len as int, 0),
+            padding(words@, s.head as int, s.len as int, 1),
+            padding(words@, s.head as int, s.len as int, 2)),
+        -1_000_000 <= s.exponent <= 1_400_000,
+    ensures r.0 == mantissa80(words@, s.head as int, s.len as int),
+        r.1 <= 3, r.1 == tail80(words@, s.head as int, s.len as int),
+        r.2 == s.exponent + 63,
+{
+    let a = prefix_cell(words, s.head, s.len, 0);
+    let b = prefix_cell(words, s.head, s.len, 1);
+    let c = prefix_cell(words, s.head, s.len, 2);
+    assert(fits80(a, b, c));
+    let first = a as u64 * 1_000_000_000 + b as u64;
+    assert(first * 1_000_000_000 + c <= u64::MAX);
+    let q = first * 1_000_000_000 + c as u64;
+    let tail = if s.len <= 3 {
+        0
+    } else {
+        let t = prefix_cell(words, s.head, s.len, 3);
+        if t < 500_000_000 { (t != 0 || s.len > 4) as u64 }
+        else if t == 500_000_000 && s.len == 4 { 2 }
+        else { 3 }
+    };
+    (q, tail, s.exponent + 63)
 }
 
 pub(super) open spec fn value(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int) -> int
