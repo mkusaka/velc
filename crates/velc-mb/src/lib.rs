@@ -413,7 +413,6 @@ fn run_bytes<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u
     i
 }
 /// Decode four bytes without reading past the terminating NUL.
-#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 fn four(src:&Span<'_,u8>,i:usize,Ghost(bytes):Ghost<usize>,a:u8)->(r:Option<u32>)
     requires reaches(*src,bytes),i+4<=bytes,i<src.rest().len(),240<=a<=244,
@@ -481,7 +480,9 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             #[cfg(target_arch = "aarch64")]
             let mut plain=1;
             #[cfg(target_arch = "aarch64")]
-            if bytes-used>=16&&room-made>=16&&src.address(used).addr()%4096<=4080 {
+            // A single ASCII byte before a multibyte character needs no block scan.
+            if bytes-used>=16&&room-made>=16&&(!utf || src.item(used+1)<128)
+                &&src.address(used).addr()%4096<=4080 {
                 plain=if utf {wide16::ascii(src,used)} else {wide16::text(src,used)};
                 if plain==16 {
                     if !COUNTING {
@@ -513,11 +514,24 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             made+=plain;
             continue;
         }
-        #[cfg(target_arch = "x86_64")]
-        let min_short=2;
         #[cfg(target_arch = "aarch64")]
-        let min_short=3;
-        if bytes-used>=min_short&&c>=194&&c<240 {
+        let (v,width)=if c<224 {
+            if c<194||bytes-used<2 {break;}
+            let Some(v)=two(c,src.item(used+1)) else {break;};
+            (v,2)
+        } else if c<240 {
+            if bytes-used<3 {break;}
+            let b=src.item(used+1);
+            if b<128 {break;}
+            let Some(v)=three(c,b,src.item(used+2)) else {break;};
+            (v,3)
+        } else {
+            if c>244||bytes-used<4 {break;}
+            let Some(v)=four(src,used,Ghost(bytes),c) else {break;};
+            (v,4)
+        };
+        #[cfg(target_arch = "x86_64")]
+        if bytes-used>=2&&c>=194&&c<240 {
             let b=src.item(used+1);
             let v;
             if c<224 {
@@ -525,7 +539,6 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
                 v=two;
                 used+=2;
             } else {
-                #[cfg(target_arch = "x86_64")]
                 if bytes-used<3 {break;}
                 if b<128 {
                     break;
@@ -540,38 +553,17 @@ fn run<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,byt
             made+=1;
             continue;
         }
-        let q=start(c);
-        if q.left==0||bytes-used<=q.left as usize {
-            break;
-        }
         #[cfg(target_arch = "x86_64")]
-        {
+        let (v,width)={
+            let q=start(c);
+            if q.left==0||bytes-used<=q.left as usize {break;}
             let Some(v)=four(src,used,Ghost(bytes),c) else {break;};
-            if !COUNTING {
-                to.set(from+made,v as i32);
-            }
-            used+=4;
+            (v,4)
+        };
+        if !COUNTING {
+            to.set(from+made,v as i32);
         }
-        #[cfg(target_arch = "aarch64")]
-        {
-            let mut q=q;
-            let mut at=1;
-            while q.left!=0
-                invariant reaches(*src,bytes),src.rest().len()<=src.left(),1<=at,at+q.left<=4,used+at+q.left<=bytes,used+at<=src.rest().len(),
-                    made<=room,made<=used<=4*made,first==old(to).all(),filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
-                decreases q.left,
-            {
-                match feed(q,src.item(used+at)) {
-                    Some(next)=>q=next,
-                    None=>return (used,made),
-                }
-                at+=1;
-            }
-            if !COUNTING {
-                to.set(from+made,q.v as i32);
-            }
-            used+=at;
-        }
+        used+=width;
         made+=1;
     }
     (used,made)
