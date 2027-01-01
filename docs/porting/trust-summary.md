@@ -10,7 +10,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | --- | ---: | ---: | ---: | ---: | ---: |
 | asm | 5 | 69 | 286 | 74 | 291 |
 | assume-specification | 3 | 0 | 0 | 3 | 3 |
-| external-body | 528 | 25 | 17 | 553 | 545 |
+| external-body | 530 | 25 | 17 | 555 | 547 |
 | external-spec | 1 | 0 | 0 | 1 | 1 |
 | ghost-assume-new | 52 | 0 | 0 | 52 | 52 |
 | global-asm | 137 | 23 | 72 | 160 | 209 |
@@ -22,7 +22,7 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | unsafe-extern | 162 | 11 | 6 | 173 | 168 |
 | unsafe-fn | 1608 | 99 | 72 | 1707 | 1680 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 6032 | 427 | 775 | 6459 | 6807 |
+| **all** | 6034 | 427 | 775 | 6461 | 6809 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -84,7 +84,7 @@ Provable with Verus and not proven: 179.
 
 Classes of shipped unsafe code: 1709 by machine (102 of them unknown), 3666 by reading, 50 after an attempted proof.
 
-No safety condition is written: unsafe-block 962, unsafe-extern 177, unsafe-fn 371, unsafe-impl 3.
+No safety condition is written: unsafe-block 963, unsafe-extern 177, unsafe-fn 371, unsafe-impl 3.
 
 Every `unsafe` keyword in `crates/`: attribute 1637, function type 56, unsafe-block 3467, unsafe-extern 179, unsafe-fn 1780, unsafe-impl 10; 7129 in all.
 
@@ -100,4 +100,4 @@ Functions in `docs/porting/checks/`, by tool. A check is evidence and no proof: 
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | fuzz | 1303 | 0 | 0 | 0 | 0 | 0 | 1303 | 811 |
 | mutation | 16 | 0 | 57 | 0 | 0 | 0 | 73 | 45 |
-| pbt | 419 | 0 | 0 | 0 | 0 | 154 | 573 | 954 |
+| pbt | 419 | 0 | 0 | 0 | 0 | 156 | 575 | 954 |
