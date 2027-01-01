@@ -1104,9 +1104,10 @@
   },
   "crates/velc-base/src/arch/mod.rs": {
     "external_bodies": [
-      "native_tp"
+      "native_tp",
+      "record_base"
     ],
-    "sha256": "51a4b92bc5f020ff4331adc5d9378b48482729d1c02d50c225bd90dbe81e4cbc"
+    "sha256": "cbe75863d86acd0eaf04b3d21726458c0089ee7892db22dfb9664a4faccaa503"
   },
   "crates/velc-base/src/arch/syscall.rs": {
     "sha256": "e662d530484863be33bbbc3c19924803268fad2fcc18210fca80aa31fbecc792"
@@ -9954,7 +9955,7 @@
     "sha256": "16b3bcd45fcc5387126be81a420254cbd3497b550db1a9ac9a150915ee9dcb3a"
   },
   "verification/coverage.json": {
-    "sha256": "36184a94469a61f701db54cd0468e44bb3832397777ae6f97e2a1097f2561402"
+    "sha256": "820e5c18059e7a9d6131ab683f882559e2497bc132911e5fc0b103488672fb56"
   },
   "verification/coverage.py": {
     "sha256": "6ff157f42e0a1102f455a0c4ff62a1a2adb9d26a55e66cf315eab2db926f81dc"
@@ -10083,7 +10084,7 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "2bcef647f263a13280ae25b8a29345275e4c169a3a7f2deeab22e39d43bbcf41"
+    "sha256": "58ffa1ad0209e6935aa337ce2a12709020fa77a013a40169343aaab0e81c6f84"
   },
   "verification/symbol_origins.py": {
     "sha256": "8eb8495b76ba2498552f37fcdc230fe68684c5a5b6f371b5fcd3ace120b729dc"
