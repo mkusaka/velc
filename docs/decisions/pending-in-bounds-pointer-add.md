@@ -25,3 +25,8 @@ emitted symbol (53167401780, 53167802390). The next trials identified the
 missing split/join obligations (53168168610, 53168172427), then rejected a
 misspelled width helper before proof (53168868645, 53168873948). These are
 not wrong-version refusals.
+
+The hooked native test initially ran in `core`, which reused the unmodified
+import of `velc-base` even for the wrong version (53175499763, 53175468877).
+Run the test in the primitive's owning crate instead, so the native wrong
+version changes the operation the test executes.

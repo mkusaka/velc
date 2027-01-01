@@ -61,7 +61,7 @@ crates/velc-base/src/caller.rs:lend	common	1a0bf221dfe1		ghost: it returns only 
 crates/velc-base/src/caller.rs:lend_valued	common	a80c2539cebf		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:own_string	common	d6849b9c59df		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:prefix	common	3b9c302e4006		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-base/src/caller.rs:ptr_add	common	e238b0fc6ec9	core/address_of_element	
+crates/velc-base/src/caller.rs:ptr_add	common	e238b0fc6ec9	velc-base/address_of_element	
 crates/velc-base/src/caller.rs:show	common	7573c0e70a0f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:slice_of	common	8ef9fb710b39	velc-base/slices_and_cells	
 crates/velc-base/src/environment.rs:environ	common	1918ee3ee0b6		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
