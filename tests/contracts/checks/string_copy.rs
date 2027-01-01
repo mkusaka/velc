@@ -7,7 +7,7 @@ check!(one_store, 20000, |d| {
     let n = d.size(1, 40);
     let (i, b, p) = (d.size(0, n - 1), d.byte(), d.place(0, n, 1));
     d.remember();
-    put(p, i, b, tracked());
+    put_at(p.add(i), b, ghost(), tracked());
     ensure!(*p.add(i) == b && d.kept(p.add(i), 1));
 });
 
@@ -17,7 +17,7 @@ check!(zero_tail, 20000, |d| {
     let end = d.size(1, n);
     let (from, p) = (d.size(0, end - 1), d.place(0, n, 1));
     d.remember();
-    put_zeros(p, from, end, tracked());
+    pad_at(p.add(from), end - from, ghost(), tracked());
     ensure!((from..end).all(|i| *p.add(i) == 0) && d.kept(p.add(from), end - from));
 });
 

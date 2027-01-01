@@ -1178,6 +1178,10 @@ def check_result_slice_premises(right):
             _, safety, result, ends, assumptions = right.verdicts(name, arch)
             if (result, ends) != (NATIVE, NATIVE) or safety == NATIVE or not need <= set(assumptions.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks its scoped native verdict or premises")
+    for name in ("strncpy", "stpncpy"):
+        _, safety, result, _, used = right.verdicts(name, "x86_64")
+        if (safety, result, used) != (PROVEN, PROVEN, "I14 O2 O3 O5 U3 V4"):
+            raise SystemExit(f"--test: {name} needs the x86-64 scalar copy and padding proofs")
     for arch, tls in (("aarch64", "A9 E14 E16"), ("x86_64", "A9 E15")):
         for name in ("pathconf", "fpathconf"):
             _, safety, result, _, used = right.verdicts(name, arch)
