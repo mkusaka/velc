@@ -11,4 +11,4 @@ env -i LC_ALL=C "$d/musl" >"$d/ref";env -i LC_ALL=C "$d/velc" >"$d/native"
 env -i LC_ALL=C "$d/pair" >"$d/owned";env -i LC_ALL=C "$M/libc.so" "$d/pair" >"$d/pinned"
 for result in native owned pinned;do cmp "$d/ref" "$d/$result";done
 grep -qx 'rows=17280' "$d/ref"
-echo 'Float mantissa cut: 17280 finite hex binary32/64/80 narrow and wide records exact, static and same PIE'
+echo 'PASS hexadecimal input: 17280 finite binary32/64/80 narrow and wide records exact, static and same PIE'
