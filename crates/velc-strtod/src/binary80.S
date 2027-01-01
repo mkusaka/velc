@@ -8,28 +8,31 @@ strtold:
 .if {compat_early_overflow}
     sub rsp,56
 .cfi_adjust_cfa_offset 56
-    mov [rsp],rsi
-    lea rdx,[rsp+8]
+    mov rdx,rsp
     call __velc_strtold80
-    test edx,0x10000
-    jnz .Ltext_hex80
+    test edx,edx
+    js .Ltext_hex80
     mov [rsp],rax
     mov [rsp+8],dx
     fld tbyte ptr [rsp]
-    jmp .Ltext_return80
+.cfi_remember_state
+    add rsp,56
+.cfi_adjust_cfa_offset -56
+    ret
 .Ltext_hex80:
-    mov rsi,[rsp+8]
-    mov edi,[rsp+16]
-    mov edx,[rsp+20]
-    mov r8d,[rsp+24]
-    movzx ecx,byte ptr [rsp+28]
+.cfi_restore_state
+    mov rsi,[rsp]
+    mov edi,[rsp+8]
+    mov edx,[rsp+12]
+    mov r8d,[rsp+16]
+    movzx ecx,byte ptr [rsp+20]
     or ecx,0x24000
     movzx r9d,byte ptr [rsp+40]
     call __velc_hexfloat
-    mov rdi,[rsp]
+    mov rdi,[rsp+32]
     test rdi,rdi
     jz .Ltext_return80
-    mov rax,[rsp+32]
+    mov rax,[rsp+24]
     mov [rdi],rax
 .Ltext_return80:
     add rsp,56
