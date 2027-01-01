@@ -6,7 +6,7 @@ shift
 [[ $base =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || exit 2
 units=("$@")
 for unit in "${units[@]}"; do
-    [[ $unit == cpuclock || $unit == intparse || $unit == wctype ]] || exit 2
+    [[ $unit == cpuclock || $unit == intparse || $unit == wctype || $unit == net ]] || exit 2
 done
 case $(uname -sm) in
     'Linux x86_64') source tools/env.sh; expected=(default.o sse2.o avx2.o) ;;
@@ -33,10 +33,12 @@ compile() (
         "${below[@]}" --objects "$out"
         mapfile -t imports < <("${below[@]}" --imports rustc) && wait $!
         for unit in "${units[@]}"; do
+            local crate=$unit
+            if [[ $unit == net ]]; then crate=net_unit; fi
             rustc "${imports[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" \
-                --crate-name "velc_$unit" --crate-type=lib --emit=obj --edition 2024 \
+                --crate-name "velc_$crate" --crate-type=lib --emit=obj --edition 2024 \
                 -Ccodegen-units=1 -Cmetadata=velc -Copt-level=3 -Cpanic=abort -Crelocation-model=pic \
-                -Dwarnings "crates/velc-$unit/src/standalone.rs" -o "$out/$unit.o"
+                -Dwarnings "crates/velc-$crate/src/standalone.rs" -o "$out/$unit.o"
         done
         for mode in default sse2 avx2; do
             local -a cfg=()
