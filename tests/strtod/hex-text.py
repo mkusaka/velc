@@ -1,0 +1,106 @@
+from bisect import bisect_right
+from collections import Counter, defaultdict
+from pathlib import Path
+import os, platform, shutil, statistics, struct, subprocess as sp
+
+
+def run(*args):
+    return sp.check_output([str(a) for a in args])
+
+
+root = Path.cwd()
+arch = platform.machine()
+assert arch in ('aarch64', 'x86_64')
+base, candidate = (Path(os.environ[k]) for k in ('PRIOR','SDK'))
+musl = Path(os.environ['MUSL'])
+source = root/'tests/strtod/hex-text.c'
+os.sched_setaffinity(0, {max(os.sched_getaffinity(0))})
+cpuname = next((r for r in Path('/proc/cpuinfo').read_text().splitlines() if r.startswith(('model name','CPU part'))), platform.machine())
+print('CPU', arch, cpuname, os.sched_getaffinity(0), flush=True)
+work = Path(os.environ['HEX_WORK'])
+os.chdir(work)
+cc = os.environ.get('CC','cc')
+include = run(cc,'-print-file-name=include').decode().strip()
+run(cc,'-std=c11','-O2','-ffreestanding','-fno-builtin','-fno-pie','-nostdinc','-isystem',musl/'include','-isystem',include,'-Wall','-Wextra','-Werror','-c',source,'-o','bench.o')
+Path('empty.c').write_text('int main(void) { return 0; }\n')
+run(cc,'-O2','-ffreestanding','-fno-builtin','-fno-pie','-c','empty.c','-o','empty.o')
+
+
+def link(tag, lib, obj, layout=(), symbol=()):
+    archive = 'libc.a' if lib == musl/'lib' else 'libvelc.a'
+    run('ld','-static','-z','noexecstack','--build-id=none',*layout,*symbol,'-o',tag,lib/'crt1.o',obj,lib/archive)
+
+
+def quartile(v):
+    q = statistics.quantiles(v,n=4,method='inclusive')
+    return tuple(round(x,3) for x in q)
+
+
+def profile(tag, name, which, case):
+    symbols=[]
+    for row in run('nm','-nSC',tag).decode().splitlines():
+        fields=row.split(maxsplit=3)
+        if len(fields)==4 and fields[2] in 'TtWw':
+            start,size=(int(x,16) for x in fields[:2])
+            if size: symbols.append((start,start+size,fields[3]))
+    symbols.sort()
+    starts=[v[0] for v in symbols]
+    code,count=Counter(),Counter()
+    for ip, in struct.iter_unpack('<Q',run('./'+tag,str(which),str(case))):
+        i=bisect_right(starts,ip)-1
+        label=symbols[i][2] if i>=0 and ip<symbols[i][1] else 'unresolved'
+        count[label]+=1; code[ip,label]+=1
+    assert count.total() == 1536
+    print('PROFILE',tag,name,case,count.most_common(9),flush=True)
+    for (ip,label),n in code.most_common(12):
+        ins=run('objdump','-d','--no-show-raw-insn',f'--start-address={ip}',f'--stop-address={ip+32}',tag).decode()
+        print('IP',tag,name,case,hex(ip),n,label,'; '.join(r.strip() for r in ins.splitlines() if '\t' in r)[:200],flush=True)
+
+
+for j,layout in enumerate(((),('--sort-section=name','--section-start=.text=0x402020'))):
+    for tag,lib in (('base',base),('trial',candidate),('musl',musl/'lib')):
+        link(tag,lib,'bench.o',layout)
+        for name in ('fscanf','sscanf','strtod','strtold','strtof','wcstold','wcstod','wcstof'):
+            target=f'{tag}-{name}'
+            link(target,lib,'empty.o',layout,('-u',name))
+            print('SIZE',j,name,tag,run('size',target).decode().splitlines()[1].split()[0],flush=True)
+    shutil.copyfile('base','aa'); shutil.copymode('base','aa')
+    assert Path('base').read_bytes()==Path('aa').read_bytes()
+    if os.environ.get('HEX_BASELINE')=='1': assert Path('base').read_bytes()==Path('trial').read_bytes()
+    obs={t:dict(r.split(maxsplit=1) for r in run('./'+t).decode().splitlines()) for t in ('base','trial','musl','aa')}
+    assert obs['base']==obs['aa'] and len(obs['base'])==240
+    changes=Counter()
+    for key,a in obs['base'].items():
+        v,m=obs['trial'][key],obs['musl'][key]
+        if a!=m or a!=v:
+            for col, label in enumerate(('end','errno','flags','value')):
+                orig,new,ref=(r.split()[col] for r in (a,v,m))
+                if orig==new==ref: continue
+                state='preexisting' if orig==new else 'adopt' if new==ref else 'regression' if orig==ref else 'three-way'
+                changes[key.split('/')[0],label,state]+=1
+                print('DIFF',j,key,label,state,orig,new,ref,flush=True)
+    print('DIFF-SUM',j,dict(changes),flush=True)
+    rows=defaultdict(list)
+    order=['base','trial','musl','aa']
+    for i in range(16):
+        if i==8: order.reverse()
+        batch={t:{} for t in order}
+        for t in order:
+            for line in run('./'+t,'time').decode().splitlines():
+                key,ns,n=line.split()
+                batch[t][key]=int(ns)/int(n)
+        for key in batch['base']:
+            b,v,m,a=(batch[t][key] for t in ('base','trial','musl','aa'))
+            rows[key].append((b,v,m,a,v/m,v/b,a/b))
+        order.append(order.pop(0))
+    for key,data in rows.items():
+        b,v,m,a,vm,vb,ab=zip(*data)
+        print('TIMING',j,key,'ns b/v/m/aa',*(round(statistics.median(x),3) for x in (b,v,m,a)),
+              'v/m',*quartile(vm),'v/b',*quartile(vb),'AA',*quartile(ab),flush=True)
+    if j==0:
+        tags=('base','musl') if os.environ.get('HEX_BASELINE')=='1' else ('base','trial','musl')
+        choices=[(i,1) for i in range(6)]+[(0,0),(1,0),(2,0),(2,2),(5,2),(2,8)]
+        for tag in tags:
+            for e,c in choices:
+                profile(tag,('f32','f64','ld','wf32','wf64','wld')[e], e,c)
+PY
