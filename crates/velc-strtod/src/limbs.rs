@@ -81,11 +81,21 @@ fn halve_step(limb:u32,shift:i32,carry:u32)->(r:(u32,u32))
     let s=shift as u32;
     let rest=limb&((1u32<<s)-1);
     let unit=1000000000u32>>s;
+    let q=limb>>s;
     proof{
-        if shift==1{assert(rest==limb%2&&unit==500000000&&unit*rest<=500000000);}
-        else{assert(rest==limb%512&&unit==1953125&&unit*rest<=1953125*511);}
+        if shift==1 {
+            assert(rest==(limb&1) && unit==500000000 && q==limb>>1u32) by(bit_vector)
+                requires s==1,rest==limb&((1u32<<s)-1),unit==1000000000u32>>s,q==limb>>s;
+            assert(rest<=1) by(bit_vector) requires rest==limb&1;
+            assert(2*(q as int)+rest==limb);
+        } else {
+            assert(rest==(limb&511) && unit==1953125 && q==limb>>9u32) by(bit_vector)
+                requires s==9,rest==limb&((1u32<<s)-1),unit==1000000000u32>>s,q==limb>>s;
+            assert(rest<=511) by(bit_vector) requires rest==limb&511;
+            assert(512*(q as int)+rest==limb);
+        }
     }
-    ((limb>>s)+carry,unit*rest)
+    (q+carry,unit*rest)
 }
 
 }
