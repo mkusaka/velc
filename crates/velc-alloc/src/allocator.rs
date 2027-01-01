@@ -357,7 +357,8 @@ fn replaced() -> bool {
     core::hint::black_box(public::malloc as *const () as usize) != malloc as *const () as usize
 }
 
-defined! { malloc free }
+defined! { malloc }
+defined! { free }
 
 #[cfg_attr(not(test), unsafe(export_name = "__velc_calloc"))]
 pub unsafe extern "C" fn calloc(count: usize, size: usize) -> *mut c_void {
