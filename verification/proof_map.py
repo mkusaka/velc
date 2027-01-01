@@ -831,14 +831,12 @@ class Everything:
         owner = entry["unit"]
         unit = owner.replace("_", "-") if owner.startswith("velc_") else next(
             (p.split("/")[1].removeprefix("velc-") for n, p, _ in self.source.units if n == owner), "")
-        checked = self.harness_kinds(unit)
+        checked = self.harness_kinds(unit, arch)
         by_kani = [checked[n] for n in (symbol, *(n.rpartition("::")[2] for n in entry["names of the place"].split())) if n in checked]
         if symbol in self.whole:
             if not stated:
                 raise SystemExit(f"{symbol}: WHOLE names it, but it is not verified with an `ensures`")
             result = self.verdict(lacks, True)
-        elif by_kani and arch != "aarch64":
-            result = f"{PARTLY}: Kani compares it with musl for AArch64 only"
         elif by_kani:
             result = f"{LIMITS}: {'; '.join(sorted(set(by_kani)))}" if any(by_kani) else COMPLETE
         elif any(self.verified(key) and "ensures" in self.function(key)["mentions"] for _, key in credit):
@@ -1244,12 +1242,18 @@ def wrong():
         except SystemExit:
             return
         raise SystemExit(f"--test: accepted {what}")
+    for arch in ledger.ARCHES:
+        if kind(right.verdicts("aio_error", arch)[2]) != COMPLETE:
+            raise SystemExit(f"--test: aio_error lost its bounded result on {arch}")
+    if (kind(right.verdicts("creall", "aarch64")[2]) != COMPLETE
+            or kind(right.verdicts("creall", "x86_64")[2]) in (COMPLETE, LIMITS)):
+        raise SystemExit("--test: the AArch64 quad harness must not credit x86-64 creall")
     limited = {**bounded.COMPLETE, "rt": {"closing": "close"}}
     absent = {**bounded.COMPLETE, "aio": {"answers": "aio_error aio_return aio_read"}}
     saved = bounded.COMPLETE
     for what, table_, unit in (("a harness with a limit as complete", limited, "rt"), ("a function that the harness does not name", absent, "aio")):
         bounded.COMPLETE = table_
-        refused(what, lambda: bounded.kinds(unit))
+        refused(what, lambda: bounded.kinds(unit, "aarch64"))
     bounded.COMPLETE = saved
     marked = [{**r, "code names": "!system-call"} if r["function"] == "abs" else r for r in rows]
     refused("an object with a system call that the source does not show", lambda: verdict("abs", 3, rows=marked))

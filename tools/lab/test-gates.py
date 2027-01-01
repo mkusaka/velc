@@ -47,7 +47,10 @@ source tools/aarch64/check.sh "$1" "$1" "$1" "$2"
     (root / 'log/bounded.log').mkdir()
     assert arm('bounded')
 
-    with patch.object(sys, 'argv', ['bounded', '--out', tmp, '--kani', tmp, '--vstd', tmp, 'test::one']), \
+    with patch.object(sys, 'argv', ['bounded', '--arch', 'aarch64', '--out', tmp, '--kani', tmp,
+                                    '--vstd', tmp, 'thread_sync_extra::spin']), \
+            patch.object(bounded.platform, 'system', return_value='Linux'), \
+            patch.object(bounded.platform, 'machine', return_value='aarch64'), \
             patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, bounded.VERSION)):
         for code in (-9, 0, 1):
             with patch.object(bounded, 'command', return_value=(code, '')):

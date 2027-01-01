@@ -251,6 +251,18 @@ ROWS = [
     ("vector", "vector.rs", "Dispatch::Position => ret(positional(296, fd, iov, count, offset, 0))",
      "Dispatch::Position => unsafe { pwritev(fd, iov, count, offset) }", "with_flags"),
 ]
+# Extra controls for the x86-64 rollout, without changing the AArch64 suite.
+X86_ROWS = [
+    ("avl", "standalone.rs", "ptr_mut_write(slot, Tracked(&mut *cell), p);", "", "insert_into_any_tree"),
+    ("mb", "lib.rs", "unsafe { send(d, c, mode()) }", "unsafe { send(d, c ^ 1, mode()) }", "multibyte::write_character"),
+    ("mb", "uchar.rs", "*w = 0;\n                return err();", "return err();", "multibyte::write_utf16"),
+    ("velc-base", "buffer.rs", "buf.len = len;", "buf.len = len.saturating_sub(1);", "buffer::filled"),
+    ("velc-c", "pthread.rs", "decode_mutex_type(*a)", "decode_mutex_type(*a ^ 1)", "word_getters"),
+    ("velc-c", "../../velc-math/src/complex.rs", "decode_binary64(flip64(encode_binary64(a.im)))", "a.im", "double_parts"),
+    ("search", "table.rs", "let r = find(item, lent, new, t,", "let r = find(item, lent, false, t,", "table_of_any_keys"),
+    ("thread_sync_extra", "standalone.rs", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);", "spin"),
+    ("wctype", "standalone.rs", "ensures r == class_answer(c, 1), { iswalnum(c) }", "ensures r == class_answer(c, 1), { iswalpha(c) }", "locales"),
+]
 
 
 def closed(text, at):
@@ -379,7 +391,7 @@ def wrong_source(root, unit, file):
 
 
 def check_anchors():
-    for unit, file, right, _, harness in ROWS:
+    for unit, file, right, _, harness in ROWS + X86_ROWS:
         source = wrong_source(ROOT, unit, file)
         try:
             unique_anchor(source.read_text(), right)
@@ -400,9 +412,15 @@ def main():
     if (platform.system(), platform.machine()) != ("Linux", args.arch):
         cli.error(f"--arch {args.arch} needs a native Linux runner")
     check_anchors()
-    for unit, _, _, _, harness in ROWS:
-        if harness not in HARNESSES.get(unit, "").split():
-            raise SystemExit(f"wrong version has no default harness: {unit}::{harness}")
+    for arch, rows in (("aarch64", ROWS), ("x86_64", X86_ROWS)):
+        for unit, _, _, _, harness in rows:
+            if not enabled(arch, unit, harness):
+                raise SystemExit(f"wrong version has no default harness on {arch}: {unit}::{harness}")
+    controls = ROWS + (X86_ROWS if args.arch == "x86_64" else [])
+    if missing := {f"{unit}::{h}" for unit, hs in X86.items() for h in hs.split()} - {
+        f"{unit}::{h}" for unit, _, _, _, h in ROWS + X86_ROWS
+    }:
+        raise SystemExit(f"x86-64 harnesses without a wrong version: {sorted(missing)}")
     kani, vstd, out = args.kani.resolve(), args.vstd.resolve(), args.out.resolve()
     version = subprocess.run([f"{kani}/bin/cargo-kani", "--version"], text=True, capture_output=True, check=True).stdout
     if VERSION not in version:
@@ -427,7 +445,7 @@ def main():
         return name, None if code == 0 and done else log[-1500:]
 
     def wrong(at):
-        unit, file, right, bad, harness = row = ROWS[at]
+        unit, file, right, bad, harness = row = controls[at]
         place = out / f"wrong{at}"
         shutil.rmtree(place, ignore_errors=True)
         for part in ("crates", "verification/bounded"):
@@ -444,6 +462,7 @@ def main():
         # reuse the original artifact when the copied sources have older timestamps.
         target = place / "target" if ".." in pathlib.Path(file).parts else out / "target"
         code, log = command(kani, place, target, harness)
+        (place / "log").write_text(log)
         failed = re.search(r"Status: FAILURE", log) and "0 successfully verified harnesses, 1 failures" in log
         return row, None if code > 0 and failed else "accepted or not compiled: " + log[-800:]
 
@@ -451,7 +470,7 @@ def main():
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         checks = [pool.submit(good, n) for n in names]
         # With names, the wrong versions of these harnesses.
-        checks += [pool.submit(wrong, i) for i, row in enumerate(ROWS) if not args.long and f"{row[0]}::{row[4]}" in names]
+        checks += [pool.submit(wrong, i) for i, row in enumerate(controls) if not args.long and f"{row[0]}::{row[4]}" in names]
         for check in checks:
             what, problem = check.result()
             if problem is not None:
