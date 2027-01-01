@@ -179,6 +179,15 @@ impl<'a> Subject<'a> {
             i >= old(self).whole().len() ==> final(self).known() == old(self).whole().len(),
     {
         proof { use_type_invariant(&*self); }
+        if i == self.known && !self.ended {
+            let next = self.load(i);
+            if next == 0 {
+                self.ended = true;
+            } else {
+                self.known += 1;
+            }
+            return next;
+        }
         while self.known <= i && !self.ended
             invariant
                 self.valid(), self.whole() == old(self).whole(),
@@ -186,7 +195,6 @@ impl<'a> Subject<'a> {
             decreases self.n@ - self.known + if self.ended { 0int } else { 1int },
         {
             let next = self.load(self.known);
-            // Mostly one more byte is wanted. It need not be read again.
             if self.known == i && next != 0 {
                 self.known += 1;
                 return next;
