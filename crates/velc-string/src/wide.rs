@@ -597,7 +597,7 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
     let head=read(q,0,Tracked(mb),Ghost(b));
     // Confirm both ends before entering the prefix comparison.
     loop
-        invariant ma.shows(p,a),mb.shows(q,b),first_nul(a,n),n<=ceiling(),end<=i<=n,
+        invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),n<=ceiling(),end<=i<=n,
             end==m-1,first_nul(b,m as int),key==b[end as int],key!=0,head==b[0],
             forall|j:int|0<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
         decreases n-i
