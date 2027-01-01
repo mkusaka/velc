@@ -3871,6 +3871,24 @@ def source_tree(cache, scratch, relative):
         tree.rename(saved)
 
 
+def enclosing_macro(text, edit):
+    code = mask(text)
+    for m in re.finditer(r"^\s*macro_rules!\s+(\w+)\s*\{", code, re.M):
+        if m.end() <= edit < (block_end(code, m.end() - 1) or m.end()):
+            return m[1]
+    return None
+
+
+def macro_sites(home, macro, entry):
+    for path in home.rglob("*.rs"):
+        code = mask(path.read_text())
+        invocation = "defined" if entry else macro
+        for m in re.finditer(rf"^[ \t]*{re.escape(invocation)}!\s*([{{(\[])", code, re.M):
+            end = block_end(code, m.end() - 1)
+            if end is not None and (not entry or macro in code[m.end():end - 1].split()):
+                yield path.resolve(), code.count("\n", 0, m.start()) + 1
+
+
 def check(row, command, below, run_wrong=subprocess.run):
     unit, file, name, right, wrong = row
     label = f"{unit}/{file} {name or 'file'}: {right!r} -> {wrong!r}".replace("\n", " ")
@@ -3885,7 +3903,7 @@ def check(row, command, below, run_wrong=subprocess.run):
         shutil.copy(ROOT / "rust-toolchain.toml", scratch)
         path = (tree / relative).resolve()
         root = tree / ("velc-ffi/src/lib.rs" if core else f"{folder}/src/{'lib' if whole else 'standalone'}.rs")
-        text = path.read_text()
+        text, at = path.read_text(), None
         if name is None and not right:
             path.write_text(text + "verus! {\n" + wrong + "\n}\n")
             # The added lines, in which the refusal has to be.
@@ -3910,8 +3928,10 @@ def check(row, command, below, run_wrong=subprocess.run):
                 if problem := wrongly.verify(one)[1]:
                     return label, f"{one} itself does not pass, so the row belongs there: {problem[:300]}"
             command = [*plain, *wrongly.imports("verus", unit if whole else None)]
-            macros = re.findall(r"^macro_rules! (\w+)", text[:at], re.M) if name else []
-            macro = macros[-1] if macros else None
+            if at is not None:
+                macro = enclosing_macro(text, at)
+        if file == ENTRY and macro is None:
+            return label, "the edited entry has no changed import and matching comparison macro"
         target = pathlib.Path(scratch) / "mutant.o"
         crate = {"rt": "velc_runtime", "core": "velc"}.get(unit, folder.replace("-", "_"))
         # First the changed function alone, which is the same question to the solver as in
@@ -3936,7 +3956,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
-        if any(p == path and first <= n <= last for p, n in moves(run, row, scratch)) and run.returncode and not target.exists():
+        if file != ENTRY and any(p == path and first <= n <= last for p, n in moves(run, row, scratch)) \
+                and run.returncode and not target.exists():
             return label, None
         if row == INITIAL_BORROW:
             return label, "expected a move out of a borrow at At::initial: " + run.stderr[:500]
@@ -3951,9 +3972,7 @@ def check(row, command, below, run_wrong=subprocess.run):
         places = [(diagnostic_path(p, scratch), int(n)) for _, p, n in REJECTED.findall(run.stderr)]
         if macro:
             # The verifier names the line where the unit calls the macro.
-            called = {(p.resolve(), n) for p in root.parent.rglob("*.rs") for n, line in enumerate(p.read_text().splitlines(), 1)
-                      if (line.startswith("defined! {") and macro in line.split() if file == ENTRY else line.startswith(f"{macro}!"))}
-            if not called & set(places):
+            if not set(macro_sites(root.parent, macro, file == ENTRY)).intersection(places):
                 return label, f"rejected elsewhere: {places or run.stderr[:300]}"
         elif not (places and name == "const") and not any(p == path and (name is None or first <= n <= last) for p, n in places):
             return label, f"rejected elsewhere: {places or run.stderr[:300]}"
@@ -4048,9 +4067,15 @@ def test_mounts():
         def copied(_cache, work, _relative):
             yield pathlib.Path(shutil.copytree(tree, pathlib.Path(work) / "crates"))
 
-        for prefix in ("", dormant.replace(str(imported), "../../velc-base/src/lib.rs")):
-            caller.write_text(prefix + "witness!();\n")
-            assert module(caller, imported, "aarch64") == (False, None)
+        dormant = dormant.replace(str(imported), "../../velc-base/src/lib.rs")
+        (tree / ENTRY).write_text(original)
+        for relative, name, uses, line, accepted in (
+                (relative, "const", "witness!();\n", 1, True),
+                (relative, "const", dormant + "witness!();\n", 3, True),
+                (ENTRY, None, "defined! { other }\ndefined! { witness }\n", 2, True),
+                (ENTRY, None, "defined! { other }\ndefined! { witness }\n", 1, False)):
+            caller.write_text(uses)
+            assert module(caller, (tree / relative), "aarch64") == (False, None)
             order = []
             lower = SimpleNamespace(uses={"velc-base": ()}, out=tree.parent, verus="verus", machine="aarch64", shared=None,
                                     imports=lambda *_: ["original-imports"])
@@ -4065,19 +4090,18 @@ def test_mounts():
             def diagnostic(args, **options):
                 assert order == ["velc-base"] and "changed-imports" in args and "original-imports" not in args
                 file = pathlib.Path(args[-1])
-                line = len(prefix.splitlines()) + 1
                 result = json.dumps({"verification-results": {"success": False, "errors": 1}})
                 return subprocess.CompletedProcess(args, 1, result, f"error: postcondition not satisfied\n --> {file}:{line}:")
 
             with patch.dict(globals(), source_tree=copied), patch.object(crates, "Crates", changed):
-                _, failure = check(("fixture", relative, "const", "true", "false"), [], lower, diagnostic)
-                assert failure is None, failure
+                _, failure = check(("fixture", relative, name, "true", "false"), [], lower, diagnostic)
+                assert (failure is None if accepted else failure.startswith("rejected elsewhere")), failure
     math = ROOT / "crates/velc-math/src"
     core = ROOT / "crates/velc-ffi/src/lib.rs"
     for arch in ledger.ARCHES:
         assert module(core, math / "core.rs", arch) == (True, "math")
         assert module(math / "lib.rs", math / "core.rs", arch) == (False, None)
-    print("dormant mount rebuilds the changed import; ambiguous local mounts are not isolated")
+    print("dormant and ambiguous mount controls passed; imported entry edit requires its own defined! site")
 
 
 def test():
