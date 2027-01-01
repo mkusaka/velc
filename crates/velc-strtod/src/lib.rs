@@ -491,7 +491,7 @@ fn append_words(words:&mut [u64],used:usize,base:u64,digit:u64)->(r:(usize,u64))
             words_value(final(words)@.take(r.0 as int))+word_place(r.0 as nat)*r.1 as int,
         forall|j:int|r.0<=j<old(words)@.len() ==> #[trigger] final(words)@[j]==old(words)@[j],
 {
-    let cap=words.len();
+    let ghost cap=words@.len();
     let ghost original=words@;
     let mut carry=digit;
     let mut i=0usize;
