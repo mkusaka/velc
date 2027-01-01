@@ -1133,7 +1133,7 @@ def wrong():
                 gap in domain for gap in (TRUST, "messages", "published")):
             raise SystemExit(f"--test: __gettextdomain should name weak assembly and the strong entry's trusted loads on {arch}: {domain}")
     # `linked!` and a macro whose grammar the scanner does not know hide these two.
-    for name, at, want in (("sem_init", 1, "errno_pointer"), ("sem_wait", 3, "a system call returns")):
+    for name, at, want in (("sem_init", 4, "E14"), ("sem_wait", 3, "a system call returns")):
         if want not in (got := right.verdicts(name, "aarch64")[at]):
             raise SystemExit(f"--test: {name} should name {want}: {got}")
     # Two files that import a type: what its operators, or the end of its life, call is in the file of the type.
