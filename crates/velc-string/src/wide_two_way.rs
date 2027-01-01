@@ -201,14 +201,17 @@ pub(in super::super) fn find_words(p:*const i32,q:*const i32,n:usize,m:usize,fro
                 proof{assert(memo_credit(w.k as int,saved)<=saved);}
                 return (Some(pos),Ghost(setup+work));
             }
-            proof{
-                left_skip(h,v,pos as int,w,step as int);
-                match_charge(m as int,w.k as int,saved,step as int,periodic);
-            }
+            proof{left_skip(h,v,pos as int,w,step as int);}
             if periodic {
-                proof{remember(h,v,pos as int,w);}
+                proof{
+                    remember(h,v,pos as int,w);
+                    match_charge(m as int,w.k as int,saved,step as int,true);
+                }
                 memo=m-step;
-            } else {memo=0;}
+            } else {
+                proof{match_charge(m as int,w.k as int,saved,step as int,false);}
+                memo=0;
+            }
             proof{
                 assert(work<=acc+3*(step as int)+memo_credit(w.k as int,memo as int)-memo_credit(w.k as int,saved));
             }
