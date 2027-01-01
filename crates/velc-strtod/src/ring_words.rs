@@ -66,7 +66,7 @@ pub(super) open spec fn word(words: Seq<MaybeUninit<u32>>, head: int, i: int) ->
 
 pub(super) open spec fn filling(words: Seq<MaybeUninit<u32>>, full: int, partial: int) -> bool {
     0 <= full <= CAP && 0 <= partial < 9 && (full == CAP ==> partial == 0) &&
-        occupied(words, 0, full + if partial == 0 { 0 } else { 1 }) &&
+        occupied(words, 0, full + if partial == 0 { 0int } else { 1int }) &&
         (forall|i: int| 0 <= i < full ==> #[trigger] word(words, 0, i) < 1_000_000_000) &&
         (partial > 0 ==> word(words, 0, full) < pow(10, partial as nat))
 }
@@ -108,7 +108,7 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
     proof {
         lemma_pow1(10);
         vstd::arithmetic::power::lemma_pow0(10);
-        assert(pow(10, 9) == 1_000_000_000) by (compute);
+        assert(pow(10, 9) == 1_000_000_000) by { reveal_with_fuel(pow, 10); }
         lemma_pow_increases(10, partial as nat + 1, 9);
         lemma_pow_adds(10, partial as nat, 1);
         let p = pow(10, partial as nat);
