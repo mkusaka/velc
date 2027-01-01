@@ -190,7 +190,7 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0174 Prove the representable signed decimal result](0174-result-atoi.md) | Adopted | `atoi`, `atol` and `atoll` return the value of the text wherever C defines it. |
 | 2027-01-01 | [0175 Prove the two native thread identifier comparisons](0175-result-thread-equality.md) | Adopted | `pthread_equal` and `thrd_equal` return whether the two identifiers are the same. |
 | 2027-01-01 | [0176 Prove the thread attribute scope result](0176-result-pthread-scope.md) | Adopted | The scope attribute accepts only the system scope, as in musl. |
-| 2027-01-01 | [0177 Check the errno results of four pinned stubs](0177-result-errno-stubs.md) | Adopted | `pathconf`, `fpathconf` and the two utmp pathname names return the value and the error number of musl. |
+| 2027-01-01 | [0177 Check the errno results of four pinned stubs](0177-result-errno-stubs.md) | Adopted | The two utmp pathname names are proved in full; of `pathconf` and `fpathconf` the value and the refusal are, and that success leaves `errno` alone is tested. |
 | 2027-01-01 | [0178 Credit the pinned legacy database dispositions](0178-result-empty-databases.md) | Adopted | Functions of databases that musl keeps empty return its fixed answers. |
 | 2027-01-01 | [0179 Credit the complete unlocked stdio observations](0179-result-stdio-observations.md) | Adopted | Nine queries of a stream return its state; they say nothing about later calls. |
 | 2027-01-01 | [0180 Credit by-value legacy IPv4 class results](0180-result-legacy-ipv4-classes.md) | Adopted | Three class operations on IPv4 addresses are proved in full. |
