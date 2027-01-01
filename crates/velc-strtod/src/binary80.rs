@@ -23,7 +23,7 @@ const QMIN: i32 = -16445;
 verus! {
 #[repr(C)]
 pub(crate) struct Result80 {
-    mant: u64,
+    pub(super) mant: u64,
     se: u64,
 }
 #[repr(C)]
@@ -140,7 +140,7 @@ fn fast_fields(value:u32,neg:bool)->(r:(u64,u16))
 
 impl Result80 {
     #[inline(always)]
-    fn from_parts(mant: u64, exp: u16, neg: bool) -> Self {
+    pub(super) fn from_parts(mant: u64, exp: u16, neg: bool) -> Self {
         Self {
             mant,
             se: sign_exp(neg, exp) as u64,
@@ -826,13 +826,27 @@ fn convert80(bytes: &[u8], strict: bool) -> (Result80, i32, usize, i32) {
             0,
         );
     }
-    convert_source80(bytes, strict)
+    #[cfg(not(velc_fp_exact_ieee))]
+    if super::hex::prefixed(bytes, i) {
+        let (r, used) = super::hex::read(bytes, i + 2, neg, strict, 64, true);
+        return (r, 0, used, 0);
+    }
+    convert_nonhex80(bytes, strict)
 }
 
 pub(super) fn convert_source80(
     bytes: &(impl Units + ?Sized),
     strict: bool,
 ) -> (Result80, i32, usize, i32) {
+    #[cfg(not(velc_fp_exact_ieee))]
+    if let Some((p, negative)) = super::hex::start(bytes) {
+        let (r, used) = super::hex::read(bytes, p, negative, strict, 64, true);
+        return (r, 0, used, 0);
+    }
+    convert_nonhex80(bytes, strict)
+}
+
+fn convert_nonhex80(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
     if MUSL_COMPAT {
         #[cfg(not(velc_fp_exact_ieee))]
         {
