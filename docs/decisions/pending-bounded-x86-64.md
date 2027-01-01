@@ -30,6 +30,13 @@ then passed (53198391509). The shared x86-64 suite took 11m18s for 56
 harnesses and 64 refused controls (53197690346). It adds 121 complete
 x86-64 result verdicts; all AArch64 proof-map rows are unchanged.
 
+The ABI slice uses the x86-64 old event, descriptor and time syscall
+routes, not the Arm routes. The first `utimensat` trial hit CBMC's `memcmp`
+unwind while comparing timevals (53201347723); compare all four words
+individually at the same bound. Assembly checking refused the inotify
+fixture annotation's stale digest after isolating the instruction
+(53200670792, 53200678920). Its scope remains test builds only.
+
 Model only the existing instruction and uncancelled-thread boundaries;
 removing assembly from the Kani build does not establish anything about
 instruction encoding or kernel behavior. `quad` checks Arm binary128,

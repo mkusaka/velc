@@ -178,6 +178,15 @@ fn old_times_kernel(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) 
     model(n, a, b, c, d, e)
 }
 
+#[cfg(target_arch = "x86_64")]
+fn same_timeval(i: usize, want: Option<[i64; 4]>) {
+    match (unsafe { OLD_TIMES[i] }, want) {
+        (Some([a, b, c, d]), Some([w, x, y, z])) => assert!(a == w && b == x && c == y && d == z),
+        (None, None) => (),
+        _ => assert!(false, "timeval pointer nullness differs"),
+    }
+}
+
 // src/stat/utimensat.c selects these old LP64 calls only when SYS_futimesat exists.
 #[cfg(target_arch = "x86_64")]
 flows! { [native = old_times_kernel, crate::posix::__errno_location = calls::errno]
@@ -203,10 +212,11 @@ flows! { [native = old_times_kernel, crate::posix::__errno_location = calls::err
                 Some([times[0], times[1] / 1000, times[2], times[3] / 1000])
             };
             let ptr = calls::CALLS[1][3];
-            assert!(OLD_TIMES[0] == want && (ptr == 0) == absent);
+            same_timeval(0, want);
+            assert!((ptr == 0) == absent);
             let r = m.call(numbers::futimesat, &[fd.register(), path.addr(), ptr]);
             let r = if r == -38 && fd == HERE {
-                assert!(OLD_TIMES[1] == want);
+                same_timeval(1, want);
                 m.call(numbers::utimes, &[path.addr(), ptr])
             } else { r };
             m.ret(r)
