@@ -1,4 +1,6 @@
-# Replay only failed native reference observations
+# 0149: Replay only failed native reference observations
+
+**2027-01-01 · Adopted**
 
 The dynamic fork stress test in 53147718310 reported 58 of 60 successes
 with musl and 60 with Velc. The original fixture did not report individual
