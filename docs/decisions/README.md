@@ -174,3 +174,5 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0159 State the C sign and finiteness results](0159-result-sign-finite.md) | Adopted | __signbit and finite, in both widths, are proved to give the sign and the finiteness of every value. |
 | 2027-01-01 | [0160 State the byte effects of the DNS integer stores](0160-result-ns-put.md) | Adopted | ns_put16 and ns_put32 are proved to write exactly their bytes in network order. |
 | 2027-01-01 | [0161 Prove the CPU_COUNT_S population count](0161-result-cpu-count.md) | Adopted | __sched_cpucount is proved to count every set bit of the caller bytes. |
+| 2027-01-01 | [0162 State the C results of the narrow locale aliases](0162-result-narrow-locale.md) | Adopted | The narrow character functions with a locale are proved to give the full answer of their plain form. |
+| 2027-01-01 | [0163 Prove wide descriptor names and their locale aliases](0163-result-wide-descriptor.md) | Adopted | wctype and wctrans with their locale forms are proved to name the right class or transform, or zero. |

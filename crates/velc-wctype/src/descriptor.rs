@@ -3,30 +3,34 @@ use velc_base::caller::Text;
 use vstd::prelude::*;
 verus! {
 #[inline(always)]
-pub open spec fn classes(t: Seq<(&[u8], usize)>) -> bool {
-    &&& t.len() == 12
-    &&& t[0].0@ == b"alnum"@ && t[0].1 == 1
-    &&& t[1].0@ == b"alpha"@ && t[1].1 == 2
-    &&& t[2].0@ == b"blank"@ && t[2].1 == 3
-    &&& t[3].0@ == b"cntrl"@ && t[3].1 == 4
-    &&& t[4].0@ == b"digit"@ && t[4].1 == 5
-    &&& t[5].0@ == b"graph"@ && t[5].1 == 6
-    &&& t[6].0@ == b"lower"@ && t[6].1 == 7
-    &&& t[7].0@ == b"print"@ && t[7].1 == 8
-    &&& t[8].0@ == b"punct"@ && t[8].1 == 9
-    &&& t[9].0@ == b"space"@ && t[9].1 == 10
-    &&& t[10].0@ == b"upper"@ && t[10].1 == 11
-    &&& t[11].0@ == b"xdigit"@ && t[11].1 == 12
+pub open spec fn names(class: bool) -> Seq<Seq<u8>> {
+    if class {
+        seq![b"alnum"@, b"alpha"@, b"blank"@, b"cntrl"@, b"digit"@, b"graph"@,
+            b"lower"@, b"print"@, b"punct"@, b"space"@, b"upper"@, b"xdigit"@]
+    } else {
+        seq![b"toupper"@, b"tolower"@]
+    }
 }
+
 #[inline(always)]
-pub open spec fn transforms(t: Seq<(&[u8], usize)>) -> bool {
-    &&& t.len() == 2
-    &&& t[0].0@ == b"toupper"@ && t[0].1 == 1
-    &&& t[1].0@ == b"tolower"@ && t[1].1 == 2
+pub open spec fn dictionary(t: Seq<(&[u8], usize)>, class: bool) -> bool {
+    let keys = names(class);
+    &&& t.len() == keys.len()
+    &&& forall |i: int| 0 <= i < keys.len() ==> (#[trigger] t[i]).0@ == keys[i] && t[i].1 == i + 1
+}
+
+#[inline(always)]
+pub open spec fn named_result(name: Seq<u8>, class: bool, r: usize) -> bool {
+    let keys = names(class);
+    if r == 0 {
+        forall |i: int| 0 <= i < keys.len() ==> !(name =~= #[trigger] keys[i])
+    } else {
+        r <= keys.len() && name =~= keys[r as int - 1]
+    }
 }
 #[allow(unused_braces)]
 pub exec const CLASS: [(&[u8], usize); 12]
-    ensures classes(CLASS@),
+    ensures dictionary(CLASS@, true),
 { [
     (b"alnum", 1),
     (b"alpha", 2),
@@ -43,14 +47,35 @@ pub exec const CLASS: [(&[u8], usize); 12]
 ] }
 #[allow(unused_braces)]
 pub exec const TRANS: [(&[u8], usize); 2]
-    ensures transforms(TRANS@),
+    ensures dictionary(TRANS@, false),
 { [(b"toupper", 1), (b"tolower", 2)] }
 
 #[inline(always)]
+pub open spec fn hit(t: Seq<(&[u8], usize)>, name: Seq<u8>, r: usize, i: int) -> bool {
+    &&& 0 <= i < t.len()
+    &&& t[i].0@ =~= name && r == t[i].1
+    &&& forall |j: int| 0 <= j < i ==> !((#[trigger] t[j]).0@ =~= name)
+}
+
+#[inline(always)]
 pub open spec fn answer(t: Seq<(&[u8], usize)>, name: Seq<u8>, r: usize) -> bool {
-    &&& (!(exists|j:int| 0 <= j < t.len() && ((#[trigger] t[j]).0@ =~= name))) ==> r == 0
-    &&& forall|j:int| 0 <= j < t.len() && ((#[trigger] t[j]).0@ =~= name)
-        && (forall|k:int| 0 <= k < j ==> !((#[trigger] t[k]).0@ =~= name)) ==> r == t[j].1
+    ||| r == 0 && (forall |j: int| 0 <= j < t.len() ==> !((#[trigger] t[j]).0@ =~= name))
+    ||| exists |i: int| #[trigger] hit(t, name, r, i)
+}
+
+pub proof fn named_answer(t: Seq<(&[u8], usize)>, name: Seq<u8>, class: bool, r: usize)
+    requires dictionary(t, class), answer(t, name, r),
+    ensures named_result(name, class, r),
+{
+    if exists |i: int| #[trigger] hit(t, name, r, i) {
+        let i = choose |i: int| #[trigger] hit(t, name, r, i);
+        assert(t[i].1 == i + 1);
+    } else {
+        let keys = names(class);
+        assert forall |i: int| 0 <= i < keys.len() implies !(name =~= #[trigger] keys[i]) by {
+            assert(t[i].0@ == keys[i]);
+        }
+    }
 }
 fn same(a:&[u8],b:&Text<'_,u8>,n:usize)->(ok:bool)
     requires n == b.rest().len(),
@@ -94,15 +119,7 @@ pub fn value(t:&[(&[u8],usize)],text:&Text<'_,u8>)->(r:usize)
     let ghost name = text.rest();
     if let Some(i)=first(t,text){
         let Some(row)=t.get(i)else{proof{assert(false);}return 0;};
-        proof {
-            assert forall|j:int|0<=j<t.len() && ((#[trigger] t@[j]).0@ =~= name)
-              && (forall|k:int|0<=k<j ==> !((#[trigger] t@[k]).0@ =~= name))
-              implies row.1==t@[j].1 by {
-                if j<i {assert(!(t@[j].0@ =~= name));}
-                if i<j {assert(!(t@[i as int].0@ =~= name));}
-                assert(j==i);
-            }
-        }
+        assert(hit(t@, name, row.1, i as int));
         row.1
     }else{0}
 }

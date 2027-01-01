@@ -124,6 +124,8 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
 POST_ONLY = [
     ("velc-base", "raw.rs", "errno_pointer", "tc.addr() + checks::ERRNO_OFFSET",
      "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
+    *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")
+      for name in "isalnum isalpha isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper".split()),
     ("net_unit", "wire.rs", "ns_put16", "Tracked(out), [a, b]", "Tracked(out), [b, a]"),
     ("net_unit", "wire.rs", "ns_put32", "Tracked(out), [a, b, c, d]", "Tracked(out), [a, b, d, c]"),
     *(("net_unit", "ip.rs", name, f"checks::swap{width}(x)", f"checks::swap{width}(x ^ 1)")
@@ -131,6 +133,11 @@ POST_ONLY = [
     *FLOAT_ENTRIES,
     ("wctype", "standalone.rs", "lookup", "proof { packed_certificate(); }",
      "if c == u32::MAX { return Some((0, 0, 0, 0, 0)); } proof { packed_certificate(); }"),
+    ("wctype", "descriptor.rs", "value", "\n        row.1\n", "\n        row.1 ^ 1\n"),
+    ("wctype", "standalone.rs", "wctype", "\n    r\n", "\n    r ^ 1\n"),
+    ("wctype", "standalone.rs", "wctrans", "ptr::null::<i32>().with_addr(r)", "ptr::null::<i32>().with_addr(r ^ 1)"),
+    ("wctype", "standalone.rs", "__wctype_l", "wctype(s, Tracked(bytes))", "wctype(s, Tracked(bytes)) ^ 1"),
+    ("wctype", "standalone.rs", "__wctrans_l", "wctrans(s, Tracked(bytes))", "wctrans(s, Tracked(bytes)).with_addr(0)"),
     ("wctype", "standalone.rs", "iswctype", "bit(tag)", "bit(tag ^ 1)"),
     ("wctype", "standalone.rs", "__iswctype_l", "iswctype(c, t)", "iswctype(c, t) ^ 1"),
     *(("wctype", "standalone.rs", name, f"{{ shifted(c, r.{field}) }})",
@@ -2078,7 +2085,6 @@ ROWS = [
     ("wctype", "standalone.rs", "unpack", "(prev >> 8) + 1", "prev >> 8"),
     ("wctype", "standalone.rs", "unpack", "properties[(end & 255) as usize]", "properties[(end & 127) as usize]"),
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
-    ("wctype", "standalone.rs", "wctrans", "ptr::null::<i32>().with_addr(r)", "ptr::null::<i32>().with_addr(r ^ 1)"),
     ("wctype", "fnlocale.rs", "at", "i < p.len()", "i <= p.len()"),
     ("wctype", "fnlocale.rs", "class_word", "at(p, base + 2), 0]", "at(p, base + 1), 0]"),
     ("wctype", "fnlocale.rs", "class_name", "k, l, m, n, o, z]", "k, l, m, n, o, z ^ 1]"),

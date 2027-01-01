@@ -77,6 +77,7 @@ isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct 
 tolower toupper toascii
 __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l
 __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l
+isalnum_l isalpha_l isblank_l iscntrl_l isdigit_l isgraph_l islower_l isprint_l ispunct_l isspace_l isupper_l isxdigit_l tolower_l toupper_l
 abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
 __signbit __signbitf finite finitef
 ns_put16 ns_put32
@@ -88,6 +89,7 @@ __iswprint_l __iswpunct_l __iswspace_l __iswupper_l __iswxdigit_l
 iswctype_l iswalnum_l iswalpha_l iswblank_l iswcntrl_l iswdigit_l iswgraph_l iswlower_l
 iswprint_l iswpunct_l iswspace_l iswupper_l iswxdigit_l
 towlower towupper towctrans __towlower_l __towupper_l __towctrans_l towlower_l towupper_l towctrans_l
+wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 ID = re.compile(r"\b[A-Z]\d+\b")
