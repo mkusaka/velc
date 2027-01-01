@@ -3341,13 +3341,13 @@ fn parse_started<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bo
         while p < s.len_units() {
             let c = at(s, p);
             let d = digit(c);
-            if c == b'.' && !decimal {
+            if d >= base {
+                if c != b'.' || decimal {
+                    break;
+                }
                 decimal = true;
                 p += 1;
                 continue;
-            }
-            if d >= base {
-                break;
             }
             got = true;
             fraction = lexer_fraction_digit(fraction, decimal);

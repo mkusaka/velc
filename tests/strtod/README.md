@@ -1,74 +1,45 @@
-# Native C/POSIX strtof and strtod: two explicit policies
+# Floating text conversion on Linux x86-64
 
-Linux x86-64 binary32/binary64 input conversion, no heap. The Rust no_std
-module supports decimal, hex floats, signed INF/INFINITY, and canonical
-NAN with accepted payload syntax; C and C.UTF-8 numeric grammar is the
-same for the supported velc locale. Not strtold, generalized numeric
-locales, or NaN payload preservation. The parser clamps exponent
-magnitudes past 2^32; GNU overlarge input lengths are not tested.
+`strtof`, `strtod`, and their wide, locale and scanner callers use the
+pinned musl policy by default. Decimal conversion keeps its bounded
+integer and rational paths. Hexadecimal items use one bounded lexical
+reader and the native musl 1.2.6 x87 operation order for binary32,
+binary64 and binary80. This includes the destination store, not just an
+extended result narrowed by an unrelated operation. Comparisons use the
+original hexadecimal input, result bits, consumed positions, `errno`
+and flags without normalizing M27, M105 or M106 on x86-64. The decimal
+M107 rule is separate. AArch64 retains its software binary128 policy and
+the corresponding test normalizations in `hex-once.h`.
 
-## Deliberate policy boundary
+The separately built `--cfg velc_fp_exact_ieee` object keeps rational
+rounding. Link it explicitly for exact-IEEE tests; it is not evidence
+for default musl compatibility. Neither build claims arbitrary locale
+radices or NaN payload preservation.
 
-The single policy switch is MUSL_COMPAT, true by default. The optional
-separate build --cfg velc_fp_exact_ieee uses rational rounding rather
-than pinned C-library quirks. Do not enable the alternate mode when
-claiming musl ABI behavior. The default native implementation models
-reference-specific exact x87
-guard-boundary/cancellation around the first two subnormal intervals,
-and matching errno/status conventions. These rules classify numeric
-states and thresholds, not fixture strings. Full proofs that they
-reproduce all internal musl/x87 cases are not supplied.
+## Reproduce
 
-Default x86-64 hexadecimal input follows musl 1.2.6 in all three widths.
-The comparisons use the raw input, results, end positions, errno and
-flags (M27, M105 and M106). AArch64 keeps its corrected hexadecimal
-rounding and range policy; its comparisons still use the matching
-normalizations in `hex-once.h`. The decimal M107 normalization remains
-separate on both targets. The exact-IEEE build reads the original text
-and is checked independently for its finite rounding results. Policy
-conflict families include
-signed zero from intermediate cancellation, decimal
-guard distances near negative subnormal halfway values, and flags set by an
-intermediate x87 stage rather than by one exact rounding.
+After bootstrapping the pinned toolchain and reference, run `make
+strtod-parity`. `portable-check.sh` links one compiled C caller with musl,
+the default build and the exact-IEEE object. `VELC_FP_IN_ARCHIVE=1`
+checks the shipped archive and confirms its conversion object matches
+the separately verified one. `compare.py` checks default observations;
+`oracle.py` checks exact finite results with rational arithmetic, not
+`errno` or hardware traps. The build compares ordinary Rust and Verus
+objects and tests both the primary and held-out corpora.
 
-## Reproduction and integration
-
-From the repository root, run `make strtod-parity` after bootstrapping the
-pinned toolchain and musl reference. One compiled C caller object is linked independently
-with pinned musl, the default velc static modules, and the alternate
-velc object. compare.py is the strict default gate: result bits, end
-pointer, errno and standard exception flags; no skips, but see hex-once.h. oracle.py is
-the independent exact Fraction rounding gate: binary bits, all modes
-and both precisions, including signed zero. It is not an errno oracle.
-The current corpus covers 167,496 exact default calls against musl,
-167,352 IEEE finite results against Fraction, and 65,641 nonhex
-finite-normal default operations. It tests the first 64-bit carry in
-both radices and signs, whole-word cuts with and without discarded bits,
-extreme exponents, NaN syntax, adversarial small perturbations,
-a dense ±dyadic guard sweep, numbers of 900 to 1300 digits far below the
-smallest float, and strings at page boundaries. The paired
-guard thresholds are release-specific conclusions from this corpus,
-not guarantees for all future inputs.
-
-Use `crates/velc-strtod/src/standalone.rs` to build the `no_std` conversion
-object. It imports `lib.rs` and wires its sibling modules. Link it with its
-disclosed dependencies (errno, feraiseexcept, plus compiler
-memcpy/memset/strlen). The default policy must be chosen for ABI
-integration; register the optional cfg only for independent tests.
-VELC_FP_IN_ARCHIVE=1 checks the default archive without injecting
-the default helper object. Both paths use actual x86 fenv modes.
-Use only source, C fixture, Python oracle/edge generator and check
-script for handoff; copy no *.o, *.bin, or synthesized edges.h files.
+`cut-check.sh` compares finite hexadecimal inputs near word and rounding
+boundaries. `early-hex80.sh` covers early ranges; `hex-range-traps.sh`
+checks status and trap order at the caller's precision, rounding mode
+and masks. The native checks use static links and the same PIE under the
+two runtime providers. Keep generated data and objects in scratch output.
 
 ## Proof boundary
 
-Verus checks actual ASCII digit/space classification, maximal bounded
-exponent scanning and saturation, bounded limb multiply-add, both
-rounding predicates, compatibility guard-selector bounds and
-exception/status helpers. Both configurations require identical
-compilation outputs (ordinary Rust versus Verus). The complete
-arbitrary-length decimal rational analysis, BigInt operations,
-mantissa truncation theorem (only `numbers_fit`: the two numbers stay in
-their 72 words), reference-specific x87 quirks,
-assembly/C provenance, and native feraiseexcept semantics are
-outside the formal proof. No latency or glibc performance claim.
+The default hex reader checks bounded progress, per-digit accumulation,
+slot positioning and exponent arithmetic. It does not use the rational
+exact-quotient theorem for hex. H10 (`FP80-HEX-X87`) names the native
+result/effect premise; it is not derived from those integer checks or
+from the binary80 decimal ring. [CUT.md](CUT.md) separates the two paths.
+The text pointer and locale ABI, complete lexer composition, arbitrary
+large decimal refinement and native exception delivery remain outside
+the checked contracts.
