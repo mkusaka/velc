@@ -37,6 +37,8 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-civil/src/standalone.rs": "__month_to_secs __year_to_secs",
     "crates/velc-net_unit/src/wire.rs": "ns_put16 ns_put32",
     "crates/velc-c/src/complex.rs": "crealf creal cimagf cimag conj conjf cproj cprojf",
+    "crates/velc-math/src/rounding.rs": "lrint lrintf llrint llrintf",
+    "crates/velc-math/src/rounding_aarch64.rs": "lrint lrintf llrint llrintf lround lroundf llround llroundf",
     "crates/velc-net_unit/src/ip.rs": "htons ntohs htonl ntohl",
     "crates/velc-net_unit/src/legacy.rs": "inet_makeaddr inet_lnaof inet_netof",
     "crates/velc-net_unit/src/ether.rs": "ether_line ether_ntohost ether_hostton",
@@ -521,6 +523,12 @@ def inspect(path, data):
                 decl = DECL.match(tail[m.end():]) if m else None
                 if first.strip() != "#[cfg_attr(not(test), unsafe(no_mangle))]" or not decl or m[1] != decl[1]:
                     raise ValueError(f"unexpected entry section/name in {path}")
+                tail = tail[m.end():]
+            if path in ("crates/velc-math/src/rounding.rs", "crates/velc-math/src/rounding_aarch64.rs"):
+                m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.velc\.(\w+)"\)\]\s*', tail)
+                decl = DECL.match(tail[m.end():]) if m else None
+                if first.strip() != "#[cfg_attr(not(test), unsafe(no_mangle))]" or not decl or m[1] != decl[1]:
+                    raise ValueError(f"unexpected rounding entry section/name in {path}")
                 tail = tail[m.end():]
             if path == "crates/velc-stdio/src/streams.rs" and tail.lstrip().startswith("#[unsafe(link_section"):
                 m = re.match(r'\s*#\[unsafe\(link_section = "\.text\.(getc_unlocked|getc|putc)"\)\]\s*', tail)
