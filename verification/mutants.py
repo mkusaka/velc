@@ -3506,7 +3506,14 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    ("core", STRING + "length.rs", "quiet_marks/2", "at.with_addr(at.addr().wrapping_sub(left))",
+     "at.with_addr(at.addr().wrapping_sub(left) | 1)"),
     X86_RECORD_HEAD,
+    ("strtod", "hex.rs", "head_digit", "{ x*16+d }", "{ x*15+d }"),
+    ("strtod", "hex.rs", "push_exp", "{ 10*e+d as i64 }", "{ 9*e+d as i64 }"),
+    ("strtod", "hex.rs", "stage_scale", "let e=exponent+4*p-32;", "let e=exponent+4*p-31;"),
+    ("strtod", "hex.rs", "tail_slots", "else if digits>=17 {9} else {(digits-8) as u32}",
+     "else if digits>=17 {8} else {(digits-8) as u32}"),
     # The binary80 ring is compiled only on default x86-64. The shared
     # arithmetic in limbs.rs still gets its controls on both targets.
     ("strtod", "ring_words.rs", "merge_tail", "let r=a|b;", "let r=a|(b&1);"),
@@ -3568,7 +3575,6 @@ X86_64_ROWS = [
     ("strtod", "decimal_workspace.rs", "floor_order", "q==cut && !above {0}", "q==cut {0}"),
     ("strtod", "lib.rs", "low_bit", "64*(i as u32)+word.trailing_zeros()", "word.trailing_zeros()"),
     ("strtod", "lib.rs", "hex_word", "word*16+digit as u64", "word*15+digit as u64"),
-    ("strtod", "lib.rs", "hex_window", "let head=(pair<<(128-end))>>(64-width);", "let head=(pair<<(128-end))>>(65-width);"),
     ("strtod", "lib.rs", "divide_pair", "divide_digit(mid,low,d)", "divide_digit(0,low,d)"),
     ("strtod", "lib.rs", "divide_small_words", "let (q,r)=divide_pair(high,low,d);", "let (q,r)=divide_pair(0,low,d);"),
     ("strtod", "lib.rs", "scale_coefficient", "(head,shift+skipped as u32,sticky)", "(head,shift,sticky)"),
@@ -3578,10 +3584,6 @@ X86_64_ROWS = [
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{false}"),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{marker==next}"),
     # One rounding of a hexadecimal long double: the tail is a bit below the integer part.
-    ("strtod", "binary80.rs", "hex_shape", "{(2*first+1,0,bias,up)}", "{(2*first,0,bias,up)}"),
-    ("strtod", "binary80.rs", "hex_shape", "{(2*first+1,0,bias,up)}", "{(2*first+1,tail,bias,up)}"),
-    ("strtod", "binary80.rs", "hex_shape", "as u16+up as u16)", "as u16)"),
-    ("strtod", "binary80.rs", "hex_shape", "if p<32 && tail!=0", "if p<32 && first%2==0 && tail!=0"),
     ("core", MEM + "compare.rs", "read_mask64/2", "let r = !((lo as u64) | ((hi as u64) << 32));",
      "let r = !((hi as u64) | ((lo as u64) << 32));"),
     ("core", MEM + "compare.rs", "read_mask64/2", "joined(m0, m1, m2, m3)", "joined(m1, m0, m2, m3)"),

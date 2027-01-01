@@ -1,5 +1,10 @@
 # Whole numerical mantissa alignment
 
+> The callers named here are those of the time of writing. Since
+> [record 0173](../../docs/decisions/0173-musl-floating-ring.md) default binary80
+> text goes through the shared ring instead. The lemma about the shared integer
+> operation is unchanged.
+
 For a nonnegative shift s, the live limb loop proves that the value of
 each processed input prefix times 2^s equals the written shifted prefix
 plus its pending high carry at the next word's radix place. The widened

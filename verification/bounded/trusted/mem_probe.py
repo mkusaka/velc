@@ -29,5 +29,6 @@ RAW_SHA = {
     ("velc-mem", "raw", "cpuid"): "f48ce2e96434c851817294fba2a7f73349d105d64195d6a6bb5a6b43c390a9fc",
     ("velc-mem", "raw", "xcr0"): "1f35967f4e7fbd4db93d6a60d08d90dbe580bd5f4ebf24a84ebf9a59e61bdd80",
     ("velc-mem", "raw_aarch64", "equal_mask16"): "180404a51c36e163e74eafec61215929dbc6dc6a39f6a0789aff0b29af7b9eb3",
-    ("velc-ffi", "lanes_x86_64", "key_mask"): "9bfaa81c360621b0fd50b76eca31af4782f9e83e9cded8875561d92b9c32863f",
+    ("velc-ffi", "lanes_x86_64", "key_mask"): "85b61084cb68c3cf71894f7f1f4453091071c226d8b00220e41ed8253fa10ef0",
 }
+ASSEMBLY_TEMPLATE_SHA = "45a9b5eb14c29a7cafa05b083e25a60bfb6a981747e64dae876a48a6595b0cbc"

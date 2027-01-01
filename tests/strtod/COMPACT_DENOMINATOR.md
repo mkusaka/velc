@@ -1,7 +1,12 @@
 # Verified actual compact binary80 denominator construction
 
-The compact compatibility plan admits signed decimal scale from -315
-through 240. The separate exact IEEE reader keeps its [-240,240] gate.
+> The callers named here are those of the time of writing. Since
+> [record 0173](../../docs/decisions/0173-musl-floating-ring.md) default binary80
+> text goes through the shared ring instead. The lemma about the shared integer
+> operation is unchanged.
+
+The retired compact compatibility plan admitted signed decimal scale from -315
+through 240. The exact IEEE reader has its own [-240,240] gate.
 The mantissa divider obtains the denominator
 from the verified compact construction, initialized at one and
 multiplied in the same 27-power chunks and leftover single powers.
