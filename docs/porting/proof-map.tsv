@@ -207,14 +207,14 @@ __progname_full	aarch64	velc_base	not applicable: an object, no function	not app
 __progname_full	x86_64	velc_base	not applicable: an object, no function	not applicable: an object, no function	not applicable: an object, no function	-
 __res_state	aarch64	netdb	not proven: the entry is ordinary Rust	not proven: no contract about it	by form, not by Verus	-
 __res_state	x86_64	netdb	not proven: the entry is ordinary Rust	not proven: no contract about it	by form, not by Verus	-
-__sched_cpucount	aarch64	thread_meta	proven by Verus	partly: Does not query online CPUs or make a scheduler or migration guarantee.	proven by Verus	I1 U3
-__sched_cpucount	x86_64	thread_meta	proven by Verus	partly: Does not query online CPUs or make a scheduler or migration guarantee.	proven by Verus	I1 U3
+__sched_cpucount	aarch64	thread_meta	proven by Verus	proven by Verus	proven by Verus	I1 U3
+__sched_cpucount	x86_64	thread_meta	proven by Verus	proven by Verus	proven by Verus	I1 U3
 __setjmp	aarch64	velc_c	not proven: assembly of __setjmp	not proven: no contract about it	not proven: assembly of __setjmp	-
 __setjmp	x86_64	velc_c	not proven: assembly of __setjmp	not proven: no contract about it	not proven: assembly of __setjmp	-
-__signbit	aarch64	core	proven by Verus	partly: Bridge physical bit calls and raw FPU status to an IEEE-754 execution model.	by form, not by Verus	H1
-__signbit	x86_64	core	proven by Verus	partly: Bridge physical bit calls and raw FPU status to an IEEE-754 execution model.	by form, not by Verus	H1
-__signbitf	aarch64	core	proven by Verus	partly: Bridge physical bit calls and raw FPU status to an IEEE-754 execution model.	by form, not by Verus	H1
-__signbitf	x86_64	core	proven by Verus	partly: Bridge physical bit calls and raw FPU status to an IEEE-754 execution model.	by form, not by Verus	H1
+__signbit	aarch64	core	proven by Verus	proven by Verus	by form, not by Verus	H1
+__signbit	x86_64	core	proven by Verus	proven by Verus	by form, not by Verus	H1
+__signbitf	aarch64	core	proven by Verus	proven by Verus	by form, not by Verus	H1
+__signbitf	x86_64	core	proven by Verus	proven by Verus	by form, not by Verus	H1
 __signbitl	aarch64	quad	partly: assembly of lgamma; the entry is ordinary Rust; ordinary Rust: <Q as Add>::add, <Q as Div>::div, <Q as Mul>::mul and 173 more	checked within limits by Kani: the function behind the entry, not the entry itself	partly: assembly of lgamma; a loop without a measure: Q::fmod, atan, finish_reduction and 6 more; calls that may go round: <Q as Add>::add, <Q as Div>::div, <Q as Mul>::mul and 57 more	A9 H7 M9
 __signbitl	x86_64	velc_c	partly: assembly of __signbitl; the entry is ordinary Rust	partly: Prove ABI and scaling machine instruction refinement; no unmasked trap or other architecture claim.	partly: assembly of __signbitl	-
 __signgam	aarch64	lgammar	not applicable: an object, no function	not applicable: an object, no function	not applicable: an object, no function	-
@@ -283,10 +283,10 @@ __wcsftime_l	aarch64	strftime	partly: assembly of __velc_lctrans; the entry is o
 __wcsftime_l	x86_64	strftime	partly: assembly of __velc_lctrans; the entry is ordinary Rust; ordinary Rust: <Guard as Drop>::drop, <Records as Iterator>::next, Locale::map and 59 more; trusted without a named assumption: Room::over, Text::first, Text::slice and 11 more	partly: That the digits and names are the right ones; it is tested.	partly: assembly of __velc_lctrans; may run for ever: queue, wait_for; a loop without a measure: Mo::translation, Text::slice, __velc_lctrans and 3 more; calls that may go round: Settled::new, value, word!::$module::swap; a system call returns: raw, sys5	A9 C1 C5 C10 E7 E15 I1 I3 I7 I8 I11 I20 M2 M3 M4 M6 M8 M9
 __wcsxfrm_l	aarch64	core	partly: ordinary Rust: zero_words; trusted without a named assumption: element	partly: No validation of raw C pointer loans or proof of non-built-in locale keys; truncation is implementation-specific.	by form, not by Verus; by Verus only the loops of copy_prefix, skip_words, width	I14 I16 U3
 __wcsxfrm_l	x86_64	core	partly: trusted without a named assumption: element	partly: No validation of raw C pointer loans or proof of non-built-in locale keys; truncation is implementation-specific.	by form, not by Verus; by Verus only the loops of copy_prefix, width	I14 U3
-__wctrans_l	aarch64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
-__wctrans_l	x86_64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
-__wctype_l	aarch64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
-__wctype_l	x86_64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
+__wctrans_l	aarch64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
+__wctrans_l	x86_64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
+__wctype_l	aarch64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
+__wctype_l	x86_64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
 __xmknod	aarch64	dirfd	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 8 more	partly: Mechanize the kernel adapter boundary; tested only on fixture-owned files, links, and FIFOs.	partly: a system call returns: native_syscall	A9 E14 I1
 __xmknod	x86_64	dirfd	partly: the entry is ordinary Rust; ordinary Rust: mknod, raw, ret	partly: Mechanize the kernel adapter boundary; tested only on fixture-owned files, links, and FIFOs.	partly: a system call returns: raw	A9 E15 I1
 __xmknodat	aarch64	dirfd	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 8 more	partly: Mechanize the kernel adapter boundary; tested only on fixture-owned files, links, and FIFOs.	partly: a system call returns: native_syscall	A9 E14 I1
@@ -325,8 +325,8 @@ _pthread_cleanup_push	aarch64	thread	partly: the entry is ordinary Rust; ordinar
 _pthread_cleanup_push	x86_64	thread	not proven: the entry is ordinary Rust; ordinary Rust: current	not proven: no contract about it	by form, not by Verus	E13
 _setjmp	aarch64	velc_c	not proven: assembly of _setjmp	not proven: no contract about it	not proven: assembly of _setjmp	-
 _setjmp	x86_64	velc_c	not proven: assembly of _setjmp	not proven: no contract about it	not proven: assembly of _setjmp	-
-a64l	aarch64	intparse	proven by Verus	partly: Mechanize the C input boundary and the signed long transport.	proven by Verus	-
-a64l	x86_64	intparse	proven by Verus	partly: Mechanize the C input boundary and the signed long transport.	proven by Verus	-
+a64l	aarch64	intparse	proven by Verus	proven by Verus	proven by Verus	U3
+a64l	x86_64	intparse	proven by Verus	proven by Verus	proven by Verus	U3
 abort	aarch64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Mo::word and 9 more	partly: Model terminal process state and multithreaded abort semantics.	not applicable: it does not return	A9 I3 M2 M3 M9 M10
 abort	x86_64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: abort_lock, block_all, sys	partly: Model terminal process state and multithreaded abort semantics.	not applicable: it does not return	I3 M2 M3 M10
 abs	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
@@ -1005,10 +1005,10 @@ fileno	aarch64	stdio	partly: the entry is ordinary Rust; ordinary Rust: <*constT
 fileno	x86_64	stdio	partly: the entry is ordinary Rust; ordinary Rust: <Guard as Drop>::drop, <Records as Iterator>::next, Args::new and 88 more; trusted without a named assumption: Fixed::load, Tier::new, broken and 16 more	partly: Prove exact static initialization and descriptor status.	partly: may run for ever: Buffer::send, contend, next and 2 more; a loop without a measure: Decimal::compact, Decimal::double, Decimal::halve and 3 more; calls that may go round: <Guard as Drop>::drop, <Records as Iterator>::next, Access::double_bits and 172 more; a system call returns: futex, kernel_tid, map and 3 more	A1 A3 A4 A5 A6 A7 A8 A9 B1 B2 B3 B4 B6 B7 B8 B9 B10 B12 B13 C1 C3 E15 F8 I1 I7 I14 I16 M2 M3 M4 M8 M9 M10 U3
 fileno_unlocked	aarch64	stdio	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, <Guard as Drop>::drop and 101 more; trusted without a named assumption: Fixed::load, Tier::new, broken and 16 more	partly: Prove exact static initialization and descriptor status.	partly: may run for ever: Buffer::send, contend, next and 2 more; a loop without a measure: Decimal::compact, Decimal::double, Decimal::halve and 3 more; calls that may go round: <Guard as Drop>::drop, <Records as Iterator>::next, Access::double_bits and 186 more; a system call returns: native_syscall	A1 A3 A4 A5 A6 A7 A8 A9 B1 B2 B3 B4 B6 B7 B8 B9 B10 B12 B13 C1 C3 E14 F8 I1 I7 I14 I16 M2 M3 M4 M8 M9 M10 U3
 fileno_unlocked	x86_64	stdio	partly: the entry is ordinary Rust; ordinary Rust: <Guard as Drop>::drop, <Records as Iterator>::next, Args::new and 88 more; trusted without a named assumption: Fixed::load, Tier::new, broken and 16 more	partly: Prove exact static initialization and descriptor status.	partly: may run for ever: Buffer::send, contend, next and 2 more; a loop without a measure: Decimal::compact, Decimal::double, Decimal::halve and 3 more; calls that may go round: <Guard as Drop>::drop, <Records as Iterator>::next, Access::double_bits and 172 more; a system call returns: futex, kernel_tid, map and 3 more	A1 A3 A4 A5 A6 A7 A8 A9 B1 B2 B3 B4 B6 B7 B8 B9 B10 B12 B13 C1 C3 E15 F8 I1 I7 I14 I16 M2 M3 M4 M8 M9 M10 U3
-finite	aarch64	core	proven by Verus	partly: Bridge physical bit calls and raw FPU status to an IEEE-754 execution model.	by form, not by Verus	H1
-finite	x86_64	core	proven by Verus	partly: Bridge physical bit calls and raw FPU status to an IEEE-754 execution model.	by form, not by Verus	H1
-finitef	aarch64	core	proven by Verus	partly: Bridge physical bit calls and raw FPU status to an IEEE-754 execution model.	by form, not by Verus	H1
-finitef	x86_64	core	proven by Verus	partly: Bridge physical bit calls and raw FPU status to an IEEE-754 execution model.	by form, not by Verus	H1
+finite	aarch64	core	proven by Verus	proven by Verus	by form, not by Verus	H1
+finite	x86_64	core	proven by Verus	proven by Verus	by form, not by Verus	H1
+finitef	aarch64	core	proven by Verus	proven by Verus	by form, not by Verus	H1
+finitef	x86_64	core	proven by Verus	proven by Verus	by form, not by Verus	H1
 flistxattr	aarch64	xattr	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 6 more	checked completely by Kani	partly: a system call returns: native_syscall	E14
 flistxattr	x86_64	xattr	partly: the entry is ordinary Rust; ordinary Rust: invoke	partly: Kani compares it with musl for AArch64 only	partly: a system call returns: invoke	E15
 flock	aarch64	procfd	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 8 more	checked completely by Kani	partly: a system call returns: native_syscall	A9 E14
@@ -1049,8 +1049,8 @@ fmodl	aarch64	quad	partly: assembly of lgamma; the entry is ordinary Rust; ordin
 fmodl	x86_64	velc_c	not proven: assembly of fmodl	not proven: no contract about it	not proven: assembly of fmodl	-
 fmtmsg	aarch64	stdio	partly: assembly of __velc_aio_close, __velc_cp_cancel, __velc_cp_gate and 3 more; the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, <Guard as Drop>::drop and 154 more; trusted without a named assumption: Fixed::load, Text::first, Text::slice and 30 more	partly: Refine complete MSGVERB grammar and I/O trace end to end; no claim of production cancellation delivery or a working host console.	partly: assembly of __velc_aio_close, __velc_cp_cancel, __velc_cp_gate and 3 more; may run for ever: Buffer::send, contend, next and 2 more; a loop without a measure: Bucket::find, Bucket::lock, Decimal::compact and 16 more; calls that may go round: <Guard as Drop>::drop, <Records as Iterator>::next, Access::double_bits and 190 more; a function that it gets returns: cancel, clock_gettime; a system call returns: native_syscall	A1 A3 A4 A5 A6 A7 A8 A9 B1 B2 B3 B4 B6 B7 B8 B9 B10 B11 B12 B13 C1 C3 E7 E14 F8 I1 I3 I7 I8 I11 I14 I16 M2 M3 M4 M8 M9 M10 U3 U8
 fmtmsg	x86_64	stdio	partly: assembly of __velc_aio_close, __velc_cp_cancel, __velc_cp_gate and 3 more; the entry is ordinary Rust; ordinary Rust: <Guard as Drop>::drop, <Records as Iterator>::next, Args::new and 143 more; trusted without a named assumption: Fixed::load, Text::first, Text::slice and 31 more	partly: Refine complete MSGVERB grammar and I/O trace end to end; no claim of production cancellation delivery or a working host console.	partly: assembly of __velc_aio_close, __velc_cp_cancel, __velc_cp_gate and 3 more; may run for ever: Buffer::send, contend, next and 2 more; a loop without a measure: Bucket::find, Bucket::lock, Decimal::compact and 16 more; calls that may go round: <Guard as Drop>::drop, <Records as Iterator>::next, Access::double_bits and 176 more; a function that it gets returns: cancel, clock_gettime; a system call returns: direct, futex, kernel_tid and 4 more	A1 A3 A4 A5 A6 A7 A8 A9 B1 B2 B3 B4 B6 B7 B8 B9 B10 B11 B12 B13 C1 C3 E7 E13 E15 F8 I1 I3 I7 I8 I11 I14 I16 M2 M3 M4 M8 M9 M10 U3 U8
-fnmatch	aarch64	wctype	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, Locale::set, __ctype_get_mb_cur_max and 19 more; trusted without a named assumption: Text::first, Text::slice, cells_of and 2 more	partly: Prove equivalence of wildcard backtracking and bracket parsing to a complete finite-pattern denotation. End-to-end native glob-style matching and locale data equivalence are differential only.	partly: a loop without a measure: Text::slice, anchored, interior and 3 more	A9 E14 I1 I7 M9
-fnmatch	x86_64	wctype	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, Locale::set, __ctype_get_mb_cur_max and 19 more; trusted without a named assumption: Text::first, Text::slice, cells_of and 2 more	partly: Prove equivalence of wildcard backtracking and bracket parsing to a complete finite-pattern denotation. End-to-end native glob-style matching and locale data equivalence are differential only.	partly: a loop without a measure: Text::slice, anchored, interior and 3 more	A9 E15 I1 I7 M9
+fnmatch	aarch64	wctype	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, Locale::set, __ctype_get_mb_cur_max and 19 more; trusted without a named assumption: Text::first, Text::slice, cells_of and 2 more	partly: Prove equivalence of wildcard backtracking and bracket parsing to a complete finite-pattern denotation. End-to-end native glob-style matching and locale data equivalence are differential only.	partly: a loop without a measure: Text::slice, anchored, interior and 3 more	A9 E14 I1 I7 M9 U3
+fnmatch	x86_64	wctype	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, Locale::set, __ctype_get_mb_cur_max and 19 more; trusted without a named assumption: Text::first, Text::slice, cells_of and 2 more	partly: Prove equivalence of wildcard backtracking and bracket parsing to a complete finite-pattern denotation. End-to-end native glob-style matching and locale data equivalence are differential only.	partly: a loop without a measure: Text::slice, anchored, interior and 3 more	A9 E15 I1 I7 M9 U3
 fopen	aarch64	stdio	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, <Guard as Drop>::drop and 107 more; trusted without a named assumption: Fixed::load, Tier::new, broken and 18 more	partly: A contract for the whole function.	partly: may run for ever: Buffer::send, contend, next and 2 more; a loop without a measure: Decimal::compact, Decimal::double, Decimal::halve and 3 more; calls that may go round: <Guard as Drop>::drop, <Records as Iterator>::next, Access::double_bits and 186 more; a system call returns: native_syscall	A1 A3 A4 A5 A6 A7 A8 A9 B1 B2 B3 B4 B6 B7 B8 B9 B10 B12 B13 C1 C3 E14 F8 I1 I7 I14 I16 M2 M3 M4 M8 M9 M10 U3
 fopen	x86_64	stdio	partly: the entry is ordinary Rust; ordinary Rust: <Guard as Drop>::drop, <Records as Iterator>::next, Args::new and 94 more; trusted without a named assumption: Fixed::load, Tier::new, broken and 18 more	partly: A contract for the whole function.	partly: may run for ever: Buffer::send, contend, next and 2 more; a loop without a measure: Decimal::compact, Decimal::double, Decimal::halve and 3 more; calls that may go round: <Guard as Drop>::drop, <Records as Iterator>::next, Access::double_bits and 172 more; a system call returns: futex, kernel, kernel_tid and 4 more	A1 A3 A4 A5 A6 A7 A8 A9 B1 B2 B3 B4 B6 B7 B8 B9 B10 B12 B13 C1 C3 E15 F8 I1 I7 I14 I16 M2 M3 M4 M8 M9 M10 U3
 fopencookie	aarch64	stdio	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, <Guard as Drop>::drop and 103 more; trusted without a named assumption: Fixed::load, Tier::new, broken and 16 more	partly: A contract for the whole function.	partly: may run for ever: Buffer::send, contend, next and 2 more; a loop without a measure: Decimal::compact, Decimal::double, Decimal::halve and 3 more; calls that may go round: <Guard as Drop>::drop, <Records as Iterator>::next, Access::double_bits and 186 more; a system call returns: native_syscall	A1 A3 A4 A5 A6 A7 A8 A9 B1 B2 B3 B4 B6 B7 B8 B9 B10 B12 B13 C1 C3 E14 F8 I1 I7 I14 I16 M2 M3 M4 M8 M9 M10 U3
@@ -1399,10 +1399,10 @@ hsearch_r	aarch64	search	partly: ordinary Rust: <*constT as Word>::word, <*mutT 
 hsearch_r	x86_64	search	partly: ordinary Rust: calloc, replaced; trusted without a named assumption: Tier::new, pause	partly: A full round of probes visits every slot, and `used` is the number of full slots.	partly: may run for ever: queue; calls that may go round: Cell::new, Class::configured, Class::new and 7 more; a function that it gets returns: calloc; a system call returns: map, unmap	A1 A3 A4 A5 A6 A7 A8 A9 C1 E15 I1 I9 I24 M2 M3 M4 M8 M9 R5 U3
 hstrerror	aarch64	netdb	partly: assembly of __velc_lctrans; the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, <Records as Iterator>::next and 19 more	partly: Built-in C and C.UTF-8 text only; no resolver lookup, host catalogs or DNS.	partly: assembly of __velc_lctrans; a loop without a measure: Mo::translation, __velc_lctrans, lookup	A9 E14 I7 I11 M9
 hstrerror	x86_64	netdb	partly: assembly of __velc_lctrans; the entry is ordinary Rust; ordinary Rust: <Records as Iterator>::next, Locale::map, Mo::entry and 16 more	partly: Built-in C and C.UTF-8 text only; no resolver lookup, host catalogs or DNS.	partly: assembly of __velc_lctrans; a loop without a measure: Mo::translation, __velc_lctrans, lookup	A9 I7 I11 M9
-htonl	aarch64	net	proven by Verus	partly: Connect the verified integer mapping to network-memory representation.	proven by Verus	-
-htonl	x86_64	net	proven by Verus	partly: Connect the verified integer mapping to network-memory representation.	proven by Verus	-
-htons	aarch64	net	proven by Verus	partly: Connect the verified integer mapping to network-memory representation.	proven by Verus	-
-htons	x86_64	net	proven by Verus	partly: Connect the verified integer mapping to network-memory representation.	proven by Verus	-
+htonl	aarch64	net	proven by Verus	proven by Verus	proven by Verus	-
+htonl	x86_64	net	proven by Verus	proven by Verus	proven by Verus	-
+htons	aarch64	net	proven by Verus	proven by Verus	proven by Verus	-
+htons	x86_64	net	proven by Verus	proven by Verus	proven by Verus	-
 hypot	aarch64	core	partly: the entry is ordinary Rust; ordinary Rust: binary!::$name, bits64, split_square	partly: Mechanize exact exponent-to-real scaling and the full directed-rounding/error bounds, including DAZ/FTZ.	by form, not by Verus	-
 hypot	x86_64	core	partly: the entry is ordinary Rust; ordinary Rust: binop!::$n, bits64, op!::$n and 2 more	partly: Mechanize exact exponent-to-real scaling and the full directed-rounding/error bounds, including DAZ/FTZ.	by form, not by Verus	-
 hypotf	aarch64	core	partly: the entry is ordinary Rust; ordinary Rust: binary!::$name, bits32, norm_squares32 and 1 more	partly: Mechanize exact exponent-to-real scaling and the full directed-rounding/error bounds, including DAZ/FTZ.	by form, not by Verus	-
@@ -1481,12 +1481,12 @@ iopl	aarch64	-	not applicable: not in the library of this target	not applicable:
 iopl	x86_64	sysadmin	partly: the entry is ordinary Rust; ordinary Rust: publish, raw, set_errno	partly: A contract for the whole function.	partly: a system call returns: raw	A9 E15 I3
 isalnum	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 isalnum	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-isalnum_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-isalnum_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+isalnum_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+isalnum_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 isalpha	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 isalpha	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-isalpha_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-isalpha_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+isalpha_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+isalpha_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 isascii	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 isascii	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 isastream	aarch64	linux	partly: assembly of __velc_cp_cancel, __velc_cp_gate, fcntl; the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 15 more	partly: No STREAMS descriptor, ioctl behavior or terminal support is asserted.	partly: assembly of __velc_cp_cancel, __velc_cp_gate, fcntl; a function that it gets returns: cancel; a system call returns: native_syscall	A9 E14 I3 U8
@@ -1495,42 +1495,42 @@ isatty	aarch64	dirfd	partly: the entry is ordinary Rust; ordinary Rust: <*constT
 isatty	x86_64	dirfd	partly: the entry is ordinary Rust; ordinary Rust: __velc_ioctl, raw, ret	partly: Verify syscall argument/return adapters including the variadic ioctl ABI.	partly: a system call returns: raw	A9 E15
 isblank	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 isblank	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-isblank_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-isblank_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+isblank_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+isblank_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 iscntrl	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 iscntrl	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-iscntrl_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-iscntrl_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+iscntrl_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+iscntrl_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 isdigit	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 isdigit	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-isdigit_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-isdigit_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+isdigit_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+isdigit_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 isgraph	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 isgraph	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-isgraph_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-isgraph_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+isgraph_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+isgraph_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 islower	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 islower	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-islower_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-islower_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+islower_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+islower_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 isprint	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 isprint	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-isprint_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-isprint_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+isprint_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+isprint_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 ispunct	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 ispunct	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-ispunct_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-ispunct_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+ispunct_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+ispunct_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 issetugid	aarch64	sysadmin	proven by Verus	checked completely by Kani	by form, not by Verus; by Verus only the loops of lookup	A9 E7 I8 M9
 issetugid	x86_64	sysadmin	proven by Verus	partly: Kani compares it with musl for AArch64 only	by form, not by Verus; by Verus only the loops of lookup	A9 E7 I8 M9
 isspace	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 isspace	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-isspace_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-isspace_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+isspace_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+isspace_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 isupper	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 isupper	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-isupper_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-isupper_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+isupper_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+isupper_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 iswalnum	aarch64	wctype	proven by Verus	proven by Verus	proven by Verus	-
 iswalnum	x86_64	wctype	proven by Verus	proven by Verus	proven by Verus	-
 iswalnum_l	aarch64	wctype	proven by Verus	proven by Verus	proven by Verus	-
@@ -1585,8 +1585,8 @@ iswxdigit_l	aarch64	wctype	proven by Verus	proven by Verus	proven by Verus	-
 iswxdigit_l	x86_64	wctype	proven by Verus	proven by Verus	proven by Verus	-
 isxdigit	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 isxdigit	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-isxdigit_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-isxdigit_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+isxdigit_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+isxdigit_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 j0	aarch64	bessel0	partly: the entry is ordinary Rust; ordinary Rust: common0, cos, finish_reduction and 18 more	partly: Prove linked polynomial error and high-magnitude reductions; near roots agreement with pinned musl does not imply small errors in ULP.	partly: a loop without a measure: finish_reduction, large, poly; calls that may go round: cos, quadrant, trig	A9 H7 M9
 j0	x86_64	bessel0	partly: assembly of common, j0; the entry is ordinary Rust; ordinary Rust: add, div, finish_reduction and 13 more	partly: Prove linked polynomial error and high-magnitude reductions; near roots agreement with pinned musl does not imply small errors in ULP.	partly: assembly of common, j0; a loop without a measure: finish_reduction, large; calls that may go round: cos, quadrant, trig	A9 H1 M9
 j0f	aarch64	bessel0	partly: the entry is ordinary Rust; ordinary Rust: bin, binary!::$name, bits32 and 40 more	partly: Mechanize numerical error, in particular near zero crossings; no correct rounding claimed.	partly: a loop without a measure: finish_reduction, large, poly; calls that may go round: cos, quadrant, trig	A9 H7 M9
@@ -1758,7 +1758,7 @@ mbrtowc	x86_64	mb	partly: the entry is ordinary Rust; ordinary Rust: Locale::map
 mbsinit	aarch64	mb	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, published	partly: Bridge logical pending character to the actual state word.	by form, not by Verus	A9 M9
 mbsinit	x86_64	mb	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, published	partly: Bridge logical pending character to the actual state word.	by form, not by Verus	A9 M9
 mbsnrtowcs	aarch64	mb	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, Locale::set, __ctype_get_mb_cur_max and 8 more	partly: Prove exact aggregate output and that the pending state holds the prefix that was read, so that the next C call resumes the same character.	partly: the shipped C entry has no direct termination evidence	A9 E14 I1 I7 I16 I20 M9
-mbsnrtowcs	x86_64	mb	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, Locale::set, __ctype_get_mb_cur_max and 8 more	partly: Prove exact aggregate output and that the pending state holds the prefix that was read, so that the next C call resumes the same character.	by form, not by Verus; by Verus only the loops of decode, run, run_bytes and 1 more	A9 E15 I1 I7 I20 M9
+mbsnrtowcs	x86_64	mb	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, Locale::set, __ctype_get_mb_cur_max and 8 more	partly: Prove exact aggregate output and that the pending state holds the prefix that was read, so that the next C call resumes the same character.	by form, not by Verus; by Verus only the loops of decode, run_bytes, run_inner and 1 more	A9 E15 I1 I7 I20 M9
 mbsrtowcs	aarch64	mb	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, Locale::set, __ctype_get_mb_cur_max and 7 more; trusted without a named assumption: Text::slice	partly: Prove maximal consumption and exact aggregate output through the C entries.	partly: a loop without a measure: Text::slice; calls that may go round: Settled::new	A9 E14 I1 I7 I16 I20 M9
 mbsrtowcs	x86_64	mb	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, Locale::set, __ctype_get_mb_cur_max and 7 more; trusted without a named assumption: Text::slice	partly: Prove maximal consumption and exact aggregate output through the C entries.	partly: a loop without a measure: Text::slice; calls that may go round: Settled::new	A9 E15 I1 I7 I20 M9
 mbstowcs	aarch64	mb	partly: the entry is ordinary Rust; ordinary Rust: Locale::map, Locale::set, __ctype_get_mb_cur_max and 8 more; trusted without a named assumption: Text::slice	partly: Prove maximal consumption and exact aggregate output through the C entries.	partly: a loop without a measure: Text::slice; calls that may go round: Settled::new	A9 E14 I1 I7 I16 I20 M9
@@ -1939,16 +1939,16 @@ ns_name_uncompress	aarch64	net	partly: the entry is ordinary Rust; ordinary Rust
 ns_name_uncompress	x86_64	net	partly: the entry is ordinary Rust; ordinary Rust: __dn_expand, errno; trusted without a named assumption: slice_of	partly: Refine physical string contents/ownership and reference relation over arbitrary input.	by form, not by Verus; by Verus only the loops of expand, label	A9 E15 I1
 ns_parserr	aarch64	net	partly: the entry is ordinary Rust; ordinary Rust: errno, fail; trusted without a named assumption: slice_of	partly: Verify the entry pointer loans and the record stores into the C structures.	by form, not by Verus; by Verus only the loops of expand, label, skip	A9 E14 I1 I6
 ns_parserr	x86_64	net	partly: the entry is ordinary Rust; ordinary Rust: errno, fail; trusted without a named assumption: slice_of	partly: Verify the entry pointer loans and the record stores into the C structures.	by form, not by Verus; by Verus only the loops of expand, label, skip	A9 E15 I1 I6
-ns_put16	aarch64	net	proven by Verus	partly: Nothing but the promise of the C caller.	proven by Verus	-
-ns_put16	x86_64	net	proven by Verus	partly: Nothing but the promise of the C caller.	proven by Verus	-
-ns_put32	aarch64	net	proven by Verus	partly: Nothing but the promise of the C caller.	proven by Verus	-
-ns_put32	x86_64	net	proven by Verus	partly: Nothing but the promise of the C caller.	proven by Verus	-
+ns_put16	aarch64	net	proven by Verus	proven by Verus	proven by Verus	U3
+ns_put16	x86_64	net	proven by Verus	proven by Verus	proven by Verus	U3
+ns_put32	aarch64	net	proven by Verus	proven by Verus	proven by Verus	U3
+ns_put32	x86_64	net	proven by Verus	proven by Verus	proven by Verus	U3
 ns_skiprr	aarch64	net	partly: the entry is ordinary Rust; ordinary Rust: errno, fail; trusted without a named assumption: slice_of	partly: Verify the entry pointer loan and errno on failure.	by form, not by Verus; by Verus only the loops of skip	A9 E14 I1
 ns_skiprr	x86_64	net	partly: the entry is ordinary Rust; ordinary Rust: errno, fail; trusted without a named assumption: slice_of	partly: Verify the entry pointer loan and errno on failure.	by form, not by Verus; by Verus only the loops of skip	A9 E15 I1
-ntohl	aarch64	net	proven by Verus	partly: Connect the verified integer mapping to network-memory representation.	proven by Verus	-
-ntohl	x86_64	net	proven by Verus	partly: Connect the verified integer mapping to network-memory representation.	proven by Verus	-
-ntohs	aarch64	net	proven by Verus	partly: Connect the verified integer mapping to network-memory representation.	proven by Verus	-
-ntohs	x86_64	net	proven by Verus	partly: Connect the verified integer mapping to network-memory representation.	proven by Verus	-
+ntohl	aarch64	net	proven by Verus	proven by Verus	proven by Verus	-
+ntohl	x86_64	net	proven by Verus	proven by Verus	proven by Verus	-
+ntohs	aarch64	net	proven by Verus	proven by Verus	proven by Verus	-
+ntohs	x86_64	net	proven by Verus	proven by Verus	proven by Verus	-
 open	aarch64	runtime	partly: assembly of __velc_cp_cancel, __velc_cp_gate, open; the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 13 more; trusted without a named assumption: close_on_exec, set_errno	partly: Verify variadic presence dispatch, post-open CLOEXEC handling, and kernel/cancellation effects.	partly: assembly of __velc_cp_cancel, __velc_cp_gate, open; a function that it gets returns: cancel; a system call returns: native_syscall	E14 I3 U8
 open	x86_64	runtime	partly: assembly of __velc_cp_cancel, __velc_cp_gate, open; the entry is ordinary Rust; ordinary Rust: __velc_cancel, cancel, direct and 6 more; trusted without a named assumption: close_on_exec, set_errno	partly: Verify variadic presence dispatch, post-open CLOEXEC handling, and kernel/cancellation effects.	partly: assembly of __velc_cp_cancel, __velc_cp_gate, open; a function that it gets returns: cancel; a system call returns: direct, raw	E15 I3 U8
 open_by_handle_at	aarch64	sysadmin	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 8 more	checked completely by Kani	partly: a system call returns: native_syscall	A9 E14 I3
@@ -3023,12 +3023,12 @@ toascii	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 toascii	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 tolower	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 tolower	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-tolower_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-tolower_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+tolower_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+tolower_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 toupper	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
 toupper	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
-toupper_l	aarch64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
-toupper_l	x86_64	core	proven by Verus	partly: Refine function specification against the target character table and model the C ABI aliases.	proven by Verus	-
+toupper_l	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+toupper_l	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 towctrans	aarch64	wctype	proven by Verus	proven by Verus	by form, not by Verus; by Verus only the loops of find	O1
 towctrans	x86_64	wctype	proven by Verus	proven by Verus	by form, not by Verus; by Verus only the loops of find	O1
 towctrans_l	aarch64	wctype	proven by Verus	proven by Verus	by form, not by Verus; by Verus only the loops of find	O1
@@ -3269,20 +3269,20 @@ wctob	aarch64	wctype	partly: the entry is ordinary Rust; ordinary Rust: __ctype_
 wctob	x86_64	wctype	partly: the entry is ordinary Rust; ordinary Rust: __ctype_get_mb_cur_max, current, effective_utf and 2 more	partly: Connect fully validated build artifact table and raw entry point to executable specification.	by form, not by Verus	I7
 wctomb	aarch64	mb	partly: the entry is ordinary Rust; ordinary Rust: __ctype_get_mb_cur_max, current, effective_utf and 4 more	partly: Connect byte equations and error handling to the C entries.	by form, not by Verus	A9 E14 I1 I7
 wctomb	x86_64	mb	partly: the entry is ordinary Rust; ordinary Rust: __ctype_get_mb_cur_max, current, effective_utf and 4 more	partly: Connect byte equations and error handling to the C entries.	by form, not by Verus	A9 E15 I1 I7
-wctrans	aarch64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
-wctrans	x86_64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
-wctrans_l	aarch64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
-wctrans_l	x86_64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
-wctype	aarch64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
-wctype	x86_64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
-wctype_l	aarch64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
-wctype_l	x86_64	wctype	proven by Verus	partly: ELF alias identity and physical lifetime of the caller's bytes.	proven by Verus	-
+wctrans	aarch64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
+wctrans	x86_64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
+wctrans_l	aarch64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
+wctrans_l	x86_64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
+wctype	aarch64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
+wctype	x86_64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
+wctype_l	aarch64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
+wctype_l	x86_64	wctype	proven by Verus	proven by Verus	proven by Verus	U3
 wcwidth	aarch64	core	proven by Verus	partly: Analytical equivalence for every out-of-domain signed input is not covered by the finite paired corpus.	proven by Verus	-
 wcwidth	x86_64	core	proven by Verus	partly: Analytical equivalence for every out-of-domain signed input is not covered by the finite paired corpus.	proven by Verus	-
-wmemchr	aarch64	velc_c	proven by Verus	partly: State the address of the result.	by form, not by Verus; by Verus only the loops of first	I1
-wmemchr	x86_64	velc_c	proven by Verus	partly: State the address of the result.	by form, not by Verus; by Verus only the loops of first	I1
-wmemcmp	aarch64	velc_c	proven by Verus	partly: Join the statements of the parts with the C result.	by form, not by Verus; by Verus only the loops of cmp	I1
-wmemcmp	x86_64	velc_c	proven by Verus	partly: Join the statements of the parts with the C result.	by form, not by Verus; by Verus only the loops of cmp	I1
+wmemchr	aarch64	velc_c	proven by Verus	proven by Verus	proven by Verus	I1 U3
+wmemchr	x86_64	velc_c	proven by Verus	proven by Verus	proven by Verus	I1 U3
+wmemcmp	aarch64	velc_c	proven by Verus	proven by Verus	proven by Verus	I1 U3
+wmemcmp	x86_64	velc_c	proven by Verus	proven by Verus	proven by Verus	I1 U3
 wmemcpy	aarch64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: copy128, copy_pair, copy_rep and 2 more; trusted without a named assumption: disjoint_rep, fixed, pair and 1 more	partly: Prove composition with the raw C caller contract and the verified byte copy.	partly: a loop without a measure: copy_rep	I15
 wmemcpy	x86_64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: copy128, copy_pair, copy_rep and 4 more; trusted without a named assumption: disjoint_rep, fixed, pair	partly: Prove composition with the raw C caller contract and the verified byte copy.	partly: a loop without a measure: copy_rep	I15 I17
 wmemmove	aarch64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: copy128, copy_pair, copy_rep and 2 more; trusted without a named assumption: disjoint_rep, fixed, pair and 1 more	partly: Prove composition with the raw C caller contract and owned byte transfer.	partly: a loop without a measure: copy_rep	I15
