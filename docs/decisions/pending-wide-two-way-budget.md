@@ -43,4 +43,6 @@ Credit one comparison per skipped start, up to the original cap; the paid
 prefix work is still linear in haystack plus needle length. Endpoint
 checks protected the x86-64 frequent shapes (53141686707) but that build
 still missed musl on the long x86-64 interior case. Hoist the constant
-split word in Two-Way and keep the bounded short head scan unchanged.
+split word in Two-Way. On step 116, keep the exact old Arm tail loop
+through three words and the old x86-64 head loop below eight words. Both
+remaining paths use the same credited tail screen and word Two-Way.

@@ -579,49 +579,6 @@ fn debit(left:usize,gap:usize,cap:usize,cost:usize)->(r:Option<usize>)
     if cost>available {None} else {Some(available-cost)}
 }
 
-#[inline(always)]
-unsafe fn first_substring(p:*const i32,q:*const i32,n:usize,m:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)
-    ->(r:Option<usize>)
-    requires ma.shows(p,a),mb.shows(q,b),n<=a.len(),0<m<=b.len(),n<=ceiling(),m<=ceiling()
-    ensures match r{
-        Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
-            && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int),
-        None=>forall|i:int|0<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
-    }
-{
-    if m>n{return None;}
-    let top=n-m;
-    let head=read(q,0,Tracked(mb),Ghost(b));
-    let tail=read(q,m-1,Tracked(mb),Ghost(b));
-    let mut j=0;
-    let mut left=2*m;
-    let mut charged=0usize;
-    let ghost mut spent=0int;
-    while j<=top
-        invariant ma.shows(p,a),mb.shows(q,b),n<=a.len(),m<=b.len(),0<m<=n<=ceiling(),
-            top==n-m,j<=top+1,charged<=j,left<=2*m,0<=spent,left+spent<=2*m+charged,head==b[0],tail==b[m-1],
-            forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int)
-        decreases top+1-j
-    {
-        if read(p,j,Tracked(ma),Ghost(a))==head && read(p,j+m-1,Tracked(ma),Ghost(a))==tail {
-            let matched=unsafe{counted_window(p,q,j,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
-            if matched==m {return Some(j);}
-            if matched>0 {
-                let Some(rest)=debit(left,j-charged,2*m,matched) else {
-                    return resume_words(p,q,n,m,j+1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
-                };
-                left=rest;
-                charged=j;
-                proof{spent=spent+matched;}
-            }
-        } else {
-            proof{if segment(a,b,j as int,m as int) {assert(a[j+0]==b[0]);assert(a[j+(m-1)]==b[m-1]);}}
-        }
-        proof{assert(!segment(a,b,j as int,m as int));}
-        j+=1;
-    }
-    None
-}
 spec fn first_nul(a:Seq<i32>,i:int)->bool {
     0<=i<a.len() && a[i]==0 && prefix(a,i)
 }
@@ -672,7 +629,61 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
 }
 
 #[inline(never)]
-fn first_tail<const BUDGET:bool>(p:*const i32,q:*const i32,m:usize,
+fn first_tail(p:*const i32,q:*const i32,m:usize,
+        Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m
+    ensures match r{
+        Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
+            && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int),
+        None=>forall|i:int|0<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
+    }
+{
+    let end=m-1;
+    let mut i=0usize;
+    while i<end
+        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),i<=end,i<=n,end==m-1
+        decreases end-i
+    {
+        if read(p,i,Tracked(ma),Ghost(a))==0 { proof{assert(i==n);} return None; }
+        proof{assert(i<n);}
+        i+=1;
+    }
+    let key=read(q,end,Tracked(mb),Ghost(b));
+    let head=read(q,0,Tracked(mb),Ghost(b));
+    // Confirm both ends before entering the prefix comparison.
+    loop
+        invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),n<=ceiling(),end<=i<=n,
+            end==m-1,first_nul(b,m as int),key==b[end as int],key!=0,head==b[0],
+            forall|j:int|0<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
+        decreases n-i
+    {
+        let word=read(p,i,Tracked(ma),Ghost(a));
+        if word==0 { proof{assert(i==n);} return None; }
+        proof{assert(i<n);}
+        if word==key {
+            let j=i-end;
+            if read(p,j,Tracked(ma),Ghost(a))==head {
+                if unsafe{window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))} {
+                    proof{assert(segment(a,b,j as int,m as int));}
+                    return Some(j);
+                }
+                proof{if segment(a,b,j as int,m as int) {assert(segment(a,b,j as int,end as int));}}
+            } else {
+                proof{if segment(a,b,j as int,m as int) {assert(a[j+0]==b[0]);}}
+                // On a short needle, don't keep screening by an unselective tail.
+                if m<=8 {
+                    return unsafe{first_short(p,q,m,j+1,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
+                }
+            }
+        } else {
+            proof{if segment(a,b,i-end,m as int) {assert(a[i-end+end]==b[end as int]);}}
+        }
+        i+=1;
+    }
+}
+
+#[inline(never)]
+fn first_tail_budget(p:*const i32,q:*const i32,m:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
     requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m
     ensures match r{
@@ -710,14 +721,13 @@ fn first_tail<const BUDGET:bool>(p:*const i32,q:*const i32,m:usize,
         if word==key {
             let j=i-end;
             if read(p,j,Tracked(ma),Ghost(a))==head {
-                let matched=if BUDGET {unsafe{counted_window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}}
-                    else if unsafe{window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))} {end} else {0};
+                let matched=unsafe{counted_window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
                 if matched==end {
                     proof{assert(segment(a,b,j as int,m as int));}
                     return Some(j);
                 }
                 proof{if segment(a,b,j as int,m as int) {assert(segment(a,b,j as int,end as int));}}
-                if BUDGET && matched>0 {
+                if matched>0 {
                     let Some(rest)=debit(left,j-charged,2*m,matched) else {
                         let len=unsafe{width(p,usize::MAX,Tracked(ma),Ghost(a))};
                         proof{assert(first_nul(a,len as int));assert(len==n);}
@@ -857,36 +867,20 @@ unsafe fn substring(p:*const i32,q:*const i32,
             },
         };
     }
-    if cfg!(target_arch="aarch64")||m<=8 {
-        let ghost n:int;
-        proof{n=known_end(a,0);}
-        let found=if cfg!(target_arch="aarch64") {
-            let immediate=if m<=3 && read(p,0,Tracked(ma),Ghost(a))==read(q,0,Tracked(mb),Ghost(b)) {
-                proof{assert(b[0]!=0);assert(n>0);assert(segment(a,b,0,1));}
-                unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
-            } else {false};
-            if immediate {Some(0)}
-            else if m<=3 {first_tail::<false>(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
-            else {first_tail::<true>(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
-        } else {
-            unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
-        };
-        return match found{
-            Some(j)=>{
-                let r=unsafe{in_source(p,j,Tracked(ma),Ghost(a))};
-                proof{
-                    assert(exists|i:int|0<=i&&i+m<=n&&#[trigger] source_pos(p,r,i)
-                        &&segment(a,b,i,m as int)
-                        &&forall|k:int|0<=k<i ==> !#[trigger] segment(a,b,k,m as int));
-                }
-                r
-            },
-            None=>core::ptr::null_mut()
-        };
-    }
-    let n=unsafe{width(p,usize::MAX,Tracked(ma),Ghost(a))};
-    proof{assert(first_nul(a,n as int));}
-    match unsafe{first_substring(p,q,n,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}{
+    let ghost n:int;
+    proof{n=known_end(a,0);}
+    let found=if cfg!(target_arch="aarch64") && m<=3 {
+        let immediate=if read(p,0,Tracked(ma),Ghost(a))==read(q,0,Tracked(mb),Ghost(b)) {
+            proof{assert(b[0]!=0);assert(n>0);assert(segment(a,b,0,1));}
+            unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+        } else {false};
+        if immediate {Some(0)} else {first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+    } else if cfg!(target_arch="x86_64") && m<8 {
+        unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+    } else {
+        first_tail_budget(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
+    };
+    match found{
         Some(j)=>{
             let r=unsafe{in_source(p,j,Tracked(ma),Ghost(a))};
             proof{

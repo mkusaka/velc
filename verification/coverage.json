@@ -3865,10 +3865,14 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::wide::window",
-      "strings::wide::first_substring",
+      "strings::wide::counted_window",
+      "strings::wide::debit",
+      "strings::wide::resume_words",
       "strings::wide::suffix_until_nul",
       "strings::wide::first_short",
       "strings::wide::first_tail",
+      "strings::wide::first_tail_budget",
+      "strings::verified_find::wide_two_way::find_words",
       "strings::wide::substring",
       "strings::wide::in_source",
       "strings::wide::ptr"
