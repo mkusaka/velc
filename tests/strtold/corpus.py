@@ -79,3 +79,7 @@ def lines():
         yield f"{'-' if i%3==0 else '+' if i%7==0 else ''}{'0x' if hexes else ''}{digits}{'p' if hexes else 'e'}{exp}!"
 
 Path("corpus.txt").write_text("".join(x+"\n" for x in lines()),encoding="ascii")
+
+# M110: these neighbors have distinct expected records for the two providers.
+# The midpoint is ((2**64 + 5) / 2) times the binary80 minimum normal ULP.
+Path("ring-witness.txt").write_text("".join(show(2**64+5,-16446,6890,d)+"!\n" for d in (-1,0,1)),encoding="ascii")

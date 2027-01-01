@@ -47,6 +47,11 @@ python3 "$here/compare.py" --strict
 ld -static -z noexecstack -o x87-traps "$elf/crt1.o" x87-traps.o "${objs[@]}" "$elf/libvelc.a"
 ./x87-traps-ref
 ./x87-traps
+"$cc" -O2 -fno-builtin -Wall -Wextra -Werror -c "$here/ring-witness.c" -o ring-witness.o
+"$cc" -static ring-witness.o -o ring-witness-ref
+ld -static -z noexecstack -o ring-witness "$elf/crt1.o" ring-witness.o "${objs[@]}" "$elf/libvelc.a"
+./ring-witness-ref musl <ring-witness.txt
+./ring-witness velc <ring-witness.txt
 test "$(git -C "$tests/.." rev-parse HEAD)" = 18e28496adee3d84fefdda6efcb9c5b8996a2398
 git -C "$tests/.." diff --quiet HEAD -- src/functional/strtold.c src/functional/sscanf_long.c src/common
 "$cc" -O2 -c -I"$tests/common" "$tests/common/print.c" -o upstream-print.o

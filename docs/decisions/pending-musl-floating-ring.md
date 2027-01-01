@@ -112,6 +112,15 @@ coarsening the interval. The local coarsening lemma needs only one sticky
 bit once alignment is established. Neither example shows a public musl
 rounding mismatch by itself.
 
+A separate native witness does: run 53140976347 confirmed M110. The input
+`((2^64+5)*5^16446*10^6890-1)e-23336` (with the integer coefficient
+expanded in decimal) lies just below the midpoint above binary80
+`0001:8000000000000002`. Musl rounds up there; current `strtold` and
+`wcstold` round down. The current narrow and wide scanners round up,
+like musl. Keep the existing scanner policy distinct from the corrected
+text conversion. The witness, midpoint and upper neighbor run against
+both providers in the native binary80 suite.
+
 **Policy.** Keep `velc_fp_exact_ieee` and its existing controls in their
 separate build. The default production path still needs explicit
 preservation of M27 (one hex rounding), M105–M107 (range reporting), and
