@@ -40,6 +40,14 @@ done
 ./reference >ref.bin
 ./candidate >cand.bin
 python3 "$here/compare.py"
+"$cc" -O2 -ffreestanding -fno-builtin -Wall -Wextra -Werror -fno-pie -c "$here/short-window.c" -o short-window.o
+"$cc" -static short-window.o -o short-window-musl
+ld -static -z noexecstack -o short-window-velc "$elf/crt1.o" short-window.o "$elf/libvelc.a"
+./short-window-musl >short-window-ref.txt
+./short-window-velc >short-window-cand.txt
+diff -u short-window-ref.txt short-window-cand.txt
+[[ $(wc -l <short-window-cand.txt) == 792 ]]
+echo 'PASS 792 short-integer window, radix, tail and prepacked-clip records at PC24/53/64'
 for mode in 0 1; do
     "$cc" -O2 -ffreestanding -fno-builtin -Wall -Wextra -Werror -fno-pie -DEXACT_POLICY="$mode" -c "$here/policy.c" -o policy.o
     override=()
