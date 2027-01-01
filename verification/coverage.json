@@ -743,25 +743,25 @@
     "symbols": ["atoi"],
     "classification": "checked-logic",
     "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atoi"],
-    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed 32-bit result of narrowing the modulo word.",
+    "property": "Returns the mathematical value of the maximal signed decimal subject sequence whenever it fits C int, including zero for no conversion. The shipped narrowing is unchanged outside that range.",
     "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
-    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+    "remaining": "None for the C-defined result."
   },
   {
     "symbols": ["atol"],
     "classification": "checked-logic",
     "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atol"],
-    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed LP64 long result of narrowing the modulo word.",
+    "property": "Returns the mathematical value of the maximal signed decimal subject sequence whenever it fits LP64 long, including zero for no conversion. The shipped narrowing is unchanged outside that range.",
     "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
-    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+    "remaining": "None for the C-defined result."
   },
   {
     "symbols": ["atoll"],
     "classification": "checked-logic",
     "anchors": ["intparse::scanner::scan", "intparse::simple", "intparse::atoll"],
-    "property": "Proves the maximal base-ten prefix, zero for no conversion, and the signed long long result of narrowing the modulo word.",
+    "property": "Returns the mathematical value of the maximal signed decimal subject sequence whenever it fits C long long, including zero for no conversion. The shipped narrowing is unchanged outside that range.",
     "trust": "The caller lends an unchanged initialized prefix through zero (I1); the loan and view erase from the C ABI (U3).",
-    "remaining": "Wrap outside the representable C domain describes this implementation, not a portable guarantee."
+    "remaining": "None for the C-defined result."
   },
   {
     "symbols": [
@@ -4566,9 +4566,9 @@
     "symbols": ["pthread_equal", "thrd_equal"],
     "classification": "checked-logic",
     "anchors": ["thread_unit::__velc_equal"],
-    "property": "The shared entry returns 1 exactly when the two handle addresses are equal and otherwise returns 0. It reads neither handle.",
-    "trust": "Both public aliases resolve to the same C entry; callers supply thread identities valid for comparison.",
-    "remaining": "The contract compares addresses, not thread lifetimes or handle reuse."
+    "property": "The shared entry returns 1 exactly when two valid native thread identifiers name the same thread, and 0 otherwise. It reads no thread record.",
+    "trust": "The C pointer and C++ unsigned-long forms transport the same thread-ID word; ELF checks bind both aliases to the proved entry.",
+    "remaining": "None for identifier equality. This is not a lifetime or handle-reuse query."
   },
   {
     "symbols": [
@@ -4704,14 +4704,10 @@
       "posix_spawnattr_setflags",
       "posix_spawnattr_destroy",
       "posix_spawnattr_getpgroup",
-      "posix_spawnattr_getschedparam",
-      "posix_spawnattr_getschedpolicy",
       "posix_spawnattr_getsigdefault",
       "posix_spawnattr_getsigmask",
       "posix_spawnattr_init",
       "posix_spawnattr_setpgroup",
-      "posix_spawnattr_setschedparam",
-      "posix_spawnattr_setschedpolicy",
       "posix_spawnattr_setsigdefault",
       "posix_spawnattr_setsigmask"
     ],
@@ -4727,15 +4723,19 @@
       "spawn::posix_spawnattr_getsigdefault",
       "spawn::posix_spawnattr_setsigdefault",
       "spawn::posix_spawnattr_getsigmask",
-      "spawn::posix_spawnattr_setsigmask",
-      "spawn::posix_spawnattr_getschedparam",
-      "spawn::posix_spawnattr_setschedparam",
-      "spawn::posix_spawnattr_getschedpolicy",
-      "spawn::posix_spawnattr_setschedpolicy"
+      "spawn::posix_spawnattr_setsigmask"
     ],
-    "property": "Zero image, field updates and reads, flag rejection without change and scheduler ENOSYS.",
+    "property": "Zero image, field updates and reads, and flag rejection without change.",
     "trust": "Native attributes initialized by posix_spawnattr_init and distinct writable outputs. Signal sets have a valued low word and 120 opaque bytes copied without requiring initialized integers.",
     "remaining": "Composition with the child process."
+  },
+  {
+    "symbols": ["posix_spawnattr_getschedparam", "posix_spawnattr_setschedparam", "posix_spawnattr_getschedpolicy", "posix_spawnattr_setschedpolicy"],
+    "classification": "checked-logic",
+    "anchors": ["spawn::posix_spawnattr_getschedparam", "spawn::posix_spawnattr_setschedparam", "spawn::posix_spawnattr_getschedpolicy", "spawn::posix_spawnattr_setschedpolicy"],
+    "property": "Each pinned musl scheduler attribute entry returns ENOSYS directly and does not read or change the attribute, input, output or errno.",
+    "trust": "Native C ABI and platform ENOSYS value.",
+    "remaining": "None for the pinned C result and effects."
   },
   {
     "symbols": [
@@ -6515,15 +6515,12 @@
     "remaining": "No whole-effect contract for the no-op entries."
   },
   {
-    "symbols": [
-      "utmpname",
-      "utmpxname"
-    ],
-    "classification": "unverified",
-    "anchors": [],
-    "property": "The pathname entries return -1 with ENOTSUP, using the pinned weak aliases.",
-    "trust": "ELF binding, C ABI layouts, output/errno behavior and absence of record-storage operations are native checks, not Verus claims.",
-    "remaining": "No utmp or wtmp record storage, retrieval, update or pathname switching is implemented."
+    "symbols": ["utmpname", "utmpxname"],
+    "classification": "checked-logic",
+    "anchors": ["accounts::utmp::__velc_utmpxname"],
+    "property": "Both names share the checked body: return -1 after storing ENOTSUP to this thread's errno. The pathname is not read.",
+    "trust": "A9 for the TLS slot and store operand, with E14 (Arm) or E15 (x86-64) for slot identity; native ELF checks both weak spellings against their owner.",
+    "remaining": "None for the pinned musl stub. This does not claim a record store."
   },
   {
     "symbols": [
@@ -8146,17 +8143,17 @@
     "symbols": ["pathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
-    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without reading the pathname. The linked errno address calculation is checked.",
-    "trust": "Pinned musl constants, TLS register meaning (E14/E15), and the separate errno write boundary (A9).",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno store remains trusted, not the address arithmetic."
+    "property": "Returns the pinned selector value without an errno store, including valid minus-one selectors. Unsupported selectors store EINVAL and return minus one. The pathname is not read.",
+    "trust": "Pinned musl selector values, A9 for the store operand, and E14 (Arm) or E15 (x86-64) for slot identity.",
+    "remaining": "None for the pinned musl behavior; pathname-specific limits are not queried."
   },
   {
     "symbols": ["fpathconf"],
     "classification": "checked-logic",
     "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
-    "property": "Returns the pinned selector value, or minus one for an unsupported selector, without using the descriptor. The linked errno address calculation is checked.",
-    "trust": "Pinned musl constants, TLS register meaning (E14/E15), and the separate errno write boundary (A9).",
-    "remaining": "No filesystem-specific queries by design, matching pinned musl. The errno store remains trusted, not the address arithmetic."
+    "property": "Returns the pinned selector value without an errno store, including valid minus-one selectors. Unsupported selectors store EINVAL and return minus one. The descriptor is not used.",
+    "trust": "Pinned musl selector values, A9 for the store operand, and E14 (Arm) or E15 (x86-64) for slot identity.",
+    "remaining": "None for the pinned musl behavior; descriptor-specific limits are not queried."
   },
   {
     "symbols": [
@@ -9935,15 +9932,14 @@
   },
   {
     "symbols": [
-      "pthread_attr_setscope"
+      "pthread_attr_setscope",
+      "pthread_attr_getscope"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "thread::attributes::scope_result"
-    ],
-    "property": "Pinned process/system scope return policy; not a scheduler or state change.",
-    "trust": "Raw field updates and C storage.",
-    "remaining": "Whole attribute transitions with thread creation."
+    "anchors": ["thread::attributes::scope_result", "c::pthread::pthread_attr_setscope", "c::pthread::pthread_attr_getscope"],
+    "property": "The getter writes PTHREAD_SCOPE_SYSTEM and returns zero. The setter returns success for system scope, ENOTSUP for process scope, and EINVAL for other values without updating the attribute.",
+    "trust": "The getter borrows one writable C result word (I1), erased at the native ABI (U3). Neither entry accesses the attribute storage.",
+    "remaining": "None for the C scope result and effects."
   },
   {
     "symbols": [
@@ -9988,14 +9984,13 @@
   {
     "symbols": [
       "pthread_attr_destroy",
-      "pthread_attr_getscope",
       "pthread_barrierattr_destroy",
       "pthread_condattr_destroy",
       "pthread_mutexattr_destroy"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Remaining constant status/scope projection, not object lifetime or resource management.",
+    "property": "Remaining constant destruction status, not object lifetime or resource management.",
     "trust": "C storage and field projections.",
     "remaining": "Raw lifetime and actual memory writes not verified. No closure claim for constant-only destroys."
   },

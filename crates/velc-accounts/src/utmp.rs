@@ -1,6 +1,6 @@
 // Pinned musl 1.2.6 reference dispositions, not a record store.
-use super::__errno_location;
 use core::{arch::global_asm, ffi::c_char, ptr};
+use velc_base::errno::set_errno_with_receipt;
 use vstd::prelude::*;
 
 // The opaque record pointers are never dereferenced.
@@ -55,13 +55,16 @@ pub extern "C" fn pututxline(_record: *const u8) -> (r: *mut u8)
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.updwtmpx")]
 pub extern "C" fn updwtmpx(_file: *const c_char, _record: *const u8) {}
-}
 
-// Linux x86-64 ENOTSUP equals EOPNOTSUPP (95).
+// Linux ENOTSUP equals EOPNOTSUPP (95) on both targets.
 #[inline(never)]
-extern "C" fn __velc_utmpxname(_file: *const c_char) -> i32 {
-    unsafe { __errno_location().write(95) };
+extern "C" fn __velc_utmpxname(_file: *const c_char) -> (r: i32)
+    ensures r == -1,
+{
+    let Ghost(written) = set_errno_with_receipt(95);
+    assert(written == 95);
     -1
+}
 }
 
 global_asm!(

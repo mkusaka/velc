@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 use caller::{Room, head};
 use core::ffi::c_char;
-use velc_base::errno::set_errno;
+use velc_base::errno::{set_errno, set_errno_with_receipt};
 use vstd::prelude::*;
 #[repr(C)]
 struct Limit {
@@ -68,14 +68,19 @@ fn answer(mut out:Room<'_,u8>,copied:usize)
  out.copy(head(&path,copied));
  out.set(copied,0);
 }
-fn path_query(k: i32) -> (r: i64)
-    ensures r == path_result(k),
+#[inline(always)]
+pub open spec fn path_errno(k: i32) -> Option<i32> {
+    if path_limit(k).is_some() { None } else { Some(22i32) }
+}
+
+fn path_query(k: i32) -> (r: (i64, Ghost<Option<i32>>))
+    ensures r.0 == path_result(k), r.1@ == path_errno(k),
 {
     match path_value(k) {
-        Some(r) => r,
+        Some(r) => (r, Ghost(None)),
         None => {
-            set_errno(22);
-            -1
+            let Ghost(written) = set_errno_with_receipt(22);
+            (-1, Ghost(Some(written)))
         }
     }
 }
@@ -85,7 +90,9 @@ fn path_query(k: i32) -> (r: i64)
 pub extern "C" fn pathconf(_path: *const c_char, k: i32) -> (r: i64)
     ensures r == path_result(k),
 {
-    path_query(k)
+    let (r, Ghost(written)) = path_query(k);
+    assert(written == path_errno(k));
+    r
 }
 
 // Pinned musl intentionally does not consult the file descriptor.
@@ -94,7 +101,9 @@ pub extern "C" fn pathconf(_path: *const c_char, k: i32) -> (r: i64)
 pub extern "C" fn fpathconf(_fd: i32, k: i32) -> (r: i64)
     ensures r == path_result(k),
 {
-    path_query(k)
+    let (r, Ghost(written)) = path_query(k);
+    assert(written == path_errno(k));
+    r
 }
 
 /// # Safety

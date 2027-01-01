@@ -84,6 +84,11 @@ ns_put16 ns_put32
 __sched_cpucount
 htons ntohs htonl ntohl
 wmemchr wmemcmp a64l
+atoi atol atoll
+pthread_equal thrd_equal
+pthread_attr_getscope pthread_attr_setscope
+posix_spawnattr_getschedparam posix_spawnattr_setschedparam posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy
+pathconf fpathconf utmpname utmpxname
 getutent getutid getutline pututline getutxent getutxid getutxline pututxline
 creal crealf cimag cimagf cproj cprojf
 __fpclassify __fpclassifyf copysign copysignf

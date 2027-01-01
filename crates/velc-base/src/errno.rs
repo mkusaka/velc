@@ -38,11 +38,13 @@ fn load(at: *mut i32, Tracked(_mine): Tracked<&Mine>) -> i32
 
 #[verifier::external_body]
 #[inline(always)]
-fn store(at: *mut i32, code: i32, Tracked(_mine): Tracked<&Mine>)
+fn store(at: *mut i32, code: i32, Tracked(_mine): Tracked<&Mine>) -> (written: Ghost<i32>)
     requires _mine.at() == at,
+    ensures written@ == code,
 {
     // SAFETY: the precondition.
-    unsafe { at.write(code) }
+    unsafe { at.write(code) };
+    Ghost(code)
 }
 
 #[inline(always)]
@@ -53,6 +55,15 @@ pub fn errno() -> i32 {
 
 #[inline(always)]
 pub fn set_errno(code: i32) {
+    let (at, Tracked(mine)) = place();
+    let _written = store(at, code, Tracked(&mine));
+}
+
+/// Receipt for the actual store operand, not for a later read of errno.
+#[inline(always)]
+pub fn set_errno_with_receipt(code: i32) -> (written: Ghost<i32>)
+    ensures written@ == code,
+{
     let (at, Tracked(mine)) = place();
     store(at, code, Tracked(&mine))
 }
@@ -82,7 +93,7 @@ impl Errno {
     #[inline(always)]
     pub fn set(&mut self, code: i32) {
         proof { use_type_invariant(&*self); }
-        store(self.0, code, Tracked(self.1.borrow()))
+        let _written = store(self.0, code, Tracked(self.1.borrow()));
     }
 }
 

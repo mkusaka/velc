@@ -80,7 +80,8 @@ L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", ".take(n + 1)", ".take(n
 L64A_STORE = ("intparse", "standalone.rs", "l64a", "store_digit(slot, byte)", "store_digit(slot, 0)")
 CPU_COUNT_BYTE = ("thread_meta", "standalone.rs", "count_step", "count_byte(byte)", "count_byte(byte ^ 1)")
 A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q[3], q[4], q[5])", "a64_join(q[0], q[1], q[2], q[3], q[4], 0)")
-ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH]
+ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH,
+               ("accounts", "utmp.rs", "__velc_utmpxname", "set_errno_with_receipt(95)", "set_errno_with_receipt(22)")]
 # Wrong operands or results at the public representation entries, not in the trusted bit casts.
 FLOAT_ENTRIES = [
     ("core", "velc-math/src/core.rs", name, right, wrong)
@@ -123,6 +124,18 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("confquery", "standalone.rs", "path_query", "set_errno_with_receipt(22)", "set_errno_with_receipt(95)"),
+    ("confquery", "standalone.rs", "path_query", "Some(r) => (r, Ghost(None)),",
+     "Some(r) => { let Ghost(written) = set_errno_with_receipt(22); (r, Ghost(Some(written))) },"),
+    *(("confquery", "standalone.rs", name, "\n    r\n", "\n    r ^ 1\n") for name in ("fpathconf", "pathconf")),
+    ("accounts", "utmp.rs", "__velc_utmpxname", "\n    -1\n", "\n    0\n"),
+    *(("spawn", "standalone.rs", f"posix_spawnattr_{op}sched{field}", "{ SCHED_ATTR_ENOSYS }", "{ 0 }")
+      for op in ("get", "set") for field in ("param", "policy")),
+    ("velc-c", "pthread.rs", "pthread_attr_setscope", "scope_result(n)", "scope_result(n ^ 1)"),
+    ("velc-c", "pthread.rs", "pthread_attr_getscope", "ptr_mut_write(out, Tracked(p), value)", "ptr_mut_write(out, Tracked(p), value ^ 1)"),
+    ("thread_unit", "standalone.rs", "__velc_equal", "(a.addr() == b.addr()) as i32", "(a.addr() == a.addr()) as i32"),
+    *(("intparse", "standalone.rs", name, f"\n    word as {ty}\n", f"\n    (word ^ 1) as {ty}\n")
+      for name, ty in (("atoi", "c_int"), ("atol", "c_long"), ("atoll", "c_longlong"))),
     *(("velc-math", "complex.rs", f"c{part}{suffix}", f"    a.{field}\n", f"    a.{wrong}\n")
       for part, field, wrong in (("real", "re", "im"), ("imag", "im", "re")) for suffix in ("", "f")),
     *(("accounts", "utmp.rs", name, "ptr::null_mut()", "ptr::null_mut::<u8>().with_addr(1)")
@@ -177,8 +190,6 @@ POST_ONLY = [
     ("stdio", "stdio_ext.rs", "__flbf", ">= 0i32", "> 0i32"),
     ("stdio", "stdio_ext.rs", "__fwritable", "& NO_WRITE == 0u32", "& NO_WRITE != 0u32"),
     ("confquery", "standalone.rs", "confstr", "\n    total\n", "\n    copied\n"),
-    ("confquery", "standalone.rs", "fpathconf", "path_query(k)", "path_query(0)"),
-    ("confquery", "standalone.rs", "pathconf", "path_query(k)", "path_query(0)"),
     ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
      "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
     ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step.min(1)"),
@@ -226,13 +237,13 @@ ROWS = [
 {
     unsafe { free(p, Tracked(Some(own))) }
 }"""),
-    ("velc-base", "errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { store(at, 1, Tracked(mine)) }"),
+    ("velc-base", "errno.rs", None, "", "fn elsewhere(at: *mut i32, Tracked(mine): Tracked<&Mine>) { let _written = store(at, 1, Tracked(mine)); }"),
     # The place is that of an errno, but of another thread, and the right to it goes there.
     ("velc-base", "errno.rs", None, "", """fn of_another(at: *mut i32)
     requires crate::words::errno_field(at),
 {
     let (_, Tracked(mine)) = place();
-    store(at, 1, Tracked(&mine))
+    let _written = store(at, 1, Tracked(&mine));
 }"""),
     ("velc-base", "errno.rs", None, "", "proof fn sent() { must_send::<Mine>(); }\nproof fn must_send<T: Send>() {}"),
     # The state behind a lock is left in a wrong condition, or used without the lock.
@@ -1478,9 +1489,6 @@ ROWS = [
     ("intparse", "scanner.rs", "leading", "return (i,v,true)", "return (i,v,false)"),
     ("intparse", "scanner.rs", "observe", "s.addr() + i * size_of::<CodeUnit>()", "s.addr() + i * size_of::<CodeUnit>() + 1"),
     ("intparse", "scanner.rs", "observe", "    requires i < view.len(), units", "    requires i <= view.len(), units"),
-    ("intparse", "standalone.rs", "atoi", "simple(s, Ghost(view), Tracked(bytes)) as c_int", "(simple(s, Ghost(view), Tracked(bytes)) ^ 1) as c_int"),
-    ("intparse", "standalone.rs", "atol", "simple(s, Ghost(view), Tracked(bytes)) as c_long", "(simple(s, Ghost(view), Tracked(bytes)) ^ 1) as c_long"),
-    ("intparse", "standalone.rs", "atoll", "simple(s, Ghost(view), Tracked(bytes)) as c_longlong", "(simple(s, Ghost(view), Tracked(bytes)) ^ 1) as c_longlong"),
     ("intparse", "standalone.rs", "store_end", "Room::new(end,1)", "Room::new(end,2)"),
     ("wintparse", "standalone.rs", "characters", "Seq::new((k-i+1) as nat", "Seq::new((k-i) as nat"),
     ("wintparse", "standalone.rs", "characters", "characters(view,i,k+1)", "characters(view,i+1,k+1)"),
@@ -1853,7 +1861,6 @@ ROWS = [
     ("spawn", "standalone.rs", "posix_spawnattr_setpgroup", "a.pgroup = g;", "a.flags = g;"),
     ("spawn", "standalone.rs", "posix_spawnattr_setsigdefault", "a.defaults = *input;", "a.mask = *input;"),
     ("spawn", "standalone.rs", "posix_spawnattr_getsigmask", "ptr_mut_write(out, Tracked(p), a.mask);", "ptr_mut_write(out, Tracked(p), a.defaults);"),
-    ("spawn", "standalone.rs", "posix_spawnattr_getschedparam", "{ 38 }", "{ 0 }"),
     ("spawn", "standalone.rs", "posix_spawnattr_destroy", "{ 0 }", "{ 1 }"),
     ("spawn", "child.rs", "sig_defaults", "let mut signal = 1u32;", "let mut signal = 0u32;"),
     ("avl", "standalone.rs", "twist", "tree::set_child(z, d, y,", "tree::set_child(z, d, x,"),
@@ -2776,7 +2783,6 @@ spec"""),
     ("rt", "exit_plan.rs", "exit_requests", "(231, 60, status as usize)", "(231, 60, status as u8 as usize)"),
     ("thread_meta", "standalone.rs", "schedule_request", "None=>(142,", "None=>(144,"),
     ("thread_meta", "standalone.rs", "set_affinity_plan", "{(203,n)}", "{(203,n as u32 as usize)}"),
-    ("thread_unit", "standalone.rs", "__velc_equal", "(a.addr() == b.addr()) as i32", "(a.addr() != b.addr()) as i32"),
     ("thread_unit", "standalone.rs", "reclaim_range", "tls - stack, len + stack", "tls, len + stack"),
     ("thread_unit", "standalone.rs", "reclaim_range", "len + stack, vm::wait", "len, vm::wait"),
     ("thread_unit", "standalone.rs", "owned_stack_base", "tls.wrapping_sub(stack.size)",
