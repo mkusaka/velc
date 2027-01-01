@@ -50,6 +50,16 @@ Use the crate's current flags and the standard `MaybeUninit` contracts;
 prove which cells have been written before any read, including wraparound,
 without treating a partly written ring as a `[u32; 2048]`.
 
+Run 53135314448 replaces only the default binary80 text decimal route with
+Rust ring passes and retains the existing x87 staging and hex route. Its
+18 timing inputs agreed. With the crate's flags, both scanner links shed
+8,832 B and `strtold` shed 9,224 B; `strtod` grew 96 B. This is not a landing:
+`fscanf %lf` was 1.0829 times main (IQR 1.0769–1.0882; A/A 1.0098–1.0204).
+Short decimal `strtold`, `sscanf %Lf`, and wide decimal `strtold` were
+1.7418 (1.7330–1.7635), 1.4936 (1.4719–1.5242), and 1.2530
+(1.2378–1.2661) times musl. The two-pass lexical join, scaling termination
+and normalized rounding cut are not proved by the pointwise passes.
+
 **Proof scope.** The draft is not a replacement for the live checks of
 binary limb ratios, compact admission and canonical scaling, x87 input
 images, wide projection, lexical boundaries or rounding. Start on the
