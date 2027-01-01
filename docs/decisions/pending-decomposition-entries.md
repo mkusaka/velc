@@ -29,3 +29,7 @@ sequences; the checked entries select the operation and its operands.
 The modeled native result is relational, not a deterministic function of
 operands alone. The numerical effects and status flags are not inferred
 from the proof of the integer decisions. Arm keeps its existing FP paths.
+The first combined Arm check passed (53123404029), and both whole-object
+comparisons matched step 113 (53123413797, 53123428037). The first combined
+x86-64 verifier run (53123422407) rejected pattern matching on a reference
+rather than on the optional exponent permission itself.

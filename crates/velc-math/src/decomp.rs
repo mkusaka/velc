@@ -1248,11 +1248,11 @@ pub closed spec fn frexp_split32(bits: u32, mantissa: u32, exp: i32) -> bool {
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn frexp(x: f64, expo: *mut i32, Tracked(slot): Tracked<&mut Option<PointsTo<i32>>>) -> (r: f64)
-    requires frexp_finite64(f64_to_bits(x)) ==> old(slot) is Some && old(slot)->0.ptr() == expo,
+    requires frexp_finite64(f64_to_bits(x)) ==> (*old(slot)) is Some && (*old(slot))->0.ptr() == expo,
     ensures
         if frexp_finite64(f64_to_bits(x)) {
-            final(slot) is Some && final(slot)->0.ptr() == expo && final(slot)->0.is_init() &&
-                frexp_split64(f64_to_bits(x), f64_to_bits(r), final(slot)->0.value())
+            (*final(slot)) is Some && (*final(slot))->0.ptr() == expo && (*final(slot))->0.is_init() &&
+                frexp_split64(f64_to_bits(x), f64_to_bits(r), (*final(slot))->0.value())
         } else {
             *final(slot) == *old(slot) && f64_to_bits(r) == f64_to_bits(x)
         },
@@ -1276,11 +1276,11 @@ pub unsafe extern "C" fn frexp(x: f64, expo: *mut i32, Tracked(slot): Tracked<&m
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn frexpf(x: f32, expo: *mut i32, Tracked(slot): Tracked<&mut Option<PointsTo<i32>>>) -> (r: f32)
-    requires frexp_finite32(f32_to_bits(x)) ==> old(slot) is Some && old(slot)->0.ptr() == expo,
+    requires frexp_finite32(f32_to_bits(x)) ==> (*old(slot)) is Some && (*old(slot))->0.ptr() == expo,
     ensures
         if frexp_finite32(f32_to_bits(x)) {
-            final(slot) is Some && final(slot)->0.ptr() == expo && final(slot)->0.is_init() &&
-                frexp_split32(f32_to_bits(x), f32_to_bits(r), final(slot)->0.value())
+            (*final(slot)) is Some && (*final(slot))->0.ptr() == expo && (*final(slot))->0.is_init() &&
+                frexp_split32(f32_to_bits(x), f32_to_bits(r), (*final(slot))->0.value())
         } else {
             *final(slot) == *old(slot) && f32_to_bits(r) == f32_to_bits(x)
         },
