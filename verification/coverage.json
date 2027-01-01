@@ -5312,7 +5312,7 @@
       "strtod::scaled::increment",
       "strtod::scaled::normal_bits"
     ],
-    "property": "Executable exponent and limb bounds, candidate rounding and x87 compatibility guard branch selection. The integer path proves maximal bounded decimal span, rejection of exponent/radix/point continuations, and exact binary32/64 exponent, fraction, and sign decomposition for its integer range. On x86-64 only, the scaled window proves the three-word input cut and the shift and sticky bit for omitted whole words given the active length. The scaled path proves the increment decision given the rounding cut and normal encoding given the rounded significand and exponent, not that scaling delivers those inputs.",
+    "property": "Executable exponent and limb bounds, candidate decimal rounding and compatibility guard branch selection. The integer path proves maximal bounded decimal span, rejection of exponent/radix/point continuations, and exact binary32/64 exponent, fraction, and sign decomposition for its integer range. On x86-64, the scaled decimal window proves the three-word input cut and the shift and sticky bit for omitted whole words, given the active length. It proves the increment decision given the rounding cut and normal encoding given the rounded significand and exponent, not that scaling delivers them. The default hex reader checks the digit and exponent steps, window and position bounds, and stage operands.",
     "trust": "C string validity, locale ABI pointers, BigInt refinement on the decimal and exact-IEEE routes, and actual fenv hooks. Default x86-64 hexadecimal text uses FP80-HEX-X87; the rational exact-quotient property does not apply to that route.",
     "remaining_by_target": {
       "aarch64": "Compose the native text lexer and end pointer with software binary128 scaling and destination rounding. Prove the range, rounding-mode and FPSR effects of the selected path."
@@ -8263,7 +8263,7 @@
       "strtod::float_parse::hex::mantissa",
       "strtod::float_parse::hex::stage_scale"
     ],
-    "property": "Source-backed wide ASCII projection, maximal keyword/exponent scans, saturating exponent, original wchar_t end offset and the binary32/64 rounding increment decision. On x86-64 only, the scaled decimal coefficient cut is checked given the active length.",
+    "property": "Source-backed wide ASCII projection, maximal keyword scans and saturated decimal and exact-IEEE exponent scans, original wchar_t end offset and the rational rounding increment decision. On x86-64, the scaled decimal coefficient cut is checked given the active length; default hexadecimal input checks bounded digit accumulation, position bounds and stage operands.",
     "trust": "Readable terminated wchar_t input, writable end pointer, actual wcslen/iswspace locale and effects, hardware fenv and machine ABI. Default x86-64 hex uses FP80-HEX-X87, not the rational exact-quotient property.",
     "remaining_by_target": {
       "aarch64": "Compose the wchar_t projection and end pointer with the software binary128 intermediate, rounding to the destination, and FPSR effects."
