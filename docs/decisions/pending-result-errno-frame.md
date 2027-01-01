@@ -19,3 +19,8 @@ framed store in the supported selector branch without changing any
 specification, and a separate bypass control tries the unframed API.
 The existing source/native control independently changes a supported
 -1 result's observed errno while leaving its numeric result alone.
+
+The first trial on both CPUs refused `NoCopy` as an unsupported type
+in a checked struct. A tracked struct without a `Copy` implementation
+already supplies the linear borrow. The count and actual operand are
+ghost fields; a ghost receipt cannot be assigned to a tracked value.

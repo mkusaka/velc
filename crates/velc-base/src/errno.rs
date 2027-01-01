@@ -74,8 +74,8 @@ pub fn set_errno_with_receipt(code: i32) -> (written: Ghost<i32>)
 /// boundary lends the token; framed code cannot create another one or call an
 /// unframed errno writer (those retain the unconstrained invariant mask).
 pub tracked struct Frame {
-    writes: nat,
-    last: i32,
+    ghost writes: nat,
+    ghost last: i32,
 }
 
 impl Frame {
