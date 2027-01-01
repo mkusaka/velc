@@ -1,4 +1,4 @@
-# 0146: Close the remaining entry-only safety gaps
+# 0146: Close the selected entry-only safety gaps
 
 **2027-01-01 · Adopted**
 
@@ -11,8 +11,9 @@ the store loop's encoded prefix through its NUL and a nonnull buffer return,
 not concurrent publication. On x86-64, `fesetenv` selects the captured or
 sentinel-default image. I34/U3 supplies an initialized read loan only for a
 non-sentinel argument. No uninterpreted premise excludes those arguments.
-The safety census is empty; `srand` also gains proved termination. No new
-result verdict, FP rounding/flags/traps proof, or Arm environment proof.
+These named entries close this slice, not the repository-wide census.
+`srand` also gains proved termination. No new result verdict, FP
+rounding/flags/traps proof, or Arm environment proof is claimed.
 
 | Trust | Why no applicable vstd specification |
 |---|---|
@@ -56,8 +57,6 @@ The captured environment spec initially emitted a stub (53132242407);
 sharing a reference-taking adapter rescheduled `feupdateenv` (53132943181).
 Keep that ordinary raw-pointer path and share only the instruction template.
 
-Plain Cargo test 4/6 and global negatives ran (53135065793, 53137299799,
-53137815875): Cargo is blocked by the shared `velc-ffi` float imports, and
-the last negative run stopped at the unreviewed-source gate before controls.
-Do not repin here. Rerun both after integration; focused passes do not
-replace full CI or independent landing review.
+Early Cargo and negative runs hit shared float imports or old review pins
+(53135065793, 53137299799, 53137815875). Later Cargo and staged-pin work
+negatives passed (53150589460, 53150581600); these did not approve pins.
