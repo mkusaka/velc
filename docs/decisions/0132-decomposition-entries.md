@@ -30,7 +30,9 @@ The modeled native result is relational, not a deterministic function of
 operands alone. The numerical effects and status flags are not inferred
 from the proof of the integer decisions. Arm keeps its existing FP paths.
 The first combined Arm check passed (53123404029), and both whole-object
-comparisons matched step 113 (53123413797, 53123428037). The first combined
+comparisons matched the earlier float slice at
+`ed1592700f7f4f5c4061b281383d7b7bd8a55428ac61a6a3f083d69cd56c310b`
+(53123413797, 53123428037). The first combined
 x86-64 verifier run (53123422407) rejected pattern matching on a reference
 rather than on the optional exponent permission itself. The x86-64 controls
 from that same source (53123741223) therefore do not count as refusals.
@@ -46,7 +48,7 @@ the complete current ledger and source and checks its wrong inputs.
 The Arm and x86-64 proofs pass (53125754735, 53125760150), including
 `modf[f]` on both and `frexp[f]`, `nextafter[f]`, `logb[f]` on x86-64.
 The combined controls pass (53126113523, 53125777742). Whole core objects
-match step 113 (53126451525, 53125772030); assembly checks pass (53124769818,
+match that same float-slice baseline (53126451525, 53125772030); assembly checks pass (53124769818,
 53124779241), as do native math and ABI suites (53124787862, 53123756697,
 53125314232). No emitted-object or verdict loss; the only new categories
 are two Arm and eight x86-64 safety proofs. Revisit if the native sequences

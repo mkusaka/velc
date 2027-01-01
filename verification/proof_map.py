@@ -93,6 +93,11 @@ AGAIN = re.compile(r"(?<![.\w])\d+b\b|\brep[a-z]*\b")
 SCAN = re.compile(r"\bCStr::from_ptr\b")
 # Not the end of a range: `..f(x)` calls a function.
 METHOD = re.compile(r"(?<!\.)\.\s*([A-Za-z_]\w*)\s*(?:::\s*<[^()]*?>\s*)?\(")
+MACRO_WORD = re.compile(r"(?:(?<!\.)\.\s*|(?:[A-Za-z_]\w*\s*::\s*)*)[A-Za-z_]\w*")
+
+
+def macro_words(text):
+    return {re.sub(r"\s+", "", word) for word in MACRO_WORD.findall(text)}
 PATH_AT_END = re.compile(r"(?<![\w.:])((?:\w+::)*\w+)\s*$")
 FIELD_AT_END = re.compile(r"(?<![\w.:])(\w+(?:\.\w+)*)\s*$")
 OPERATORS = {"add", "sub", "mul", "div", "rem", "neg", "eq", "ne", "cmp", "partial_cmp"}
@@ -109,7 +114,8 @@ def named(texts, limit=3):
 def places(text):
     """The numbers of the assumptions, and the functions that the document names as the place of each.
 
-    It writes "`f`, `g` in `path`", "`path` (`f`, `g`)", or "sem (`f`)" with a name of its first table.
+    It writes "`f`, `g` in `path`", optionally followed by "(x86-64 only)",
+    "`path` (`f`, `g`)", or "sem (`f`)" with a name of its first table.
     """
     known, found, listed = set(), collections.defaultdict(set), "((?:`[^`]+`(?:, | and )?)+)"
     rows = [[c.strip() for c in line.strip("|").split("|")] for line in text.splitlines() if line.startswith("| ")]
@@ -133,12 +139,12 @@ def places(text):
         known.add(number)
         proof = next((p for p in proofs if re.match(rf"{p}\b", where)), None)
         full = paths(where, next((re.sub(r"/[^/]*\.rs$", "", p) for p in sorted(proofs.get(proof, ())) if p.startswith("crates/")), ""))
-        for names, path in re.findall(listed + r" in `([^`]+)`", where):
-            found[number] |= {(n, full[path]) for n in re.findall(r"`([^`]+)`", names) if path in full}
+        for names, path, arch in re.findall(listed + r" in `([^`]+)`(?: \((aarch64|x86-64) only\))?", where):
+            found[number] |= {(n, full[path], arch.replace("-", "_")) for n in re.findall(r"`([^`]+)`", names) if path in full}
         for path, names in re.findall(r"`([^`]+)` \(" + listed + r"\)", where):
-            found[number] |= {(n, full[path]) for n in re.findall(r"`([^`]+)`", names) if path in full}
+            found[number] |= {(n, full[path], "") for n in re.findall(r"`([^`]+)`", names) if path in full}
         for proof, names in re.findall(r"\b([a-z]+) \(" + listed, where):
-            found[number] |= {(n, p) for n in re.findall(r"`([^`]+)`", names) for p in proofs.get(proof, ())}
+            found[number] |= {(n, p, "") for n in re.findall(r"`([^`]+)`", names) for p in proofs.get(proof, ())}
     return known, found
 
 
@@ -283,12 +289,15 @@ class Unit:
                 places = [self.all.passed(path, maker, name) for name in params - set(made)]
                 given = self.all.given(path, maker) if None in places else set().union(*places)
                 used |= given
-            for word in {*source.facts[path]["functions"][index]["mentions"], *given, *re.findall(r"(?:\w+::|\.)?[A-Za-z_]\w*", macros)}:
+            for word in {*source.facts[path]["functions"][index]["mentions"], *given, *macro_words(macros)}:
                 short = re.split(r"\.|::", word)[-1]
-                if ("." if word.startswith(".") else "") + short in used:
-                    choices = source.meant(self.by_name, path, word)
+                if word in given or ("." if word.startswith(".") else "") + short in used:
+                    lookup = "::".join(word.split("::")[-2:])
+                    choices = source.meant(self.by_name, path, lookup)
                     if "::" in word:
-                        choices = self.qualified_choices(key, text, word, choices)
+                        choices = self.qualified_choices(key, text, lookup, choices)
+                        if word in given and not choices:
+                            choices = self.by_name[short]  # Unresolved path: keep local possibilities, not a C symbol guess.
                     elif not word.startswith(".") and any(k[0] == path and self.all.function(k)["path"] == word for k in choices):
                         # A bare local name with a free definition cannot call an inherent method.
                         choices = [k for k in choices if not self.types.get(self.all.function(k)["path"].rpartition("::")[0])]
@@ -515,7 +524,7 @@ class Everything:
     def given(self, path, macro):
         """The words in all uses of a macro in the file and its importing siblings."""
         text = self.uses_text(path, macro)
-        return {w for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text) for w in re.findall(r"[A-Za-z_]\w*", closed(text, m.end() - 1))}
+        return {w for m in re.finditer(rf"(?<!\w){re.escape(macro)}!\s*[({{\[]", text) for w in macro_words(closed(text, m.end() - 1))}
 
     def passed(self, path, macro, name):
         """The words that the uses of a macro in a file have in the place of one parameter, if its lists are simple."""
@@ -554,7 +563,7 @@ class Everything:
                     values = [row[names.index(name)] for row in parts] if name in names else []
                     if any("$" in v for v in values):
                         return None
-                    found |= {w for v in values for w in re.findall(r"[A-Za-z_]\w*", v)}
+                    found |= set().union(*(macro_words(v) for v in values))
             if not fits:
                 return None
         return found if rows else None
@@ -654,7 +663,7 @@ class Everything:
             if not f["verus"]:
                 ordinary.add(f["path"])
             # A proven entry can still rely on an erased argument supplied by its caller.
-            places = self.named(key)
+            places = self.named(key, arch)
             used |= places
             for row in self.rows[key]:
                 if arch not in row["_arches"] or row["kind"] in PASSED or row["verus"] == ledger.PROVEN:
@@ -667,11 +676,12 @@ class Everything:
                     bare.add(f["path"])
         return ordinary, bare, used
 
-    def named(self, key):
-        """The assumptions that name this function, or the type that it belongs to, as their place."""
+    def named(self, key, arch):
+        """Assumptions for the function or type at this place and target."""
         path = self.function(key)["path"]
         words = {path, path.rpartition("::")[2], path.partition("::")[0]}
-        return {n for n, where in self.places.items() if any(name in words and (key[0] == at or key[0].startswith(at + "/")) for name, at in where)}
+        return {n for n, where in self.places.items() if any(name in words and (not target or target == arch)
+                and (key[0] == at or key[0].startswith(at + "/")) for name, at, target in where)}
 
     def registers(self, key, row):
         if "_registers" not in row:
@@ -1021,6 +1031,44 @@ mod reviewer {
         raise SystemExit("--test: Arm mbsnrtowcs needs direct C-entry termination evidence")
 
 
+def wrong_decomposition(right):
+    premises = {"H1", "I33", "U3"}
+    if macro_words("Q::copysign, exponential::exp10, basic::modf, x.modf(), modf") != {
+            "Q::copysign", "exponential::exp10", "basic::modf", "x", ".modf", "modf"}:
+        raise SystemExit("--test: a macro operand lost its qualification")
+    quad = "crates/velc-quad/src/"
+    for entry, file, function in (("copysignl", "soft.rs", "Q::copysign"),
+                                   ("exp10l", "exponential.rs", "exp10"), ("exp10l", "basic.rs", "modf"),
+                                   ("lroundl", "soft.rs", "Q::to_i64")):
+        nodes = {(k[0], right.function(k)["path"]) for _, k in right.closure(entry, "aarch64")[1]}
+        if (quad + file, function) not in nodes:
+            raise SystemExit(f"--test: {entry} lost its binary128 call of {function}")
+    for (entry, arch), entries in sorted(right.entries.items()):
+        if arch == "aarch64" and any(row["unit"] == "quad" for row in entries):
+            if premises & set(right.verdicts(entry, arch)[4].split()):
+                raise SystemExit(f"--test: {entry} took a scalar C premise through a macro operand")
+    for arch in ledger.ARCHES:
+        if not any(k[0] == "crates/velc-math/src/decomp.rs" and right.function(k)["path"] == "modf"
+                   for _, k in right.closure("exp10", arch)[1]):
+            raise SystemExit(f"--test: scalar exp10 lost its real C modf edge on {arch}")
+    for entry in ("frexp", "frexpf", "modf", "modff"):
+        for arch in ledger.ARCHES:
+            expected = set() if entry.startswith("frexp") and arch == "aarch64" else {"I33", "U3"}
+            if set(right.verdicts(entry, arch)[4].split()) & {"I33", "U3"} != expected:
+                raise SystemExit(f"--test: wrong erased output right for {entry} on {arch}")
+    # The logbase caller never exercises the decomposition operations covered by H2.
+    doc = (ROOT / ASSUMPTIONS).read_text()
+    h2, = (line for line in doc.splitlines() if line.startswith("| H2 |"))
+    index = (ROOT / "tests/contracts/contracts.tsv").read_text().splitlines()
+    notes = [line for line in index if line.startswith("crates/velc-math/src/decomp_sse.rs:fp_effect")]
+    intended = {"tests/math-edges", "tests/decomp"}
+    if len(notes) != 2 or any(set(re.findall(r"tests/[\w-]+", line)) != intended for line in [h2, *notes]):
+        raise SystemExit("--test: H2 citations must exercise the decomposition effects")
+    record = (ROOT / "docs/decisions/0132-decomposition-entries.md").read_text()
+    if "ed1592700f7f4f5c4061b281383d7b7bd8a55428ac61a6a3f083d69cd56c310b" not in record or "step 113" in record:
+        raise SystemExit("--test: record 0132 does not name the actual object-pair baseline")
+
+
 def wrong():
     """What makes a function lose a verdict, and nothing else may keep it."""
     rows, integer = entries(), "crates/velc-integer/src/lib.rs"
@@ -1037,6 +1085,7 @@ def wrong():
         return kind(everything.verdicts(name, arch)[at])
     right = Everything(rows)
     wrong_attribution(rows, right)
+    wrong_decomposition(right)
     for name, at, want in (("abs", 1, PROVEN), ("abs", 2, PROVEN), ("abs", 3, PROVEN), ("getpid", 2, COMPLETE), ("close", 2, LIMITS),
                            ("__isalnum_l", 3, PROVEN), ("mbrtowc", 2, LIMITS), ("logb", 3, FORM), ("wait4", 3, PARTLY), ("quick_exit", 3, NONE), ("bsearch", 3, PARTLY), ("getlogin_r", 3, PARTLY),
                            ("swab", 1, PROVEN), ("environ", 1, NONE), ("exit", 3, NONE)):
@@ -1048,7 +1097,7 @@ def wrong():
             if not required <= set(right.verdicts(name, arch)[4].split()):
                 raise SystemExit(f"--test: {name} lost its erased argument assumptions on {arch}")
     # The borrowed exchange names the same numbers, so the unlock entries alone do not show a loss here.
-    if gone := [n for n in ("M2", "M4", "M8") if ("swap_at", "crates/velc-wait/src/normal.rs") not in right.places[n]]:
+    if gone := [n for n in ("M2", "M4", "M8") if ("swap_at", "crates/velc-wait/src/normal.rs", "") not in right.places[n]]:
         raise SystemExit(f"--test: the last exchange of a mutex is not in {' '.join(gone)}")
     for name in ("__gettextdomain", "gai_strerror"):
         if not right.verdicts(name, "x86_64")[1].startswith(f"{NOT}: {CODE}"):

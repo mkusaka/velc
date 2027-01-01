@@ -233,12 +233,12 @@ crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	velc-lock/signed_word	
 crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	velc-lock/unsigned_word	ok	
 crates/velc-lock/src/word.rs:word!::$module::swap	pbt	velc-lock/signed_word	ok	
 crates/velc-lock/src/word.rs:word!::$module::swap	pbt	velc-lock/unsigned_word	ok	
-crates/velc-math/src/core.rs:decode_binary32	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
-crates/velc-math/src/core.rs:decode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
-crates/velc-math/src/core.rs:encode_binary32	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
-crates/velc-math/src/core.rs:encode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
-crates/velc-math/src/decomp_sse.rs:fp_effect32	pbt		not-executable	inlined native sequence; exercised by the C callers in tests/math-edges, tests/decomp and tests/math-logbase
-crates/velc-math/src/decomp_sse.rs:fp_effect64	pbt		not-executable	inlined native sequence; exercised by the C callers in tests/math-edges, tests/decomp and tests/math-logbase
+crates/velc-math/src/decomp_sse.rs:fp_effect32	pbt		not-executable	inlined native sequence; exercised by the C callers in tests/math-edges and tests/decomp
+crates/velc-math/src/decomp_sse.rs:fp_effect64	pbt		not-executable	inlined native sequence; exercised by the C callers in tests/math-edges and tests/decomp
+crates/velc-math/src/representation.rs:decode_binary32	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/representation.rs:decode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/representation.rs:encode_binary32	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/representation.rs:encode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	pbt	mb/marks_of_odd_bytes	ok	
 crates/velc-mb/src/wide16_aarch64.rs:widen	pbt	mb/widen_16	ok	
 crates/velc-mb/src/wide16_aarch64.rs:widen4	pbt	mb/widen_two_4	ok	

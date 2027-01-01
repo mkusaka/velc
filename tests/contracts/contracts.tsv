@@ -191,8 +191,8 @@ crates/velc-lock/src/word.rs:word!::$module::exchange	common	b7f2629c7ad6	velc-l
 crates/velc-lock/src/word.rs:word!::$module::exchange_weak	common	c75fab81a12f	velc-lock/signed_word velc-lock/unsigned_word	
 crates/velc-lock/src/word.rs:word!::$module::recalled	common	62a0597d8871	velc-lock/signed_word velc-lock/unsigned_word	
 crates/velc-lock/src/word.rs:word!::$module::swap	common	127736729c61	velc-lock/signed_word velc-lock/unsigned_word	
-crates/velc-math/src/decomp_sse.rs:fp_effect32	x86_64	9494143d9d08		inlined native sequence; exercised by the C callers in tests/math-edges, tests/decomp and tests/math-logbase
-crates/velc-math/src/decomp_sse.rs:fp_effect64	x86_64	0e6412304ea0		inlined native sequence; exercised by the C callers in tests/math-edges, tests/decomp and tests/math-logbase
+crates/velc-math/src/decomp_sse.rs:fp_effect32	x86_64	9494143d9d08		inlined native sequence; exercised by the C callers in tests/math-edges and tests/decomp
+crates/velc-math/src/decomp_sse.rs:fp_effect64	x86_64	0e6412304ea0		inlined native sequence; exercised by the C callers in tests/math-edges and tests/decomp
 crates/velc-math/src/representation.rs:decode_binary32	common	180346f56b5e		inlined representation conversion; tested through the C entries by tests/math-edges
 crates/velc-math/src/representation.rs:decode_binary64	common	3800f6925103		inlined representation conversion; tested through the C entries by tests/math-edges
 crates/velc-math/src/representation.rs:encode_binary32	common	e0f7bccbce4e		inlined representation conversion; tested through the C entries by tests/math-edges

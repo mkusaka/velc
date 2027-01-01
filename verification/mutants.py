@@ -3673,11 +3673,12 @@ if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS
 else:
     ROWS += X86_64_ROWS + X86_DECOMP
-REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
+# Z3's stream can put its "WARNING: " in front of a line of Verus.
+REJECTED = re.compile(r"^(?:WARNING: )?error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 # Used twice, for too long or from outside, given to other threads, or without the promise that it asks for.
-MOVED = re.compile(r"^error(?:: lifetime may not live long enough|\[E(?:0382|0133|0515|0597|0603)\]|\[E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+MOVED = re.compile(r"^(?:WARNING: )?error(?:: lifetime may not live long enough|\[E(?:0382|0133|0515|0597|0603)\]|\[E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 # With MUTANTS_WHOLE=1 every wrong version is tried on its whole unit.
@@ -4112,6 +4113,17 @@ def test():
             if refused(run, path, None, 12, 12, cwd) != wanted:
                 raise SystemExit(f"wrong refusal for {place}: {message}")
     print("same-basename diagnostic swap rejected")
+    # Z3 can write its prefix on the same line as either diagnostic header.
+    for error in ("error: assertion failed", "error[E0382]: use of moved value"):
+        warning = f"WARNING: {error}\n --> {path}:12:"
+        if not refused(subprocess.CompletedProcess([], 1, result, warning), path, None, 12, 12, cwd):
+            raise SystemExit(f"missed a solver-prefixed {error}")
+    exhausted = f"WARNING: error: function body check: resource limit (rlimit) exceeded\n --> {path}:12:"
+    if refused(subprocess.CompletedProcess([], 1, result, exhausted), path, None, 12, 12, cwd):
+        raise SystemExit("accepted a resource limit as a refusal")
+    from mutation import VERUS_ERROR
+    if VERUS_ERROR.findall("WARNING: error: assertion failed\n") != ["assertion failed"]:
+        raise SystemExit("the mutation survey lost a solver-prefixed diagnostic")
     # A later wrong version must see neither a previous edit nor its compiler output.
     relative = "velc-base/src/lib.rs"
     original = (ROOT / "crates" / relative).read_bytes()
