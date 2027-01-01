@@ -1,13 +1,13 @@
 //! x86-64 C floating-point environment.
 use core::arch::asm;
 use vstd::prelude::*;
+use vstd::raw_ptr::{PointsTo, ptr_ref};
 
+verus! {
 #[repr(C)]
 pub struct Env {
     words: [u32; 8],
 }
-
-verus! {
 #[inline(always)]
 fn read_flags(s:u32,t:u32,m:u32)->(r:u32)
     ensures r == ((s | t) & m & 63), r <= 63
@@ -162,6 +162,15 @@ pub unsafe fn fegetenv(env: *mut Env) -> i32 {
     0
 }
 
+macro_rules! load_environment {
+    ($input:expr) => {
+        asm!("fldenv [{p}]", "ldmxcsr [{p} + 28]",p=in(reg)$input,
+             out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
+             out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
+             options(nostack))
+    };
+}
+
 #[inline]
 /// # Safety
 /// Input must be a valid captured env or FE_DFL_ENV.
@@ -175,12 +184,55 @@ pub unsafe fn fesetenv(env: *const Env) -> i32 {
         env
     };
     unsafe {
-        asm!("fldenv [{p}]", "ldmxcsr [{p} + 28]",p=in(reg)input,
-                  out("st(0)") _, out("st(1)") _, out("st(2)") _, out("st(3)") _,
-                  out("st(4)") _, out("st(5)") _, out("st(6)") _, out("st(7)") _,
-                  options(nostack));
+        load_environment!(input);
     }
     0
+}
+
+verus! {
+
+uninterp spec fn valid_capture_x86(words: [u32; 8]) -> bool;
+
+spec fn reset_words_x86() -> [u32; 8] { [0x37f, 0, 0xffff, 0, 0, 0, 0, 0x1f80] }
+
+#[inline(always)]
+pub closed spec fn fenv_input_x86(env: *const Env, slot: Option<&PointsTo<Env>>) -> bool {
+    env@.addr != usize::MAX ==> slot is Some && slot->0.ptr() == env as *mut Env && slot->0.is_init()
+        && valid_capture_x86(slot->0.value().words)
+}
+
+#[inline(always)]
+pub closed spec fn fenv_image_x86(env: *const Env, slot: Option<&PointsTo<Env>>) -> [u32; 8] {
+    if env@.addr == usize::MAX { reset_words_x86() } else { slot->0.value().words }
+}
+
+#[verifier::external_body]
+#[inline(always)]
+fn install_fenv_image_x86(input: &Env) -> (image: Ghost<[u32; 8]>)
+    requires input.words == reset_words_x86() || valid_capture_x86(input.words),
+    ensures image@ == input.words,
+{
+    // SAFETY: the selected image provides all eight readable words.
+    unsafe { load_environment!(input as *const Env); }
+    Ghost(input.words)
+}
+
+/// # Safety
+/// A non-default argument is a valid captured environment.
+#[inline]
+pub unsafe fn checked_fesetenv_x86(env: *const Env, Tracked(slot): Tracked<Option<&PointsTo<Env>>>) -> (r: (i32, Ghost<[u32; 8]>))
+    requires fenv_input_x86(env, slot),
+    ensures r.0 == 0, r.1@ == fenv_image_x86(env, slot),
+{
+    let default = Env { words: [0x37f, 0, 0xffff, 0, 0, 0, 0, 0x1f80] };
+    let input = if env.addr() == usize::MAX {
+        &default
+    } else {
+        ptr_ref(env as *mut Env, Tracked(slot.tracked_unwrap()))
+    };
+    (0, install_fenv_image_x86(input))
+}
+
 }
 
 #[inline]

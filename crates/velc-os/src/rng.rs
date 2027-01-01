@@ -61,15 +61,17 @@ fn output_r(s:u32)->(r:i32) ensures 0<=r<=i32::MAX, r==tempered(s) as int / 2 {
     assert(t==tempered(s));
     (t/2) as i32
 }
-}
 
-// The seed stays atomic even when a draw needs no read-modify-write.
+// The receipt records the operand passed to the atomic store, not a later load.
 #[inline]
-pub fn srand(seed: u32) {
-    STATE.store(initial(seed), Ordering::Relaxed);
+pub fn srand(seed: u32) -> (receipt: Ghost<u64>)
+    ensures receipt@ as int == (seed as int - 1) % 0x100000000,
+{
+    let value = initial(seed);
+    STATE.store(value, Ordering::Relaxed);
+    Ghost(value)
 }
 
-verus! {
 #[inline]
 #[verifier::exec_allows_no_decreases_clause]
 pub fn rand(threaded: bool) -> (r: i32)

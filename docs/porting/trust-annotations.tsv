@@ -3596,18 +3596,18 @@ crates/velc-postimer/src/standalone.rs:timer_settime:unsafe-block:3220f5b4f1	3cb
 crates/velc-postimer/src/standalone.rs:timer_gettime:unsafe-block:3220f5b4f1	c6bcd697df	D	boundary: C caller, whose promise the contract states			high	reading	a timer that the C caller made and did not delete
 crates/velc-postimer/src/standalone.rs:timer_getoverrun:unsafe-block:3220f5b4f1	37635489bc	D	boundary: C caller, whose promise the contract states			high	reading	a timer that the C caller made and did not delete
 crates/velc-postimer/src/standalone.rs:timer_delete:unsafe-block:42c750f68e	92d669a904	D	boundary: C caller, whose promise the contract states			high	reading	a timer that the C caller made and did not delete
-crates/velc-base/src/arch/fp.rs:max64:external-body:82632cef15	82632cef15	D	boundary: AArch64 numerical selection; H5 of docs/assumptions.md	none		high	reading	one FMAXNM; greater normal or infinity
-crates/velc-base/src/arch/fp.rs:max32:external-body:d9de341546	d9de341546	D	boundary: AArch64 numerical selection; H5 of docs/assumptions.md	none		high	reading	one FMAXNM; greater normal or infinity
-crates/velc-base/src/arch/fp.rs:min64:external-body:eb8293f868	eb8293f868	D	boundary: AArch64 numerical selection; H5 of docs/assumptions.md	none		high	reading	one FMINNM; lesser normal or infinity
-crates/velc-base/src/arch/fp.rs:min32:external-body:cc036466cd	cc036466cd	D	boundary: AArch64 numerical selection; H5 of docs/assumptions.md	none		high	reading	one FMINNM; lesser normal or infinity
-crates/velc-base/src/arch/fp.rs:rint64:external-body:2c60f219ad	2c60f219ad	D	boundary: AArch64 scalar rounding; H3 of docs/assumptions.md	none		high	reading	one FRINTX; value in the active FPCR mode
-crates/velc-base/src/arch/fp.rs:rint32:external-body:d168b8e12e	d168b8e12e	D	boundary: AArch64 scalar rounding; H3 of docs/assumptions.md	none		high	reading	one FRINTX; value in the active FPCR mode
-crates/velc-base/src/arch/fp.rs:to_i64_64:external-body:96b70d693f	96b70d693f	D	boundary: AArch64 scalar rounding; H3 of docs/assumptions.md	none		high	reading	one FCVTZS; signed truncation and saturation
-crates/velc-base/src/arch/fp.rs:to_i64_32:external-body:fac6af99b4	fac6af99b4	D	boundary: AArch64 scalar rounding; H3 of docs/assumptions.md	none		high	reading	one FCVTZS; signed truncation and saturation
-crates/velc-base/src/arch/fp.rs:round_i64_64:external-body:9aaa65bc37	9aaa65bc37	D	boundary: AArch64 scalar rounding; H3 of docs/assumptions.md	none		high	reading	one FCVTAS; nearest away and saturation
-crates/velc-base/src/arch/fp.rs:round_i64_32:external-body:7be8f5478d	7be8f5478d	D	boundary: AArch64 scalar rounding; H3 of docs/assumptions.md	none		high	reading	one FCVTAS; nearest away and saturation
-crates/velc-math/src/rounding.rs:mx_round64:external-body:fafc277d3d	fafc277d3d	D	boundary: x86-64 scalar rounding; H4 of docs/assumptions.md	none		high	reading	one CVTSD2SI; native rounding with masked invalid result
-crates/velc-math/src/rounding.rs:mx_round32:external-body:068242f33b	068242f33b	D	boundary: x86-64 scalar rounding; H4 of docs/assumptions.md	none		high	reading	one CVTSS2SI; native rounding with masked invalid result
+crates/velc-base/src/arch/fp.rs:max64:external-body:82632cef15	82632cef15	D	boundary: AArch64 numerical selection; H9 of docs/assumptions.md	none		high	reading	one FMAXNM; greater normal or infinity
+crates/velc-base/src/arch/fp.rs:max32:external-body:d9de341546	d9de341546	D	boundary: AArch64 numerical selection; H9 of docs/assumptions.md	none		high	reading	one FMAXNM; greater normal or infinity
+crates/velc-base/src/arch/fp.rs:min64:external-body:eb8293f868	eb8293f868	D	boundary: AArch64 numerical selection; H9 of docs/assumptions.md	none		high	reading	one FMINNM; lesser normal or infinity
+crates/velc-base/src/arch/fp.rs:min32:external-body:cc036466cd	cc036466cd	D	boundary: AArch64 numerical selection; H9 of docs/assumptions.md	none		high	reading	one FMINNM; lesser normal or infinity
+crates/velc-base/src/arch/fp.rs:rint64:external-body:2c60f219ad	2c60f219ad	D	boundary: AArch64 scalar rounding; H7 of docs/assumptions.md	none		high	reading	one FRINTX; value in the active FPCR mode
+crates/velc-base/src/arch/fp.rs:rint32:external-body:d168b8e12e	d168b8e12e	D	boundary: AArch64 scalar rounding; H7 of docs/assumptions.md	none		high	reading	one FRINTX; value in the active FPCR mode
+crates/velc-base/src/arch/fp.rs:to_i64_64:external-body:96b70d693f	96b70d693f	D	boundary: AArch64 scalar rounding; H7 of docs/assumptions.md	none		high	reading	one FCVTZS; signed truncation and saturation
+crates/velc-base/src/arch/fp.rs:to_i64_32:external-body:fac6af99b4	fac6af99b4	D	boundary: AArch64 scalar rounding; H7 of docs/assumptions.md	none		high	reading	one FCVTZS; signed truncation and saturation
+crates/velc-base/src/arch/fp.rs:round_i64_64:external-body:9aaa65bc37	9aaa65bc37	D	boundary: AArch64 scalar rounding; H7 of docs/assumptions.md	none		high	reading	one FCVTAS; nearest away and saturation
+crates/velc-base/src/arch/fp.rs:round_i64_32:external-body:7be8f5478d	7be8f5478d	D	boundary: AArch64 scalar rounding; H7 of docs/assumptions.md	none		high	reading	one FCVTAS; nearest away and saturation
+crates/velc-math/src/rounding.rs:mx_round64:external-body:fafc277d3d	fafc277d3d	D	boundary: x86-64 scalar rounding; H8 of docs/assumptions.md	none		high	reading	one CVTSD2SI; native rounding with masked invalid result
+crates/velc-math/src/rounding.rs:mx_round32:external-body:068242f33b	068242f33b	D	boundary: x86-64 scalar rounding; H8 of docs/assumptions.md	none		high	reading	one CVTSS2SI; native rounding with masked invalid result
 crates/velc-base/src/arch/fp.rs:together:unsafe-block:8490fef1f3	e5f077aa80	B	verus: a contract of the called velc code states it			high	reading	the reference that came in, through a register that keeps it
 crates/velc-base/src/arch/fp.rs:fnmsub64:unsafe-block:f73448f43e	be572466a3	D	boundary: processor; FP1 of docs/assumptions.md			high	reading	one register-only instruction; musl uses it for the same residual
 crates/velc-base/src/arch/fp.rs:fnmsub64:asm:aefadbb618	be572466a3	D	boundary: processor; FP1 of docs/assumptions.md			high	reading	scalar result and exceptions of FNEG plus FMADD under the same FPCR
@@ -3615,6 +3615,11 @@ crates/velc-math/src/representation.rs:encode_binary64:external-body:c6659b7d02	
 crates/velc-math/src/representation.rs:decode_binary64:external-body:b86e9c6a59	b86e9c6a59	D	boundary: native floating representation; H1 of docs/assumptions.md	none		high	reading	Rust from_bits reinterprets all binary64 bits without arithmetic
 crates/velc-math/src/representation.rs:encode_binary32:external-body:2109f9f159	2109f9f159	D	boundary: native floating representation; H1 of docs/assumptions.md	none		high	reading	Rust to_bits reinterprets all binary32 bits without arithmetic
 crates/velc-math/src/representation.rs:decode_binary32:external-body:e3a8fc019d	e3a8fc019d	D	boundary: native floating representation; H1 of docs/assumptions.md	none		high	reading	Rust from_bits reinterprets all binary32 bits without arithmetic
+crates/velc-bytes/src/scale.rs:arm_scale_step64:external-body:5afdc2fc52	5afdc2fc52	D	boundary: AArch64 floating instruction; H3 of docs/assumptions.md	none		high	reading	one scalar FMUL by the given power of two; no rounding or flag claim
+crates/velc-bytes/src/scale.rs:arm_scale_step32:external-body:c6e51d64ee	c6e51d64ee	D	boundary: AArch64 floating instruction; H3 of docs/assumptions.md	none		high	reading	one scalar FMUL by the given power of two; no rounding or flag claim
+crates/velc-cpuclock/src/standalone.rs:convert_elapsed:external-body:954968a4e9	954968a4e9	D	boundary: native scalar conversion; H4 of docs/assumptions.md	none		high	reading	register conversion of the signed difference, with status effects outside the proof
+crates/velc-bytes/src/fenv.rs:install_fenv_image_x86:external-body:a0e0b4a521	a0e0b4a521	D	boundary: x86-64 floating environment; H5 of docs/assumptions.md	none		high	reading	supplied readable image only; no modeled hardware-state guarantee
+crates/velc-intparse/src/standalone.rs:l64a_buffer_address:external-body:24508f6d67	24508f6d67	D	boundary: static C buffer address; H6 of docs/assumptions.md	none		high	reading	the nonnull address of the first atomic byte; not a promise about its contents
 crates/velc-math/src/decomp_sse.rs:fp_effect64:external-body:3e14bf48c6	3e14bf48c6	D	boundary: x86-64 register-only floating effects; H2 of docs/assumptions.md	none		high	reading	const selects a native sequence; no claim about the numeric result or exception state
 crates/velc-math/src/decomp_sse.rs:fp_effect32:external-body:b42d1ac079	b42d1ac079	D	boundary: x86-64 register-only floating effects; H2 of docs/assumptions.md	none		high	reading	const selects a native sequence; no claim about the numeric result or exception state
 crates/velc-base/src/arch/syscall.rs:syscall:unsafe-block:8f89df7310	05420685ab	D	boundary: kernel			high	reading	the system call that the caller asked for
@@ -4688,7 +4693,7 @@ crates/velc-bytes/src/fenv.rs:fegetexceptflag:unsafe-block:d329f294ba	fa4c528acc
 crates/velc-bytes/src/fenv.rs:fegetexceptflag:unsafe-fn:554fa43baa	fa4c528acc	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:feholdexcept:unsafe-block:63aa844e2f	78a076d194	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:feholdexcept:unsafe-fn:8548eacb23	78a076d194	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
-crates/velc-bytes/src/fenv.rs:fesetenv:unsafe-fn:6006902d10	a26071b5e4	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
+crates/velc-bytes/src/fenv.rs:fesetenv:unsafe-fn:6006902d10	b236eed377	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:fesetexceptflag:unsafe-block:257d4dbe29	f08850825a	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:fesetexceptflag:unsafe-fn:d87de3aa1a	f08850825a	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv.rs:feupdateenv:unsafe-block:de989cc89b	03b6ef3f26	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
@@ -4706,7 +4711,7 @@ crates/velc-bytes/src/fenv_aarch64.rs:fesetexceptflag:unsafe-fn:fcd9b89c01	9d18f
 crates/velc-bytes/src/fenv_aarch64.rs:feupdateenv:unsafe-block:de989cc89b	aca006ca25	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-bytes/src/fenv_aarch64.rs:feupdateenv:unsafe-fn:7431a68402	aca006ca25	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-c/src/fenv.rs:fegetenv:unsafe-block:547fc94c6b	0840cb1ab2	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
-crates/velc-c/src/fenv.rs:fesetenv:unsafe-block:b835a07007	79ec3b41dd	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
+crates/velc-c/src/fenv.rs:fesetenv:unsafe-block:b835a07007	15e09f410f	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-c/src/fenv.rs:feholdexcept:unsafe-block:f55d0d1dea	29899e2b41	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-c/src/fenv.rs:feupdateenv:unsafe-block:20629ee401	c90e9bef9f	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object
 crates/velc-c/src/fenv.rs:fegetexceptflag:unsafe-block:9639d62d07	a668429b2e	D	boundary: C caller	C caller		high	reading	the C caller supplies the environment or exception flag object

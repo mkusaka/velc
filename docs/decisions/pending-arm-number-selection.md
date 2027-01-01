@@ -4,7 +4,7 @@
 
 `fmax`, `fmaxf`, `fmin` and `fminf` each call a single scalar instruction.
 The adapter proves that normal operands and infinities are selected in
-numerical order, under H5. Zeros, subnormals, NaNs and effects are outside
+numerical order, under H9. Zeros, subnormals, NaNs and effects are outside
 that value contract. The unmodified instructions still handle those cases.
 Returning the first operand unconditionally is a wrong version of each
 adapter. The `fdim` comparison and subtraction and the other binary

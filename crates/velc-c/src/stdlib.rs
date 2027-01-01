@@ -73,14 +73,14 @@ pub unsafe extern "C" fn getsubopt(
     unsafe { subopt::getsubopt(opt, keys, value, Tracked(out), Ghost(n), Tracked(bytes),
                                Tracked(table), Ghost(lengths), Tracked(names)) }
 }
-}
 
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn srand(seed: u32) {
-    rng::srand(seed)
+    let Ghost(stored) = rng::srand(seed);
+    assert(stored as int == (seed as int - 1) % 0x100000000);
 }
 
-verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub extern "C" fn rand() -> (r: i32)

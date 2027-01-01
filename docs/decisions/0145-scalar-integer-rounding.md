@@ -1,4 +1,4 @@
-# Compare the scalar integer-rounding entries to their one-instruction boundaries
+# 0145: Compare the scalar integer-rounding entries to their one-instruction boundaries
 
 **2027-01-01 · Adopted**
 
@@ -11,7 +11,7 @@ saturation from SSE's masked-invalid indefinite integer. Subnormal input
 flushing is allowed where the mode can do it. AArch64 `lrint` composes the
 FRINTX result with FCVTZS; `lround` calls FCVTAS alone.
 
-H3 and H4 name only the one-instruction bodies on their own CPU. These are
+H7 and H8 name only the one-instruction bodies on their own CPU. These are
 value relations on return, not a model of which FPCR or MXCSR setting is
 active, status flags, traps or NaN payload selection. The verified adapters
 compose the relations without assuming another instruction or changing an
@@ -26,7 +26,7 @@ step 115's `aeb211e5` on Arm (53150264849) and x86-64 (53149607228), with
 all three x86 core profiles compared. The assembly jobs pass (53150258632,
 53149599390), as do plain Cargo (53149607511) and the global proof controls
 (53149614110). The proof-map categories improve only for the twelve adapters:
-safety is proved under H3 or H4, and results remain partial where the C
+safety is proved under H7 or H8, and results remain partial where the C
 floating-point environment and effects are not modeled.
 The first full construction matched Rust patterns against a Verus `int` in
 the mode selector and failed type checking on both targets. The selector

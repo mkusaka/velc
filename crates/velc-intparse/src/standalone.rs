@@ -395,14 +395,44 @@ pub unsafe extern "C" fn a64l(s: *const c_char, Ghost(n): Ghost<int>, Tracked(by
 }
 
 use core::sync::atomic::{AtomicU8, Ordering};
-static L64_RESULT: [AtomicU8; 7] = [const { AtomicU8::new(0) }; 7];
-#[unsafe(no_mangle)]
+#[cfg(verus_keep_ghost)]
+use vstd::std_specs::iter::IteratorSpec;
+verus! {
+exec static L64_RESULT: [AtomicU8; 7] = [
+    AtomicU8::new(0), AtomicU8::new(0), AtomicU8::new(0), AtomicU8::new(0),
+    AtomicU8::new(0), AtomicU8::new(0), AtomicU8::new(0),
+];
+
+#[verifier::external_body]
+#[inline(always)]
+fn l64a_buffer_address() -> (r: *mut c_char)
+    ensures r@.addr != 0,
+{
+    L64_RESULT[0].as_ptr().cast()
+}
+
 /// The seven-byte buffer is reused. Callers must copy before another call or
 /// externally synchronize any concurrent use of the returned C buffer.
-pub extern "C" fn l64a(x: c_long) -> *mut c_char {
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn l64a(x: c_long) -> (r: *mut c_char)
+    ensures r@.addr != 0,
+{
     let (encoded, n) = a64_encode(x as u32);
-    for (slot, &c) in L64_RESULT.iter().zip(encoded.iter()).take(n + 1) {
-        slot.store(c, Ordering::Relaxed);
+    broadcast use {vstd::std_specs::iter::take_postcondition, vstd::std_specs::iter::zip_postcondition};
+    let cells: &[AtomicU8] = &L64_RESULT;
+    let prefix = cells.iter().zip(encoded.iter()).take(n + 1);
+    let ghost pairs = prefix.remaining();
+    let ghost mut written = Seq::<u8>::empty();
+    for (slot, &byte) in walk: prefix
+        invariant walk.seq() == pairs, written.len() == walk.index(),
+            forall |j:int| 0 <= j < pairs.len() ==> *#[trigger] pairs[j].1 == encoded[j],
+            forall |j:int| 0 <= j < written.len() ==> #[trigger] written[j] == *pairs[j].1,
+    {
+        slot.store(byte, Ordering::Relaxed);
+        proof { written = written.push(byte); }
     }
-    L64_RESULT[0].as_ptr().cast()
+    assert(written.len() == n + 1 && written[n as int] == 0);
+    l64a_buffer_address()
+}
 }

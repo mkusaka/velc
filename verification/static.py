@@ -14,6 +14,8 @@ import re
 import sys
 
 CRATES = Path(__file__).resolve().parents[1] / "crates"
+WIDE_CLASSES = "iswalnum iswalpha iswblank iswcntrl iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit iswctype"
+WIDE_CLASS_ENTRIES = WIDE_CLASSES + " " + " ".join(f"__{name}_l" for name in WIDE_CLASSES.split())
 SPAWN_ENTRIES = ("posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
                  "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault posix_spawnattr_getsigdefault "
                  "posix_spawnattr_setsigmask posix_spawnattr_getsigmask posix_spawnattr_getschedparam posix_spawnattr_setschedparam "
@@ -39,7 +41,7 @@ units = {
     "cat": (71, {"": "secure_policy room path_room header_size word records bound find nul entry read_into snapshot snapshot_fd byte_pos Region::seal Handle::start Handle::bytes cut expand search message", "gettext": "delivery_category singular index_ok fallback_name translation position open_catalog read_file load prefix trim number plural_forms rule choice lookup"}),
     "confquery": (8, {"": "pathconf fpathconf path_query path_value confstr conf_kind conf_budget page_size getpagesize table_limit answer"}),
     "postimer": (7, {"": "notification native_handle native_error status_policy", "callback": "pack unpack"}),
-    "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis"}),
+    "cpuclock": (6, {"": "cpu_ticks seconds_difference cpu_id raw_error cpu_error millis difftime"}),
     "ftw": (54, {"": ("options route classify_error identity inspect_child child_budget in_mount layout next_level terminal_error "
                       "visit_after metadata enter_parent call resume next child leave arrive iterate unwind walk"),
                   "path": "Path::new Path::end Path::slash Path::append Path::cut Path::mend root_base is_dot",
@@ -115,7 +117,8 @@ units = {
     "lgammar": (1, {"":"lgammar_quadrant"}),
     "gamma": (5, {"": "dispatch factorial_slot reduction_slot"}),
     "gamma80": (1, {"":"gamma80_degree"}),
-    "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find wctype wctrans __wctype_l __wctrans_l", "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
+    "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find lookup wctype wctrans __wctype_l __wctrans_l "
+                         + WIDE_CLASS_ENTRIES, "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (58, {
         "": "regfree",
@@ -308,7 +311,7 @@ units = {
     "wintparse": (43, {"scanner": "observe space decode digit_in leading prefix sign_bits scan", "":"space to_byte associate skip characters associate_projected finish store_end convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
     "intparse": (55, {
         "scanner": "observe space decode digit_in leading prefix sign_bits scan",
-        "": "associate store_end report a64l a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
+        "": "associate store_end report a64l l64a a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",
     }),
 }
 # A permission may only appear from nothing where a trusted body says so.
@@ -476,9 +479,13 @@ trust = {
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
     ("math", "representation"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
     ("base", "fp"): {"rint64", "rint32", "to_i64_64", "to_i64_32", "round_i64_64", "round_i64_32",
-                       "max64", "min64", "max32", "min32"},  # H3, H5
-    ("math", "rounding"): {"mx_round64", "mx_round32"},  # H4
+                       "max64", "min64", "max32", "min32"},  # H7, H9
+    ("math", "rounding"): {"mx_round64", "mx_round32"},  # H8
     ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
+    ("bytes", "scale"): {"arm_scale_step32", "arm_scale_step64"},  # H3
+    ("cpuclock", "standalone"): {"convert_elapsed"},  # H4
+    ("intparse", "standalone"): {"l64a_buffer_address"},  # H6
+    ("bytes", "fenv"): {"install_fenv_image_x86"},  # H5
     # The rounding of the floating point unit, and the exceptions that it records.
     ("stdio", "float_fmt"): {"rounding", "raise_hex_flags_masked", "wide_signaling_load", "raise80_invalid"},
     # The argument list, strerror, and bytes that have a value as a slice.
@@ -562,7 +569,7 @@ crate_words = {
     "velc-net/src/protocol.rs": {"unsafe": 18},
     "velc-c/src/netdb.rs": {"unsafe": 16, "no_mangle": 6, "extern": 6},
     "velc-misc/src/subopt.rs": {"unsafe": 1},
-    "velc-c/src/stdlib.rs": {"verifier::assume_unsupported_attributes": 3, "unsafe": 40, "no_mangle": 15, "extern": 15, "link_section": 1},
+    "velc-c/src/stdlib.rs": {"verifier::assume_unsupported_attributes": 4, "unsafe": 40, "no_mangle": 15, "extern": 15, "link_section": 1},
     "velc-text/src/domain.rs": {"verifier::type_invariant": 1},
     "velc-text/src/mo.rs": {"unsafe": 7},
     "velc-c/src/libintl.rs": {"global_asm!": 1, "unsafe": 6, "no_mangle": 2, "extern": 2},
@@ -612,9 +619,9 @@ crate_words = {
     "velc-base/src/arch/valist.rs": {"unsafe": 9},  # the arguments of a C caller
     # malloc, and the string that is written into its block
     "velc-bytes/src/dup.rs": {"unsafe": 8, "extern": 1, "verifier::external_body": 1, "assume_new": 1},
-    "velc-bytes/src/fenv.rs": {"unsafe": 18, "asm!": 8},
+    "velc-bytes/src/fenv.rs": {"unsafe": 20, "asm!": 8, "verifier::external_body": 1, "uninterp": 1},
     "velc-bytes/src/fenv_aarch64.rs": {"unsafe": 12},
-    "velc-bytes/src/scale.rs": {"unsafe": 2, "asm!": 2},  # one instruction each
+    "velc-bytes/src/scale.rs": {"unsafe": 4, "asm!": 4, "verifier::external_body": 2, "uninterp": 2},
     "velc-bytes/src/scans.rs": {"unsafe": 2},
     # C arrays of wide characters, with the copies that the compiler knows
     "velc-bytes/src/wmem.rs": {"unsafe": 13, "extern": 2},
@@ -622,8 +629,9 @@ crate_words = {
     "velc-c/src/complex.rs": {"unsafe": 20, "no_mangle": 17, "extern": 18, "global_asm!": 1, "include_str!": 1,
                               "verifier::assume_unsupported_attributes": 8},
     "velc-c/src/fenv.rs": {"unsafe": 24, "no_mangle": 12, "extern": 12},
+    "velc-c/src/fenv_x86_entry.rs": {"verifier::assume_unsupported_attributes": 1, "unsafe": 3, "no_mangle": 1, "extern": 1},
     "velc-c/src/quotient_entry.rs": {"unsafe": 4, "no_mangle": 1, "extern": 1},
-    "velc-c/src/math.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 79, "no_mangle": 60, "extern": 77, "global_asm!": 14, "include_str!": 10, "asm!": 1},
+    "velc-c/src/math.rs": {"verifier::assume_unsupported_attributes": 8, "unsafe": 85, "no_mangle": 66, "extern": 83, "global_asm!": 14, "include_str!": 10, "asm!": 1},
     "velc-c/src/string.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 6, "no_mangle": 2, "extern": 2},
     "velc-c/src/wchar.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 15, "no_mangle": 5, "extern": 5},
     "velc-boot/src/lib.rs": {"unsafe": 39, "verifier::external_body": 8, "asm!": 1, "global_asm!": 1, "no_mangle": 1, "extern": 1},
@@ -755,15 +763,15 @@ crate_proofs = {**{("velc-thread", m): (168, ATTRIBUTES + " attributes::live_def
                 ("velc-lock", "aarch64"): (90, LOCKS), ("velc-lock", "x86_64"): (90, LOCKS),
                 ("velc-boot", "aarch64"): (24, BOOT), ("velc-boot", "x86_64"): (24, BOOT),
                 ("velc-alloc", "aarch64"): (132, ALLOC), ("velc-alloc", "x86_64"): (132, ALLOC),
-                ("velc-bytes", "aarch64"): (49, BYTES + " environment::selected environment::without environment::with environment::mode environment::replace_mode"),
-                ("velc-bytes", "x86_64"): (65, BYTES + " environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
-                **{("velc-os", m): (19, "rng::rand rng::rand_r rng::initial rng::advance rng::advance_r rng::output rng::output_r rng::pack48 rng::unpack48 rng::advance48 rng::positive48 rng::signed48 rng::seed_words48 rng::ieee48") for m in ("aarch64", "x86_64")},
+                ("velc-bytes", "aarch64"): (49, BYTES + " scale::scalbn scale::scalbnf scale::ldexp scale::ldexpf scale::scalbln scale::scalblnf environment::selected environment::without environment::with environment::mode environment::replace_mode"),
+                ("velc-bytes", "x86_64"): (65, BYTES + " environment::checked_fesetenv_x86 environment::read_flags environment::add_flags environment::clear_flags environment::mode environment::replace_mode scale::classify80 scale::packed scale::sign80 scale::copy_sign80 scale::encode_scale80 scale::prefix_bounds scale::quiet80"),
+                **{("velc-os", m): (19, "rng::srand rng::rand rng::rand_r rng::initial rng::advance rng::advance_r rng::output rng::output_r rng::pack48 rng::unpack48 rng::advance48 rng::positive48 rng::signed48 rng::seed_words48 rng::ieee48") for m in ("aarch64", "x86_64")},
                 ("velc-math", "aarch64"): (327, MATH + COMPLEX_ENTRIES),
                 ("velc-math", "x86_64"): (368, MATH + COMPLEX_ENTRIES + " trig80::split_exponent trig80::source_index trig80::product_end trig80::grow trig80::accepted_chunks trig80::refine80 trig80::quadrant80 trig80::tan_odd80 hyper80::sinh_route hyper80::cosh_route hyper80::tanh_route cbrt80::cube_plan cbrt80::cube_seed log80::small_log1p exp80::exp_route exp80::exp2_route fma80::fma80_spread rem80::quotient_magnitude rem80::signed_quotient select80::nan select80::route logb80::top80 logb80::exponent80 decomp80::frexp_plan decomp80::modf_plan decomp80::stored_nan"),
                 **{("velc-text", m): (10, "mo::extent mo::table_room mo::index_offset mo::search_mid mo::step_search mo::pin_room domain::DomainGate::new domain::DomainGate::lock_word domain::DomainGate::take domain::DomainGate::put") for m in ("aarch64", "x86_64")},
                 **{("velc-misc", m): (8, "subopt::getsubopt subopt::first subopt::cursor subopt::prefix subopt::match_key") for m in ("aarch64", "x86_64")},
                 **{("velc-net", m): (8, "protocol::take protocol::same protocol::find_id protocol::find_name protocol::plan") for m in ("aarch64", "x86_64")},
-                **{("velc-c", m): (63, ENTRIES + COMPLEX_ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand stdlib::rand_r") for m in ("aarch64", "x86_64")}}
+                **{("velc-c", m): (63, ENTRIES + COMPLEX_ENTRIES + " pthread::write_defaults stdlib::getsubopt stdlib::rand stdlib::rand_r stdlib::srand" + (" math::scalbn math::scalbnf math::ldexp math::ldexpf math::scalbln math::scalblnf" if m == "aarch64" else " fenv::install::fesetenv")) for m in ("aarch64", "x86_64")}}
 
 
 def check_crate(crate, homes):
@@ -954,7 +962,7 @@ def check_file(owner, path, prefix, home):
                 raise SystemExit(f"entry section/name or visibility mismatch: {path}")
             plain = [name for name in funcs if name in PLAIN_ATTR.split()] if prefix == "velc-c" else []
             if owner == "intparse":
-                plain = [name for name in funcs if name == "a64l"]
+                plain = [name for name in funcs if name in ("a64l", "l64a")]
             funcs = [name for _, _, name in pairs] + plain
         if prefix == "stdio" and path.stem == "stdio_ext":
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*unsafe extern "C" fn (\w+)', source)
@@ -992,6 +1000,7 @@ def check_file(owner, path, prefix, home):
             "netdb": {"reference_empty": "sethostent endhostent gethostent getnetent getnetbyaddr getnetbyname setservent endservent getservent",
                       "res_state": "res_init"}.get(path.stem, ""),
             "civil": "__month_to_secs __year_to_secs",
+            "cpuclock": "difftime",
             "confquery": "getpagesize pathconf fpathconf confstr",
             "sysadmin": "issetugid",
             "thread_meta": {"reference_disposition": "pthread_setconcurrency pthread_getconcurrency pthread_mutex_getprioceiling pthread_mutex_setprioceiling",
@@ -1002,21 +1011,22 @@ def check_file(owner, path, prefix, home):
             "makeshim": "ctermid",
             "search": "insque remque",
             "avl": "tsearch",
-            "wctype": "wctype wctrans __wctype_l __wctrans_l",
+            "wctype": "wctype wctrans __wctype_l __wctrans_l " + WIDE_CLASS_ENTRIES,
             "mntent": "hasmntopt",
             "net_unit": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof", "wire": "ns_put16 ns_put32"}.get(path.stem, ""),
             "velc-alloc": "malloc free realloc malloc_usable_size",
             "velc-c": {"complex": "crealf creal cimagf cimag conj conjf cproj cprojf",
+                       "fenv_x86_entry": "fesetenv",
                        "errno": "__errno_location", "fcntl": "__velc_open_plain", "setjmp": "__sigsetjmp_tail longjmp",
                        "signal": "__libc_current_sigrtmin __libc_current_sigrtmax",
                        "pthread": "pthread_attr_destroy pthread_mutexattr_destroy pthread_condattr_destroy pthread_barrierattr_destroy pthread_rwlockattr_destroy pthread_rwlock_destroy " + ATTR_ENTRIES,
-                       "stdlib": "getsubopt rand rand_r", "math": "nan nanf",
+                       "stdlib": "getsubopt rand rand_r srand", "math": "nan nanf scalbn scalbnf ldexp ldexpf scalbln scalblnf",
                        "string": "strdup strndup", "wchar": "wmemchr wmemcmp"}.get(path.stem, ""),
             "random": "srandom initstate setstate random",
             "regex": {"standalone": "regfree"}.get(path.stem, ""),
             "wintparse": "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax",
-            "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll a64l",
+            "intparse": "strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll a64l l64a",
             "setxid": "initgroups",
             "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw grantpt",
             "mb": "localeconv" if path.stem == "locale_ext" else "",
