@@ -7,10 +7,11 @@ uses the built-in C, POSIX and C.UTF-8 conventions; no user locale
 radix tables are claimed. Symbols are exported by the static archive
 and the separate freestanding interpreter, not the hosted primitives.
 
-The default build converts through the shared floating ring of
-[record 0173](../../docs/decisions/0173-musl-floating-ring.md), after a front
-for small numbers. The rest of this paragraph is about the exact-IEEE
-build. Compact ordinary decimals and hex use the integer-rational core,
+The default build handles decimal text with its small-number front or the
+shared decimal ring of
+[record 0173](../../docs/decisions/0173-musl-floating-ring.md). Hexadecimal
+text takes the separate native x87 hex path. The workspace described below is
+for the exact-IEEE build. Compact ordinary decimals and hex use the integer-rational core,
 and wide decimal inputs read their significant digits directly from the
 incoming C slice. The wide path builds one 2,054-cell base-10^9
 dyadic coefficient in place (8,216 bytes of digit storage), compares
@@ -34,9 +35,9 @@ Independent gates:
 The retained decimal digits bound covers every finite binary80 rounding
 threshold: negative dyadic exponents need at most 16,446 factors of
 five, with 5^10 < 10^7, plus a 65-bit midpoint coefficient; positive
-dyadic powers in range have far fewer digits. This arithmetic explains
-why work outside the deeper x87 compatibility policy can compare exact
-thresholds in the bounded workspace. Verus checks actual field shape,
+dyadic powers in range have far fewer digits. This bound explains
+why the exact-IEEE workspace can compare against the rounding thresholds; the
+default decimal ring instead follows musl's clipping and scaling. Verus checks actual field shape,
 carry and exponent packing, prefix/quantum decisions, scaling/quotient
 arithmetic and per-cell products; it does not yet fully refine stream
 comparison, C lifetime assumptions, assembly/fenv or the empirical

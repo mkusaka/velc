@@ -37,7 +37,8 @@ intermediate x87 stage rather than by one exact rounding.
 
 ## Reproduction and integration
 
-Run bash check.sh. One compiled C caller object is linked independently
+From the repository root, run `make strtod-parity` after bootstrapping the
+pinned toolchain and musl reference. One compiled C caller object is linked independently
 with pinned musl, the default velc static modules, and the alternate
 velc object. compare.py is the strict default gate: result bits, end
 pointer, errno and standard exception flags; no skips, but see hex-once.h. oracle.py is
@@ -53,8 +54,9 @@ smallest float, and strings at page boundaries. The paired
 guard thresholds are release-specific conclusions from this corpus,
 not guarantees for all future inputs.
 
-Import lib.rs as a static module, or make a no_std standalone object
-with its disclosed dependencies (errno, feraiseexcept, plus compiler
+Use `crates/velc-strtod/src/standalone.rs` to build the `no_std` conversion
+object. It imports `lib.rs` and wires its sibling modules. Link it with its
+disclosed dependencies (errno, feraiseexcept, plus compiler
 memcpy/memset/strlen). The default policy must be chosen for ABI
 integration; register the optional cfg only for independent tests.
 VELC_FP_IN_ARCHIVE=1 checks the default archive without injecting

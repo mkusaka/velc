@@ -15,7 +15,7 @@ exception flags and the control word, over the precision and rounding modes.
 | --- | --- | --- | --- |
 | `bounded-pc.sh` | normal numbers, PC24/53 | all | differences are counted; none is required or refused |
 | `near-min-dec80.sh` | exponents −16383 and −16382 | all | must differ in some row |
-| `full-divisor.sh` | exponents −16412 to −16384 | all | not accepted |
+| `full-divisor.sh` | exponents −16412 to −16384 | all | not used (only the core argument is read) |
 | `s65-floor.sh` | exponents −16447 to −16445 | all | must differ in some row |
 | `deeper-min-dec80.sh` | exponents −16387 to −16384 | 1,280 chosen rows, with the errno rule of `underflow_errno.py` | chosen rows differ from raw musl somewhere, before that errno rule; the other rows equal the current core |
 | `normal-dec80-overflow.sh` | decimal positions 4933 and 4934 | 1,280 chosen rows | chosen rows differ from musl somewhere; the other rows equal the current core |
