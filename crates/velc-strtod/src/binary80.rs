@@ -128,7 +128,7 @@ impl Result80 {
 }
 
 #[inline(never)]
-fn far(negative: bool, overflow: bool, mode: u32, early: bool, hex: bool) -> (Result80, i32, i32) {
+fn far(negative: bool, overflow: bool, mode: u32, early: bool) -> (Result80, i32, i32) {
     if overflow {
         let inf = infinity80(mode, negative);
         return (
@@ -148,13 +148,8 @@ fn far(negative: bool, overflow: bool, mode: u32, early: bool, hex: bool) -> (Re
         negative
     };
     let bits = Result80::from_parts(u64::from(away), 0, zero_sign);
-    let err = if MUSL_COMPAT && hex && !early && away {
-        0
-    } else {
-        34
-    };
     let flags = if MUSL_COMPAT && !early { 0x20 } else { 0x30 };
-    (bits, err, flags)
+    (bits, 34, flags)
 }
 
 // A finite unsigned word has an exact representation at x87 precision.
@@ -189,7 +184,7 @@ fn reference_dec<const W: usize>(
     if let Some((q, tail)) = cells {
         native_dec_parts(q, tail, e, a.negative, a.scan)
     } else {
-        far(a.negative, true, mode, early_over, a.hex)
+        far(a.negative, true, mode, early_over)
     }
 }
 
@@ -627,7 +622,6 @@ fn numeric80<const W: usize>(hex: bool, a: &mut Num<W>, mode: u32) -> (Result80,
             dpos > 4934,
             mode,
             if dpos > 4934 { early_over } else { early_under },
-            false,
         );
     }
     if hex {
@@ -642,7 +636,6 @@ fn numeric80<const W: usize>(hex: bool, a: &mut Num<W>, mode: u32) -> (Result80,
                 } else {
                     early_under
                 },
-                true,
             );
         }
     }
@@ -674,7 +667,7 @@ fn numeric80<const W: usize>(hex: bool, a: &mut Num<W>, mode: u32) -> (Result80,
     let floor = a.n.ratio_floor(&d);
     let e = floor + a.scale as i32;
     if e > EMAX {
-        return far(negative, true, mode, early_over, hex);
+        return far(negative, true, mode, early_over);
     }
     let mut enc = e.max(EMIN);
     let quant = enc - 63;
@@ -696,21 +689,12 @@ fn numeric80<const W: usize>(hex: bool, a: &mut Num<W>, mode: u32) -> (Result80,
         enc += 1;
     }
     if enc > EMAX {
-        return far(negative, true, mode, early_over, hex);
+        return far(negative, true, mode, early_over);
     }
     let exp = exponent80(q, enc);
-    let err = if exp == 0 && inexact && (!MUSL_COMPAT || !hex || q == 0) {
-        34
-    } else {
-        0
-    };
-    let flag = exception_policy(inexact, exp == 0 && (!MUSL_COMPAT || early_under), false);
-    let sign = if MUSL_COMPAT && q == 0 && inexact && !early_under {
-        mode == 1
-    } else {
-        negative
-    };
-    (Result80::from_parts(q, exp, sign), err, flag)
+    let err = if exp == 0 && inexact { 34 } else { 0 };
+    let flag = exception_policy(inexact, exp == 0, false);
+    (Result80::from_parts(q, exp, negative), err, flag)
 }
 
 fn convert80(bytes: &[u8], strict: bool) -> (Result80, i32, usize, i32) {
@@ -750,14 +734,23 @@ pub(super) fn convert_source80(
         if let Some(done) = ring::compact(bytes.compact_source(), strict) {
             return done;
         }
-        if let Some((p, negative)) = super::hex::start(bytes) {
-            let (r, used) = super::hex::read(bytes, p, negative, strict, 64, true);
-            return (r, 0, used, 0);
-        }
-        ring::bounded(bytes, strict)
+        convert_source80_slow(bytes, strict)
     }
     #[cfg(velc_fp_exact_ieee)]
     convert_nonhex80(bytes, strict)
+}
+
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(never)]
+fn convert_source80_slow(
+    bytes: &(impl Units + ?Sized),
+    strict: bool,
+) -> (Result80, i32, usize, i32) {
+    if let Some((p, negative)) = super::hex::start(bytes) {
+        let (r, used) = super::hex::read(bytes, p, negative, strict, 64, true);
+        return (r, 0, used, 0);
+    }
+    ring::bounded(bytes, strict)
 }
 
 fn convert_nonhex80(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
@@ -860,7 +853,6 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
             overflow,
             mode,
             if overflow { dpos > 8222 } else { dpos < -16573 },
-            false,
         );
     }
     let scale = workspace::origin(dpos);
@@ -910,7 +902,7 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
         {
             true
         } else {
-            return far(neg, true, mode, dpos > 8222, false);
+            return far(neg, true, mode, dpos > 8222);
         }
     } else {
         false
@@ -932,7 +924,7 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
             3
         };
         if staged_overflow && mant < J {
-            return far(neg, true, mode, false, false);
+            return far(neg, true, mode, false);
         }
         if near_min_dec80_admitted(mant, tail, e, dpos, a.digits, a.end, a.sticky)
             && masked_reduced_x87_precision()
@@ -986,7 +978,7 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
     let (q, carry) = round_carry(mant, inc);
     let enc = e.max(EMIN) + i32::from(carry);
     if enc > EMAX {
-        return far(neg, true, mode, false, false);
+        return far(neg, true, mode, false);
     }
     let exp = exponent80(q, enc);
     let err = if exp == 0 && inexact { 34 } else { 0 };
@@ -1005,7 +997,7 @@ fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i
         } else {
             point < -16573
         };
-        return far(neg, overflow, mode, early, false);
+        return far(neg, overflow, mode, early);
     }
     let scaled = ring.scale(point as i32, &TOP);
     let tail = u64::from(rest::<3>(ring.x, &scaled));
@@ -1019,7 +1011,7 @@ fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i
     }
     let e = scaled.exponent + 63;
     if e > EMAX {
-        return far(neg, true, mode, point > 8222, false);
+        return far(neg, true, mode, point > 8222);
     }
     if MUSL_COMPAT {
         return native_dec_parts(q, tail, e, neg, true);
@@ -1040,7 +1032,7 @@ fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i
     let (q, carry) = round_carry(kept, inc);
     let enc = e.max(EMIN) + i32::from(carry);
     if enc > EMAX {
-        return far(neg, true, mode, false, false);
+        return far(neg, true, mode, false);
     }
     let exp = exponent80(q, enc);
     let err = if exp == 0 && inexact { 34 } else { 0 };
@@ -1096,28 +1088,7 @@ pub unsafe extern "C" fn __velc_strtold80(
     let (i, neg) = fast_start(a);
     #[cfg(not(velc_fp_exact_ieee))]
     if super::hex::prefixed(a, i) {
-        let (plan, k) = super::hex::plan(a, i + 2, false);
-        let at = s.wrapping_add(k).cast_mut();
-        if let Some(plan) = plan {
-            // The caller completes the x87 stage before it stores the end pointer.
-            unsafe {
-                hex.write(NativeHex80 {
-                    plan,
-                    end: at,
-                    negative: neg,
-                });
-            }
-            return Result80 {
-                mant: 0,
-                se: 1 << 16,
-            };
-        }
-        if !end.is_null() {
-            unsafe {
-                end.write(at);
-            }
-        }
-        return Result80::from_parts(0, 0, neg);
+        return unsafe { native_hex80(a, i + 2, neg, s, end, hex) };
     }
     let (r, e, k, flags) = decimal_text80(a, false, i, neg);
     if flags != 0 {
@@ -1136,6 +1107,40 @@ pub unsafe extern "C" fn __velc_strtold80(
         }
     }
     r
+}
+
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(never)]
+unsafe fn native_hex80(
+    a: &[u8],
+    start: usize,
+    negative: bool,
+    s: *const c_char,
+    end: *mut *mut c_char,
+    hex: *mut NativeHex80,
+) -> Result80 {
+    let (plan, k) = super::hex::plan(a, start, false);
+    let at = s.wrapping_add(k).cast_mut();
+    if let Some(plan) = plan {
+        // The caller completes the x87 stage before it stores the end pointer.
+        unsafe {
+            hex.write(NativeHex80 {
+                plan,
+                end: at,
+                negative,
+            });
+        }
+        return Result80 {
+            mant: 0,
+            se: 1 << 16,
+        };
+    }
+    if !end.is_null() {
+        unsafe {
+            end.write(at);
+        }
+    }
+    Result80::from_parts(0, 0, negative)
 }
 
 /// # Safety
