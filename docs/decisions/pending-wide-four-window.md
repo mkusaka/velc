@@ -22,7 +22,9 @@ first paired job (53090393004) stopped in the Arm fixture's reference link:
 its printf needs libgcc's binary128 conversions. The fixed fixture names
 that archive on both static links and checks it in the link maps. The
 x86-64 job ran the timings but failed on a stray Python trailer; it is
-not a passing run. Adopt
+not a passing run. The initial x86-64 assembly check (53090537001) caught
+the shifted line number of the unchanged alias assembly. Refresh the
+ledger without changing the premises, then rerun the check. Adopt
 only if the proof, wrong version, linked differential and paired timing
 checks establish a win without a regression. A stable result for this
 needle does not establish general substring performance parity.
