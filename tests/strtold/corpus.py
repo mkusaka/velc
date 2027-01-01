@@ -80,6 +80,6 @@ def lines():
 
 Path("corpus.txt").write_text("".join(x+"\n" for x in lines()),encoding="ascii")
 
-# M110: these neighbors have distinct expected records for the two providers.
+# M110: both providers use the same sticky-marked ring at these midpoint neighbors.
 # The midpoint is ((2**64 + 5) / 2) times the binary80 minimum normal ULP.
 Path("ring-witness.txt").write_text("".join(show(2**64+5,-16446,6890,d)+"!\n" for d in (-1,0,1)),encoding="ascii")
