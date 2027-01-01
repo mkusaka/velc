@@ -2919,6 +2919,90 @@ fn compact_signed_exp(s:&CompactSource<'_>,mark:usize,strict:bool)->(r:(usize,i6
 }
 
 
+/// The one-word decimal front shares the lexical model with the compact ratio path.
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(always)]
+fn compact_word80(src: &CompactSource<'_>, strict: bool) -> (r: Option<(u64, i64, usize, bool)>)
+    requires src.decimal_view().len() <= 100,
+    ensures r.is_some() ==> {
+        let (word, scale, end, negative) = r.unwrap();
+        let s = src.decimal_view();
+        exists|start: usize, stop: usize, dot: int, frac: int, exp: i64|
+            start < stop <= end <= s.len() &&
+            #[trigger] compact_head_model(s, start, negative) &&
+            #[trigger] compact_span(s, start as int, stop as int, dot, frac, true) &&
+            #[trigger] compact_exp_model(s, stop, end, exp, true, strict) &&
+            word == dec_prefix_value(s, start as int, stop as int) && scale == exp as int-frac
+    },
+{
+    let size = src.decimal_len();
+    let (start, negative) = compact_decimal_head(src);
+    if start < size && src.decimal_at(start) == b'0' && start + 1 < size
+        && lower(src.decimal_at(start + 1)) == b'x' { return None; }
+    let ghost s = src.decimal_view();
+    let mut i = start;
+    let mut word = 0u64;
+    let mut kept = 0u32;
+    let mut frac = 0i64;
+    let mut point = false;
+    let ghost mut dot = -1int;
+    let mut got = false;
+    proof { lemma_pow0(10); assert(pow(10,19) == 10000000000000000000) by(compute); }
+    while i < size
+        invariant start <= i <= size == s.len() <= 100,
+            compact_span(s, start as int, i as int, dot, frac as int, got),
+            point == (dot >= 0), 0 <= frac <= i-start,
+            word == dec_prefix_value(s, start as int, i as int),
+            kept <= 19, (kept == 0) == (word == 0), word < pow(10,kept as nat),
+            pow(10,19) == 10000000000000000000,
+        decreases size-i,
+    {
+        let c = src.decimal_at(i);
+        if c == b'.' && !point {
+            point = true;
+            proof { dot = i as int; }
+            assert forall|j:int| start <= j <= i implies
+                if j == dot { #[trigger] s[j] == b'.' } else { dec_byte(s[j]) } by {};
+        } else {
+            let d = digit(c);
+            if d >= 10 { break; }
+            got = true;
+            frac = lexer_fraction_digit(frac, point);
+            assert forall|j:int| start <= j <= i implies
+                if j == dot { #[trigger] s[j] == b'.' } else { dec_byte(s[j]) } by {};
+            let ghost prior = word as int;
+            if word != 0 || d != 0 {
+                if kept == 19 { return None; }
+                proof {
+                    let p = pow(10, kept as nat);
+                    lemma_pow1(10);
+                    lemma_pow_adds(10, kept as nat, 1);
+                    if kept+1 < 19 { lemma_pow_increases(10, kept as nat+1, 19); }
+                    assert(word*10+d < 10*p) by(nonlinear_arith) requires word < p, d < 10;
+                }
+                word = word * 10 + d as u64;
+                kept += 1;
+            }
+            assert(dec_prefix_value(s, start as int, i as int+1) == 10*prior+d);
+        }
+        i += 1;
+    }
+    let (end, exp, ok) = compact_signed_exp(src, i, strict);
+    if !got || !ok { return None; }
+    let scale = exp-frac;
+    proof {
+        assert(exists|a: usize, b: usize, p: int, f: int, e: i64|
+            a < b <= end <= s.len() &&
+            #[trigger] compact_head_model(s, a, negative) &&
+            #[trigger] compact_span(s, a as int, b as int, p, f, true) &&
+            #[trigger] compact_exp_model(s, b, end, e, true, strict) &&
+            word == dec_prefix_value(s, a as int, b as int) && scale == e as int-f) by {
+            let (a,b,p,f,e)=(start,i,dot,frac as int,exp);
+        };
+    }
+    Some((word, scale, end, negative))
+}
+
 struct CompactShortcut {
     word:u32,
     factor:u32,
