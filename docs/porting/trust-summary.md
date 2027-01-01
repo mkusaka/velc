@@ -17,12 +17,12 @@ Made by `tools/ledger/ledger.py` from [the ledger](trust-ledger.tsv); do not edi
 | naked-asm | 0 | 1 | 0 | 1 | 0 |
 | no-decreases | 45 | 0 | 0 | 45 | 45 |
 | tracked-assume-new | 166 | 0 | 1 | 166 | 167 |
-| unchecked-attribute | 320 | 0 | 6 | 320 | 326 |
+| unchecked-attribute | 324 | 0 | 6 | 324 | 330 |
 | unsafe-block | 2960 | 181 | 306 | 3141 | 3266 |
 | unsafe-extern | 162 | 11 | 6 | 173 | 168 |
 | unsafe-fn | 1609 | 98 | 70 | 1707 | 1679 |
 | unsafe-impl | 10 | 0 | 0 | 10 | 10 |
-| **all** | 5996 | 397 | 759 | 6393 | 6755 |
+| **all** | 6000 | 397 | 759 | 6397 | 6759 |
 
 | unsafe keyword only | common | only aarch64 | only x86_64 | aarch64 | x86_64 |
 | --- | ---: | ---: | ---: | ---: | ---: |

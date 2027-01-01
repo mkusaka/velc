@@ -1389,10 +1389,14 @@
     "linker_only": [
       "cimag",
       "cimagf",
+      "conj",
+      "conjf",
+      "cproj",
+      "cprojf",
       "creal",
       "crealf"
     ],
-    "sha256": "a8cd8c1620be5a6ed34234d1f9b9da35b37e00f4d96eb623b1a3d2d374fe0fe9"
+    "sha256": "5297b077b86e29c79abdef381fe1cdc0feb7a5b3f2c688b43b5335ed366fe842"
   },
   "crates/velc-c/src/complex80.S": {
     "sha256": "cd5e61b2b6830be9449326042743a24bccf13fb3cc718b9f8891b2372cf12806"
@@ -2741,15 +2745,9 @@
     "sha256": "07a95f78b7997898190a409c1caf6e7f275a38b0723681ebac1cdef41c9b87c9"
   },
   "crates/velc-math/src/complex.rs": {
-    "sha256": "fcc59ab4fe5a30074e9084768ed288940de0fe8eae5921a59d1e9c8234eb7760"
+    "sha256": "c6ffbdd4575569ca712b404d31b42070e230e4ee360f698018529fd068db0cdb"
   },
   "crates/velc-math/src/core.rs": {
-    "external_bodies": [
-      "decode_binary32",
-      "decode_binary64",
-      "encode_binary32",
-      "encode_binary64"
-    ],
     "linker_only": [
       "__fpclassify",
       "__fpclassifyf",
@@ -2762,7 +2760,7 @@
       "finite",
       "finitef"
     ],
-    "sha256": "f7a6a670f7a6b5b017f77dd21d66774d51c88735568c1627b62d7a9097735a7c"
+    "sha256": "8d07c2e52e273ad5c5323bd84f702dc44e6739923ff836db707261d0a9b636f2"
   },
   "crates/velc-math/src/csqrt.rs": {
     "sha256": "b8d8c3afd73f875d3c81f2bc4d69653f9d6cffd49394665b4ec457afe36ec658"
@@ -2833,7 +2831,7 @@
     "sha256": "a1f3e0fdd44f3bea2dbce63e1ef21c7598ccf5c843f220314ec4a7e427c13346"
   },
   "crates/velc-math/src/lib.rs": {
-    "sha256": "d7e09a974d184561643a845f2169b74eef41552d692cc60e0cee0f0f422e52e6"
+    "sha256": "d194a2bdbf6952be7e71fda3ec4a3d3e4a01e70f92fc0eb5969aa84f7dbc34e7"
   },
   "crates/velc-math/src/log.rs": {
     "sha256": "99e7ca39bfefb447263ef95a907fd09f8e4f74f366c86b9de0aa5659cc7c976d"
@@ -2867,6 +2865,15 @@
   },
   "crates/velc-math/src/remquo.rs": {
     "sha256": "7999841924439d12c457affe41b58bbb827856dd09ffeffa8d0b5a40b3c7b134"
+  },
+  "crates/velc-math/src/representation.rs": {
+    "external_bodies": [
+      "decode_binary32",
+      "decode_binary64",
+      "encode_binary32",
+      "encode_binary64"
+    ],
+    "sha256": "58090eef60be60100f232ac4bf5a5977d5fbdae9f8960289abc94f95cc37dfaf"
   },
   "crates/velc-math/src/rounding.rs": {
     "sha256": "d1924bb54155b3659ce3e39e834e50e424cb46fa02b3860161c3841e500dc798"
@@ -9294,7 +9301,7 @@
     "sha256": "e18b8f14b5954f02c52c5e36950a37ff5eba9b2f8e78c6ea3a4595bebe3e8688"
   },
   "tools/aarch64/check.sh": {
-    "sha256": "e5cd19d5bcff435b318b459b963e4c1ef7646e33acba6a152c4b764e302c1b13"
+    "sha256": "e63269f13397d7f7799257550db895b14d8da1c18a00837991c7669b00c54e4f"
   },
   "tools/aarch64/sdk.py": {
     "sha256": "1238d216ebee2bbd2fe035b8c3b821de8beae40520244d1cd438dfcd0380bcdc"
@@ -9519,7 +9526,7 @@
     "sha256": "689ae8b221368f444597bab447cf3a78821db2d90f2f25a5f5ac19fe1de852c8"
   },
   "verification/boundary.py": {
-    "sha256": "22f583f955a4f14a80a4a91c7293047de13ae7f24da8fde92e9fef8db1e6b9cc"
+    "sha256": "b18f69fa562c299758deb6948d4b13873e3a4d3f089a4c266273ea33dc6c648d"
   },
   "verification/bounded.py": {
     "sha256": "17f90d82ebe6f87e1541237d383d08a43d249775f27c1504d614b39dca0f3c28"
@@ -9809,16 +9816,16 @@
     "sha256": "fe82f6017e214927d71cfa791a07d0cb87bb881eceda0927f1cdaef96705a64a"
   },
   "verification/check.py": {
-    "sha256": "4cae28a6e769a7e55459cae7e023daceb354a9b0f00a2839b30595bf7bb87ccc"
+    "sha256": "7697ab905c075145ea4450bd1e978a4c4ae0a027dc6c96c89db3dbb0c553f7d3"
   },
   "verification/components.py": {
     "sha256": "373fb4a5e850573befe9c243eef6d0a917d9c4a2616d4a87c77eb29b68527ab6"
   },
   "verification/contracts.py": {
-    "sha256": "00390e5c5df237c9d0301b9f0d7d5187f62cd6b743c27659d249fe90da7b11d7"
+    "sha256": "16b3bcd45fcc5387126be81a420254cbd3497b550db1a9ac9a150915ee9dcb3a"
   },
   "verification/coverage.json": {
-    "sha256": "0b43ac2d57903bad762a1610408467182cc14a67281f3b5727c25bd4bd5c1a06"
+    "sha256": "b8fbe83e6145c7a6ecc5f81048f198ea6f069311d0527b8047f1bc3fdbb3ac3c"
   },
   "verification/coverage.py": {
     "sha256": "65c59af8699402e6f4d46dd36cd5c41aad8e66d6b6c3df3b78f5469a5e6e5242"
@@ -9866,13 +9873,13 @@
     "sha256": "4327158b5df84178d1a2df05f3ebeb341613b7e97fcefcadc54ad411d445067a"
   },
   "verification/mutants.py": {
-    "sha256": "70ce8a5579ca14dc376183f0edf20f5fd7f7d98db8532cfd4afaaa6c95a8081e"
+    "sha256": "d1b1619a3ee7129f2e0d829a50fd83f0867a4a867e488725fed0704c6d6a0b39"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "9f52c11fe73bbcc6489963c9a3638e7b238137078263c0453817a0b0a7f73e74"
   },
   "verification/mutation.py": {
-    "sha256": "7a4b6da0d5744f9bda132880385b6206034d39985386d894b350a83e44ba8b30"
+    "sha256": "e4180d2df5c33870f736fe342febab1e8b97692ca3f64c74eab3b9be168000db"
   },
   "verification/mutation_receipts.py": {
     "sha256": "4c9ac31400af337f8d50f8655a9bcb091d7c12337859bb250206f7cd8de4b628"
@@ -9896,7 +9903,7 @@
     "sha256": "7494449fb5603d2558262910d60d5e70ff34716b0fd66a1a733c171a012d465b"
   },
   "verification/proof_map.py": {
-    "sha256": "4f8bc0edf283d69ba4fbed562f28f675fe98cee2204981a193cf9e8c9995bae6"
+    "sha256": "2b522fffce923e716f5ff09ca7e87c41ac98f45e690e2c4ae8235cd46517c7be"
   },
   "verification/real-math/README.md": {
     "sha256": "ba4ee0cb06bec722def11432214eda7606a9f9eabca7e5e875e38e4420c70e17"
@@ -9934,6 +9941,9 @@
   "verification/record.py": {
     "sha256": "246b13066b368c98d94973306ee03f94d0a6a89904b662d88f63de5554783172"
   },
+  "verification/rust_text.py": {
+    "sha256": "a3b5eed8eca9c8a9261c590c358addcdb459b866ba31be1c5168bd0c6173bed5"
+  },
   "verification/solver-cross.py": {
     "sha256": "d34cba38425eed099e76e105f8a097aeab76ed039c714adbee65bd0012e40ab4"
   },
@@ -9941,10 +9951,13 @@
     "sha256": "725f211b36b2b2f328a372e812c8194f0d0e9a244897ea96aaf011b9237d1ddf"
   },
   "verification/static.py": {
-    "sha256": "bf93736bb0cf1005682c1a036f2b225eae78db5359b178fd5fe9adff56de4158"
+    "sha256": "0812871feff145987eda71986d39652970838309b63f158ebc2d6eec32994a99"
   },
   "verification/symbol_origins.py": {
     "sha256": "8eb8495b76ba2498552f37fcdc230fe68684c5a5b6f371b5fcd3ace120b729dc"
+  },
+  "verification/test_check.py": {
+    "sha256": "fc15a50de406f84564d649c2b34b54350a9488bbfedd76f523a32687de828eb9"
   },
   "verification/trig32_certificate.py": {
     "sha256": "5f34823da8d243476991ba43ed9e4f0b64e2d4f62c4a44027972b0755cdd426f"

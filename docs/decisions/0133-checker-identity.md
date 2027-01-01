@@ -1,8 +1,8 @@
-# Keep checker evidence attached to its source
+# 0133: Keep checker evidence attached to its source
 
-**2027-01-01 · First repair; corrected after review**
+**2027-01-01 · Adopted, in part corrected by 0134**
 
-[The follow-up](pending-checker-scope.md) withdraws the unsafe shortcuts and
+[The follow-up](0134-checker-scope.md) withdraws the unsafe shortcuts and
 supersedes the Arm `mbsnrtowcs` termination upgrade and the four digest edits.
 
 The proof map now resolves the free function of a directly declared module

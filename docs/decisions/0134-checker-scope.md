@@ -1,6 +1,6 @@
-# Keep ambiguous checker evidence instead of guessing the scope
+# 0134: Keep ambiguous checker evidence instead of guessing the scope
 
-**2027-01-01 · Adopted after refusal of the first identity repair**
+**2027-01-01 · Adopted**
 
 - `contracts.py`: use the release unit's target set, not the set left by
   filtering the file with `cfg`. Putting an x86-only inner attribute on the
