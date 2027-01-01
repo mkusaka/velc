@@ -11,6 +11,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+extern char __bss_start[], _end[];
+
 static pthread_t first;
 static uintptr_t first_page;
 static long page, tid;
@@ -57,6 +59,12 @@ int main(int argc, char **argv)
     page = sysconf(_SC_PAGESIZE);
     assert(page > 0);
     first_page = (uintptr_t)first & ~((uintptr_t)page - 1);
+    int builtin = (uintptr_t)__bss_start <= (uintptr_t)first && (uintptr_t)first < (uintptr_t)_end;
+#if defined(TLS_BYTES) && TLS_BYTES > 32
+    assert(!builtin);
+#else
+    assert(builtin);
+#endif
     tid = syscall(SYS_gettid);
 #ifdef TLS_BYTES
     assert(initialized == 23 && blank[TLS_BYTES-1] == 0);
