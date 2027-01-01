@@ -22,8 +22,9 @@ respective checks. Exercise the checked entries on either edge of a page.
 The two-input stop mask and the scalar observation implementation are
 unchanged. The first x86-64 trial put the typed wrapper beside the
 shared SSE2 helper, but stdio also includes that module and has no
-string view. Keep the checked leaf in the string module; the memory
-and stdio helper stays unchanged.
+string module. Keep the checked leaf in the string block module and
+mount that same x86-64 block beside the scanner in stdio, as on Arm.
+The raw helper shared with memory remains unchanged.
 
 On x86-64 the zero-only mask also completes the source scan used by
 `strcpy` and `stpcpy`, with the N byte-store premise O6. AArch64 reverse

@@ -12,6 +12,10 @@ use velc_base::files;
 #[allow(dead_code)]
 #[path = "../../velc-string/src/block_aarch64.rs"]
 mod block;
+#[cfg(target_arch = "x86_64")]
+#[allow(dead_code)]
+#[path = "../../velc-string/src/block_x86_64.rs"]
+mod block;
 #[cfg(target_arch = "aarch64")]
 mod float128;
 mod float80_decimal;
