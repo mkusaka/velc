@@ -127,6 +127,11 @@ TRANSPORT = re.compile(r"\{\s*(?:\w+\(\s*\w+\s*::\s*[A-Z][A-Z_0-9]*\s*\)\s*\}|"
 NOMINAL = re.compile(r"(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+\s*::\s*)*\w+)(?:\s*<[^>]*>)?")
 
 
+def result_notes(groups):
+    return {(symbol, arch): group.get("remaining_by_target", {}).get(arch, group["remaining"])
+            for group in groups for symbol in group["symbols"] for arch in ledger.ARCHES}
+
+
 def named(texts, limit=3):
     texts = sorted(set(texts))
     return ", ".join(texts[:limit]) + (f" and {len(texts) - limit} more" if len(texts) > limit else "")
@@ -503,7 +508,7 @@ class Everything:
         self.entries = collections.defaultdict(list)
         for row in entries:
             self.entries[row["function"], row["arch"]].append(row)
-        self.left = {s: g["remaining"] for g in json.loads((ROOT / "verification/coverage.json").read_text()) for s in g["symbols"]}
+        self.left = result_notes(json.loads((ROOT / "verification/coverage.json").read_text()))
 
     def function(self, key):
         return self.source.facts[key[0]]["functions"][key[1]]
@@ -828,7 +833,7 @@ class Everything:
         elif by_kani:
             result = f"{LIMITS}: {'; '.join(sorted(set(by_kani)))}" if any(by_kani) else COMPLETE
         elif any(self.verified(key) and "ensures" in self.function(key)["mentions"] for _, key in credit):
-            result = f"{PARTLY}: {self.left.get(symbol) or 'no contract states the whole result'}"
+            result = f"{PARTLY}: {self.left.get((symbol, arch)) or 'no contract states the whole result'}"
         else:
             result = f"{NOT}: no contract about it"
 
@@ -1118,6 +1123,30 @@ def check_result_slice_premises(right):
             raise SystemExit(f"--test: {name} must name H1 without crediting its x86-64 C entry or hardware result")
 
 
+def check_ring_premise(right, rows):
+    # Scan aliases are separate entries, not inferred from a single %Lf call.
+    scan = "fscanf scanf sscanf vfscanf vscanf vsscanf fwscanf swscanf vfwscanf vswscanf vwscanf wscanf".split()
+    text = ("strtold", "strtold_l", "__strtold_l", "wcstold")
+    related = set(text) | set(scan) | {"__isoc99_" + name for name in scan}
+    for name in related:
+        for arch in ledger.ARCHES:
+            if (name, arch) not in right.entries:
+                continue
+            _, _, result, _, assumptions = right.verdicts(name, arch)
+            if ("M111" in assumptions.split()) != (arch == "x86_64"):
+                raise SystemExit(f"--test: M111 has the wrong scope for {name} on {arch}: {assumptions}")
+            if arch == "aarch64" and ("x87" in result or "ring replacement" in result or "default ring" in result):
+                raise SystemExit(f"--test: Arm result notes for {name} mention the x86-64 ring: {result}")
+    for name in ("strtod", "strtof", "wcstod", "wcstof"):
+        for arch in ledger.ARCHES:
+            _, _, result, _, assumptions = right.verdicts(name, arch)
+            if "M111" in assumptions.split() or arch == "aarch64" and "x87" in result:
+                raise SystemExit(f"--test: incorrect ring or result scope for {name} on {arch}")
+    stripped = re.sub(r"(?m)^\| M111 \|.*\n", "", (ROOT / ASSUMPTIONS).read_text())
+    if "M111" in Everything(rows, assumptions=stripped).verdicts("strtold", "x86_64")[4].split():
+        raise SystemExit("--test: M111 survived removal of the assumption row")
+
+
 def wrong():
     """What makes a function lose a verdict, and nothing else may keep it."""
     rows, integer = entries(), "crates/velc-integer/src/lib.rs"
@@ -1136,6 +1165,7 @@ def wrong():
     wrong_attribution(rows, right)
     wrong_decomposition(right)
     check_result_slice_premises(right)
+    check_ring_premise(right, rows)
     for arch in ledger.ARCHES:
         for name in ("fgetc", "exit", "fork", "bsearch"):
             if CALLBACK_SCOPE not in right.verdicts(name, arch)[4].split():
