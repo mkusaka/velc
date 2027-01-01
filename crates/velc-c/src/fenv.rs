@@ -47,6 +47,11 @@ pub unsafe extern "C" fn fegetenv(env: *mut Env) -> i32 {
     unsafe { environment::fegetenv(env) }
 }
 
+#[cfg(target_arch = "x86_64")]
+#[path = "fenv_x86_entry.rs"]
+mod install;
+
+#[cfg(target_arch = "aarch64")]
 #[unsafe(no_mangle)]
 /// # Safety
 /// Input must be a valid captured env or FE_DFL_ENV.

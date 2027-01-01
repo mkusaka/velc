@@ -82,6 +82,9 @@ crates/velc-boot/src/lib.rs:publish	common	e622420c02a4	velc-boot/pie_stores
 crates/velc-boot/src/lib.rs:relocation	common	c685335e4b96	velc-boot/pie_loads	
 crates/velc-boot/src/lib.rs:seal	common	83ef52fd0083	velc-boot/pie_seal	
 crates/velc-bytes/src/dup.rs:allocate	common	7162b49e3cbe	velc-bytes/dup_allocate	
+crates/velc-bytes/src/fenv.rs:install_fenv_image_x86	x86_64	75e72f4239d8		inlined environment loading exercised by captured and default cases in tests/fenv/smoke.c
+crates/velc-bytes/src/scale.rs:arm_scale_step32	aarch64	624ef1b79cf6		inlined Arm multiply exercised through scalbnf in tests/math-edges and tests/aarch64/math/probe.c
+crates/velc-bytes/src/scale.rs:arm_scale_step64	aarch64	b3104551ad1f		inlined Arm multiply exercised through scalbn in tests/math-edges and tests/aarch64/math/probe.c
 crates/velc-cat/src/gettext.rs:Block::bytes	common	2ff33352b794	cat/owned_block	
 crates/velc-cat/src/gettext.rs:Block::bytes_mut	common	a68267181270	cat/owned_block	
 crates/velc-cat/src/gettext.rs:block	common	b118bef70a50	cat/owned_block	
@@ -99,6 +102,7 @@ crates/velc-cat/src/standalone.rs:fill	common	553cc6f51e04	cat/cat_files
 crates/velc-cat/src/standalone.rs:open_file	common	7c93ba51e612	cat/cat_files	
 crates/velc-cat/src/standalone.rs:region	common	cfacd4c2408e	cat/cat_region	
 crates/velc-cat/src/standalone.rs:status	common	1dbfbc1fb1da	cat/cat_files	
+crates/velc-cpuclock/src/standalone.rs:convert_elapsed	common	ebb83fcfe079		inlined conversion exercised through difftime in tests/cpuclock/smoke.c and tests/aarch64/gaps/clocks.c
 crates/velc-crypt/src/common.rs:failed	common	254efa50007e	crypt/crypt_answers	
 crates/velc-crypt/src/des.rs:store	common	e916ca85be16	crypt/crypt_block_key	
 crates/velc-crypt/src/des.rs:stored	common	35b908062b99	crypt/crypt_block_key	
@@ -135,6 +139,7 @@ crates/velc-glob/src/system.rs:Pattern::matches	common	088065894fb2	glob/glob_pa
 crates/velc-glob/src/system.rs:Pattern::new	common	0abadd8235ff	glob/glob_pattern	
 crates/velc-glob/src/system.rs:mode	common	b94f1eb9d5c9	glob/glob_status	
 crates/velc-glob/src/system.rs:there	common	8d7bc8152f4d	glob/glob_status	
+crates/velc-intparse/src/standalone.rs:l64a_buffer_address	common	9d2c682d7820		inlined projection exercised by the l64a calls in tests/printable-long/fixture.c and tests/aarch64/gaps/texts.c
 crates/velc-ldso/src/audit.rs:Memory::row	x86_64	e8cce1b18c17		a proof function: there is no code
 crates/velc-ldso/src/audit.rs:memory	x86_64	9d33fed418e0		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-ldso/src/mapping.rs:clear	common	39f71f531e54	ldso/loader_pages	

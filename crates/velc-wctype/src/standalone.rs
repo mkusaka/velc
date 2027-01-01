@@ -9,69 +9,28 @@ use vstd::prelude::*;
 unsafe extern "C" {
     fn __ctype_get_mb_cur_max() -> usize;
 }
+verus! {
 type Row = (u32, u32, u32, i32, i32);
 type Properties = (u32, i32, i32);
 
 // Adjacent rows need only their last code point. The low byte selects the
 // mask and case deltas shared by all intervals with the same properties.
 struct Table {
-    ends: [u32; table::TABLE.len()],
+    ends: [u32; table::ENDS.len()],
     properties: [Properties; 256],
 }
 
-// Certify both the original intervals and the lossless encoding at compile time.
-static PACKED: Table = {
-    let mut ends = [0; table::TABLE.len()];
-    let mut properties = [(0, 0, 0); 256];
-    let mut used = 0;
-    let rows = table::TABLE;
-    assert!(!rows.is_empty() && rows[0].0 == 0);
-    let mut i = 0usize;
-    let mut next = 0u32;
-    while i < rows.len() {
-        let (lo, hi, mask, lower, upper) = rows[i];
-        assert!(lo == next && lo <= hi && hi <= 0x10ffff);
-        assert!(mask <= 0x0fff);
-        assert!(lo as i64 + lower as i64 >= 0 && hi as i64 + lower as i64 <= 0x10ffff);
-        assert!(lo as i64 + upper as i64 >= 0 && hi as i64 + upper as i64 <= 0x10ffff);
-        let mut key = 0;
-        while key < used {
-            let (m, l, u) = properties[key];
-            if m == mask && l == lower && u == upper {
-                break;
-            }
-            key += 1;
-        }
-        if key == used {
-            properties[key] = (mask, lower, upper);
-            used += 1;
-        }
-        ends[i] = (hi << 8) | key as u32;
-        next = hi + 1;
-        i += 1;
-    }
-    assert!(next == 0x110000);
+exec static PACKED: Table
+    ensures rows(PACKED.ends@, PACKED.properties@) == packed_rows(),
+{
+    reveal(packed_rows);
+    Table { ends: table::ENDS, properties: table::PROPERTIES }
+}
 
-    // A later insertion could overwrite a shared slot. Decode only the finished table.
-    let packed = Table { ends, properties };
-    i = 0;
-    while i < rows.len() {
-        let (lo, hi, mask, lower, upper) = rows[i];
-        let start = if i == 0 {
-            0
-        } else {
-            (packed.ends[i - 1] >> 8) + 1
-        };
-        let end = packed.ends[i];
-        let (m, l, u) = packed.properties[(end & 255) as usize];
-        assert!(start == lo && end >> 8 == hi);
-        assert!(m == mask && l == lower && u == upper);
-        i += 1;
-    }
-    packed
-};
+spec fn class_bit(tag: usize) -> u32 {
+    if 1 <= tag <= 12 { 1u32 << (tag-1) as u32 } else { 0u32 }
+}
 
-verus! {
 fn route(c:u32,a:u32,b:u32)->(r:u8)
  requires a<=b
  ensures r==if c<a {0u8}else if c>b {2u8}else{1u8}
@@ -94,7 +53,7 @@ fn wtob(c:u32,single:bool)->(r:i32)
 {if c<128 {c as i32}else if single && c>=0xdf80 && c<=0xdfff {(c-0xdf00) as i32}else{-1}}
 #[allow(clippy::manual_range_contains)]
 fn bit(tag:usize)->(v:u32)
- ensures v==if 1<=tag<=12 {1u32<< (tag-1) as u32}else{0u32}
+ ensures v == class_bit(tag),
 {if tag>=1 && tag<=12 {1u32<<(tag-1)}else{0}}
 fn shifted(c:u32,delta:i32)->(r:u32)
  ensures r as int==if 0<=c as int+delta as int<=u32::MAX as int {c as int+delta as int}else{c as int}
@@ -107,7 +66,7 @@ fn direction(tag:usize)->(r:u8)
 {if tag==1 {1}else if tag==2 {2}else{0}}
 }
 verus! {
-// Same finite conditions as the compile-time concrete TABLE certificate.
+// The generated intervals cover the domain without gaps or overlap.
 spec fn row_valid(row:Row)->bool {
     &&& row.0<=row.1<=0x10ffff
     &&& row.2<=0x0fff
@@ -170,6 +129,96 @@ spec fn rows(ends: Seq<u32>, properties: Seq<Properties>) -> Seq<Row> {
         let (mask, lower, upper) = properties[(ends[i] & 255u32) as int];
         (lo, ends[i] >> 8, mask, lower, upper)
     })
+}
+
+#[verifier::opaque]
+spec fn packed_rows() -> Seq<Row> {
+    rows(table::ENDS@, table::PROPERTIES@)
+}
+
+spec fn valid_slot(ends: Seq<u32>, properties: Seq<Properties>, i: int) -> bool {
+    let hi = (ends[i] >> 8) as int;
+    let lo = if i == 0 { 0int } else { (ends[i-1] >> 8) as int + 1 };
+    let (mask, lower, upper) = properties[(ends[i] & 255u32) as int];
+    lo <= hi <= 0x10ffff && mask <= 0xfff
+        && 0 <= lo + lower as int && hi + lower as int <= 0x10ffff
+        && 0 <= lo + upper as int && hi + upper as int <= 0x10ffff
+}
+
+spec fn valid_chunk(ends: Seq<u32>, props: Seq<Properties>, lo: int, hi: int) -> bool
+    decreases hi - lo,
+{
+    if hi <= lo {
+        true
+    } else if hi == lo + 1 {
+        valid_slot(ends, props, lo)
+    } else {
+        let mid = lo + (hi - lo) / 2;
+        valid_chunk(ends, props, lo, mid) && valid_chunk(ends, props, mid, hi)
+    }
+}
+
+proof fn chunk_slot(ends: Seq<u32>, props: Seq<Properties>, lo: int, hi: int, i: int)
+    requires lo <= i < hi, valid_chunk(ends, props, lo, hi),
+    ensures valid_slot(ends, props, i),
+    decreases hi - lo,
+{
+    if hi > lo + 1 {
+        let mid = lo + (hi - lo) / 2;
+        if i < mid { chunk_slot(ends, props, lo, mid, i); }
+        else { chunk_slot(ends, props, mid, hi, i); }
+    }
+}
+}
+
+// One proof obligation per chunk keeps evaluation and SMT within their default limits.
+macro_rules! certify_slots {
+    ($($check:ident: $lo:literal..$hi:literal),+ $(,)?) => {
+        verus! {
+        $(proof fn $check()
+            ensures valid_chunk(table::ENDS@, table::PROPERTIES@, $lo, $hi),
+        { assert(valid_chunk(table::ENDS@, table::PROPERTIES@, $lo, $hi)) by(compute_only); })+
+
+        proof fn packed_slot(i: int)
+            requires 0 <= i < table::ENDS.len(),
+            ensures valid_slot(table::ENDS@, table::PROPERTIES@, i),
+        {
+            $(if $lo <= i < $hi {
+                $check();
+                chunk_slot(table::ENDS@, table::PROPERTIES@, $lo, $hi, i);
+                return;
+            })+
+            assert(false);
+        }
+        }
+    };
+}
+certify_slots!(
+    slots0: 0..256, slots1: 256..512, slots2: 512..768, slots3: 768..1024,
+    slots4: 1024..1280, slots5: 1280..1536, slots6: 1536..1792, slots7: 1792..2048,
+    slots8: 2048..2304, slots9: 2304..2560, slots10: 2560..2816, slots11: 2816..3072,
+    slots12: 3072..3179,
+);
+
+verus! {
+proof fn packed_certificate()
+    ensures certificate(packed_rows()),
+{
+    reveal(packed_rows);
+    let t = packed_rows();
+    let e = table::ENDS@;
+    assert(table::ENDS[3178] >> 8 == 0x10ffffu32) by(compute_only);
+    assert forall |i: int| 0 <= i < t.len() implies row_valid(#[trigger] t[i]) by {
+        packed_slot(i);
+        if i > 0 {
+            let w = e[i - 1];
+            assert(w >> 8 <= 0x00ffffffu32) by(bit_vector);
+        }
+    }
+    assert forall |i: int| 0 < i < t.len() implies (#[trigger] t[i]).0 as int == t[i-1].1 as int + 1 by {
+        let w = e[i - 1];
+        assert(w >> 8 <= 0x00ffffffu32) by(bit_vector);
+    }
 }
 
 #[inline(always)]
@@ -236,11 +285,41 @@ fn find(ends: &[u32], properties: &[Properties; 256], c: u32) -> (r: Option<(usi
  }
  None
 }
+
+spec fn contains(t: Seq<Row>, i: int, c: u32) -> bool {
+    0 <= i < t.len() && t[i].0 <= c <= t[i].1
 }
+
+spec fn codepoint_row(c: u32) -> Option<Row> {
+    if c > 0x10ffff {
+        None
+    } else {
+        let t = packed_rows();
+        Some(t[choose |i: int| contains(t, i, c)])
+    }
+}
+
 // All the class predicates and case mappings use the same interval search.
 #[inline(never)]
-fn lookup(c: u32) -> Option<Row> {
-    find(&PACKED.ends, &PACKED.properties, c).map(|(_, row)| row)
+fn lookup(c: u32) -> (r: Option<Row>)
+    ensures r == codepoint_row(c),
+{
+    proof { packed_certificate(); }
+    let found = find(&PACKED.ends, &PACKED.properties, c);
+    proof {
+        if let Some((i, _)) = found {
+            let t = packed_rows();
+            assert(row_valid(t[i as int]));
+            assert(contains(t, i as int, c));
+            let j = choose |j: int| contains(t, j, c);
+            if j < i { row_before(t, j, i as int); }
+            if i < j { row_before(t, i as int, j); }
+        }
+    }
+    found.map(|(_, row): (usize, Row)| -> (r: Row)
+        ensures r == row,
+    { row })
+}
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn btowc(c: i32) -> u32 {
@@ -250,33 +329,116 @@ pub extern "C" fn btowc(c: i32) -> u32 {
 pub extern "C" fn wctob(c: u32) -> i32 {
     wtob(c, unsafe { __ctype_get_mb_cur_max() } == 1)
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn iswctype(c: u32, tag: usize) -> i32 {
-    let b = bit(tag);
-    i32::from(b != 0 && lookup(c).is_some_and(|r| r.2 & b != 0))
+verus! {
+#[inline(always)]
+pub closed spec fn class_answer(c: u32, tag: usize) -> i32 {
+    let b = class_bit(tag);
+    if b != 0u32 && match codepoint_row(c) {
+        Some(row) => row.2 & b != 0u32,
+        None => false,
+    } { 1i32 } else { 0i32 }
 }
-macro_rules! classified {
- ($($fun:ident,$local:ident,$weak:ident,$tag:literal);* $(;)?) => {$(
-  #[unsafe(no_mangle)]
-  pub extern "C" fn $fun(c:u32)->i32 {iswctype(c,$tag)}
-  #[unsafe(no_mangle)]
-  pub extern "C" fn $local(c:u32,_locale:*mut c_void)->i32 {$fun(c)}
+
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn iswctype(c: u32, tag: usize) -> (r: i32)
+    ensures r == class_answer(c, tag),
+{
+    let b = bit(tag);
+    // Keep the closure and match shape of the original Option::is_some_and.
+    (b != 0 && {
+        let f = |row: Row| -> (hit: bool)
+            ensures hit == (row.2 & b != 0u32),
+        { row.2 & b != 0 };
+        match lookup(c) { None => false, Some(row) => f(row) }
+    }) as i32
+}
+}
+verus! {
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswalnum(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 1), { iswctype(c, 1) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswalnum_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 1), { iswalnum(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswalpha(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 2), { iswctype(c, 2) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswalpha_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 2), { iswalpha(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswblank(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 3), { iswctype(c, 3) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswblank_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 3), { iswblank(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswcntrl(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 4), { iswctype(c, 4) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswcntrl_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 4), { iswcntrl(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswdigit(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 5), { iswctype(c, 5) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswdigit_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 5), { iswdigit(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswgraph(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 6), { iswctype(c, 6) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswgraph_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 6), { iswgraph(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswlower(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 7), { iswctype(c, 7) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswlower_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 7), { iswlower(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswprint(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 8), { iswctype(c, 8) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswprint_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 8), { iswprint(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswpunct(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 9), { iswctype(c, 9) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswpunct_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 9), { iswpunct(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswspace(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 10), { iswctype(c, 10) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswspace_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 10), { iswspace(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswupper(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 11), { iswctype(c, 11) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswupper_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 11), { iswupper(c) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn iswxdigit(c: u32) -> (r: i32)
+    ensures r == class_answer(c, 12), { iswctype(c, 12) }
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswxdigit_l(c: u32, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, 12), { iswxdigit(c) }
+}
+
+macro_rules! class_aliases {
+ ($($local:ident,$weak:ident);* $(;)?) => {$(
   global_asm!(concat!(".weak ",stringify!($weak)),concat!(".set ",stringify!($weak),",",stringify!($local)));
  )*};
 }
-classified!(
- iswalnum,__iswalnum_l,iswalnum_l,1;
- iswalpha,__iswalpha_l,iswalpha_l,2;
- iswblank,__iswblank_l,iswblank_l,3;
- iswcntrl,__iswcntrl_l,iswcntrl_l,4;
- iswdigit,__iswdigit_l,iswdigit_l,5;
- iswgraph,__iswgraph_l,iswgraph_l,6;
- iswlower,__iswlower_l,iswlower_l,7;
- iswprint,__iswprint_l,iswprint_l,8;
- iswpunct,__iswpunct_l,iswpunct_l,9;
- iswspace,__iswspace_l,iswspace_l,10;
- iswupper,__iswupper_l,iswupper_l,11;
- iswxdigit,__iswxdigit_l,iswxdigit_l,12;
+class_aliases!(
+ __iswalnum_l,iswalnum_l; __iswalpha_l,iswalpha_l; __iswblank_l,iswblank_l;
+ __iswcntrl_l,iswcntrl_l; __iswdigit_l,iswdigit_l; __iswgraph_l,iswgraph_l;
+ __iswlower_l,iswlower_l; __iswprint_l,iswprint_l; __iswpunct_l,iswpunct_l;
+ __iswspace_l,iswspace_l; __iswupper_l,iswupper_l; __iswxdigit_l,iswxdigit_l;
 );
 const _: () = assert!(size_of::<Tracked<&Cells<u8>>>() == 0);
 verus! {
@@ -344,11 +506,11 @@ pub extern "C" fn towctrans(c: u32, t: *const i32) -> u32 {
         _ => c,
     }
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn __iswctype_l(c: u32, t: usize, _locale: *mut c_void) -> i32 {
-    iswctype(c, t)
-}
 verus! {
+#[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
+pub extern "C" fn __iswctype_l(c: u32, t: usize, _locale: *mut u8) -> (r: i32)
+    ensures r == class_answer(c, t), { iswctype(c, t) }
+
 /// # Safety
 /// As for `wctype`; the locale is unused.
 #[allow(improper_ctypes_definitions)]
