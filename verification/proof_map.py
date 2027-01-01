@@ -85,6 +85,7 @@ __sched_cpucount
 htons ntohs htonl ntohl
 gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
 ether_line ether_hostton ether_ntohost
+__freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking
 wmemchr wmemcmp a64l
 atoi atol atoll
 pthread_equal thrd_equal
@@ -1114,7 +1115,10 @@ def check_result_slice_premises(right):
     for arch in ledger.ARCHES:
         for names, wanted in ((borrowed + descriptors, "I1 U3"), (case, "O1"),
                               ("__signbit __signbitf finite finitef".split(), "H1"),
-                              (locale + "htonl htons ntohl ntohs".split(), "-")):
+                              ("__freadable __fwritable __flbf".split(), "I29 U3"),
+                              ("__fbufsize __fpending __freadahead".split(), "I31 U3"),
+                              ("__freading __fwriting".split(), "I32 U3"),
+                              (locale + "htonl htons ntohl ntohs __fsetlocking".split(), "-")):
             for name in names:
                 _, safety, result, _, assumptions = right.verdicts(name, arch)
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):

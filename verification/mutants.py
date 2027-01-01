@@ -126,6 +126,14 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
 POST_ONLY = [
     *(("netdb", "reference_empty.rs", name, "core::ptr::null_mut()", "core::ptr::null_mut::<u8>().with_addr(1)")
       for name in "gethostent getnetent getnetbyaddr getnetbyname getservent".split()),
+    *(("stdio", "stdio_ext.rs", name, right, wrong) for name, right, wrong in (
+        ("__freading", "\n        true\n", "\n        false\n"), ("__fwriting", "\n        true\n", "\n        false\n"),
+        ("__freadahead", ".unread()", ".pending()"), ("__fpending", ".pending()", ".unread()"),
+        ("__fbufsize", ".capacity()", ".pending()"), ("__flbf", ">= 0i32", "> 0i32"),
+        ("__freadable", "& NO_READ == 0u32", "& NO_READ != 0u32"),
+        ("__fwritable", "& NO_WRITE == 0u32", "& NO_WRITE != 0u32"),
+        ("__fsetlocking", "\n    0\n", "\n    1\n"),
+    )),
     *(("accounts", "reference_empty.rs", name, "\n    0\n", "\n    1\n") for name in ("gethostid", "lckpwdf", "ulckpwdf")),
     ("accounts", "reference_empty.rs", "getspent", "ptr::null_mut()", "ptr::null_mut::<Spwd>().with_addr(1)"),
     *(("net_unit", "ether.rs", name, "\n    -1\n", "\n    0\n") for name in ("ether_line", "ether_hostton", "ether_ntohost")),
@@ -187,13 +195,6 @@ POST_ONLY = [
       for name in ("conj", "conjf", "cproj", "cprojf")),
     ("core", "velc-math/src/decomp.rs", "modf", "decode_binary64(whole));", "decode_binary64(frac));"),
     ("core", "velc-math/src/decomp.rs", "modff", "decode_binary32(whole));", "decode_binary32(frac));"),
-    ("stdio", "stdio_ext.rs", "__fwriting", "\n        true\n", "\n        false\n"),
-    ("stdio", "stdio_ext.rs", "__freading", "\n        true\n", "\n        false\n"),
-    ("stdio", "stdio_ext.rs", "__freadahead", ".unread()", ".pending()"),
-    ("stdio", "stdio_ext.rs", "__fpending", ".pending()", ".unread()"),
-    ("stdio", "stdio_ext.rs", "__fbufsize", ".capacity()", ".pending()"),
-    ("stdio", "stdio_ext.rs", "__flbf", ">= 0i32", "> 0i32"),
-    ("stdio", "stdio_ext.rs", "__fwritable", "& NO_WRITE == 0u32", "& NO_WRITE != 0u32"),
     ("confquery", "standalone.rs", "confstr", "\n    total\n", "\n    copied\n"),
     ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
      "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
@@ -370,8 +371,6 @@ ROWS = [
 {
     live_marked(a)
 }"""),
-    ("stdio", "stdio_ext.rs", "__freadable", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ == 0u32", "read_field::<u32>(p, FLAG_OFFSET, Tracked(flags)) & NO_READ != 0u32"),
-    ("stdio", "stdio_ext.rs", "__fsetlocking", "\n    0\n", "\n    1\n"),
     ("stdio", "stream_lock.rs", None, "", """fn twice(a: &Lock, Tracked(inv): Tracked<&Marked>, Tracked(held): Tracked<Held>)
     requires of_unsigned(&a.owner, inv, marked(), 128), has(held.0, inv, owner()), holds_slot(held.1, inv),
 {

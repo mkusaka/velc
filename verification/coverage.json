@@ -9152,72 +9152,72 @@
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__freadable", "stdio::streams::stdio_ext::read_field"],
     "property": "Returns one exactly when the no-read flag is clear; reads only the initialized flags word.",
-    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
-    "remaining": "Does not test the underlying descriptor or predict future read success."
+    "trust": "I29 for the initialized, stable flags word of this live stream, and U3 for the erased loan.",
+    "remaining": "None for the query. This is not an I/O prediction."
   },
   {
     "symbols": ["__fwriting"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fwriting", "stdio::streams::stdio_ext::read_field", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::writing"],
     "property": "Returns one for a stream marked nonreadable or with an active write window, and zero otherwise. The nonreadable path reads only the flags.",
-    "trust": "The caller serializes access to the live fields; native FILE layout and erased argument ABI.",
-    "remaining": "Does not prove the transitions that set the access flags or activate the write window."
+    "trust": "I32 for the live flags and conditional buffer metadata loan; U3 erases the loans.",
+    "remaining": "None for the direction observation; its upstream state transitions are separate."
   },
   {
     "symbols": ["__freading"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__freading", "stdio::streams::stdio_ext::read_field", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::reading"],
     "property": "Returns one for a stream marked nonwritable or with an active read window, and zero otherwise. The nonwritable path reads only the flags.",
-    "trust": "The caller serializes access to the live fields; native FILE layout and erased argument ABI.",
-    "remaining": "Does not prove the transitions that set the access flags or activate the read window."
+    "trust": "I32 for the live flags and conditional buffer metadata loan; U3 erases the loans.",
+    "remaining": "None for the read direction observation; its upstream state transitions are separate."
   },
   {
     "symbols": ["__freadahead"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__freadahead", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::unread"],
     "property": "Returns the number of unread bytes in the buffer, including pushed-back bytes, without accessing those bytes.",
-    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
-    "remaining": "Does not predict how much the underlying stream can supply."
+    "trust": "I31 for initialized, stable buffer metadata in the live stream, and U3 for the erased loan.",
+    "remaining": "None for the buffered unread count."
   },
   {
     "symbols": ["__fpending"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fpending", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::pending"],
     "property": "Returns the number of buffered output bytes that have not been sent, without accessing those bytes.",
-    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
-    "remaining": "Does not predict whether those bytes will be sent successfully."
+    "trust": "I31 for initialized, stable buffer metadata in the live stream, and U3 for the erased loan.",
+    "remaining": "None for the buffered pending count."
   },
   {
     "symbols": ["__fbufsize"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fbufsize", "stdio::streams::stdio_ext::borrow_buffer", "stdio::buffer::Buffer::capacity"],
     "property": "Returns the current buffer capacity, without reading or writing the buffered bytes.",
-    "trust": "The caller serializes access to the live buffer metadata; native FILE layout and erased argument ABI.",
-    "remaining": "Does not establish when buffer configuration may be changed."
+    "trust": "I31 for initialized, stable buffer metadata in the live stream, and U3 for the erased loan.",
+    "remaining": "None for the capacity observation."
   },
   {
     "symbols": ["__flbf"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__flbf", "stdio::streams::stdio_ext::read_field"],
     "property": "Returns one exactly when the stream's line-buffering word is nonnegative; reads only that word.",
-    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
-    "remaining": "Does not check when buffered bytes are flushed."
+    "trust": "I29 for the initialized, stable line-buffering word of this live stream, and U3 for the erased loan.",
+    "remaining": "None for the line-buffering observation."
   },
   {
     "symbols": ["__fwritable"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fwritable", "stdio::streams::stdio_ext::read_field"],
     "property": "Returns one exactly when the no-write flag is clear; reads only the initialized flags word.",
-    "trust": "The caller serializes access to the live field; native FILE layout and erased argument ABI.",
-    "remaining": "Does not test the underlying descriptor or predict future write success."
+    "trust": "I29 for the initialized, stable flags word of this live stream, and U3 for the erased loan.",
+    "remaining": "None for the write-access query. This is not an I/O prediction."
   },
   {
     "symbols": ["__fsetlocking"],
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__fsetlocking"],
     "property": "Returns zero for every mode without accessing the stream, changing locking policy, or touching errno.",
-    "trust": "Native C ABI and pinned musl compatibility behavior.",
-    "remaining": "Does not implement a locking-policy query or transition."
+    "trust": "Native C ABI and pinned musl compatibility behavior; no live stream loan or named runtime premise.",
+    "remaining": "None for the pinned no-op; it does not query or change the locking policy."
   },
   {
     "symbols": [
