@@ -267,6 +267,8 @@ velc-thread/src/cancel_state.rs	begin_exit	self.asynchronous	store	1	Release	-	-
 velc-thread/src/cancel_state.rs	begin_start	self.asynchronous	store	1	Release	-	-	-	-	-	-	-	-	-
 velc-thread/src/cancel_state.rs	begin_start	self.disable	store	1	Release	-	-	-	-	-	-	-	-	-
 velc-thread/src/cancel_state.rs	after_fork	(*tp.add(SIGNAL_LOCK_OFFSET).cast::<AtomicI32>())	store	1	Release	-	-	-	-	-	-	-	-	-
+velc-thread/src/keys.rs	mark	{used(record())}	store	1	Relaxed	-	-	-	-	-	-	-	-	-
+velc-thread/src/keys.rs	marked	{used(record())}	swap	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-thread/src/keys.rs	value	self.0	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-thread/src/keys.rs	set_value	self.0	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-thread/src/keys.rs	empty	self.0	swap	1	Acquire	-	-	-	scenario:ends2	-	-	-	-	-

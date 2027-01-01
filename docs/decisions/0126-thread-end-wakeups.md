@@ -30,6 +30,15 @@ of each. The table has the median of the most threads at one time (x86-64: run
 815 now in another run (53011950565). One idle x86-64 processor got worse without
 values: 932 after 798 there, 1106 after 704 here, musl about 700. Why is not known.
 
+The table leaves out two parts of those runs. Without values on idle processors every
+pile stayed small (medians of musl, before and now: x86-64 46, 53, 62 on 2 and 15, 16,
+16 on 4; AArch64 31, 36, 50 on 2). The rows for 8 values of keys that have a function
+(musl, before, now, processors and busy processes in brackets):
+
+- x86-64: 1176, 3004, 871 (1, 0); 648, 2262, 52 (2, 0); 1256, 3037, 816 (2, 2);
+  420, 3008, 15 (4, 0); 938, 3030, 442 (4, 4).
+- AArch64: 207, 3008, 207 (1, 0); 228, 3037, 43 (2, 0); 559, 3016, 222 (2, 2).
+
 ## Why
 - **List.** The mark for waiting threads went away with the first release, which wakes
   one. Until that thread ran, others took and released the lock and woke nobody, so
@@ -47,7 +56,8 @@ again after each destructor, so ours took more only for values without a functio
 - The word of the list counts the waiting threads above its lowest bit.
 - `take` reads the function of a key without the lock, between two looks at the number
   of deletions of that key. If a deletion ended meanwhile the value is dropped, as if
-  the deletion had come first. Each key costs 8 more bytes of zeroed memory.
+  the deletion had come first. Each key costs 8 more bytes of zeroed memory. The number
+  has 32 bits: exactly 2^32 deletions of one key between the two looks would go unseen.
 
 ## Evidence and limits
 - orders `list2`, `list3`, `ends2` with six wrong versions; the last also has a handler

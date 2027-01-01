@@ -2,14 +2,19 @@
  * code creates, sets and deletes them, reuse of a key, other threads, values that
  * no function gets, fork while other threads create keys, values that a delete
  * makes null in every thread, a key that is not in use, handlers that fork while
- * the interrupted code deletes keys, setuid meanwhile, and a key that gets another
- * function while a thread with a value of the old one ends. */
+ * the interrupted code deletes keys, setuid meanwhile, a key that gets another
+ * function while a thread with a value of the old one ends, and a handler that sets a
+ * value while a thread ends, for a key whose turn in that round is over. */
 #define _GNU_SOURCE
 #include <limits.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <sys/mman.h>
+#include <sys/ptrace.h>
 #include <sys/time.h>
+#include <sys/uio.h>
 #include <sys/wait.h>
 #include <threads.h>
 #include <time.h>
@@ -211,6 +216,83 @@ static void identities(void) {
 	pthread_join(t[1], 0);
 	printf("setuid failed=%d\n", bad);
 }
+/* A thread ends with values for two keys without a function. Between their turns a handler
+ * sets a value for a key with one, whose turn was before both. No other function
+ * is called in that round, so only the value itself can bring the next one. Another process
+ * takes the thread there step by step, so nothing depends on time. */
+static struct { uintptr_t near; long gap; int seen, calls; } *show;
+static pthread_key_t before, passed, ahead;
+#define MARK 0x5ca1ab1e0ddba115
+static void late_call(void *p) { show->calls += p == &b; }
+static void late_set(int s) {
+	(void)s;
+	show->seen = !pthread_getspecific(before) && !pthread_getspecific(passed) && pthread_getspecific(ahead);
+	pthread_setspecific(before, &b);
+}
+static void *stepped(void *arg) {
+	pthread_setspecific(passed, (void *)MARK);
+	pthread_setspecific(ahead, (void *)(MARK + 1));
+	show->near = (uintptr_t)__builtin_thread_pointer();
+	if (ptrace(PTRACE_TRACEME, 0, 0, 0)) return arg;
+	raise(SIGSTOP);
+	return arg;
+}
+static int ending(void) {
+	pthread_key_t k;
+	pthread_t t;
+	alarm(60);
+	signal(SIGUSR1, late_set);
+	before = passed = PTHREAD_KEYS_MAX;
+	while (!pthread_key_create(&k, 0)) {
+		if (k < before) { passed = before; before = k; }
+		else if (k < passed) passed = k;
+		if (k > ahead) ahead = k;
+	}
+	/* The only free key is this one, and musl begins a round with the key made last. */
+	pthread_key_delete(before);
+	if (pthread_key_create(&k, late_call) || k != before || ahead <= passed) return 1;
+	show->gap = 8L * (ahead - passed);
+	return pthread_create(&t, 0, stepped, 0) || pthread_join(t, 0);
+}
+static long word(pid_t t, uintptr_t at) { return ptrace(PTRACE_PEEKDATA, t, at, 0); }
+static int resume(pid_t t, int how) {
+	int status;
+	return !ptrace(how, t, 0, 0) && waitpid(t, &status, __WALL) == t && WIFSTOPPED(status);
+}
+static int step(pid_t t) {
+#ifdef __aarch64__
+	/* After a step an exclusive store fails, so the pair of load and store is one step. */
+	unsigned long long r[34];
+	struct iovec all = {r, sizeof r};
+	if (ptrace(PTRACE_GETREGSET, t, 1, &all)) return 0;
+	uintptr_t at = r[32];
+	if ((word(t, at) & 0x3fc00000) == 0x08400000) {
+		int left = 16;
+		while (left-- && (word(t, at) & 0x3fc00000) != 0x08000000) at += 4;
+		at += 4;
+		long old = word(t, at);
+		if (left < 0 || ptrace(PTRACE_POKEDATA, t, at, (old & ~0xffffffffL) | 0xd4200000)) return 0;
+		return resume(t, PTRACE_CONT) && !ptrace(PTRACE_POKEDATA, t, at, old);
+	}
+#endif
+	return resume(t, PTRACE_SINGLESTEP);
+}
+static void round_without_a_call(void) {
+	int status = -1, left = 1000000;
+	show = mmap(0, sizeof *show, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+	pid_t p = fork();
+	if (!p) _exit(ending());
+	pid_t t = waitpid(-1, &status, __WALL);
+	if (t != p) {
+		uintptr_t at = show->near - 16384, end = at + 32768;
+		while (at < end && (word(t, at) != MARK || word(t, at + show->gap) != MARK + 1)) at += 8;
+		if (at == end) printf("no slots\n");
+		else while (left-- && word(t, at) && step(t));
+		ptrace(PTRACE_DETACH, t, 0, SIGUSR1);
+		waitpid(p, &status, 0);
+	}
+	printf("round without a call: seen %d called %d status %d\n", show->seen, show->calls, status);
+}
 int main(void) {
 	pthread_key_t k, all[200];
 	int n = 0, stale = 0, bad = 0;
@@ -268,6 +350,8 @@ int main(void) {
 	identities();
 	fflush(stdout);
 	handler_forks();
+	fflush(stdout);
+	round_without_a_call();
 	while (!pthread_key_create(all + n, 0)) n++;
 	printf("limit %d\n", n);
 	printf("tss %d %d\n", tss_set(all[0], &a) == thrd_success, tss_get(all[0]) == &a);
