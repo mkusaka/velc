@@ -18,6 +18,7 @@ TRUST = {
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
+    "core": {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},
     "path": {"literal"},
     "verified_copy": {"put", "put_zeros"},
     "mem": {"Memory"},  # the right to the memory of a call
@@ -122,6 +123,7 @@ for module, items in {
     "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
     "strings::wide::column_width": "classify narrowing span wcwidth columns wcswidth",
     "ctype::table": "mask case_slot masks cases bias",
+    "math": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf",
     "math::logbase": "route64 route32 close2 reduce64 reduce32 reduce_ten64 reduce_ten32",
     "math::inverse": "inv_route inv_head",
     "math::cbrt": "magnitude64 magnitude32 route64 route32 seed64 seed32 upward_grid",

@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Compare the whole core object at BASE and HEAD with the native release flags.
+set -euo pipefail
+base=${1:?expected a baseline commit SHA}
+[[ $# == 1 && $base =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || exit 2
+case $(uname -sm) in
+    'Linux x86_64') source tools/env.sh ;;
+    'Linux aarch64') VERUS=$(realpath -- "${VERUS:?}") ;;
+    *) echo 'needs native Linux' >&2; exit 2 ;;
+esac
+git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$base"
+pair=$(mktemp -d)
+trap 'rm -rf -- "$pair"' EXIT
+mkdir "$pair/base"
+git archive "$base" | tar -x -C "$pair/base"
+
+compile() (
+    cd "$1"
+    local out=$2
+    if [[ $(uname -m) == aarch64 ]]; then
+        python3 tools/aarch64/build.py --out "$out" --verus "$VERUS" core
+    else
+        local -a imports
+        local -a below=(python3 tools/crates.py --plain --out "$out/crates" --verus "$VERUS_DIR")
+        mkdir -p "$out"
+        "${below[@]}"
+        mapfile -t imports < <("${below[@]}" --imports rustc) && wait $!
+        for mode in default sse2 avx2; do
+            local -a cfg=()
+            case $mode in
+                sse2) cfg+=(--cfg velc_sse2) ;;
+                avx2) cfg+=(--cfg velc_avx2_max) ;;
+            esac
+            rustc "${imports[@]}" --extern "vstd=$VERUS_DIR/libvstd.rlib" -L "dependency=$VERUS_DIR" \
+                --crate-name velc --crate-type=lib --emit=obj --edition 2021 \
+                -Ccodegen-units=1 -Cmetadata=velc -Copt-level=3 -Cpanic=abort -Crelocation-model=pic \
+                -Ctarget-cpu=x86-64 -Cforce-unwind-tables=no "${cfg[@]}" crates/velc-ffi/src/lib.rs -o "$out/$mode.o"
+        done
+    fi
+)
+compile "$pair/base" "$pair/before"
+compile "$PWD" "$pair/after"
+for object in "$pair/after/"*.o; do
+    name=${object##*/}
+    cmp "$pair/before/$name" "$object"
+    printf 'Identical %s: ' "$name"
+    sha256sum "$object" | cut -d' ' -f1
+done

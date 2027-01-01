@@ -474,6 +474,7 @@ trust = {
     # The array of a printf, memset, the stream behind it, and errno.
     ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
+    ("math", "core"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
     # The rounding of the floating point unit, and the exceptions that it records.
     ("stdio", "float_fmt"): {"rounding", "raise_hex_flags_masked", "wide_signaling_load", "raise80_invalid"},
     # The argument list, strerror, and bytes that have a value as a slice.
@@ -656,7 +657,7 @@ crate_words = {
     # The shared math folder: only bits is compiled both ways.
     "velc-math/src/adjacent80.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 2, "no_mangle": 2, "extern": 2},
     "velc-math/src/cbrt.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
-    "velc-math/src/core.rs": {"unsafe": 10, "no_mangle": 10, "extern": 10},
+    "velc-math/src/core.rs": {"verifier::external_body": 4, "verifier::assume_unsupported_attributes": 10, "unsafe": 10, "no_mangle": 10, "extern": 10},
     "velc-math/src/decomp.rs": {"unsafe": 26, "no_mangle": 10, "extern": 10, "asm!": 13},
     "velc-math/src/hypot.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
     "velc-math/src/inverse.rs": {"unsafe": 4, "asm!": 2, "no_mangle": 2, "extern": 2},
@@ -952,6 +953,9 @@ def check_file(owner, path, prefix, home):
                                 r'unsafe extern "C" fn (__velc_raw_fgetc)\b', source)
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*'
                                 r'#\[unsafe\(link_section = "\.text\.(getc_unlocked|getc|putc)"\)\]\s*(?:pub\(super\) )?unsafe extern "C" fn \1\b', source)
+        if (owner, path.stem) == ("math", "core"):
+            funcs = re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
+                                r'pub extern "C" fn (\w+)', source)
         if (owner, path.stem) == ("mb", "locale_ext"):
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[cfg_attr\(not\(test\), unsafe\(no_mangle\)\)\]\s*'
                                 r'extern "C" fn (localeconv)\b', source)
@@ -1003,6 +1007,7 @@ def check_file(owner, path, prefix, home):
             "setxid": "initgroups",
             "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw grantpt",
             "mb": "localeconv" if path.stem == "locale_ext" else "",
+            "math": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf" if path.stem == "core" else "",
             "linux": "getcwd realpath",
             "cryptmd5": "__crypt_md5",
             "cryptsha256": "__crypt_sha256",
@@ -1016,7 +1021,7 @@ def check_file(owner, path, prefix, home):
             "aio": "aio_error aio_return",
             "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_barrier_destroy pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
             "sem": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
-        }.get(prefix, "").split()
+        }.get("math" if prefix == "velc-math" else prefix, "").split()
         if not exports or sorted(funcs) != sorted(exports) or len(funcs) != source.count(marker):
             raise SystemExit(f"review linker-only attributes in {path}")
 
