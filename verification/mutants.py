@@ -49,7 +49,7 @@ LOCK, VM = "sleeping.rs", "vm.rs"
 ENTRY = "velc-base/src/contracts.rs"
 EXTENT, PUT = "velc-ffi/src/extent.rs", "#[inline(always)]\nfn put<T>("
 PUT16 = "/// Copy k bytes at index i, with windows of a constant width.\n"
-QUIET = "/// Which of the 16 bytes at `p` differ from those at `q` or are zero.\n"
+QUIET = "/// Project the first-stop mask on the lanes present in both borrowed views.\n"
 WORDS = "/// Pass over words up to the end of the 16-byte block of index i.\n"
 # An empty share instead of the one with a debt.
 NOTHING_OWED = "Tracked(no_share(inv.constant().lock.book))"
@@ -121,6 +121,9 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", "velc-string/src/verified_scan.rs", "stop_marks",
+     "stop_mask(p, q, Ghost(a), Ghost(b), Ghost(i),\n        Tracked(ma.read(a, av)), Ghost(av), Tracked(mb.read(b, bv)), Ghost(bv))",
+     "stop_mask(p, p, Ghost(a), Ghost(a), Ghost(i),\n        Tracked(ma.read(a, av)), Ghost(av), Tracked(ma.read(a, av)), Ghost(av))"),
     ("core", EXTENT, "element", "ptr_add(p, i)", "ptr_add(p, 0)"),
     ("core", "velc-string/src/length.rs", "observe",
      "ptr_add(s as *mut u8, i) };\n    let tracked cell = mv.tracked_borrow(i as int);\n    proof { assert(*cell == mv[i as int]); }",

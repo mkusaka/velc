@@ -312,6 +312,7 @@ call once, the caller assumes it and the definition is proved against the same t
 | O1 | The pinned Rust `Option::map_or` calls the supplied closure once on the row for `Some` and returns its result. For `None` it returns the supplied default without calling the closure. The case closures themselves are verified. | `map_or_case` in `crates/velc-wctype/src/standalone.rs` | `tests/wctype/smoke.c` checks both directions and out-of-range defaults against musl |
 | O2 | For the pinned Rust `*mut T::add`, a zero byte offset keeps the pointer. Otherwise a byte offset that fits `isize` and stays within its live allocation, including one past, produces that address with the same provenance. The allocation bounds in a borrowed array describe its actual single C object (I1/I14), not a new requirement on the C caller; Verus proves the offset inside that range. The addition does not read or write the array. | `ptr_add` in `crates/velc-base/src/caller.rs`; `Extent::element` in `crates/velc-ffi/src/extent.rs` | `address_of_element` uses real native arrays; the wrong version changes the offset given to the primitive |
 | O3 | The pinned Rust `read_volatile` of a single initialized `u8` returns the value at the supplied pointer. A shared read permission for that exact byte permits the read and records its value; the operation does not change any byte. It does not model volatile device memory or concurrent modification. | `read_volatile_byte` in `crates/velc-base/src/caller.rs` | `loaded_byte` and string guards check the C data path and a wrong read result |
+| O4 | The pinned Rust `core::hint::cold_path()` is only a code placement hint. It does not read or write memory, introduce a condition, or unwind. | `unlikely` in `crates/velc-mem/src/lib.rs` (AArch64 only) | native object equality and the string comparison suite |
 
 ## Floating-point instructions and representation
 
@@ -327,6 +328,13 @@ call once, the caller assumes it and the definition is proved against the same t
 | H7 | On return, scalar AArch64 FRINTX rounds to an integral floating value in an FPCR rounding mode; a flushed subnormal can contribute signed zero. Scalar FCVTZS truncates and FCVTAS rounds ties away, saturating signed overflow and returning zero for NaN. The model names the resulting value, not the environment, status flags, NaN payload selection or exception delivery. These are the instructions of the corresponding musl paths. | `rint64`, `rint32`, `to_i64_64`, `to_i64_32`, `round_i64_64` and `round_i64_32` in `crates/velc-base/src/arch/fp.rs` (aarch64 only) | Native rounding and edge checks |
 | H8 | On return, scalar SSE2 CVTSD2SI and CVTSS2SI convert in one MXCSR rounding mode; DAZ can make a subnormal input zero. With a masked invalid operation the result is the signed 64-bit indefinite integer. The contract does not read MXCSR or state flag or trap behavior. musl uses the same hardware conversions. | `mx_round64` and `mx_round32` in `crates/velc-math/src/rounding.rs` (x86-64 only) | Native rounding and edge checks |
 | H9 | An AArch64 scalar FMAXNM or FMINNM with two normal operands or infinities returns the operand bits selected by numerical order. The value claim does not cover zeros, subnormals or NaNs. No claim about flags or trap delivery is made. The instructions remain the same as the musl paths. | `max64`, `max32`, `min64`, `min32` in `crates/velc-base/src/arch/fp.rs` (AArch64 only) | Native math-edge comparisons |
+
+## String instructions
+
+| | assumption | used by | test |
+|---|---|---|---|
+| V1 | Under I16, the AArch64 two-input byte mask reads the named pair of page-local vectors and places a nonzero nibble in a readable common lane exactly when its bytes differ or its first byte is zero. There is no claim for lanes outside either borrowed view. | `stop_mask` in `crates/velc-string/src/block_aarch64.rs` (AArch64 only) | `core/stop` and string guard-page tests |
+| V2 | Under I16, the x86-64 SSE2 two-input byte mask reads the named pair of aligned page-local vectors and sets the bit for a readable common lane exactly when its bytes differ or its first byte is zero. There is no claim for lanes outside either borrowed view. | `stop_mask` in `crates/velc-string/src/block_x86_64.rs` (x86-64 only) | `core/stop` and string guard-page tests |
 
 ## Crates that import each other
 
