@@ -16,10 +16,10 @@ and any additional premises they need, are not counted here. An indirect marker 
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | aarch64 | safety | 301 | 0 | 0 | 0 | 1268 | 52 | 36 |
 | aarch64 | result | 82 | 265 | 0 | 66 | 1147 | 61 | 36 |
-| aarch64 | termination | 257 | 0 | 336 | 0 | 1003 | 8 | 53 |
+| aarch64 | termination | 256 | 0 | 337 | 0 | 1003 | 8 | 53 |
 | x86_64 | safety | 298 | 0 | 0 | 0 | 1278 | 48 | 33 |
 | x86_64 | result | 82 | 0 | 0 | 0 | 1480 | 62 | 33 |
-| x86_64 | termination | 257 | 0 | 320 | 0 | 1001 | 29 | 50 |
+| x86_64 | termination | 256 | 0 | 321 | 0 | 1001 | 29 | 50 |
 
 ## What is missing alone
 
