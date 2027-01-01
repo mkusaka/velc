@@ -96,6 +96,7 @@ for group in "${groups[@]}"; do
         suite crosscheck env CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$work/ledger" sh -c 'rm -f "$1/found.json"; python3 tools/ledger/ledger.py --check --json "$1/rows.json" >/dev/null &&
             python3 tools/ledger/crosscheck.py "$1/rows.json" "$2" "$(uname -m)" "$1/found.json" "$3"' crosscheck "$work/ledger" "$verus" "$jobs"
         suite core-report python3 verification/test_check.py
+        suite source-gate python3 verification/static.py --test
         suite record python3 verification/record.py
         suite writes python3 verification/writes.py --wrong
         suite atomics python3 verification/atomics.py --wrong

@@ -897,6 +897,8 @@ def check_source(prefix):
     crates = Path(__file__).resolve().parents[1] / "crates"
     src = crates / f"velc-{prefix}" / "src"
     files = [(prefix, path) for path in sorted(src.glob("*.rs"))]
+    if not files:
+        raise SystemExit(f"no Rust sources for {prefix}")
     # Some units still include the lock sources.
     if any("velc-lock/src" in path.read_text() for _, path in files):
         files += [("lock", path) for path in sorted((crates / "velc-lock/src").glob("*.rs"))]
@@ -1019,7 +1021,17 @@ def check_file(owner, path, prefix):
 
 
 def main():
-    if sys.argv[1] == "--source":
+    if sys.argv[1:] == ["--test"]:
+        check_source("mb")
+        try:
+            check_source("no-such-unit")
+        except SystemExit as error:
+            if str(error) != "no Rust sources for no-such-unit":
+                raise
+        else:
+            raise SystemExit("accepted an unknown source unit")
+        print("unknown source unit rejected")
+    elif sys.argv[1] == "--source":
         for name in sys.argv[2:]:
             check_source(name)
         check_makers(CRATES)

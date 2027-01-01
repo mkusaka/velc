@@ -236,12 +236,14 @@ def table(changed=None):
             raise SystemExit(f"{place}: cannot match every defined! to its configuration")
         everywhere = collections.defaultdict(set)
         for group, cfg in zip(groups, uses, strict=True):
-            if name not in group.split():
+            count = group.split().count(name)
+            if not count:
                 continue
             for unit, arches in source.shipped(place, cfg).items():
+                if arches & everywhere[unit] or count > 1 and arches:
+                    errors.append(f"{place}: `defined!` for {name} is compiled twice in {unit}")
                 everywhere[unit] |= arches
-        needed = {arch for unit in everywhere for u, _, arches in source.units if u == unit for arch in arches}
-        if not everywhere or any(arches != needed for arches in everywhere.values()):
+        if not any(everywhere.values()) or everywhere != source.shipped(place):
             errors.append(f"{place}: `defined!` for {name} is not compiled in every build")
         if not any(set(source.shipped(p)) & set(everywhere) for p in owners):
             errors.append(f"{name}: `defined!` in {place}, but the symbol is made in {sorted(owners)}")
@@ -288,6 +290,7 @@ WRONG = [
      'linked! { expm1f }\nunsafe extern "C" { pub safe fn expm1(x: f64) -> f64; }', "declares expm1, which has an entry"),
     ("crates/velc-c/src/math.rs", "linked! { expm1 ", "linked! { cbrt ", "linked! { cbrt } has no entry"),
     ("crates/velc-c/src/math.rs", "defined! { exp }", "", "exp: `defined!` in 0 places"),
+    ("crates/velc-c/src/math.rs", "defined! { exp }", "defined! { exp }\ndefined! { exp }", "`defined!` for exp is compiled twice"),
     ("crates/velc-c/src/math.rs", "defined! { exp }", '#[cfg(target_arch = "x86_64")]\ndefined! { exp }', "is not compiled in every build"),
     ("crates/velc-c/src/math.rs", "defined! { expf }", '#[cfg(target_arch = "aarch64")]\ndefined! { expf }', "`defined!` for expf is not compiled in every build"),
     ("crates/velc-c/src/math.rs", "linked! { expm1 ", "defined! { expm1 }\nlinked! { ", "expm1: `defined!` in 2 places"),
