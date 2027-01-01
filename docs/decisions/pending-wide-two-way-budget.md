@@ -1,51 +1,50 @@
 # Bound wide substring work after failed prefix comparisons
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
-The endpoint screen can reject a window cheaply, but both ends can match
-while the interior differs. The native static musl 1.2.6 comparison
-(53136760366) used 100,000 wide `a` words and a needle made entirely of
-`a` except one `b` in the middle. Medians below are absent-case μs/call;
-late hits, shorter lengths and paired quartiles are in the run logs.
+The endpoint screen adopted in [0138](0138-wide-search-by-last-word.md)
+could compare a long matching prefix at every start when both endpoints
+matched but the middle did not. The first matrix did not sample that
+shape. For a 100,000-word haystack, the step 116 baseline and static musl
+1.2.6 gave these results (53136760366, repeated on the final run).
 
-| Needle words | Arm Velc / musl | x86-64 Velc / musl |
+| Interior mismatch, absent | Arm base → new / musl, μs | x86-64 base → new / musl, μs |
 |---:|---:|---:|
-| 8 | 409.59 / 208.41 | 134.20 / 96.39 |
-| 32 | 1,248.23 / 208.74 | 981.99 / 95.91 |
-| 256 | 8,754.02 / 206.60 | 6,991.96 / 99.01 |
-| 2048 | 68,190.18 / 206.34 | 54,586.98 / 96.80 |
+| 32 words | 1,251.7 → 99.5 / 210.9 | 572.2 → 67.8 / 69.7 |
+| 256 words | 8,773.9 → 99.4 / 206.0 | 3,314.6 → 68.6 / 81.7 |
+| 2,048 words | 68,373.5 → 109.8 / 209.2 | 37,551.5 → 71.9 / 71.5 |
 
-| Entry | Velc | musl 1.2.6 |
+Keep the old Arm loop through three words and the old x86-64 loop below
+eight. Longer scans credit one extra matched prefix word per candidate
+advanced, capped at twice the needle length. On exhaustion, resume at the
+next unexcluded start with Two-Way over checked wide elements. The shared
+factorization, period, skip and budget lemmas bound Two-Way to 3H + 5N
+pairs. The screen spends at most H + 2N admitted prefix comparisons,
+plus a final window and constant work at each start. Tiny scans have a
+fixed per-start bound. The guarded oracle checks earliest results, not the
+cost; a wrong version skips a debit. No new external body or trust.
+
+Native comparisons in 53146615618 covered all 160 original cases, 18
+interior cases and the ten earlier short controls. No new-path case in the
+178-case matrix lost to musl by both more than 5% and more than 1 ns. The
+original x86-64 bounded cases still include losses to musl. Frequent x86-64
+cases met the threshold in the unpadded link. In Arm's unpadded link the
+three-word natural cases moved about 5%, and did not move in the padded
+link; the old loop's instruction bytes match. At pad112 there were also
+link-sensitive movements in other frequent cases, so there is no general
+placement claim. Isolated linked `wcsstr` text grew by 1,260 B Arm and
+832 B x86-64 over step 116. The byte entry archive members match on both.
+
+| Other entry | Velc | musl 1.2.6 |
 |---|---|---|
 | `memmem` | Bounded short cases and proved Two-Way | Bounded short cases and Two-Way |
 | `strstr` | Bounded short cases and proved Two-Way | Bounded short cases and Two-Way |
-| `strcasestr` | Same proved Two-Way with ASCII folding | `strncasecmp` at each start, worst-case quadratic |
-| `wcsstr` | Short paths bounded, long candidate comparison quadratic on both targets | Two-Way for multiword needles |
+| `strcasestr` | Proved Two-Way with ASCII folding | `strncasecmp` at each start; worst-case quadratic |
 
 The byte entries go through `verified_find::find` in
-`crates/velc-string/src/extended.rs`; see `tests/two-way-budget` for the
-live bound and its scope. Musl's entry files are `src/string/{memmem,
-strstr,strcasestr,wcsstr}.c`. No other listed Velc entry has the same gap.
-
-Try retaining the wide screens with a budget proportional to needle length
-for matched words in failed windows. On exhaustion, resume at the next
-unexcluded start with Two-Way over checked wide elements. Reuse the byte
-finder's pure factorization, skip, periodicity and budget lemmas; its byte
-execution is unchanged. Measure object bytes, the original 160 cases and
-the interior-mismatch cases before adoption. No new trusted body.
-The first verifier runs (53137925632, 53137930024) stopped on ghost integer
-typing, before proving any of the new functions. Arm then proved 747
-items with zero errors, but ordinary rustc rejected a re-export of a
-proof-only view (53139522403). Scope the import to ghost builds. Both
-native comparisons then reached musl in the whole expanded matrix
-(53140083163), but a fixed budget switched some sparse matches too early.
-Credit one comparison per skipped start, up to the original cap; the paid
-prefix work is still linear in haystack plus needle length. Endpoint
-checks protected the x86-64 frequent shapes (53141686707) but that build
-still missed musl on the long x86-64 interior case. Hoist the constant
-split word in Two-Way. On step 116, keep the exact old Arm tail loop
-through three words and the old x86-64 head loop below eight words. Both
-remaining paths use the same credited tail screen and word Two-Way.
-Scan runs of rejected split words before trying either half. Charge each
-rejected start once and reuse the successful check when opening the right
-half. This avoids restarting the full matcher on every split-word miss.
+`crates/velc-string/src/extended.rs`; see `tests/two-way-budget`. Musl's
+counterparts are in `src/string`. No other requested entry had a Velc-only
+quadratic tail. The word fallback shares the proofs without changing the
+byte engine. Fixed early credits, head-only scans and unhoisted split-word
+checks were tried; they switched sparse cases too early, kept a long case
+behind musl, or changed the short loop's emitted instructions.
