@@ -1,4 +1,4 @@
-# Pending: Check both public aliases in the hosted and owned DSOs
+# 0204: Check both public aliases in the hosted and owned DSOs
 
 **2027-01-01 · Adopted**
 

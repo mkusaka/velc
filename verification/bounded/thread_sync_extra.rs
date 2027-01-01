@@ -4,8 +4,8 @@ use super::*;
 #[kani::proof]
 #[kani::unwind(3)]
 fn spin() {
-    let mut word = [kani::any::<u32>(), 77];
-    let old = word[0];
+    let mut word: [u32; 2] = kani::any();
+    let [old, neighbor] = word;
     let p: *mut AtomicU32 = word.as_mut_ptr().cast();
     unsafe {
         match kani::any::<u8>() {
@@ -34,5 +34,5 @@ fn spin() {
             }
         }
     }
-    assert!(word[1] == 77);
+    assert!(word[1] == neighbor);
 }
