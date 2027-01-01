@@ -1,3 +1,4 @@
+#![allow(dead_code, unused_imports)]
 //! SysV x86-64 binary80 scanner, independent of binary64 narrowing.
 use super::{
     __errno_location, Big, Compact80Plan, MUSL_COMPAT, Num, Parsed, Units, compact_binary80_plan,
@@ -6,6 +7,7 @@ use super::{
 };
 use core::ffi::{CStr, c_char};
 use vstd::prelude::*;
+#[cfg(velc_fp_exact_ieee)]
 #[path = "decimal_workspace.rs"]
 mod workspace;
 use super::super::limbs::{LIMBS, MASK, Ring, rest};
@@ -826,11 +828,66 @@ fn convert80(bytes: &[u8], strict: bool) -> (Result80, i32, usize, i32) {
     convert_source80(bytes, strict)
 }
 
+// Run-only one-word front. The scaled arithmetic supplies a cut, not an
+// already-rounded register image, so the existing x87 stage sets the flags.
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(never)]
+fn short_decimal80(
+    src: super::CompactSource<'_>,
+    strict: bool,
+) -> Option<(Result80, i32, usize, i32)> {
+    let size = src.decimal_len();
+    if size > 100 || reduced_x87_precision() {
+        return None;
+    }
+    let (mut i, neg) = super::compact_decimal_head(&src);
+    if i < size && src.decimal_at(i) == b'0' && i + 1 < size && src.decimal_at(i + 1) | 32 == b'x' {
+        return None;
+    }
+    let mut word = 0u64;
+    let mut kept = 0u32;
+    let mut frac = 0i64;
+    let mut point = false;
+    let mut got = false;
+    while i < size {
+        match src.decimal_at(i) {
+            c @ b'0'..=b'9' => {
+                got = true;
+                frac += i64::from(point);
+                if word != 0 || c != b'0' {
+                    if kept == 19 {
+                        return None;
+                    }
+                    word = word * 10 + u64::from(c - b'0');
+                    kept += 1;
+                }
+            }
+            b'.' if !point => point = true,
+            _ => break,
+        }
+        i += 1;
+    }
+    let (end, exp, ok) = super::compact_signed_exp(&src, i, strict);
+    if !got || !ok {
+        return None;
+    }
+    if word == 0 {
+        return Some((Result80::from_parts(0, 0, neg), 0, end, 0));
+    }
+    let (q, tail, e) = crate::scaled::normal_cut80(word, exp - frac)?;
+    let n = q / 1_000_000_000;
+    let r = unsafe { __velc_ring_round80((n/1_000_000_000) as u32, (n%1_000_000_000) as u32,
+        (q%1_000_000_000) as u32, if tail == 0 { 0 } else { tail as u32 | 4 }, e-63, neg) };
+    Some((r, 0, end, 0))
+}
+
 pub(super) fn convert_source80(
     bytes: &(impl Units + ?Sized),
     strict: bool,
 ) -> (Result80, i32, usize, i32) {
-    if bytes.len_units() <= 100
+    #[cfg(not(velc_fp_exact_ieee))]
+    if let Some(result) = short_decimal80(bytes.compact_source(), strict) { return result; }
+    if !MUSL_COMPAT && bytes.len_units() <= 100
         && let Some(result) = convert80_compact(bytes, strict)
     {
         return result;
@@ -927,6 +984,40 @@ fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, 
     (r, e, a.end, f)
 }
 
+#[cfg(not(velc_fp_exact_ieee))]
+unsafe extern "C" {
+    fn __velc_ring_round80(a:u32, b:u32, c:u32, tail:u32, scale:i32, negative:bool) -> Result80;
+}
+
+#[cfg(not(velc_fp_exact_ieee))]
+fn ring_early(overflow: bool, neg: bool) -> Result80 {
+    let edge = if overflow { Result80::from_parts(u64::MAX, 0x7ffe, false) }
+        else { Result80::from_parts(J, 1, false) };
+    unsafe {
+        __errno_location().write(34);
+        __velc_dec80_early_overflow(if neg { -1 } else { 1 }, &edge)
+    }
+}
+
+#[cfg(not(velc_fp_exact_ieee))]
+#[inline(never)]
+fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, _:u32) -> (Result80,i32,i32) {
+    use crate::limbs::words::{Decimal80, normalize80};
+    let dpos = a.scale.saturating_add(a.digits as i64);
+    let neg = a.negative;
+    if !(-16573..=8222).contains(&dpos) {
+        return (ring_early(dpos > 8222, neg), 0, 0);
+    }
+    let raw = bytes.section(a.first, a.last);
+    let r = match normalize80(raw.len_units(), |i| raw.get_byte(i), dpos as i32, a.sticky) {
+        Decimal80::Short(word, factor, op) => unsafe { __velc_dec80_short(word, factor, if neg { -1 } else { 1 }, op) },
+        Decimal80::Scaled([x,y,z], tail, e) => unsafe { __velc_ring_round80(x,y,z,tail,e,neg) },
+    };
+    (r,0,0)
+}
+
+
+#[cfg(velc_fp_exact_ieee)]
 #[inline(never)]
 fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Result80, i32, i32) {
     let dpos = a.scale.saturating_add(a.digits as i64);
@@ -1104,8 +1195,15 @@ fn decimal_bounded(bytes: &(impl Units + ?Sized), a: &Num<24>, mode: u32) -> (Re
 
 /// Digits in limbs. There are more of them than the staged paths accept.
 fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i32) {
+    #[cfg(not(velc_fp_exact_ieee))]
+    if !(-16573..=8222).contains(&point) {
+        return (ring_early(point > 8222, neg), 0, 0);
+    }
+    #[cfg(velc_fp_exact_ieee)]
     let mode = rounding();
+    #[cfg(velc_fp_exact_ieee)]
     let low = if MUSL_COMPAT { -16573 } else { -4952 };
+    #[cfg(velc_fp_exact_ieee)]
     if !(low..=4934).contains(&point) {
         let overflow = point > 4934;
         let early = if overflow {
@@ -1125,13 +1223,22 @@ fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i
         let limb = ring.x.get(k).copied().filter(|_| more).unwrap_or(0);
         q = q.wrapping_mul(1_000_000_000).wrapping_add(u64::from(limb));
     }
+    #[cfg(velc_fp_exact_ieee)]
     let e = scaled.exponent + 63;
+    #[cfg(velc_fp_exact_ieee)]
     if e > EMAX {
         return far(neg, true, mode, point > 8222, false);
     }
-    if MUSL_COMPAT {
-        return native_dec_parts(q, tail, e, neg, true);
+    #[cfg(not(velc_fp_exact_ieee))]
+    {
+        let b = q / 1_000_000_000;
+        let len = scaled.end.wrapping_sub(scaled.first) & MASK;
+        return (unsafe { __velc_ring_round80((b / 1_000_000_000) as u32,
+            (b % 1_000_000_000) as u32, (q % 1_000_000_000) as u32,
+            (tail as u32) | if len>3 { 4 } else { 0 }, scaled.exponent, neg) }, 0, 0);
     }
+    #[cfg(velc_fp_exact_ieee)]
+    {
     // Quarters of the last place that a subnormal number keeps.
     let drop = (EMIN - e).clamp(0, 66) as u32;
     let wide = u128::from(q) << 2 | u128::from(tail);
@@ -1154,6 +1261,7 @@ fn convert_limbs(mut ring: Ring<'_>, point: i64, neg: bool) -> (Result80, i32, i
     let err = if exp == 0 && inexact { 34 } else { 0 };
     let flags = exception_policy(inexact, exp == 0, false);
     (Result80::from_parts(q, exp, neg), err, flags)
+    }
 }
 
 #[inline(always)]
