@@ -475,8 +475,8 @@ trust = {
     ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
     ("math", "representation"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
-    ("base", "fp"): {"rint64", "rint32", "to_i64_64", "to_i64_32", "round_i64_64", "round_i64_32"},  # H3
-    ("math", "rounding"): {"mx_round64", "mx_round32"},  # H4
+    ("base", "fp"): {"rint64", "rint32", "to_i64_64", "to_i64_32", "round_i64_64", "round_i64_32"},  # H7
+    ("math", "rounding"): {"mx_round64", "mx_round32"},  # H8
     ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
     # The rounding of the floating point unit, and the exceptions that it records.
     ("stdio", "float_fmt"): {"rounding", "raise_hex_flags_masked", "wide_signaling_load", "raise80_invalid"},
