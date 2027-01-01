@@ -150,8 +150,7 @@ POST_ONLY = [
     ("confquery", "standalone.rs", "fpathconf", "path_query(k)", "path_query(0)"),
     ("confquery", "standalone.rs", "pathconf", "path_query(k)", "path_query(0)"),
     ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
-     "proof{let i=choose|i:int| stop(a,b,usize::MAX,i); assert(stop(b,a,usize::MAX,i));} "
-     "ordered(q,p,Tracked(mb),Ghost(b),Tracked(ma),Ghost(a))"),
+     "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
     ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step.min(1)"),
     ("core", STRING + "wide.rs", "wcsncmp", "compare(s,t,n,1", "compare(s,t,n.saturating_sub(n),1"),
 ]
