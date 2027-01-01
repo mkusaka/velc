@@ -239,6 +239,7 @@ unsafe extern "C" fn stpncpy(d: *mut c_char, s: *const c_char, n: usize, Tracked
 /// Source and destination initially hold readable nul-terminated strings. The
 /// destination is writable through both combined lengths plus a trailing nul.
 /// Source and accessed destination regions do not overlap.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -271,6 +272,7 @@ unsafe extern "C" fn strcat(d: *mut c_char, s: *const c_char,
 /// Destination is readable through its first nul and writable for the combined
 /// length (the source contributes at most n bytes) plus a trailing nul. Source
 /// readable through its first nul or for n bytes; accessed regions disjoint.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]

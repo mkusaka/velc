@@ -23,5 +23,7 @@ The x86-64 path uses the shared V6 source mask; AArch64 uses V7 and V8.
 I14/I16, U3 and O2/O3/O6/O7 retain their original scopes. The caller rights
 are conditional C premises, not synthesized from raw pointer values. The
 proof map still counts the padding loop conservatively; no termination
-promotion is claimed in this trial. Compare all importer objects with the
-step-126 base before accepting this proof-only change.
+promotion is claimed in this trial. The first Arm run proved the core but
+Clippy refused identity casts because `c_char` is `u8` on that target. Use
+the existing target-scoped lint allowance for these ABI casts. Compare all
+importer objects with the step-126 base before accepting the change.

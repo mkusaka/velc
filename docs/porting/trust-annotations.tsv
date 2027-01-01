@@ -994,12 +994,12 @@ crates/velc-string/src/extended.rs:strcasecmp_l:unsafe-block:5ff7df3a01	ba4ef137
 crates/velc-string/src/extended.rs:strcasestr:unchecked-attribute:a8ced16fe4	a8ced16fe4	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-string/src/extended.rs:strcasestr:unsafe-fn:3d7f3a72e4	a8ced16fe4	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the caller lends two terminated views
 crates/velc-string/src/extended.rs:strcasestr:unsafe-block:0fb8985ccf	a8ced16fe4	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function
-crates/velc-string/src/extended.rs:strlcat:unchecked-attribute:b50446e86e	b50446e86e	D	boundary: linker	none		high	reading	the attribute keeps the original C name
-crates/velc-string/src/extended.rs:strlcat:unsafe-fn:f136132d49	b50446e86e	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	borrowed source and destination; capacity bounds the destination search
-crates/velc-string/src/extended.rs:strlcat:unsafe-block:2871883159	b50446e86e	A	verus: checks the append precondition	C caller		high	reading	passes the actual operands and views to cat_fit
-crates/velc-string/src/extended.rs:strlcpy:unchecked-attribute:19c0a50fb4	19c0a50fb4	D	boundary: linker	none		high	reading	the attribute keeps the original C name
-crates/velc-string/src/extended.rs:strlcpy:unsafe-fn:960c2d9db1	19c0a50fb4	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	borrowed source and destination, with no writable bytes required at zero capacity
-crates/velc-string/src/extended.rs:strlcpy:unsafe-block:e4fcd85a47	19c0a50fb4	A	verus: checks the copy precondition	C caller		high	reading	passes the actual operands and views to copy_fit
+crates/velc-string/src/extended.rs:strlcat:unchecked-attribute:7904046550	7904046550	D	boundary: linker	none		high	reading	the attribute keeps the original C name
+crates/velc-string/src/extended.rs:strlcat:unsafe-fn:f136132d49	7904046550	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	borrowed source and destination; capacity bounds the destination search
+crates/velc-string/src/extended.rs:strlcat:unsafe-block:2871883159	7904046550	A	verus: checks the append precondition	C caller		high	reading	passes the actual operands and views to cat_fit
+crates/velc-string/src/extended.rs:strlcpy:unchecked-attribute:a7d6780ef9	a7d6780ef9	D	boundary: linker	none		high	reading	the attribute keeps the original C name
+crates/velc-string/src/extended.rs:strlcpy:unsafe-fn:960c2d9db1	a7d6780ef9	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	borrowed source and destination, with no writable bytes required at zero capacity
+crates/velc-string/src/extended.rs:strlcpy:unsafe-block:e4fcd85a47	a7d6780ef9	A	verus: checks the copy precondition	C caller		high	reading	passes the actual operands and views to copy_fit
 crates/velc-string/src/extended.rs:strncasecmp:unsafe-block:8e4c94507c	2e527b55fe	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function
 crates/velc-string/src/extended.rs:strncasecmp_l:unsafe-block:57ced56850	cfe351bda1	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function
 crates/velc-string/src/extended.rs:strsep:ghost-assume-new:7e8e0630fc	04ebd01b0a	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the promise in the Safety section, made once for each array and call; nothing verified can make one
@@ -1025,9 +1025,9 @@ crates/velc-string/src/lib.rs:stpcpy:unsafe-block:8c31035d88	f8eb2866b4	D	bounda
 crates/velc-string/src/lib.rs:stpncpy:unsafe-fn:0990bf7c0f	ffd186040d	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	lends the source prefix and disjoint writable destination
 crates/velc-string/src/lib.rs:stpncpy:unchecked-attribute:ffd186040d	ffd186040d	D	boundary: linker	none		high	reading	the attribute names the entry
 crates/velc-string/src/lib.rs:stpncpy:unsafe-block:f14a6f2ae1	ffd186040d	D	verus: the copy return precondition	C caller		high	reading	passes the exact caller loans
-crates/velc-string/src/lib.rs:strcat:unchecked-attribute:b00a13e43f	b00a13e43f	D	boundary: linker	none		high	reading	the attribute keeps the original C name
-crates/velc-string/src/lib.rs:strcat:unsafe-fn:bd6834af4f	b00a13e43f	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the two terminated strings and actual append capacity
-crates/velc-string/src/lib.rs:strcat:unsafe-block:318eaa32da	b00a13e43f	A	verus: checks the append precondition	C caller		high	reading	passes both disjoint loans to cat_bound
+crates/velc-string/src/lib.rs:strcat:unchecked-attribute:527bb61cac	527bb61cac	D	boundary: linker	none		high	reading	the attribute keeps the original C name
+crates/velc-string/src/lib.rs:strcat:unsafe-fn:bd6834af4f	527bb61cac	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the two terminated strings and actual append capacity
+crates/velc-string/src/lib.rs:strcat:unsafe-block:318eaa32da	527bb61cac	A	verus: checks the append precondition	C caller		high	reading	passes both disjoint loans to cat_bound
 crates/velc-string/src/lib.rs:strchr:unchecked-attribute:c99c55dce8	c99c55dce8	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-string/src/lib.rs:strchr:unsafe-fn:32ac3d577a	c99c55dce8	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the caller lends a terminated view
 crates/velc-string/src/lib.rs:strchr:unsafe-block:fbdd16e5aa	c99c55dce8	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function
@@ -1046,9 +1046,9 @@ crates/velc-string/src/lib.rs:strcspn:unsafe-block:78955f593d	67c4b8ab80	D	bound
 crates/velc-string/src/lib.rs:strlen:unsafe-block:2d4b543276	dad3f375c5	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function
 crates/velc-string/src/lib.rs:strlen:unsafe-fn:797a502ccc	dad3f375c5	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the caller lends a terminated view
 crates/velc-string/src/lib.rs:strlen:unchecked-attribute:dad3f375c5	dad3f375c5	D	boundary: linker	none		high	reading	the attribute only names the entry
-crates/velc-string/src/lib.rs:strncat:unchecked-attribute:fc35609454	fc35609454	D	boundary: linker	none		high	reading	the attribute keeps the original C name
-crates/velc-string/src/lib.rs:strncat:unsafe-fn:2dab289b59	fc35609454	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	capacity for the actual bounded append and no source read at zero bound
-crates/velc-string/src/lib.rs:strncat:unsafe-block:69e4caf177	fc35609454	A	verus: checks the append precondition	C caller		high	reading	passes both disjoint loans and the original bound to cat_bound
+crates/velc-string/src/lib.rs:strncat:unchecked-attribute:25a7ffb273	25a7ffb273	D	boundary: linker	none		high	reading	the attribute keeps the original C name
+crates/velc-string/src/lib.rs:strncat:unsafe-fn:2dab289b59	25a7ffb273	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	capacity for the actual bounded append and no source read at zero bound
+crates/velc-string/src/lib.rs:strncat:unsafe-block:69e4caf177	25a7ffb273	A	verus: checks the append precondition	C caller		high	reading	passes both disjoint loans and the original bound to cat_bound
 crates/velc-string/src/lib.rs:strncmp:unchecked-attribute:f122e2f192	f122e2f192	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-string/src/lib.rs:strncmp:unsafe-fn:868e5eb19f	f122e2f192	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the caller lends both prefixes through zero or the bound
 crates/velc-string/src/lib.rs:strncmp:unsafe-block:d612a5539d	f122e2f192	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function

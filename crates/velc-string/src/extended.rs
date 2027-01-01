@@ -61,6 +61,7 @@ verus! {
 /// # Safety
 /// Source is readable and nul-terminated. Destination is writable for n bytes
 /// and the source and destination regions do not overlap.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
@@ -81,6 +82,7 @@ unsafe extern "C" fn strlcpy(d: *mut c_char, s: *const c_char, n: usize,
 /// # Safety
 /// Source is readable and nul-terminated. Destination is readable through its
 /// first nul or for n bytes, writable for n bytes, and disjoint from source.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
