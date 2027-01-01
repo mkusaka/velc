@@ -17,8 +17,9 @@ values immediately below and above exercise the admitted bands. Also
 excluded: lower exponents aside from the adjacent case below, hex, unmasked, PC64, and exact-IEEE. Hardware
 execution and workspace refinement are trust boundaries.
 
-Run `s65-floor.sh NATIVE_CORE [PRIOR_CORE [MUSL_LIB]]` and the companion
-negative gate. The optional prior core locks every excluded result rather
+Run `s65-floor.sh NATIVE_CORE [PRIOR_CORE [MUSL_LIB]]`. The old floor-stage
+mutations were retired when the shared ring superseded the stage. The
+optional prior core locks every excluded result rather
 than counting it as pinned parity. The exact cutoff on both sides is
 tested with independently rational-bounded short decimal exclusions. All raw full matrices are streamed into temporary gzip
 files. The guard replay uses separate read-only source guards and a

@@ -29,7 +29,7 @@ checks bytes, exact end/count, errno, fenv, unchanged control word and
 retained preset exception across C/C.UTF-8 and all valid RC/PC modes;
 out-of-scope reduced-PC cases are reported separately, and when a prior
 core is supplied they must be byte-identical to prior on every such row.
-Use tests/strtod/bounded-pc-negative.sh for the scope mutation.
+The old scope mutation was retired when the default converter moved to the shared ring.
 A 319-digit sample with large scale exercises all four frontends under a
 guarded 16 KiB native pthread stack. As part of validation the existing
 compact gate must remain exact. The known pinned reduced-PC saturation,
