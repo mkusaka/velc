@@ -59,6 +59,7 @@ crates/velc-base/src/arch/fp.rs:round_i64_64	pbt		not-executable	inlined FCVTAS;
 crates/velc-base/src/arch/fp.rs:to_i64_32	pbt		not-executable	inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:to_i64_64	pbt		not-executable	inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/mod.rs:native_tp	pbt		not-executable	inlined MRS; the public thread identity and own_errno_word tests exercise the same TLS record
+crates/velc-base/src/arch/mod.rs:record_base	pbt	velc-base/own_errno_word	ok	
 crates/velc-base/src/auxv.rs:Pairs	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-base/src/auxv.rs:Slots	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-base/src/auxv.rs:pairs	pbt		not-executable	ghost: it returns only the permission that stands for the promise of the caller; no value to compare

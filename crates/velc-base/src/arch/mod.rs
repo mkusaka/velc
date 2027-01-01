@@ -51,6 +51,18 @@ unsafe fn native_tp() -> (tp: *mut u8)
     tp
 }
 
+/// Preserve the inlined wrapping subtraction used by the runtime and thread entries.
+#[verifier::external_body]
+#[inline(always)]
+pub(crate) fn record_base(tp: *mut u8) -> (base: *mut u8)
+    requires tp@.addr >= RECORD_BYTES,
+    ensures base == tls_offset(tp, -(RECORD_BYTES as int)),
+    opens_invariants none
+    no_unwind
+{
+    tp.wrapping_sub(RECORD_BYTES)
+}
+
 /// Base of the current thread record. The equivalent of `fs:[0]` on x86_64.
 ///
 /// # Safety
@@ -62,6 +74,6 @@ pub unsafe fn thread_record() -> (p: *mut u8)
     no_unwind
 {
     let tp = unsafe { native_tp() };
-    tp.with_addr(tp.addr() - RECORD_BYTES)
+    record_base(tp)
 }
 }

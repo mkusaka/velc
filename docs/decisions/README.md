@@ -179,6 +179,7 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0163 Prove wide descriptor names and their locale aliases](0163-result-wide-descriptor.md) | Adopted | wctype and wctrans with their locale forms are proved to name the right class or transform, or zero. |
 | 2027-01-01 | [0164 State the full printable-number result of a64l](0164-result-a64l.md) | Adopted | a64l is proved to give the signed 32-bit number that its up to six digits write. |
 | 2027-01-01 | [0165 Prove the C results of wide memory search and comparison](0165-result-wide-memory.md) | Adopted | wmemchr and wmemcmp are proved to give the first match and the sign of the first difference. |
+<<<<<<< HEAD
 | 2027-01-01 | [0166 Correct the step 120 result assurance inventory](0166-result-premises.md) | Adopted | The proof map shows every premise of the result proofs, and its self-test refuses a missing one. |
 | 2027-01-01 | [0167 Keep the first static thread record in process-lifetime storage](0167-builtin-static-tls.md) | Adopted | The first thread record is static storage when it fits with the thread-local data, as in musl; that start needs no mapping for it. |
 | 2027-01-01 | [0168 Separate x86-64 child startup cost from launch overhead](0168-x86-static-startup.md) | Adopted | The startup gap of x86-64 is chiefly in the child before `main`, where Velc made one mapping more than musl; the cost of that mapping alone was not measured. |
@@ -186,3 +187,8 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0170 Prove the C complex infinity projection](0170-result-complex-infinity.md) | Adopted | cproj is proved to send every value with an infinite part to the one infinity of C. |
 | 2027-01-01 | [0171 Prove the C categories and copied sign](0171-result-ieee-fields.md) | Adopted | The category and sign-copy functions are proved from the fields of the number. |
 | 2027-01-01 | [0172 Prove the pinned null record results](0172-result-utmp-null.md) | Adopted | The utmp functions that musl leaves empty are proved to give null. |
+||||||| 43f51d0d
+| 2027-01-01 | [0166 Correct the step 120 result assurance inventory](0166-result-premises.md) | Adopted | The proof map shows every premise of the result proofs, and its self-test refuses a missing one. |
+=======
+| 2027-01-01 | [0166 Correct the step 120 result assurance inventory](0166-result-premises.md) | Adopted | The proof map lists the named boundary premises of these results, and its self-test checks the expected sets. |
+>>>>>>> 8ec622812122ee6e192c3d593c961ebbcd194098c4e6a922025010f1ef751955
