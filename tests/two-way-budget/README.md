@@ -21,7 +21,8 @@ it to the same critical iteration. It must violate the budget invariant before
 object emission. The independent native bounded oracle compares 14,400
 ordinary memmem/strstr/strcasestr results, including periodic, repeated,
 folded ASCII, embedded-NUL binary and exact last readable page windows.
-A separate wide fixture checks 1,024 windows that include periodic prefixes,
+A separate wide fixture checks 1,025 windows that include periodic prefixes,
 interior mismatches, later hits and both NULs at the last readable word.
+The final case matches at the first resumed candidate, before a later match.
 The wide budget mutant omits a debit from the screen before Two-Way; the
 native fixture checks the result, not the comparison count.

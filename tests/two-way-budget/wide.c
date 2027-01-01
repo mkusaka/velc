@@ -59,7 +59,15 @@ int main(void)
         if (i%2==0) for (size_t j=0; j<m; ++j) h[i+j]=p[j];
         if (!check(h,n,p,m)) return 93;
     }
+    /* Starts 0–4 spend the credit; the first resumed candidate must win. */
+    const size_t m=32;
+    wchar_t *p=end[1]-m-1;
+    for (size_t j=0; j<n; ++j) h[j]=L'a';
+    for (size_t j=0; j<m; ++j) p[j]=L'a';
+    h[5+16]=h[48+16]=p[16]=L'b';
+    h[n]=p[m]=0;
+    if (!check(h,n,p,m)) return 96;
     for (unsigned j=0; j<2; ++j) if (munmap(maps[j],(size_t)page*2)) return 94;
     printf("PASS wide Two-Way search: %u valid guarded results and digest %016llx\n",rows,(unsigned long long)digest);
-    return rows==1024 ? 0 : 95;
+    return rows==1025 ? 0 : 95;
 }

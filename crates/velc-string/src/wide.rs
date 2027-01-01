@@ -834,6 +834,49 @@ unsafe fn in_source(p:*const i32,i:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost
     ptr(p,i)
 }
 #[inline(always)]
+fn substring_pointer(p:*const i32,found:Option<usize>,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Ghost(b):Ghost<Seq<i32>>,Ghost(n):Ghost<int>,Ghost(m):Ghost<int>)->(r:*mut i32)
+    requires ma.shows(p,a),first_nul(a,n),first_nul(b,m),m>=2,
+        match found {
+            Some(j)=>j+m<=n&&segment(a,b,j as int,m)
+                && forall|k:int|0<=k<j ==> !#[trigger] segment(a,b,k,m),
+            None=>forall|k:int|0<=k&&k+m<=n ==> !#[trigger] segment(a,b,k,m),
+        }
+    ensures substring_answer(p,a,b,r)
+{
+    match found{
+        Some(j)=>{
+            let r=unsafe{in_source(p,j,Tracked(ma),Ghost(a))};
+            proof{
+                assert(exists|i:int|0<=i&&i+m<=n&&#[trigger] source_pos(p,r,i)
+                    &&segment(a,b,i,m)
+                    &&forall|k:int|0<=k<i ==> !#[trigger] segment(a,b,k,m));
+            }
+            r
+        },
+        None=>core::ptr::null_mut()
+    }
+}
+
+#[cfg(target_arch="x86_64")]
+#[cold]
+#[inline(never)]
+fn substring_long(p:*const i32,q:*const i32,m:usize,
+        Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:*mut i32)
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX),first_nul(b,m as int),m>=8
+    ensures substring_answer(p,a,b,r)
+{
+    let ghost n:int;
+    proof{n=known_end(a,0);}
+    let found=if m==8&&read(p,0,Tracked(ma),Ghost(a))==0 {
+        unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+    } else {
+        first_tail_budget(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
+    };
+    substring_pointer(p,found,Tracked(ma),Ghost(a),Ghost(b),Ghost(n),Ghost(m as int))
+}
+
+#[inline(always)]
 unsafe fn substring(p:*const i32,q:*const i32,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:*mut i32)
     requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX)
@@ -867,6 +910,10 @@ unsafe fn substring(p:*const i32,q:*const i32,
             },
         };
     }
+    #[cfg(target_arch="x86_64")]
+    if m>=8 {
+        return substring_long(p,q,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b));
+    }
     let ghost n:int;
     proof{n=known_end(a,0);}
     // Reuse the bounded legacy entry for an empty haystack as well; its
@@ -877,23 +924,12 @@ unsafe fn substring(p:*const i32,q:*const i32,
             unsafe{suffix_until_nul(p,q,0,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
         } else {false};
         if immediate {Some(0)} else {first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
-    } else if cfg!(target_arch="x86_64") && (m<8||m==8&&read(p,0,Tracked(ma),Ghost(a))==0) {
+    } else if cfg!(target_arch="x86_64") {
         unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
     } else {
         first_tail_budget(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
     };
-    match found{
-        Some(j)=>{
-            let r=unsafe{in_source(p,j,Tracked(ma),Ghost(a))};
-            proof{
-                assert(exists|i:int|0<=i&&i+m<=n&&#[trigger] source_pos(p,r,i)
-                    &&segment(a,b,i,m as int)
-                    &&forall|k:int|0<=k<i ==> !#[trigger] segment(a,b,k,m as int));
-            }
-            r
-        },
-        None=>core::ptr::null_mut()
-    }
+    substring_pointer(p,found,Tracked(ma),Ghost(a),Ghost(b),Ghost(n),Ghost(m as int))
 }
 
 #[inline(always)]

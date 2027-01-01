@@ -5,8 +5,9 @@
 The endpoint screen adopted in [0138](0138-wide-search-by-last-word.md)
 could compare a long matching prefix at every start when both endpoints
 matched but the middle did not. The first matrix did not sample that
-shape. For a 100,000-word haystack, the step 116 baseline and static musl
-1.2.6 gave these results (53136760366, repeated on the final run).
+shape. Run 53136760366 measured the original interior-mismatch problem.
+For a 100,000-word haystack, paired run 53146615618 compared step 116,
+step 117 and static musl 1.2.6 in the unpadded layout.
 
 | Interior mismatch, absent | Arm base → new / musl, μs | x86-64 base → new / musl, μs |
 |---:|---:|---:|
@@ -27,13 +28,15 @@ cost; a wrong version skips a debit. No new external body or trust.
 Native comparisons in 53146615618 covered all 160 original cases, 18
 interior cases and the ten earlier short controls. No new-path case in the
 178-case matrix lost to musl by both more than 5% and more than 1 ns. The
-original x86-64 bounded cases still include losses to musl. Frequent x86-64
-cases met the threshold in the unpadded link. In Arm's unpadded link the
-three-word natural cases moved about 5%, and did not move in the padded
-link; the old loop's instruction bytes match. At pad112 there were also
-link-sensitive movements in other frequent cases, so there is no general
-placement claim. Isolated linked `wcsstr` text grew by 1,260 B Arm and
-832 B x86-64 over step 116. The byte entry archive members match on both.
+original x86-64 bounded cases still include losses to musl. The unpadded
+x86-64 frequent matrix rows passed against step 116, but the separate
+32-word absent three-word control (`shape2`) lost: 13.331 ns vs 9.845 ns
+for step 116 and 9.848 ns for musl. On Arm the four natural three-word
+rows moved −0.51% to +0.31% unpadded and −0.03% to +0.02% at pad112
+(ratios of medians); the old loop's instructions match. Other pad112
+movements do not support a general placement claim. Isolated linked
+`wcsstr` text grew by 1,260 B on Arm (4,420 → 5,680) and 960 B on x86-64
+(4,061 → 5,021) over step 116. The byte entry archive members match on both.
 
 | Other entry | Velc | musl 1.2.6 |
 |---|---|---|
