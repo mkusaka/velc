@@ -15,7 +15,7 @@ LEGACY = {
     'endutent': 'endutxent', 'setutent': 'setutxent', 'getutent': 'getutxent', 'getutid': 'getutxid',
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
     'endnetent': 'endhostent', 'setnetent': 'sethostent',
-    'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l',
+    'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l', 'stpncpy': '__stpncpy',
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
 }
 LEGACY.update({f'__{name}_internal': name for name in 'strtol strtoll strtoimax strtoul strtoull strtoumax'.split()})

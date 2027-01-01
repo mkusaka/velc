@@ -5,11 +5,9 @@ use super::verified_scan::{byte_position, materialize, quiet16, ByPointer};
 #[cfg(verus_keep_ghost)]
 use super::verified_scan::{covers, nonnul_prefix, selected, span_result, terminated};
 use super::verified_scan::{length, observe, scan_reject, scan_set, skip_quiet};
-#[cfg(target_arch = "aarch64")]
-use crate::extent::element;
 #[cfg(verus_keep_ghost)]
 use crate::extent::place;
-use crate::extent::{load, store, Extent};
+use crate::extent::{Extent, element, load, store};
 use vstd::prelude::*;
 
 verus! {
@@ -37,38 +35,43 @@ proof fn can_access(s: Seq<u8>, d: Image, n: usize, i: usize)
     }
 }
 
-/// Stores byte `i`.
-///
-/// Trusted: one volatile store, for which vstd has nothing.
+/// One volatile byte store at the checked address (O5).
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn put(d: *mut u8, i: usize, b: u8, Tracked(md): Tracked<&mut Extent<u8>>)
-    requires old(md).start() == d, i < old(md).image().len()
-    ensures final(md).start() == d, final(md).image() == old(md).image().update(i as int, Some(b))
+unsafe fn put_at(at: *mut u8, b: u8, Ghost(i): Ghost<int>, Tracked(md): Tracked<&mut Extent<u8>>)
+    requires 0 <= i < old(md).image().len(), at == place(old(md).start(), i),
+    ensures final(md).start() == old(md).start(), final(md).image() == old(md).image().update(i, Some(b)),
 {
-    // SAFETY: the right to write all bytes of the array, and i is one of them.
-    unsafe { super::store(d.add(i), b) };
+    // Volatility keeps LLVM from widening the store or reintroducing a libc call.
+    unsafe { at.write_volatile(b) };
 }
 
-/// Trusted: the machine stores exactly the bytes of a range that is not empty.
+#[inline(always)]
+unsafe fn put(d: *mut u8, i: usize, b: u8, Tracked(md): Tracked<&mut Extent<u8>>)
+    requires old(md).start() == d, i < old(md).image().len(),
+    ensures final(md).start() == d, final(md).image() == old(md).image().update(i as int, Some(b)),
+{
+    let at = element(d, i, Tracked(&*md));
+    unsafe { put_at(at, b, Ghost(i as int), Tracked(md)) };
+}
+
+/// Native padding of a checked nonempty window (V4).
 #[verifier::external_body]
 #[inline(always)]
-unsafe fn put_zeros(d: *mut u8, from: usize, end: usize, Tracked(md): Tracked<&mut Extent<u8>>)
-    requires old(md).start() == d, from < end <= old(md).image().len()
-    ensures final(md).start() == d, final(md).image().len() == old(md).image().len(),
+unsafe fn pad_at(start: *mut u8, n: usize, Ghost(from): Ghost<int>, Tracked(md): Tracked<&mut Extent<u8>>)
+    requires 0 < n, 0 <= from, from + n <= old(md).image().len(), start == place(old(md).start(), from),
+    ensures final(md).start() == old(md).start(), final(md).image().len() == old(md).image().len(),
         forall |k: int| 0 <= k < final(md).image().len() ==>
-          #[trigger] final(md).image()[k] == if from <= k < end { Some(0u8) } else { old(md).image()[k] }
+          #[trigger] final(md).image()[k] == if from <= k < from + n { Some(0u8) } else { old(md).image()[k] }
 {
-    // SAFETY: the window is writable and spans exactly end-from bytes.
-    // Direction is explicitly cleared and no byte outside it is touched.
+    // SAFETY: the window is writable and spans exactly n bytes.
     unsafe {
-        let start = d.add(from);
         #[cfg(target_arch = "x86_64")]
         core::arch::asm!(
             "cld",
             "rep stosb",
             inout("rdi") start => _,
-            inout("rcx") end-from => _,
+            inout("rcx") n => _,
             in("al") 0u8,
             options(nostack)
         );
@@ -81,11 +84,22 @@ unsafe fn put_zeros(d: *mut u8, from: usize, end: usize, Tracked(md): Tracked<&m
             "4:", "strb wzr, [{d}], #1", "subs {n}, {n}, #1", "b.ne 4b",
             "5:",
             d = inout(reg) start => _,
-            n = inout(reg) end-from => _,
+            n = inout(reg) n => _,
             e = out(reg) _, out("v0") _,
             options(nostack)
         );
     }
+}
+
+#[inline(always)]
+unsafe fn put_zeros(d: *mut u8, from: usize, end: usize, Tracked(md): Tracked<&mut Extent<u8>>)
+    requires old(md).start() == d, from < end <= old(md).image().len(),
+    ensures final(md).start() == d, final(md).image().len() == old(md).image().len(),
+        forall |k: int| 0 <= k < final(md).image().len() ==>
+          #[trigger] final(md).image()[k] == if from <= k < end { Some(0u8) } else { old(md).image()[k] }
+{
+    let start = element(d, from, Tracked(&*md));
+    unsafe { pad_at(start, end-from, Ghost(from as int), Tracked(md)) };
 }
 
 pub(super) open spec fn copied(s: Seq<u8>, old: Image, new: Image, bound: int) -> bool {

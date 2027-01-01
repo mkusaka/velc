@@ -550,13 +550,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "strings::verified_copy::copy",
-      "strings::verified_copy::copy_return",
+      "strings::strncpy", "strings::stpncpy", "strings::verified_copy::copy",
+      "strings::verified_copy::copy_return", "strings::verified_copy::put", "strings::verified_copy::put_zeros",
       "strings::verified_scan::byte_position"
     ],
-    "property": "Bounded and terminated copying, optional exact zero padding, unchanged frame and returned endpoint. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
-    "trust": "Input/destination association, raw stores and bulk zero-pad contract. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
-    "remaining": "Prove bulk writes and pointer lifetime refinement."
+    "property": "Copies up to n bytes or through the first NUL, then pads the remainder of n with zero and preserves later bytes. Returns the destination, or its first written NUL/end of the n-byte window for stpncpy, with destination provenance.",
+    "trust": "I14 for disjoint writable and initialized source extents (no bytes for n=0), U3 for erasure, O2/O3 for scalar addresses and reads, O5 for the exact volatile store, V4 for native zero padding. The AArch64 scan also uses I16 for its page-local source loads.",
+    "remaining": "None for x86-64; AArch64 still needs its source mask and two-window copy refinement."
   },
   {
     "symbols": [

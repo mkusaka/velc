@@ -125,7 +125,7 @@ __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 # Arm conjugation and rand_r retain their complete Kani results.
 # The Arm scan for strspn still has an unchecked vector leaf.
-WHOLE_X86 = {"conj", "conjf", "rand_r", "strspn"}
+WHOLE_X86 = {"conj", "conjf", "rand_r", "stpncpy", "strncpy", "strspn"}
 ID = re.compile(r"\b[A-Z]\d+\b")
 CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and
