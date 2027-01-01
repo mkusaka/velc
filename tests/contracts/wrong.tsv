@@ -79,6 +79,7 @@ velc-base/own_errno_word	crates/velc-base/src/raw.rs	tc.with_addr(tc.addr() + ch
 velc-base/open_named_file	crates/velc-base/src/plain.rs	unsafe { syscall3(call.nr, path as usize, call.b, call.c) }	unsafe { syscall3(call.nr, path as usize, call.b, 0) }	both
 velc-base/open_named_file	crates/velc-base/src/plain.rs	let _ = unsafe { syscall3(72, fd, 2, 1) };	let _ = unsafe { syscall3(72, fd, 2, 0) };	both
 velc-base/own_errno_word	crates/velc-base/src/raw.rs	unsafe { errno_pointer().write(error) };	unsafe { errno_pointer().write(error | 1) };	both
+velc-base/own_errno_word	crates/velc-base/src/arch/mod.rs	tp.wrapping_sub(RECORD_BYTES)	tp.wrapping_sub(RECORD_BYTES - 4)	aarch64
 strftime/wide_width	crates/velc-strftime/src/wide.rs	wcstoul(start,&mut next,10)	wcstoul(start,&mut next,8)	both
 ldso/loader_pages	crates/velc-ldso/src/mapping.rs	mprotect(at, n, 7) == 0	mprotect(at, n, 7) != 0	both
 scan/scan_stream	crates/velc-scan/src/lib.rs	self.used = 0;	if n != 0 { self.used = 0; }	both

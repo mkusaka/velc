@@ -46,6 +46,7 @@ crates/velc-base/src/arch/fp.rs:round_i64_64	aarch64	20034c9eb626		inlined FCVTA
 crates/velc-base/src/arch/fp.rs:to_i64_32	aarch64	3362ceb9f59d		inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:to_i64_64	aarch64	8d1b0b6e9cb3		inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/mod.rs:native_tp	aarch64	e29492cd963e		inlined MRS; the public thread identity and own_errno_word tests exercise the same TLS record
+crates/velc-base/src/arch/mod.rs:record_base	aarch64	a467fb37611f	velc-base/own_errno_word	
 crates/velc-base/src/auxv.rs:pairs	common	638981694c82		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/auxv.rs:present	common	92f0d78a503b	velc-base/start_vectors	
 crates/velc-base/src/auxv.rs:read_pair	common	37e0d6158bc0	velc-base/start_vectors	
