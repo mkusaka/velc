@@ -22,7 +22,7 @@ h_errno	160	4	base	-
 timer	164	4	-	
 locale	168	8	mb	
 signal_lock	176	4	thread_unit	thread_meta sysadmin thread
-align	180	4	-	
+tsd_used	180	4	thread	
 dlerror	184	8	-	
 stdio	192	8	stdio	
 images	200	16	rt	

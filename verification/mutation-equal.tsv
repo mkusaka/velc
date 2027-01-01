@@ -41,8 +41,6 @@ crates/velc-sem/src/standalone.rs:wait_for_token	exec statement	pause(); ->	1	f4
 crates/velc-sem/src/standalone.rs:pause	exec statement	#[cfg(target_arch = "aarch64")] arch::pause(); ->	1	9f61fc07559b260d	only how long a thread looks before it sleeps: the loop reads, changes nothing, ends after `spins` rounds and gives no value to the code after it
 crates/velc-sem/src/standalone.rs:pause	exec statement	#[cfg(not(target_arch = "aarch64"))] core::hint::spin_loop(); ->	1	c3d806db83172f97	only how long a thread looks before it sleeps: the loop reads, changes nothing, ends after `spins` rounds and gives no value to the code after it
 crates/velc-thread/src/keys.rs:find_free	exec const-1	128 -> 127	2	5d263906409513d9	the loop also ends at `first`, which is below 128, so `i` is at most 126 in it
-crates/velc-thread/src/keys.rs:destructors	exec bool	false -> true	1	496cb9556099ed6b	as without the early end: a round after one without a call finds no value either
-crates/velc-thread/src/keys.rs:destructors	exec guard	if !keep_round(round, called) { break; } ->	1	e31ebd0fd875dd76	the loop ends after the same four rounds, and a round after one without a call finds no value either
 crates/velc-execpath/src/standalone.rs:raw	exec const+1	0 -> 1	1	67a909cbfcbc01e1	no call of this file has a fifth or sixth argument
 crates/velc-execpath/src/standalone.rs:raw	exec const+1	0 -> 1	2	e08eed9bf248f9d6	no call of this file has a fifth or sixth argument
 crates/velc-execpath/src/standalone.rs:getrlimit	exec guard	if !legacy(result) { return r; } ->	1	060da6307396d80b	only a call more: the older one gives the same limits and the same errors

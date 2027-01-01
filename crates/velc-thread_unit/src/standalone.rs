@@ -74,7 +74,7 @@ struct Thread {
     timer: i32,
     locale: usize,
     signal_lock: AtomicI32,
-    align: i32,
+    tsd_used: i32,
     dlerror: usize,
     stdio: usize,
     reserved_dtv: [usize; 2],
