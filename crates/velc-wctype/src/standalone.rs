@@ -1,6 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
-use core::{arch::global_asm, ffi::c_void, ptr};
+use core::{arch::global_asm, ptr};
 mod descriptor;
 mod fnlocale;
 mod table;
@@ -77,8 +77,12 @@ fn wtob(c:u32,single:bool)->(r:i32)
 fn bit(tag:usize)->(v:u32)
  ensures v == class_bit(tag),
 {if tag>=1 && tag<=12 {1u32<<(tag-1)}else{0}}
+spec fn shifted_value(c: u32, delta: i32) -> int {
+    let wide = c as int + delta as int;
+    if 0 <= wide <= u32::MAX as int { wide } else { c as int }
+}
 fn shifted(c:u32,delta:i32)->(r:u32)
- ensures r as int==if 0<=c as int+delta as int<=u32::MAX as int {c as int+delta as int}else{c as int}
+ ensures r as int == shifted_value(c, delta),
 {
  let wide=c as i64+delta as i64;
  if wide>=0 && wide<=u32::MAX as i64 {wide as u32}else{c}
@@ -511,24 +515,60 @@ pub unsafe extern "C" fn wctrans(name: *const u8, Tracked(bytes): Tracked<&Cells
     assert(descriptor::answer(table@, text.rest(), r));
     ptr::null::<i32>().with_addr(r)
 }
+
+#[inline(always)]
+pub closed spec fn case_answer(c: u32, upper: bool) -> int {
+    match codepoint_row(c) {
+        Some(row) => shifted_value(c, if upper { row.4 } else { row.3 }),
+        None => c as int,
+    }
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn towlower(c: u32) -> u32 {
-    lookup(c).map_or(c, |r| shifted(c, r.3))
+
+#[inline(always)]
+pub closed spec fn transform_answer(c: u32, tag: usize) -> int {
+    if tag == 1 { case_answer(c, true) }
+    else if tag == 2 { case_answer(c, false) }
+    else { c as int }
 }
+
+// Preserve the native Option::map_or instantiation (O1).
+#[verifier::external_body]
+#[inline]
+fn map_or_case<F: FnOnce(Row) -> u32>(row: Option<Row>, default: u32, f: F) -> (r: u32)
+    requires match row { Some(v) => f.requires((v,)), None => true },
+    ensures match row { Some(v) => f.ensures((v,), r), None => r == default },
+{ row.map_or(default, f) }
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn towupper(c: u32) -> u32 {
-    lookup(c).map_or(c, |r| shifted(c, r.4))
+pub extern "C" fn towlower(c: u32) -> (out: u32)
+    ensures out as int == case_answer(c, false),
+{
+    map_or_case(lookup(c), c, |r: Row| -> (v: u32)
+        ensures v as int == shifted_value(c, r.3),
+    { shifted(c, r.3) })
 }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn towctrans(c: u32, t: *const i32) -> u32 {
+pub extern "C" fn towupper(c: u32) -> (out: u32)
+    ensures out as int == case_answer(c, true),
+{
+    map_or_case(lookup(c), c, |r: Row| -> (v: u32)
+        ensures v as int == shifted_value(c, r.4),
+    { shifted(c, r.4) })
+}
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+pub extern "C" fn towctrans(c: u32, t: *const i32) -> (r: u32)
+    ensures r as int == transform_answer(c, t@.addr),
+{
     match direction(t.addr()) {
         1 => towupper(c),
         2 => towlower(c),
         _ => c,
     }
 }
-verus! {
+
 #[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
 pub extern "C" fn __iswctype_l(c: u32, t: usize, _locale: *mut u8) -> (r: i32)
     ensures r == class_answer(c, t), { iswctype(c, t) }
@@ -551,18 +591,22 @@ pub unsafe extern "C" fn __wctrans_l(s: *const u8, _locale: *mut u8, Tracked(byt
     requires supplied(s, *bytes),
     ensures descriptor_result(*bytes, false, r@.addr),
 { unsafe { wctrans(s, Tracked(bytes)) } }
-}
+
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn __towctrans_l(c: u32, t: *const i32, _locale: *mut c_void) -> u32 {
-    towctrans(c, t)
-}
+pub extern "C" fn __towctrans_l(c: u32, t: *const i32, _locale: *mut u8) -> (r: u32)
+    ensures r as int == transform_answer(c, t@.addr),
+{ towctrans(c, t) }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn __towlower_l(c: u32, _locale: *mut c_void) -> u32 {
-    towlower(c)
-}
+pub extern "C" fn __towlower_l(c: u32, _locale: *mut u8) -> (r: u32)
+    ensures r as int == case_answer(c, false),
+{ towlower(c) }
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn __towupper_l(c: u32, _locale: *mut c_void) -> u32 {
-    towupper(c)
+pub extern "C" fn __towupper_l(c: u32, _locale: *mut u8) -> (r: u32)
+    ensures r as int == case_answer(c, true),
+{ towupper(c) }
 }
 global_asm!(
     ".weak iswctype_l",

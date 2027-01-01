@@ -253,8 +253,8 @@ crates/velc-math/src/decomp_sse.rs:fp_effect32	pbt		not-executable	inlined nativ
 crates/velc-math/src/decomp_sse.rs:fp_effect64	pbt		not-executable	inlined native sequence; exercised by the C callers in tests/math-edges and tests/decomp
 crates/velc-math/src/representation.rs:decode_binary32	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
 crates/velc-math/src/representation.rs:decode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
-crates/velc-math/src/representation.rs:encode_binary32	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
-crates/velc-math/src/representation.rs:encode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/representation.rs:encode_transport32	pbt		not-executable	inlined transport; tests/math-edges, and tests/math-selection/parity.sh for x86 MOVD
+crates/velc-math/src/representation.rs:encode_transport64	pbt		not-executable	inlined transport; tests/math-edges, and tests/math-selection/parity.sh for x86 MOVQ
 crates/velc-math/src/rounding.rs:mx_round32	pbt		not-executable	inlined CVTSS2SI; the C conversions are exercised by tests/math-edges
 crates/velc-math/src/rounding.rs:mx_round64	pbt		not-executable	inlined CVTSD2SI; the C conversions are exercised by tests/math-edges
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	pbt	mb/marks_of_odd_bytes	ok	
@@ -592,3 +592,4 @@ crates/velc-wait/src/robust.rs:call	pbt	wait/robust_steps	ok
 crates/velc-wait/src/robust.rs:hand_over	pbt	wait/robust_hand_over	ok	
 crates/velc-wait/src/robust.rs:hand_over	pbt	wait/special_unlocks	ok	
 crates/velc-wait/src/robust.rs:own_list	pbt	wait/robust_steps	ok	no ensures; the check follows the words beside the function
+crates/velc-wctype/src/standalone.rs:map_or_case	pbt		not-executable	standard Option dispatch; tests/wctype/smoke.c exercises row hits and out-of-range defaults

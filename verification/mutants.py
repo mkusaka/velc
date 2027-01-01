@@ -116,6 +116,9 @@ X86_INTEGER = [("core", "velc-math/src/rounding.rs", prefix + name, expr, "0")
 ARM_SELECTION = [("core", "velc-math/src/selection_aarch64.rs", f"f{op}{suffix}",
                   f"fp::{op}{width}(x, y)", "x")
                  for op in ("min", "max") for suffix, width in (("", 64), ("f", 32))]
+X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
+                  f"encode_transport{width}::<true>(x)", f"encode_transport{width}::<true>(x) ^ 1")
+                 for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     *FLOAT_ENTRIES,
@@ -123,6 +126,12 @@ POST_ONLY = [
      "if c == u32::MAX { return Some((0, 0, 0, 0, 0)); } proof { packed_certificate(); }"),
     ("wctype", "standalone.rs", "iswctype", "bit(tag)", "bit(tag ^ 1)"),
     ("wctype", "standalone.rs", "__iswctype_l", "iswctype(c, t)", "iswctype(c, t) ^ 1"),
+    *(("wctype", "standalone.rs", name, f"{{ shifted(c, r.{field}) }})",
+       f"{{ shifted(c, r.{field}) }}) ^ 1") for name, field in (("towlower", 3), ("towupper", 4))),
+    ("wctype", "standalone.rs", "towctrans", "1 => towupper(c),", "1 => towupper(c) ^ 1,"),
+    ("wctype", "standalone.rs", "__towlower_l", "towlower(c)", "towlower(c) ^ 1"),
+    ("wctype", "standalone.rs", "__towupper_l", "towupper(c)", "towupper(c) ^ 1"),
+    ("wctype", "standalone.rs", "__towctrans_l", "towctrans(c, t)", "towctrans(c, t) ^ 1"),
     *(("wctype", "standalone.rs", f"isw{kind}", f"iswctype(c, {tag})", f"iswctype(c, {tag}) ^ 1")
       for tag, kind in enumerate("alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split(), 1)),
     *(("wctype", "standalone.rs", f"__isw{kind}_l", f"isw{kind}(c)", f"isw{kind}(c) ^ 1")
@@ -3724,11 +3733,11 @@ X86_ENV = [
 ]
 X86_THREAD_SELF = ("thread_unit", "standalone.rs", "__velc_self/2", "\n    current_record()\n", "\n    core::ptr::null_mut()\n")
 POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *ARM_SELECTION,
-              *X86_INTEGER, *ARM_SCALING, *X86_ENV, X86_THREAD_SELF]
+              *X86_INTEGER, *ARM_SCALING, *X86_ENV, X86_THREAD_SELF, *X86_SELECTION]
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS + ARM_INTEGER + ARM_SELECTION + ARM_SCALING
 else:
-    ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER + X86_ENV + [X86_THREAD_SELF]
+    ROWS += X86_64_ROWS + X86_DECOMP + X86_INTEGER + X86_ENV + [X86_THREAD_SELF] + X86_SELECTION
 # Z3's stream can put its "WARNING: " in front of a line of Verus.
 REJECTED = re.compile(r"^(?:WARNING: )?error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
@@ -3964,7 +3973,7 @@ def source_file(unit, file, folder):
 def check_anchors():
     import bounded
     bounded.check_anchors()
-    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP + ARM_INTEGER + ARM_SELECTION + X86_INTEGER + [X86_THREAD_SELF]):
+    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP + ARM_INTEGER + ARM_SELECTION + X86_INTEGER + [X86_THREAD_SELF] + X86_SELECTION):
         if name is None and not right:
             continue  # appended control
         relative = source_file(unit, file, unit if unit.startswith("velc-") else f"velc-{unit}")

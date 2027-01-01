@@ -211,8 +211,8 @@ crates/velc-math/src/decomp_sse.rs:fp_effect32	x86_64	9494143d9d08		inlined nati
 crates/velc-math/src/decomp_sse.rs:fp_effect64	x86_64	0e6412304ea0		inlined native sequence; exercised by the C callers in tests/math-edges and tests/decomp
 crates/velc-math/src/representation.rs:decode_binary32	common	180346f56b5e		inlined representation conversion; tested through the C entries by tests/math-edges
 crates/velc-math/src/representation.rs:decode_binary64	common	3800f6925103		inlined representation conversion; tested through the C entries by tests/math-edges
-crates/velc-math/src/representation.rs:encode_binary32	common	e0f7bccbce4e		inlined representation conversion; tested through the C entries by tests/math-edges
-crates/velc-math/src/representation.rs:encode_binary64	common	61ed9d687dcb		inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/representation.rs:encode_transport32	common	611c912faab6		inlined transport; tests/math-edges, and tests/math-selection/parity.sh for x86 MOVD
+crates/velc-math/src/representation.rs:encode_transport64	common	31354ba429c2		inlined transport; tests/math-edges, and tests/math-selection/parity.sh for x86 MOVQ
 crates/velc-math/src/rounding.rs:mx_round32	x86_64	71afecdcb51f		inlined CVTSS2SI; the C conversions are exercised by tests/math-edges
 crates/velc-math/src/rounding.rs:mx_round64	x86_64	b56ec19f38ee		inlined CVTSD2SI; the C conversions are exercised by tests/math-edges
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	aarch64	931687cdf0bb	mb/marks_of_odd_bytes	
@@ -518,3 +518,4 @@ crates/velc-wait/src/robust.rs:announce	common	66952d508395	wait/robust_steps
 crates/velc-wait/src/robust.rs:call	common	33cadf705cf6	wait/robust_steps	
 crates/velc-wait/src/robust.rs:hand_over	common	abfe3230c49d	wait/robust_hand_over wait/special_unlocks	
 crates/velc-wait/src/robust.rs:own_list	common	3ec0801dd59f	wait/robust_steps	
+crates/velc-wctype/src/standalone.rs:map_or_case	common	241a0be825b5		standard Option dispatch; tests/wctype/smoke.c exercises row hits and out-of-range defaults

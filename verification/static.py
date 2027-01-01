@@ -16,6 +16,7 @@ import sys
 CRATES = Path(__file__).resolve().parents[1] / "crates"
 WIDE_CLASSES = "iswalnum iswalpha iswblank iswcntrl iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper iswxdigit iswctype"
 WIDE_CLASS_ENTRIES = WIDE_CLASSES + " " + " ".join(f"__{name}_l" for name in WIDE_CLASSES.split())
+WIDE_CASE_ENTRIES = "towlower towupper towctrans __towlower_l __towupper_l __towctrans_l"
 SPAWN_ENTRIES = ("posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
                  "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault posix_spawnattr_getsigdefault "
                  "posix_spawnattr_setsigmask posix_spawnattr_getsigmask posix_spawnattr_getschedparam posix_spawnattr_setschedparam "
@@ -118,7 +119,8 @@ units = {
     "gamma": (5, {"": "dispatch factorial_slot reduction_slot"}),
     "gamma80": (1, {"":"gamma80_degree"}),
     "wctype": (35, {"": "route advance mid btow wtob bit shifted direction unpack find lookup wctype wctrans __wctype_l __wctrans_l "
-                         + WIDE_CLASS_ENTRIES, "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
+                         + WIDE_CLASS_ENTRIES + " " + WIDE_CASE_ENTRIES,
+                    "descriptor": "same first value", "case_strings": "fold_delta match_step more_same"}),
     "tmpfile": (4, {"": "error remove_dir proc_retry close_owned"}),
     "regex": (58, {
         "": "regfree",
@@ -477,7 +479,7 @@ trust = {
     # The array of a printf, memset, the stream behind it, and errno.
     ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
-    ("math", "representation"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
+    ("math", "representation"): {"encode_transport32", "decode_binary32", "encode_transport64", "decode_binary64"},  # H1
     ("base", "fp"): {"rint64", "rint32", "to_i64_64", "to_i64_32", "round_i64_64", "round_i64_32",
                        "max64", "min64", "max32", "min32"},  # H7, H9
     ("math", "rounding"): {"mx_round64", "mx_round32"},  # H8
@@ -485,6 +487,7 @@ trust = {
     ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
     ("bytes", "scale"): {"arm_scale_step32", "arm_scale_step64"},  # H3
     ("cpuclock", "standalone"): {"convert_elapsed"},  # H4
+    ("wctype", "standalone"): {"map_or_case"},  # O1
     ("intparse", "standalone"): {"l64a_buffer_address", "store_digit"},  # H6, M11
     ("os", "rng"): {"store_seed"},  # M11
     ("bytes", "fenv"): {"install_fenv_image_x86"},  # H5
@@ -672,7 +675,7 @@ crate_words = {
     "velc-math/src/adjacent80.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 2, "no_mangle": 2, "extern": 2},
     "velc-math/src/cbrt.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
     "velc-math/src/core.rs": {"verifier::assume_unsupported_attributes": 10, "unsafe": 10, "no_mangle": 10, "extern": 10},
-    "velc-math/src/representation.rs": {"verifier::external_body": 4},
+    "velc-math/src/representation.rs": {"verifier::external_body": 4, "unsafe": 2, "asm!": 2},
     "velc-math/src/decomp.rs": {"verifier::assume_unsupported_attributes": 8, "unsafe": 24, "no_mangle": 15, "extern": 15, "asm!": 1},
     "velc-math/src/decomp_sse.rs": {"uninterp": 2, "verifier::external_body": 2, "unsafe": 2, "asm!": 16},
     "velc-math/src/hypot.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
@@ -706,7 +709,7 @@ crate_words = {
     "velc-math/src/trig32/tanf.rs": {"unsafe": 1, "asm!": 1},
     "velc-math/src/sqrt.rs": {"unsafe": 2, "asm!": 2},
     "velc-math/src/scalb.rs": {"unsafe": 5, "asm!": 5},
-    "velc-math/src/selection.rs": {"unsafe": 14, "asm!": 8, "no_mangle": 6, "extern": 6},
+    "velc-math/src/selection.rs": {"unsafe": 12, "asm!": 6, "no_mangle": 6, "extern": 6},
     "velc-math/src/selection_aarch64.rs": {"unsafe": 5, "no_mangle": 5, "extern": 5,
                                            "verifier::assume_unsupported_attributes": 4},
     "velc-math/src/toward.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 9, "no_mangle": 1, "extern": 1, "asm!": 6},
@@ -1013,7 +1016,7 @@ def check_file(owner, path, prefix, home):
             "makeshim": "ctermid",
             "search": "insque remque",
             "avl": "tsearch",
-            "wctype": "wctype wctrans __wctype_l __wctrans_l " + WIDE_CLASS_ENTRIES,
+            "wctype": "wctype wctrans __wctype_l __wctrans_l " + WIDE_CLASS_ENTRIES + " " + WIDE_CASE_ENTRIES,
             "mntent": "hasmntopt",
             "net_unit": {"ip": "htons ntohs htonl ntohl", "ether": "ether_line ether_ntohost ether_hostton",
                     "legacy": "inet_makeaddr inet_lnaof inet_netof", "wire": "ns_put16 ns_put32"}.get(path.stem, ""),
