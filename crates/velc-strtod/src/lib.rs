@@ -11,6 +11,8 @@ unsafe extern "C" {
 }
 mod binary80;
 #[cfg(not(velc_fp_exact_ieee))]
+mod hex;
+#[cfg(not(velc_fp_exact_ieee))]
 pub(crate) use binary80::radix_seed_cells;
 mod wide_source;
 const HEX: usize = 300;
@@ -3356,7 +3358,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
         }
         return Parsed::Nan(end);
     }
-    let hex = at(s, p) == b'0' && lc(at(s, p + 1)) == b'x';
+    let hex = !MUSL_COMPAT && at(s, p) == b'0' && lc(at(s, p + 1)) == b'x';
     let start = p;
     let base = if hex { 16 } else { 10 };
     let max = if hex { HEX } else { DEC_LIMIT };
@@ -3850,7 +3852,18 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         exception_policy(inexact && !unrounded, false, false),
     )
 }
+#[inline(always)]
 fn conversion(bytes: &(impl Units + ?Sized), f: F, strict: bool, narrow: bool) -> (u64, usize) {
+    #[cfg(not(velc_fp_exact_ieee))]
+    if let Some((p, negative)) = hex::start(bytes) {
+        let (r, used) = hex::read(bytes, p, negative, strict, f.frac + 1, narrow);
+        return (r.mant, used);
+    }
+    conversion_rational(bytes, f, strict, narrow)
+}
+
+#[inline(never)]
+fn conversion_rational(bytes: &(impl Units + ?Sized), f: F, strict: bool, narrow: bool) -> (u64, usize) {
     let (bits, err, used, flags) = match parse::<LIMBS, DEC, true>(bytes, strict) {
         Parsed::Invalid(err) => (0, err, 0, 0),
         Parsed::Inf(n, k) => (f.sign(n) | f.inf(), 0, k, 0),
