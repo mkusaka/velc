@@ -226,5 +226,19 @@ and `%La` now take 0.9969 (0.9885–1.0025) and 0.9867 (0.9823–0.9916) times
 main. Short and 19-digit `strtold` take 0.6189 and 0.1980 times main, and
 wide decimal takes 0.8916 times main. `%lf` still needs layout checks:
 `fscanf`/`sscanf` take 1.0219/1.0604 times prior, with A/A 1.0045/1.0325.
-The whole standalone `strtod` link still grows 80 B despite its unchanged
-instructions. These builds have no production dispatcher or verdict change.
+The standalone `strtod` link grew 80 B: the inlined ring division put
+extra binary80 vector constants in the shared literal pool (53153418531).
+Outlining only the division removes the extra pool and preserves the
+binary32/64 instructions. Run 53153900535 saves 9,456 B per scanner and
+16 B in `strtod` (59,500/53,716/20,893/19,120 B). Its repeat under the
+alternate layout (53154315629) saves 9,440 B per scanner, with direct hex,
+`%La`, and wide decimal at 0.9866 (0.9759–0.9941), 0.9780 (0.9711–0.9865),
+and 0.9248 (0.8933–0.9445) times main. The same shape repeats the 56,168
+records, M110 neighbors and 2,880 range/trap outcomes (53154298957). These
+builds have no production dispatcher or verdict change.
+
+The candidate's digit packer relates the occupied cells to the rolling
+coefficient of the supplied projection, including the first significant
+digit and the capped tail transition. This does not verify that a public
+caller supplies that projection or that subsequent clipping and scaling
+preserve the promised cut.
