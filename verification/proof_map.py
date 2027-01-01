@@ -86,6 +86,7 @@ htons ntohs htonl ntohl inet_lnaof inet_netof inet_makeaddr
 gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
 ether_line ether_hostton ether_ntohost
 __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking
+cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 atoi atol atoll
 pthread_equal thrd_equal
@@ -1115,7 +1116,7 @@ def wrong_decomposition(right):
 
 
 def check_result_slice_premises(right):
-    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp".split()
+    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp cfgetispeed cfgetospeed cfmakeraw".split()
     descriptors = [f"{prefix}{stem}{suffix}" for stem in ("wctype", "wctrans")
                    for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
     case = [f"{prefix}{stem}{suffix}" for stem in ("towlower", "towupper", "towctrans")

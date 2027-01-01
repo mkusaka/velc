@@ -124,6 +124,11 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("termios", "standalone.rs", "grantpt", "\n    0\n", "\n    -1\n"),
+    ("termios", "standalone.rs", "cfgetispeed", "Tracked(c)), true)", "Tracked(c)), false)"),
+    ("termios", "standalone.rs", "cfgetospeed", "Tracked(c)), false)", "Tracked(c)), true)"),
+    ("termios", "standalone.rs", "cfmakeraw", "Tracked(cc), [0, 1]", "Tracked(cc), [1, 0]"),
+    ("termios", "standalone.rs", "cfmakeraw", "Tracked(flags), [i, o, c, l]", "Tracked(flags), [o, i, c, l]"),
     *(("velc-math", "complex.rs", name, f"im: decode_binary{width}(flip{width}(encode_binary{width}(a.im)))", "im: a.im")
       for name, width in (("conj", 64), ("conjf", 32))),
     *(("velc-c", "complex.rs", name, f"complex::{name}(a)", "a") for name in ("conj", "conjf")),
@@ -3124,11 +3129,7 @@ spec"""),
     ("velc-base", "caller.rs", "advance", "        requires k <= old(self).rest().len(),\n", ""),
     ("velc-base", "caller.rs", "advance", "from: Ghost(self.from@ + k)", "from: Ghost(self.from@)"),
     ("velc-base", "caller.rs", "span", "most: Ghost(usize::MAX + self.from@)", "most: Ghost(self.n@)"),
-    ("termios", "standalone.rs", "grantpt", "\n    0\n", "\n    -1\n"),
-    ("termios", "standalone.rs", "cfgetispeed", "Tracked(c)), true)", "Tracked(c)), false)"),
     ("termios", "standalone.rs", "cfgetospeed", "p.addr() + 8", "p.addr() + 4"),
-    ("termios", "standalone.rs", "cfmakeraw", "Tracked(cc), [0, 1]", "Tracked(cc), [1, 0]"),
-    ("termios", "standalone.rs", "cfmakeraw", "Tracked(flags), [i, o, c, l]", "Tracked(flags), [o, i, c, l]"),
     ("termios", "standalone.rs", "name_bytes", "rest != 0 && len < 20", "len < 20"),
     ("termios", "standalone.rs", "name_bytes", "    let mut len = 10usize;", "    let mut len = 11usize;"),
     ("termios", "standalone.rs", "name_bytes", "    while i > 9\n", "    while i > 10\n"),

@@ -6393,9 +6393,9 @@
       "termios::cfgetispeed",
       "termios::speed_get"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Extracts the pinned CIBAUD bits from the live control word and converts them to the public speed encoding.",
+    "trust": "I1 for one initialized, stable control word at its checked native offset; U3 for the erased read loan.",
+    "remaining": "None for the input speed observation."
   },
   {
     "symbols": [
@@ -6406,9 +6406,9 @@
       "termios::cfgetospeed",
       "termios::speed_get"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Returns the control word masked by the pinned CBAUD bits, with no other fields read or written.",
+    "trust": "I1 for one initialized, stable control word at its checked native offset; U3 for the erased read loan.",
+    "remaining": "None for the output speed observation."
   },
   {
     "symbols": [
@@ -6419,9 +6419,9 @@
       "termios::cfmakeraw",
       "termios::raw_flags"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Applies the pinned masks to the four flags, sets CS8, writes VTIME=0 and VMIN=1 and leaves the other bytes of the object alone.",
+    "trust": "I1 for the four initialized flag words and two writable character bytes, and U3 for the erased exclusive loans.",
+    "remaining": "None for the C object update. Applying the object to a live terminal is separate."
   },
   {
     "symbols": [
@@ -6482,8 +6482,8 @@
     "classification": "checked-logic",
     "anchors": ["termios::grantpt"],
     "property": "Returns zero without checking the descriptor, making a system call, or touching errno.",
-    "trust": "Native C ABI; Linux devpts owns PTY permission initialization outside this entry.",
-    "remaining": "Does not validate a PTY or establish permissions; the entry itself performs no policy action."
+    "trust": "No descriptor loan or named runtime premise. Linux devpts initializes PTY permissions outside this entry.",
+    "remaining": "None for the pinned return. The entry does not validate a PTY or set its permissions."
   },
   {
     "symbols": [
