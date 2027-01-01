@@ -656,7 +656,7 @@ pub(super) fn cut80(words: &Words, s: &ScaleState, scan: bool) -> (r: (u64, u64,
 pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan: bool) -> (r: Option<(u64, u64, i32)>)
     ensures r.is_some() ==> r.unwrap().0 > 0 && r.unwrap().1 <= 3,
 {
-    if point < -16573 || point > 4934 { return None; }
+    if !matches!(point, -16573..=4934) { return None; }
     let mut words = [MaybeUninit::uninit(); LIMBS];
     let mut full = 0usize;
     let mut partial = 0u32;
@@ -672,7 +672,7 @@ pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan
         let c = src.decimal_at(i);
         i += 1;
         if c == b'.' { continue; }
-        if c < b'0' || c > b'9' { return None; }
+        if !matches!(c, b'0'..=b'9') { return None; }
         let d = (c - b'0') as u32;
         if full == 0 && partial == 0 && d == 0 { continue; }
         if full == CAP && !scan {
