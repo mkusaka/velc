@@ -10067,31 +10067,21 @@
       "pthread_mutexattr_setpshared",
       "pthread_condattr_setclock",
       "pthread_condattr_setpshared",
-      "pthread_barrierattr_setpshared",
-      "pthread_mutexattr_gettype",
-      "pthread_mutexattr_getrobust",
-      "pthread_mutexattr_getprotocol",
-      "pthread_mutexattr_getpshared",
-      "pthread_condattr_getclock",
-      "pthread_condattr_getpshared",
-      "pthread_barrierattr_getpshared"
+      "pthread_barrierattr_setpshared"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "thread::attributes::word_admit",
-      "thread::attributes::encode_word",
-      "thread::attributes::update_word",
-      "thread::attributes::decode_mutex_type",
-      "thread::attributes::decode_mutex_robust",
-      "thread::attributes::decode_mutex_protocol",
-      "thread::attributes::decode_mutex_shared",
-      "thread::attributes::decode_cond_clock",
-      "thread::attributes::decode_cond_shared",
-      "thread::attributes::decode_barrier_shared"
-    ],
-    "property": "Actual packed getter and setter lenses share field observation model; encode/decode read back the accepted value exactly, rejecting status preserves whole word, ignored bits preserved on success except barrier which overwrites the whole ABI word.",
-    "trust": "Valid initialized C attribute storage, raw getter stores, kernel priority/robust capability probe outcomes and atomic cached publication.",
+    "anchors": ["thread::attributes::word_admit", "thread::attributes::encode_word", "thread::attributes::update_word"],
+    "property": "The packed setter lenses encode accepted values, preserve the whole word on rejection, and preserve ignored bits on success except for the barrier, which overwrites its word.",
+    "trust": "Valid initialized C attribute storage, kernel priority/robust capability probe outcomes and atomic cached publication.",
     "remaining": "Bit contracts do not establish support at pthread_mutex_init/runtime or kernel scheduling behavior."
+  },
+  {
+    "symbols": ["pthread_mutexattr_gettype", "pthread_mutexattr_getrobust", "pthread_mutexattr_getprotocol", "pthread_mutexattr_getpshared", "pthread_condattr_getclock", "pthread_condattr_getpshared", "pthread_barrierattr_getpshared"],
+    "classification": "checked-logic",
+    "anchors": ["c::pthread::pthread_mutexattr_gettype", "c::pthread::pthread_mutexattr_getrobust", "c::pthread::pthread_mutexattr_getprotocol", "c::pthread::pthread_mutexattr_getpshared", "c::pthread::pthread_condattr_getclock", "c::pthread::pthread_condattr_getpshared", "c::pthread::pthread_barrierattr_getpshared"],
+    "property": "Each getter returns zero and writes the exact pinned value: the mutex kind, robust, protocol, or shared field; the condition clock or shared bit; or the barrier shared value. No setter, capability probe or kernel decision runs.",
+    "trust": "I1 for the initialized, stable input attribute word and the separate writable output word; U3 for erasure of the output right.",
+    "remaining": "None for these observations; they do not predict future activation or scheduling."
   },
   {
     "symbols": [

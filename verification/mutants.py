@@ -161,6 +161,10 @@ POST_ONLY = [
     )),
     ("velc-c", "pthread.rs", "pthread_attr_setscope", "scope_result(n)", "scope_result(n ^ 1)"),
     ("velc-c", "pthread.rs", "pthread_attr_getscope", "ptr_mut_write(out, Tracked(p), value)", "ptr_mut_write(out, Tracked(p), value ^ 1)"),
+    *(("velc-c", "pthread.rs", f"pthread_{kind}attr_get{field}",
+       "ptr_mut_write(out, Tracked(p), value)", "ptr_mut_write(out, Tracked(p), value ^ 1)")
+      for kind, fields in (("mutex", "type robust protocol pshared"), ("cond", "clock pshared"), ("barrier", "pshared"))
+      for field in fields.split()),
     ("thread_unit", "standalone.rs", "__velc_equal", "(a.addr() == b.addr()) as i32", "(a.addr() == a.addr()) as i32"),
     *(("intparse", "standalone.rs", name, f"\n    word as {ty}\n", f"\n    (word ^ 1) as {ty}\n")
       for name, ty in (("atoi", "c_int"), ("atol", "c_long"), ("atoll", "c_longlong"))),
