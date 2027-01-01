@@ -4,42 +4,12 @@
 use velc_base::arch::fp;
 mod bits;
 use bits::*;
+use velc_math::representation::{
+    decode_binary32, decode_binary64, encode_binary32, encode_binary64,
+};
 use vstd::prelude::*;
 
 verus! {
-
-// H1: the Rust conversions only reinterpret the representation.
-#[verifier::external_body]
-#[inline(always)]
-fn encode_binary64(x: f64) -> (r: u64)
-    ensures r == f64_to_bits(x),
-{
-    x.to_bits()
-}
-
-#[verifier::external_body]
-#[inline(always)]
-fn decode_binary64(x: u64) -> (r: f64)
-    ensures f64_to_bits(r) == x,
-{
-    f64::from_bits(x)
-}
-
-#[verifier::external_body]
-#[inline(always)]
-fn encode_binary32(x: f32) -> (r: u32)
-    ensures r == f32_to_bits(x),
-{
-    x.to_bits()
-}
-
-#[verifier::external_body]
-#[inline(always)]
-fn decode_binary32(x: u32) -> (r: f32)
-    ensures f32_to_bits(r) == x,
-{
-    f32::from_bits(x)
-}
 
 // C passes these operands by value; every bit pattern is allowed.
 // Arm FABS may retain a NaN's sign with alternate handling (FPCR.AH).

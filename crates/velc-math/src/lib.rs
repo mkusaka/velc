@@ -33,6 +33,7 @@ pub mod pow;
 #[cfg(target_arch = "x86_64")]
 pub mod rem80;
 pub mod remquo;
+pub mod representation;
 pub mod scalb;
 #[cfg(target_arch = "x86_64")]
 pub mod select80;

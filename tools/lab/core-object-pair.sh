@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compare the whole core object at BASE and HEAD with the native release flags.
+# Compare the core and the crates it imports at BASE and HEAD with native release flags.
 set -euo pipefail
 base=${1:?expected a baseline commit SHA}
 [[ $# == 1 && $base =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || exit 2
@@ -24,6 +24,7 @@ compile() (
         local -a below=(python3 tools/crates.py --plain --out "$out/crates" --verus "$VERUS_DIR")
         mkdir -p "$out"
         "${below[@]}"
+        "${below[@]}" --objects "$out"
         mapfile -t imports < <("${below[@]}" --imports rustc) && wait $!
         for mode in default sse2 avx2; do
             local -a cfg=()
@@ -40,9 +41,9 @@ compile() (
 )
 compile "$pair/base" "$pair/before"
 compile "$PWD" "$pair/after"
-for name in "${expected[@]}"; do
+for name in "${expected[@]}" velc_math.o velc_c.o; do
     for side in before after; do
-        [[ -s $pair/$side/$name ]] || { echo "missing $side core object: $name" >&2; exit 1; }
+        [[ -s $pair/$side/$name ]] || { echo "missing $side object: $name" >&2; exit 1; }
     done
 done
 for object in "$pair/after/"*.o; do
