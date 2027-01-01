@@ -12,6 +12,7 @@
 #   asm                check emitted machine code on freshly built artifacts
 #   suites GROUP...    AArch64: groups of tools/aarch64/check.sh
 #                      x86-64: the commands of make check that match one of these patterns
+#   suites core-object-pair BASE  compare core objects at BASE and HEAD on the native CPU
 #   script COMMAND     a command with the tools but without a library, such as tests/syncfs/negative.sh
 #   command COMMAND    a command after a build, with MUSL and SDK set
 #
@@ -24,6 +25,10 @@ shift
 jobs=${JOBS:-$(nproc)}
 export PYTHONDONTWRITEBYTECODE=1 VELC_VERIFY_JOBS=${VELC_VERIFY_JOBS:-4}
 unknown() { echo "no task $task on $(uname -m)" >&2; exit 2; }
+
+if [[ $task == suites && ${1:-} == core-object-pair ]]; then
+    exec bash tools/lab/core-object-pair.sh "${@:2}"
+fi
 
 if [[ $(uname -sm) == 'Linux aarch64' ]]; then
     verus=$(realpath -- "${VERUS:?}")

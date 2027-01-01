@@ -657,7 +657,7 @@ crate_words = {
     # The shared math folder: only bits is compiled both ways.
     "velc-math/src/adjacent80.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 2, "no_mangle": 2, "extern": 2},
     "velc-math/src/cbrt.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
-    "velc-math/src/core.rs": {"unsafe": 10, "no_mangle": 10, "extern": 10},
+    "velc-math/src/core.rs": {"verifier::external_body": 4, "verifier::assume_unsupported_attributes": 10, "unsafe": 10, "no_mangle": 10, "extern": 10},
     "velc-math/src/decomp.rs": {"unsafe": 26, "no_mangle": 10, "extern": 10, "asm!": 13},
     "velc-math/src/hypot.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
     "velc-math/src/inverse.rs": {"unsafe": 4, "asm!": 2, "no_mangle": 2, "extern": 2},
