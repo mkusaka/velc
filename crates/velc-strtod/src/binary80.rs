@@ -853,7 +853,7 @@ fn convert80_compact(
     bytes: &(impl Units + ?Sized),
     strict: bool,
 ) -> Option<(Result80, i32, usize, i32)> {
-    let mut parsed = parse::<16, 100, true>(bytes, strict);
+    let mut parsed = parse::<16, 100, true, { super::HEX }>(bytes, strict);
     let a = match number_or_special(&mut parsed) {
         Ok(a) => a,
         Err(done) => return Some(done),
@@ -871,9 +871,9 @@ fn convert80_bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, 
     // Keep all 300 hex digits in one pass. Decimal needs only the span:
     // its digits are read from the original input by the workspace.
     let mut parsed = if MUSL_COMPAT {
-        parse::<24, COMPAT_DEC, false>(bytes, strict)
+        parse::<24, COMPAT_DEC, false, { super::HEX }>(bytes, strict)
     } else {
-        parse::<24, DEC80, false>(bytes, strict)
+        parse::<24, DEC80, false, { super::HEX }>(bytes, strict)
     };
     let a = match number_or_special(&mut parsed) {
         Ok(a) => a,
