@@ -22,11 +22,19 @@ record names the admitted post-replacement equality; general lexical
 composition and the native x87 effects are not covered by these proofs.
 
 **Benefit.** The final [paired x86-64 run][pair] saved 8,427 B per scanner
-(8,438/8,426 B in the alternate layout) and 5,668 B for `strtold` in the
+(8,404/8,420 B against the alternate-layout base) and 5,668 B for `strtold` in the
 default layout. Short, 19-digit, and wide binary80 calls took respectively
 0.7652/0.7611, 0.2463/0.2409, and 0.7473/0.7550 of main's time in the two
 layouts. `%lf` stayed within the identical-binary controls. The [Arm
 object and link comparison][arm] found no change.
+
+**Prepacked scan control.** Long `%L` items try the same `lnz`/radix
+small-integer operation before scaling. At PC24 the scale route can
+round even a string spelling `1` with trailing zeros. The native
+window matrix matches 792 result/position/errno/flag records at all
+PC/RC settings (53197504618). At the separate hexadecimal policy edge,
+musl and default produce two subnormal units; the IEEE override produces
+one, and the fixture checks each result and its flags.
 
 **Drawback.** The `e-300` case took 1.0307/1.0486 of main's time but
 0.8153/0.8165 of musl's. Direct binary80 hex remains about twice musl's

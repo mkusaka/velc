@@ -313,6 +313,7 @@ call once, the caller assumes it and the definition is proved against the same t
 | O2 | For the pinned Rust `*mut T::add`, a zero byte offset keeps the pointer. Otherwise a byte offset that fits `isize` and stays within its live allocation, including one past, produces that address with the same provenance. The allocation bounds in a borrowed array describe its actual single C object (I1/I14), not a new requirement on the C caller; Verus proves the offset inside that range. The addition does not read or write the array. | `ptr_add` in `crates/velc-base/src/caller.rs`; `Extent::element` in `crates/velc-ffi/src/extent.rs` | `address_of_element` uses real native arrays; the wrong version changes the offset given to the primitive |
 | O3 | The pinned Rust `read_volatile` of a single initialized `u8` returns the value at the supplied pointer. A shared read permission for that exact byte permits the read and records its value; the operation does not change any byte. It does not model volatile device memory or concurrent modification. | `read_volatile_byte` in `crates/velc-base/src/caller.rs` | `loaded_byte` and string guards check the C data path and a wrong read result |
 | O4 | The pinned Rust `core::hint::cold_path()` is only a code placement hint. It does not read or write memory, introduce a condition, or unwind. | `unlikely` in `crates/velc-mem/src/lib.rs` (AArch64 only) | native object equality and the string comparison suite |
+| O5 | `as_ptr` on the borrowed immutable static byte pair returns its first address with its provenance; `cast_mut` does not grant permission to write. The pair stays readable with those bytes, and distinct literals or uses need not have distinct or identical addresses. | `literal_ptr` in `crates/velc-path/src/lib.rs` | `literals` checks actual addresses and bytes and rejects `as_ptr` advanced by one byte |
 
 ## Floating-point instructions and representation
 
@@ -329,8 +330,11 @@ call once, the caller assumes it and the definition is proved against the same t
 | H8 | On return, scalar SSE2 CVTSD2SI and CVTSS2SI convert in one MXCSR rounding mode; DAZ can make a subnormal input zero. With a masked invalid operation the result is the signed 64-bit indefinite integer. The contract does not read MXCSR or state flag or trap behavior. musl uses the same hardware conversions. | `mx_round64` and `mx_round32` in `crates/velc-math/src/rounding.rs` (x86-64 only) | Native rounding and edge checks |
 | H9 | An AArch64 scalar FMAXNM or FMINNM with two normal operands or infinities returns the operand bits selected by numerical order. The value claim does not cover zeros, subnormals or NaNs. No claim about flags or trap delivery is made. The instructions remain the same as the musl paths. | `max64`, `max32`, `min64`, `min32` in `crates/velc-base/src/arch/fp.rs` (AArch64 only) | Native math-edge comparisons |
 
-M111 (`FP80-RING-CUT`) is the compatibility premise for the default x86-64
-binary80 decimal fallback. For identical admitted clipped coefficients and
+| | assumption | used by | test |
+|---|---|---|---|
+| M111 | `FP80-RING-CUT`: for identical admitted clipped inputs, the terminal whole cells, scale and occupied-tail class agree with musl after actual full-ring replacement | `scale80`, `scale_up` and `scale_down` in `crates/velc-strtod/src/ring_words.rs` (x86-64 only) | `tests/strtold/portable-check.sh` checks the observable results at the replacement boundaries |
+
+M111 is the compatibility premise for the default x86-64 binary80 decimal fallback. For identical admitted clipped coefficients and
 radix positions, the three whole cells, binary scale and occupied-tail class
 at the final cut agree with musl 1.2.6 after a full-ring replacement. It applies
 only if scaling actually replaces a cell: a nonzero multiplication carry

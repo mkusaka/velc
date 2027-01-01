@@ -130,6 +130,10 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", "velc-path/src/lib.rs", "literal", "if slash { &[b'/', 0] } else { &[b'.', 0] }",
+     "if slash { &[b'.', 0] } else { &[b'/', 0] }"),
+    ("intparse", "standalone.rs", "store_end", "with_addr(s.addr().wrapping_add(offset))",
+     "with_addr(s.addr().wrapping_add(offset.wrapping_add(1)))"),
     *(("intparse", "standalone.rs", name, f"convert::<{signed}>", f"convert::<{wrong}>")
       for signed, wrong, names in (("true", "false", "strtol strtoll strtoimax"), ("false", "true", "strtoul strtoull strtoumax"))
       for name in names.split()),
@@ -3515,7 +3519,9 @@ X86_64_ROWS = [
     ("strtod", "ring_words.rs", "scale_down", "s.point -= 9;", "s.point += 9;"),
     ("strtod", "ring_words.rs", "cut80", "t == 500_000_000 && !more", "t == 500_000_000"),
     ("strtod", "ring_words.rs", "cut80", "cells: [a, b, c]", "cells: [a, c, b]"),
-    ("strtod", "ring_words.rs", "normalize80", "Decimal80::Short(first, power, 1)", "Decimal80::Short(first, power, 2)"),
+    ("strtod", "ring_words.rs", "short_operand", "if point<9 {(power,1)}", "if point<9 {(power,2)}"),
+    ("strtod", "ring_words.rs", "prepacked_short80", "if cell!=0", "if cell==0"),
+    ("strtod", "ring_words.rs", "prepacked_short80", "if point<9 {factor} else {10}", "if point<9 {factor} else {1}"),
     ("core", STRING + "verified_find.rs", "right", "agree(hay,pos+j,needle,j,m-j,", "agree(hay,pos+j,needle,j,m-j-1,"),
     ("core", STRING + "verified_find.rs", "left", "let all=run.value==k-memo;", "let all=run.value<=k-memo;"),
     ("core", STRING + "verified_find.rs", "plan_step", "if run.value==w.k {", "if run.value<=w.k {"),

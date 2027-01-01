@@ -25,6 +25,7 @@ fn next48(x: u64, a: u64, c: u16) -> u64 {
     }
 }
 /// In place of the `fsub` instruction; the difference is exact.
+#[cfg(target_arch = "aarch64")]
 fn difference(a: f64, b: f64) -> f64 {
     a - b
 }
@@ -65,6 +66,7 @@ fn seeds() {
 
 #[kani::proof]
 #[kani::unwind(8)]
+#[cfg(target_arch = "aarch64")]
 #[kani::stub(velc_os::rng::advance48, next48)]
 #[kani::stub(velc_base::arch::fp::sub64, difference)]
 fn numbers48() {

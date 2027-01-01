@@ -1,6 +1,6 @@
-# Credit the local terminal values and raw-mode update
+# 0195: Credit the local terminal values and raw-mode update
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 Pinned musl reads the input and output speed encodings from CIBAUD and
 CBAUD in the control word. Its raw-mode transform clears the specified

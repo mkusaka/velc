@@ -1,6 +1,6 @@
-# Credit the pinned string comparison, version and span results
+# 0197: Credit the pinned string comparison, version and span results
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 Pinned musl `strcmp` and `strncmp` return the unsigned-byte difference at
 first mismatch or zero, or zero at the comparison bound. `strcoll` and

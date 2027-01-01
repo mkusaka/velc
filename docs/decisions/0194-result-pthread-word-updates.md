@@ -1,6 +1,6 @@
-# Check exact pthread attribute word updates
+# 0194: Check exact pthread attribute word updates
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 The direct ctype-locator trial stopped at unsupported raw static borrows,
 `as_ptr`, and `wrapping_add`. The existing const table proofs remain;

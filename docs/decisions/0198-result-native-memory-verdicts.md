@@ -1,6 +1,6 @@
-# Expose the shipped memory-entry proofs in the public map
+# 0198: Expose the shipped memory-entry proofs in the public map
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 The assembly gate already checks the complete emitted `strlen`, `memcmp`,
 `memcpy`, `memmove` and `memset` result and advancing loop measures on both

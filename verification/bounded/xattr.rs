@@ -3,10 +3,16 @@ use super::*;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
-calls! { all, crate::arch::native_syscall, crate::__errno_location:
+#[cfg(target_arch = "x86_64")]
+use {super::native_call as native, calls::words5 as model};
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
+
+calls! { all, native => model, crate::__errno_location:
     call getxattr(p, n, v, s) => getxattr [p, n, v, s];
     call lgetxattr(p, n, v, s) => lgetxattr [p, n, v, s];
     call fgetxattr(p, n, v, s) => fgetxattr [p, n, v, s];

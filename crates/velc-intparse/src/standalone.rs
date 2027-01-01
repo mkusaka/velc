@@ -301,6 +301,17 @@ fn convert<const SIGNED: bool>(s: *const c_char, end: *mut *mut c_char, base: c_
     let tracked units = scanner::Units { cells: bytes, data, n: view.len() as int, from: 0 };
     let r = scanner::scan(s as *const u8, base, SIGNED, false, Ghost(view), Tracked(&units));
     if end.addr() != 0 {
+        proof {
+            // On supported bases the stored address names the actual borrowed cell.
+            if scanner::base_ok(base) {
+                broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+                caller::layouts();
+                caller::inside::<u8>(data@.addr as int, r.end as int, view.len() as int);
+                assert(bytes.map.dom().contains(r.end as int));
+                assert(bytes.map[r.end as int].is_init());
+                assert(bytes.map[r.end as int].ptr() == end_at(s, r.end) as *mut u8);
+            }
+        }
         store_end(s, end, r.end, Tracked(slot.tracked_borrow_mut()));
     }
     assert(end_effect(s, end, r.end, *old(slot), *slot));

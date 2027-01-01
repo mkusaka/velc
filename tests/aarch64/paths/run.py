@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare realpath on random paths between native musl and velc on AArch64."""
+"""Compare realpath on random paths between native musl and Velc."""
 import argparse
 import pathlib
 import platform
@@ -13,11 +13,12 @@ HERE = pathlib.Path(__file__).resolve().parent
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--musl", type=pathlib.Path, required=True, help="reference prefix")
-    parser.add_argument("--velc", type=pathlib.Path, required=True, help="directory with libc.a and crt1.o")
+    parser.add_argument("--velc", type=pathlib.Path, required=True, help="directory with the static archive and crt1.o")
     parser.add_argument("--calls", type=int, default=200000)
     args = parser.parse_args()
-    if platform.machine() != "aarch64":
-        raise SystemExit("native aarch64 required")
+    arch = platform.machine()
+    if arch not in ("aarch64", "x86_64"):
+        raise SystemExit("native AArch64 or x86-64 required")
     with tempfile.TemporaryDirectory() as name:
         work = pathlib.Path(name)
         obj = work / "realpath.o"
@@ -26,8 +27,9 @@ def main():
         texts = []
         for side, libs in (("musl", args.musl / "lib"), ("velc", args.velc)):
             exe = work / side
+            archive = "libvelc.a" if side == "velc" and arch == "x86_64" else "libc.a"
             subprocess.run(["gcc", "-static", "-no-pie", "-nostdlib", "-o", exe, libs / "crt1.o", obj,
-                            "-Wl,--start-group", libs / "libc.a", "-lgcc", "-Wl,--end-group"], check=True)
+                            "-Wl,--start-group", libs / archive, "-lgcc", "-Wl,--end-group"], check=True)
             # The roots have equal lengths, which matters near PATH_MAX.
             root = work / f"tree-{side}"
             root.mkdir()

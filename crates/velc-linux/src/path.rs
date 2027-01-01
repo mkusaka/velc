@@ -400,9 +400,9 @@ fn resolve(filename: &[u8], out: &mut Canonical) -> (r: Result<usize, i32>)
         return Ok(len + 1);
     }
 
-    // Join the working directory and the result, and cancel leading "..".
-    let mut cwd = rest.buf;
-    let mut room = Room::over(&mut cwd);
+    // The walk is finished; getcwd can write directly over its scratch buffer.
+    let cwd = &mut rest.buf;
+    let mut room = Room::over(cwd);
     let mut base = match directory(&mut room) {
         Some(n) => n - 1,
         None => return Err(0),
@@ -412,13 +412,13 @@ fn resolve(filename: &[u8], out: &mut Canonical) -> (r: Result<usize, i32>)
         invariant 1 <= base < ROOM, cut <= len < PATH_MAX,
         decreases above,
     {
-        base = checks::parent_len(part(&cwd, 0, base), 1);
+        base = checks::parent_len(part(cwd, 0, base), 1);
         cut = if len - cut < 3 { len } else { cut + 3 };
         above -= 1;
     }
-    if cut != len && part(&cwd, base - 1, base)[0] != b'/' {
+    if cut != len && part(cwd, base - 1, base)[0] != b'/' {
         // The directory had a terminator in the buffer.
-        put(&mut cwd, base, b'/');
+        put(cwd, base, b'/');
         base += 1;
     }
     let total = match checks::extent(base, len - cut + 1) {
@@ -427,7 +427,7 @@ fn resolve(filename: &[u8], out: &mut Canonical) -> (r: Result<usize, i32>)
     };
     out.reserve(total);
     out.slide(cut, base, len - cut);
-    out.append(0, part(&cwd, 0, base));
+    out.append(0, part(cwd, 0, base));
     out.set(total - 1, 0);
     Ok(total)
 }

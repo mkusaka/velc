@@ -44,11 +44,15 @@ spec fn byte_value(c:CodeUnit)->int {if 0<=c<128 {c as int}else{64}}
 #[cfg(target_arch="aarch64")]
 #[inline(always)]
 #[allow(clippy::manual_range_contains)]
-fn to_byte(c:CodeUnit)->(r:u8) ensures r==byte_value(c)
+fn to_byte(c:CodeUnit)->(r:u8)
+    ensures r==byte_value(c),
+    opens_invariants none
 {if c>=0&&c<128 {c as u8}else{b'@'}}
 #[cfg(not(target_arch="aarch64"))]
 #[inline(always)]
-fn to_byte(c:CodeUnit)->(r:u8) ensures r==byte_value(c)
+fn to_byte(c:CodeUnit)->(r:u8)
+    ensures r==byte_value(c),
+    opens_invariants none
 {
     if c<128 {
         let rem=c%256;

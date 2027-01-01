@@ -1,4 +1,4 @@
-# Pending: Record the exact x86-64 rand_r result
+# 0200: Record the exact x86-64 rand_r result
 
 **2027-01-01 · Adopted**
 

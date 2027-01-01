@@ -37,12 +37,23 @@ fn errno_word(r:usize)->(e:i32)
  if r>=usize::MAX-4094{(usize::MAX-r+1) as i32}else{0}
 }
 }
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+unsafe fn native_call(mut r: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
+    unsafe {
+        asm!("syscall",inlateout("rax")r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,lateout("rcx")_,lateout("r11")_,options(nostack));
+    }
+    r
+}
+
 #[inline]
 fn invoke(op: Operation, at: Address, a: usize, b: usize, c: usize, d: usize, e: usize) -> isize {
     let mut r = number(op, at);
     unsafe {
         #[cfg(target_arch = "x86_64")]
-        asm!("syscall",inlateout("rax")r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,in("r8")e,lateout("rcx")_,lateout("r11")_,options(nostack));
+        {
+            r = native_call(r, a, b, c, d, e);
+        }
         #[cfg(target_arch = "aarch64")]
         {
             r = crate::arch::syscall(
