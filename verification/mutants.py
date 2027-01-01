@@ -124,6 +124,10 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step.min(1)"),
+    ("core", STRING + "wide.rs", "wcsncmp", "compare(s,t,n,1", "compare(s,t,n.saturating_sub(n),1"),
+    *(("core", STRING + "wide.rs", name, "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
+       "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1") for name in ("wcscoll", "wcscoll_l")),
     ("core", STRING + "lib.rs", "strcmp", "usize::MAX, false, Tracked(ma)", "usize::MAX, true, Tracked(ma)"),
     ("core", STRING + "lib.rs", "strncmp", "n, false, Tracked(ma)", "0, false, Tracked(ma)"),
     ("core", STRING + "lib.rs", "strspn", "accept as *const u8, true,", "accept as *const u8, false,"),
@@ -253,8 +257,6 @@ POST_ONLY = [
     ("confquery", "standalone.rs", "confstr", "\n    total\n", "\n    copied\n"),
     ("core", STRING + "wide.rs", "collate", "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))",
      "ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
-    ("core", STRING + "wide.rs", "wcscmp", "compare(s,t,usize::MAX,step", "compare(s,t,0,step.min(1)"),
-    ("core", STRING + "wide.rs", "wcsncmp", "compare(s,t,n,1", "compare(s,t,n.saturating_sub(n),1"),
 ]
 X86_RECORD_HEAD = ("rt", "startup_checks.rs", "new_record", "head:tp+ROBUST_HEAD", "head:tp+(ROBUST_HEAD+8)")
 ARM_RECORD_HEAD = ("rt", "tls_above.rs", "place", "head: record + ROBUST_HEAD", "head: record + (ROBUST_HEAD + 8)")
@@ -2457,8 +2459,6 @@ ROWS = [
     ("core", STRING + "wide.rs", "wcsxfrm_l", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,Tracked(&mut *dest))", "write(d,payload,1,Tracked(&mut *dest))"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,Tracked(&mut *dest));", "write(d,payload,0,Tracked(&mut *dest));\n        if len + 1 < cap { write(d,len+1,0,Tracked(&mut *dest)); }"),
-    ("core", STRING + "wide.rs", "wcscoll", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
-    ("core", STRING + "wide.rs", "wcscoll_l", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))", "collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) ^ 1"),
     ("core", STRING + "width.rs", "wcswidth", "columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a))", "columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a)) ^ 1"),
     ("core", STRING + "width.rs", "wcswidth", "if n == 0 { return 0; }", "if n == 0 { return 1; }"),
     ("core", STRING + "lib.rs", "strcpy", "\n    d\n", "\n    s as *mut c_char\n"),

@@ -3840,8 +3840,8 @@
       "extent::element"
     ],
     "property": "The signed result equals the order at the first unequal wchar or NUL. Wide words are signed on x86-64 and unsigned on AArch64.",
-    "trust": "Caller-owned word extents and Rust pointer addition (O2); the scalar addresses are proved in bounds with unchanged provenance.",
-    "remaining": "Connect to the exact C object representation."
+    "trust": "Stable initialized wchar_t pairs through the first decision (I14), in-bounds pointer addition (O2), and erasure of the loans (U3). Each native wchar_t is one 32-bit word.",
+    "remaining": "None for the pinned lexical result."
   },
   {
     "symbols": [
@@ -3857,8 +3857,8 @@
       "extent::element"
     ],
     "property": "The signed result equals the order at the unique stopping position (first unequal wchar, NUL, or bound). Wide words are signed on x86-64 and unsigned on AArch64.",
-    "trust": "Caller-owned word extents and Rust pointer addition (O2); the scalar addresses are proved in bounds with unchanged provenance.",
-    "remaining": "Connect to the exact C object representation."
+    "trust": "Stable initialized wchar_t pairs through the first decision, at most n and none for n=0 (I14), in-bounds pointer addition (O2), and erasure of the loans (U3). Each native wchar_t is one 32-bit word.",
+    "remaining": "None for the pinned lexical result."
   },
   {
     "symbols": [
@@ -8400,8 +8400,8 @@
       "extent::element"
     ],
     "property": "The entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
-    "trust": "The views may overlap and remain readable and unchanged through the first unequal pair or zero on either side, inclusive. Scalar addresses are proved in bounds under Rust pointer addition (O2).",
-    "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
+    "trust": "I14 lends overlapping stable 32-bit wchar_t pairs through the first unequal pair or zero; scalar addresses use in-bounds addition (O2) and loans erase (U3).",
+    "remaining": "None for the pinned locale-independent ordering; no multilingual collation claim."
   },
   {
     "symbols": ["wcscoll_l", "__wcscoll_l"],
@@ -8415,8 +8415,8 @@
       "extent::element"
     ],
     "property": "The shared locale entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
-    "trust": "The views may overlap and remain readable and unchanged through the first unequal pair or zero on either side, inclusive. Scalar addresses are proved in bounds under Rust pointer addition (O2). The valid locale handle is not dereferenced. The linker supplies the locale alias.",
-    "remaining": "The contract is for built-in collation, not arbitrary locale tables or validation of the raw C caller's pointers."
+    "trust": "I14 lends overlapping stable 32-bit wchar_t pairs through the first unequal pair or zero; scalar addresses use O2 and loans erase under U3. The handle is not dereferenced. Native ELF identity connects the weak name to the checked body.",
+    "remaining": "None for the pinned locale-independent ordering; no multilingual collation claim."
   },
   {
     "symbols": ["wcsxfrm"],
