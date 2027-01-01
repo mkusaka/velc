@@ -445,6 +445,19 @@ fn cut_words(d:&[u64],k:usize)->(r:(bool,bool))
 }
 
 
+// Only the current word and its successor can contribute to a u64 quotient.
+#[inline(always)]
+fn dyadic_word(d:&[u64],whole:usize,off:u32)->(q:u64)
+    requires off<64,whole<usize::MAX
+    ensures q==(((cut_word(d@,whole as int) as u128 |
+                     ((cut_word(d@,whole as int+1) as u128)<<64))>>off) as u64)
+{
+    let low=match d.get(whole){Some(x)=>*x,None=>0};
+    let high=match d.get(whole+1){Some(x)=>*x,None=>0};
+    assert(low==cut_word(d@,whole as int) && high==cut_word(d@,whole as int+1));
+    (((low as u128)|((high as u128)<<64))>>off) as u64
+}
+
 spec fn word_place(i:nat)->int {pow2(64*i) as int}
 
 spec fn words_value(w:Seq<u64>)->int
@@ -3889,7 +3902,7 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             !narrow && dpos > 311 && exact_overflow(a, f.frac + 1),
         );
     }
-    if a.hex {
+    let hex_exp = if a.hex {
         let e = a.scale.saturating_add(a.n.bits() as i64 - 1);
         if e > f.emax as i64 + 1 || e < min_sub - 2 {
             return wide_result(
@@ -3906,14 +3919,31 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
                 !narrow && e > f.emax as i64 && exact_overflow(a, f.frac + 1),
             );
         }
-    }
+        Some(e as i32)
+    } else {
+        None
+    };
     let unrounded = MUSL_COMPAT && !narrow && f.frac == 23 && whole_and_short(a);
     let exact = !narrow
         && (a.hex || dpos > if f.frac == 23 { 38 } else { 308 })
         && exact_overflow(a, f.frac + 1);
-    let mut d = Big::zero();
-    d.append(1, 1);
-    if !a.hex {
+    let (e, (mut q, inexact, cmp, x87_tie)) = if let Some(e) = hex_exp {
+        if e > f.emax {
+            return wide_result(f, mode, a, true, early_over, narrow, exact);
+        }
+        let drop = e.max(f.emin) - f.frac as i32 - a.scale as i32;
+        let (q, discarded, order) = if drop <= 0 {
+            (a.n.word(0).wrapping_shl((-drop) as u32), false, -1)
+        } else {
+            let k = drop as usize;
+            let q = dyadic_word(&a.n.d, k / 64, (k % 64) as u32);
+            let (half, below) = a.n.cut_bits(k - 1);
+            (q, half || below, if half { i32::from(below) } else { -1 })
+        };
+        (e, (q, discarded || a.sticky, order, false))
+    } else {
+        let mut d = Big::zero();
+        d.append(1, 1);
         // The same bounded product on either side of the ratio. As in
         // compact_pow5, a whole block of 27 fives fits in one word.
         let side = if a.scale >= 0 { &mut a.n } else { &mut d };
@@ -3927,36 +3957,34 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             side.append(factor, 0);
             power -= step;
         }
-    }
-    let floor = a.n.ratio_floor(&d);
-    let e = floor + a.scale as i32;
-    if e > f.emax {
-        return wide_result(f, mode, a, true, early_over, narrow, exact);
-    }
-    // Far below the lowest bit nothing is left to divide, and the numbers would not fit
-    // (`numbers_fit`): the quotient is 0 and the rest below half of a bit.
-    let (mut q, inexact, cmp, x87_tie) = if below_quarter(e, min_sub) {
-        (0, true, -1, false)
-    } else {
-        let quant = e.max(f.emin) - f.frac as i32;
-        let shift = a.scale as i32 - quant;
-        let mut rem = if shift >= 0 {
-            a.n.shift(shift)
-        } else {
-            a.n.clone()
-        };
-        if shift < 0 {
-            d = d.shift(-shift);
+        let floor = a.n.ratio_floor(&d);
+        let e = floor + a.scale as i32;
+        if e > f.emax {
+            return wide_result(f, mode, a, true, early_over, narrow, exact);
         }
-        let q = rem.div_small_quot(&d);
-        let inexact = rem.n != 0 || a.sticky;
-        let mut two = rem.shift(1);
-        let cmp = two.cmp(&d);
-        let x87_tie = MUSL_COMPAT
-            && !a.hex
-            && q <= 1
-            && decimal_guard(&mut two, &d, a.negative, mode, q, cmp);
-        (q, inexact, cmp, x87_tie)
+        // Far below the lowest bit, the quotient is zero and the rest below half.
+        let cut = if below_quarter(e, min_sub) {
+            (0, true, -1, false)
+        } else {
+            let quant = e.max(f.emin) - f.frac as i32;
+            let shift = a.scale as i32 - quant;
+            let mut rem = if shift >= 0 {
+                a.n.shift(shift)
+            } else {
+                a.n.clone()
+            };
+            if shift < 0 {
+                d = d.shift(-shift);
+            }
+            let q = rem.div_small_quot(&d);
+            let inexact = rem.n != 0 || a.sticky;
+            let mut two = rem.shift(1);
+            let cmp = two.cmp(&d);
+            let x87_tie =
+                MUSL_COMPAT && q <= 1 && decimal_guard(&mut two, &d, a.negative, mode, q, cmp);
+            (q, inexact, cmp, x87_tie)
+        };
+        (e, cut)
     };
     let half = half_carry_policy(
         a.negative,

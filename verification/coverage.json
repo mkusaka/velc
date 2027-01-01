@@ -5204,6 +5204,7 @@
       "strtod::float_parse::subtract_word",
       "strtod::float_parse::subtract_and_trim",
       "strtod::float_parse::compare_words",
+      "strtod::float_parse::dyadic_word",
       "strtod::float_parse::shift_pair",
       "strtod::float_parse::shift_words",
       "strtod::float_parse::align_quotient",
