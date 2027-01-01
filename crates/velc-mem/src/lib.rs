@@ -162,12 +162,14 @@ fn detect() -> (r: u8)
     selected
 }
 
-/// Tell the compiler which side of a branch to move out of the way. This has no
-/// meaning for the program and therefore no contract.
+/// Tell the compiler which side of a branch to move out of the way, without effects.
 #[cfg(target_arch = "aarch64")]
 #[verifier::external_body]
 #[inline(always)]
-pub(crate) fn unlikely() {
+pub(crate) fn unlikely()
+    opens_invariants none
+    no_unwind
+{
     core::hint::cold_path()
 }
 

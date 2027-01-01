@@ -3,7 +3,9 @@ velc-base/address_of_element	crates/velc-base/src/caller.rs	unsafe { p.add(i) }	
 velc-base/loaded_byte	crates/velc-base/src/caller.rs	unsafe { p.read_volatile() }	unsafe { p.read_volatile() ^ 1 }	both
 core/aligned_key	crates/velc-mem/src/compare.rs	key_mask::<false>(block, byte)	key_mask::<false>(block, byte ^ 1)	x86_64
 core/zero_or_key	crates/velc-ffi/src/lanes_x86_64.rs	"por {v}, {keys}"	"pand {v}, {keys}"	x86_64
-core/stop	crates/velc-ffi/src/lanes_x86_64.rs	"pand {b}, {a}"	"por {b}, {a}"	x86_64
+core/stop	crates/velc-string/src/block_x86_64.rs	"pand {b}, {a}"	"por {b}, {a}"	x86_64
+core/stop	crates/velc-string/src/block_x86_64.rs	p = in(reg) p, q = in(reg) q, a = out(xmm_reg) _	p = in(reg) p, q = in(reg) { let _ = q; p }, a = out(xmm_reg) _	x86_64
+core/stop	crates/velc-string/src/block_aarch64.rs	p = in(reg) p, q = in(reg) q, m = lateout(reg) mask	p = in(reg) p, q = in(reg) { let _ = q; p }, m = lateout(reg) mask	aarch64
 core/odd2_4_8	crates/velc-mem/src/compare.rs	raw::odd4(c.dst.add(p), c.src.add(p))	raw::odd4(c.dst.add(p), c.src)	both
 core/one_store	crates/velc-string/src/verified_copy.rs	super::store(d.add(i), b)	super::store(d.add(i), b | 1)	both
 core/swap_window	crates/velc-sort/src/lib.rs	copy_nonoverlapping(b,a,N);	copy_nonoverlapping(b,a,N-1);	both
@@ -77,6 +79,7 @@ velc-base/own_errno_word	crates/velc-base/src/raw.rs	tc.with_addr(tc.addr() + ch
 velc-base/open_named_file	crates/velc-base/src/plain.rs	unsafe { syscall3(call.nr, path as usize, call.b, call.c) }	unsafe { syscall3(call.nr, path as usize, call.b, 0) }	both
 velc-base/open_named_file	crates/velc-base/src/plain.rs	let _ = unsafe { syscall3(72, fd, 2, 1) };	let _ = unsafe { syscall3(72, fd, 2, 0) };	both
 velc-base/own_errno_word	crates/velc-base/src/raw.rs	unsafe { errno_pointer().write(error) };	unsafe { errno_pointer().write(error | 1) };	both
+velc-base/own_errno_word	crates/velc-base/src/arch/mod.rs	tp.wrapping_sub(RECORD_BYTES)	tp.wrapping_sub(RECORD_BYTES - 4)	aarch64
 strftime/wide_width	crates/velc-strftime/src/wide.rs	wcstoul(start,&mut next,10)	wcstoul(start,&mut next,8)	both
 ldso/loader_pages	crates/velc-ldso/src/mapping.rs	mprotect(at, n, 7) == 0	mprotect(at, n, 7) != 0	both
 scan/scan_stream	crates/velc-scan/src/lib.rs	self.used = 0;	if n != 0 { self.used = 0; }	both

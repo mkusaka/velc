@@ -419,15 +419,28 @@
     "symbols": [
       "strcmp",
       "strncmp",
+      "strcoll",
+      "strcoll_l",
+      "__strcoll_l"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::verified_scan::compare",
+      "strings::verified_scan::stop_marks",
+      "strings::length::observe"
+    ],
+    "property": "Unsigned byte order at the first unequal byte, zero or comparison bound. The scalar path proves its byte addresses; the vector path proves both read operands satisfy the page-local boundary and ignores lanes outside the supplied views.",
+    "trust": "Caller-owned views and erased arguments, scalar instructions O2/O3, I16 with V1 on AArch64 or V2 on x86-64, and the AArch64 cold-path hint O4. Locale forwards use built-in bytewise order only.",
+    "remaining": "Refine the raw caller loans and machine masks beyond these assumptions; no multilingual collation claim."
+  },
+  {
+    "symbols": [
       "strcasecmp",
       "strncasecmp",
       "strcasecmp_l",
       "strncasecmp_l",
       "__strcasecmp_l",
-      "__strncasecmp_l",
-      "strcoll",
-      "strcoll_l",
-      "__strcoll_l"
+      "__strncasecmp_l"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -933,7 +946,7 @@
       "c::errno::__errno_location"
     ],
     "property": "Initial thread-record placement and the actual C entry's address projection to the calling thread's byte-52 errno field.",
-    "trust": "E14/E15: one native TLS read on an installed thread. The compiler checks that the shared byte offset agrees with the Thread layout.",
+    "trust": "E14/E15: one native TLS read on an installed thread; E16: one wrapping byte-pointer subtraction on AArch64. The compiler checks the shared byte offset against the Thread layout.",
     "remaining": "The address gives no initialization, sharing or access guarantee; errno memory operations use a separate boundary."
   },
   {
@@ -4477,7 +4490,7 @@
       "sem::wait_op"
     ],
     "property": "Every change of a semaphore is a step of the model in verification/liveness/sem.rs. Tokens are neither made nor lost, a result of 0 stands for a token taken or added, and no debt of a wakeup is dropped.",
-    "trust": "One ghost state for all callers of a live object, sequentially consistent atomics, the futex and cancellation contracts of docs/assumptions.md.",
+    "trust": "One ghost state for all callers of a live object, sequentially consistent atomics, and the futex and cancellation contracts. The invalid sem_init path also uses the TLS and errno boundaries E14/E15, E16 on AArch64, and A9.",
     "remaining": "Progress is proved of the model under fairness, not of the code: that its loops end is not proved."
   },
   {
@@ -4553,7 +4566,7 @@
     "classification": "unverified",
     "anchors": [],
     "property": "The AArch64 per-target map checks the thread-record projection only; the cleanup entry bodies are not proved.",
-    "trust": "E14 covers the AArch64 TLS read. The current record, caller stack node and callback have separate unchecked memory obligations.",
+    "trust": "E14 covers the AArch64 TLS read and E16 the record-base subtraction. The current record, caller stack node and callback have separate unchecked memory obligations.",
     "remaining": "Prove the cleanup chain accesses and callback boundary; no x86-64 cleanup claim."
   },
   {
@@ -4572,7 +4585,7 @@
     "classification": "checked-logic",
     "anchors": ["thread_unit::__velc_self"],
     "property": "On x86-64 both names reach one entry, which returns the word at FS:0: nonzero and eight-byte aligned. On AArch64 the per-target map checks the address projection from TPIDR_EL0 to the record, not the C adapter.",
-    "trust": "E13 for the x86-64 load and E14 for the AArch64 register value on a thread installed by startup or clone.",
+    "trust": "E13 for the x86-64 load and E14/E16 for the AArch64 register value and record-base subtraction on a thread installed by startup or clone.",
     "remaining": "No permission to the record, no lifetime and nothing about another thread's address; the AArch64 entry remains outside Verus."
   },
   {
@@ -6931,7 +6944,7 @@
       "base::raw::errno_pointer"
     ],
     "property": "Verified wide whitespace and byte projection, integer magnitude and maximal digit scan, continued consumption after overflow, end-offset arithmetic, and the linked errno address projection.",
-    "trust": "Readable raw wchar_t input and slice/projection associations, a writable end slot, TLS register meaning (E14/E15), and the separate errno write permission (A9).",
+    "trust": "Readable raw wchar_t input and slice/projection associations, a writable end slot, TLS register meaning (E14/E15), AArch64 record-base subtraction (E16), and the separate errno write permission (A9).",
     "remaining": "Refine native input provenance and end-slot effects; the checked errno address does not prove the memory write."
   },
   {
@@ -8158,7 +8171,7 @@
     "classification": "checked-logic",
     "anchors": ["confquery::pathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
     "property": "Returns the pinned selector value without an errno store, including valid minus-one selectors. Unsupported selectors store EINVAL and return minus one. The pathname is not read.",
-    "trust": "Pinned musl selector values, A9 for the store operand, and E14 (Arm) or E15 (x86-64) for slot identity.",
+    "trust": "Pinned musl selector values, A9 for the store operand, and E14 and E16 (Arm) or E15 (x86-64) for slot identity.",
     "remaining": "None for the pinned musl behavior; pathname-specific limits are not queried."
   },
   {
@@ -8166,7 +8179,7 @@
     "classification": "checked-logic",
     "anchors": ["confquery::fpathconf", "confquery::path_query", "confquery::path_value", "base::raw::errno_pointer"],
     "property": "Returns the pinned selector value without an errno store, including valid minus-one selectors. Unsupported selectors store EINVAL and return minus one. The descriptor is not used.",
-    "trust": "Pinned musl selector values, A9 for the store operand, and E14 (Arm) or E15 (x86-64) for slot identity.",
+    "trust": "Pinned musl selector values, A9 for the store operand, and E14 and E16 (Arm) or E15 (x86-64) for slot identity.",
     "remaining": "None for the pinned musl behavior; descriptor-specific limits are not queried."
   },
   {

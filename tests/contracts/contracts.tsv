@@ -46,6 +46,7 @@ crates/velc-base/src/arch/fp.rs:round_i64_64	aarch64	20034c9eb626		inlined FCVTA
 crates/velc-base/src/arch/fp.rs:to_i64_32	aarch64	3362ceb9f59d		inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:to_i64_64	aarch64	8d1b0b6e9cb3		inlined FCVTZS; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/mod.rs:native_tp	aarch64	e29492cd963e		inlined MRS; the public thread identity and own_errno_word tests exercise the same TLS record
+crates/velc-base/src/arch/mod.rs:record_base	aarch64	a467fb37611f	velc-base/own_errno_word	
 crates/velc-base/src/auxv.rs:pairs	common	638981694c82		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/auxv.rs:present	common	92f0d78a503b	velc-base/start_vectors	
 crates/velc-base/src/auxv.rs:read_pair	common	37e0d6158bc0	velc-base/start_vectors	
@@ -240,7 +241,7 @@ crates/velc-mem/src/lib.rs:identify	x86_64	bad28aa7845e	core/processor_answers
 crates/velc-mem/src/lib.rs:remember	x86_64	96fd262ff05c	core/level_is_kept	
 crates/velc-mem/src/lib.rs:remembered	x86_64	c0afaf4540bd	core/level_is_kept	
 crates/velc-mem/src/lib.rs:saved_state	x86_64	7e921de55d94	core/processor_answers	
-crates/velc-mem/src/lib.rs:unlikely	aarch64	c44a766091c6		a hint for the compiler: no result and no contract
+crates/velc-mem/src/lib.rs:unlikely	aarch64	a3cfd4f2cf92		a hint for the compiler: no memory effect or unwind to exercise
 crates/velc-mem/src/transfer.rs:disjoint_rep	common	abd365917f88	core/bulk_copy	
 crates/velc-mem/src/transfer.rs:fixed	common	9d8ae689c799	core/fixed_group	
 crates/velc-mem/src/transfer.rs:pair	common	614d72916e40	core/endpoint_windows	
@@ -451,14 +452,15 @@ crates/velc-strftime/src/standalone.rs:seconds_of	common	d00e701dd5bd	strftime/d
 crates/velc-strftime/src/standalone.rs:words	common	5924a6bcafde	strftime/date_words	
 crates/velc-strftime/src/wide.rs:parse	common	36ae6928c94e	strftime/wide_width	
 crates/velc-strftime/src/wide.rs:widen	common	42bdde3ce6b7	strftime/wide_words	
-crates/velc-string/src/length.rs:quiet_marks	common	f401a4975a2d	core/zero_or_key	
+crates/velc-string/src/block_aarch64.rs:stop_mask	aarch64	cbab85685ebe	core/stop	
+crates/velc-string/src/block_x86_64.rs:stop_mask	x86_64	cbab85685ebe	core/stop	
+crates/velc-string/src/length.rs:quiet_marks	common	a32f539909fe	core/zero_or_key	
 crates/velc-string/src/verified_copy.rs:put	common	702464e41f93	core/one_store	
 crates/velc-string/src/verified_copy.rs:put_windows	aarch64	009c8340e7a7	core/copy_windows	
 crates/velc-string/src/verified_copy.rs:put_zeros	common	7c79ccbca242	core/zero_tail	
 crates/velc-string/src/verified_find.rs:both_marks	aarch64	e004eddf7868	core/first_and_last	
 crates/velc-string/src/verified_find.rs:observe	common	a0a101b5e743	core/sampled_byte	
 crates/velc-string/src/verified_scan.rs:group_lacks	aarch64	f6f3eb04981d	core/lacks	
-crates/velc-string/src/verified_scan.rs:stop_marks	common	189763dc16db	core/stop	
 crates/velc-string/src/wide.rs:move4	aarch64	84417e5b690f	core/four_words	
 crates/velc-string/src/wide.rs:zero_marks	aarch64	e34720fcfd94	core/zero_words	
 crates/velc-temp/src/entropy.rs:kernel_fill	common	a0a6f1cd011d	temp/kernel_entropy	

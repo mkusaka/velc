@@ -67,7 +67,9 @@ check!(stop, 20000, |d| {
     let i = block(d, a, n);
     let q = b.wrapping_offset(i);
     given!(i < m as isize && allowed(q as usize));
-    let mask = stop_marks(a.wrapping_offset(i), q, ghost(), ghost(), ghost(), tracked(), ghost(), tracked(), ghost());
+    let p = a.wrapping_offset(i);
+    let mask = stop_marks(p, q, ghost(), ghost(), ghost(), tracked(), ghost(), tracked(), ghost());
+    ensure!(mask == stop_mask(p, q, ghost(), ghost(), ghost(), tracked(), ghost(), tracked(), ghost()));
     for j in 0..16 {
         let k = (i + j) as usize;
         ensure!(k >= n.min(m) || marked(mask, j) == (*a.add(k) != *b.add(k) || *a.add(k) == 0));
