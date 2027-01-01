@@ -1375,6 +1375,8 @@ ROWS = [
     ("strtod", "ring_words.rs", "push", "let v = merge_tail(a, 1);", "let v = a;"),
     ("strtod", "ring_words.rs", "mul29", "store(words, head, k, next.0);", "store(words, head, k, next.1);"),
     ("strtod", "ring_words.rs", "div_pass", "carry = next.1;", "carry = 0;"),
+    ("strtod", "ring_words.rs", "scale_up", "s.point += 9;", "s.point += 0;"),
+    ("strtod", "ring_words.rs", "scale_down", "s.point -= 9;", "s.point += 9;"),
     ("intparse", "scanner.rs", "digit_in", "as u64 + 10", "as u64"),
     ("intparse", "scanner.rs", "digit_in", "base <= 10 || d < 10", "d < 100"),
     ("intparse", "scanner.rs", "leading", "v = v * base + d;", "v = v * base;"),
