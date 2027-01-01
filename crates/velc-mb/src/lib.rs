@@ -435,6 +435,40 @@ fn four(src:&Span<'_,u8>,i:usize,Ghost(bytes):Ghost<usize>,a:u8)->(r:Option<u32>
     let p=feed(p,src.item(i+3))?;
     Some(p.v)
 }
+
+#[cfg(target_arch = "aarch64")]
+#[inline(never)]
+fn uniform_prefix<const COUNTING:bool,const WIDTH:usize>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u8>,bytes:usize,room:usize)->(made:usize)
+    requires WIDTH==2 || WIDTH==4,reaches(*src,bytes),!COUNTING ==> from+room<=old(to).all().len(),
+    ensures made<=room,WIDTH*made<=bytes,WIDTH*made<=src.rest().len(),
+        filled(final(to).all(),old(to).all(),from as int,if COUNTING {0} else {made as int}),
+{
+    proof {src.limits();to.fits();}
+    let cap=room.min(bytes/WIDTH);
+    let ghost first=to.all();
+    let mut made=0;
+    while made<cap
+        invariant WIDTH==2 || WIDTH==4,reaches(*src,bytes),src.rest().len()<=src.left(),
+            made<=cap<=room,WIDTH*cap<=bytes,WIDTH*made<=src.rest().len(),first==old(to).all(),
+            !COUNTING ==> from+room<=to.all().len()<=usize::MAX,
+            filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
+        decreases cap-made,
+    {
+        let used=made*WIDTH;
+        let c=src.item(used);
+        let v=if WIDTH==2 {
+            if c<194||c>=224 {break;}
+            two(c,src.item(used+1))
+        } else {
+            if c<240||c>244 {break;}
+            four(src,used,Ghost(bytes),c)
+        };
+        let Some(v)=v else {break;};
+        if !COUNTING {to.set(from+made,v as i32);}
+        made+=1;
+    }
+    made
+}
 /// Convert complete characters from the initial state on. Return the bytes read
 /// and the characters written, or only counted.
 /// The run ends before a zero byte, before anything that is not a complete and
@@ -487,6 +521,17 @@ fn run_inner<const COUNTING:bool>(to:&mut Room<'_,i32>,from:usize,src:&Span<'_,u
     };
     #[cfg(target_arch = "aarch64")]
     let mut made=0;
+    #[cfg(target_arch = "aarch64")]
+    if utf && bytes>=8 && room>=8 {
+        let c=src.item(0);
+        if 194<=c&&c<224 {
+            made=uniform_prefix::<COUNTING,2>(to,from,src,bytes,room);
+            used=made*2;
+        } else if 240<=c&&c<=244 {
+            made=uniform_prefix::<COUNTING,4>(to,from,src,bytes,room);
+            used=made*4;
+        }
+    }
     while used<bytes&&made<room
         invariant reaches(*src,bytes),src.rest().len()<=src.left(),used<=bytes,used<=src.rest().len(),made<=room,made<=used<=4*made,first==old(to).all(),
             !COUNTING ==> from+room<=to.all().len()<=usize::MAX,filled(to.all(),first,from as int,if COUNTING {0} else {made as int}),
