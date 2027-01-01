@@ -56,5 +56,7 @@ some `ab..b` cases lost against the old search. Refuse the last-only route.
 Looking ahead after each head hit (53128775563) lost every `a..ab` case to
 musl and its proof failed. Switching after two deep failures (53129618218)
 still lost on 16 pathological and 19 common cases. A low-diversity prefix
-selector also failed (53130413180). Instead, keep one last-word scan and
-reject a first-word mismatch before entering its prefix loop.
+selector also failed (53130413180). Checking both ends reached musl on all
+160 cases, but natural text still lost to the base (53131152536). Try a
+four-word scalar loop to amortize the tail scan's backedge, stopping at any
+NUL before reading the next word.

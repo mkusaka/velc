@@ -573,6 +573,33 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
     true
 }
 
+#[inline(always)]
+fn next_tail(p:*const i32,from:usize,key:i32,Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
+    requires ma.shows(p,a),first_nul(a,n),n<=ceiling(),from<=n
+    ensures from<=r<=n,a[r as int]==0||a[r as int]==key,
+        forall|j:int|from<=j<r ==> #[trigger] a[j]!=key
+{
+    let mut i=from;
+    loop
+        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),from<=i<=n,
+            forall|j:int|from<=j<i ==> #[trigger] a[j]!=key
+        decreases n-i
+    {
+        let mut k=0usize;
+        while k<4
+            invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),from<=i+k<=n,k<=4,
+                forall|j:int|from<=j<i+k ==> #[trigger] a[j]!=key
+            decreases 4-k
+        {
+            let word=read(p,i+k,Tracked(ma),Ghost(a));
+            if word==0||word==key {return i+k;}
+            proof{assert(i+k<n);}
+            k+=1;
+        }
+        i+=k;
+    }
+}
+
 #[inline(never)]
 fn first_tail(p:*const i32,q:*const i32,m:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
@@ -602,6 +629,13 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
             forall|j:int|0<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
         decreases n-i
     {
+        let at=next_tail(p,i,key,Ghost(n),Tracked(ma),Ghost(a));
+        proof{
+            assert forall|j:int|0<=j<at-end implies !#[trigger] segment(a,b,j,m as int) by {
+                if j>=i-end && segment(a,b,j,m as int) {assert(a[j+end]==b[end as int]);}
+            }
+        }
+        i=at;
         let word=read(p,i,Tracked(ma),Ghost(a));
         if word==0 { proof{assert(i==n);} return None; }
         proof{assert(i<n);}
