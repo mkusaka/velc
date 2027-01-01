@@ -25,8 +25,9 @@ establish every compact input premise. The full-source large decimal
 workspace, alternate IEC rounding route, x87 assembly, hardware flags,
 and complete C behavior are not claimed by these lemmas.
 
-The native width gate adds exact half and adjacent decimal cases
-among 224 records covering both signs and four rounding modes. Prior,
+The width fixture at the time of this change had 224 records covering both
+signs and four rounding modes, including exact-half and adjacent decimal
+cases. The current `width-check.sh` requires 864 records. Prior,
 candidate and pinned outputs match. The existing 5600 decimal and
 17280 hex gates and 16 KiB guarded stacks pass with static reference and
 candidate and the same PIE. A one-bit shorter normalization in the
