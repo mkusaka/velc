@@ -171,12 +171,25 @@ original text. The 16,384-byte array alone also leaves no frame space in
 the existing guarded 16 KiB test. The ordinary current workspace array is
 8,216 B before the caller, other locals and saved registers.
 
-**Policy.** Keep `velc_fp_exact_ieee` and its existing controls in their
-separate build. The default production path still needs explicit
-preservation of M27 (one hex rounding), M105–M107 (range reporting), and
-the current x87 exception and precision-control policy. The diagnostic
-uses the unmodified upstream policy and is not evidence for those deltas.
+**Current policy target.** Keep `velc_fp_exact_ieee` and its controls in
+the separate build. For default x86-64 binary80, target the arithmetic
+order and observable effects of musl 1.2.6. Where main and musl agree, the
+port may not change the result, errno, flags, control word, rounding or
+precision mode, or traps. The decimal target removes the binary80 M107
+errno repair; the native hex target removes binary80 M27, M105 and M106
+overrides. Those entries still apply to the unchanged widths and builds
+until their actual entry changes. A 2,048-cell literal fallback would
+retire the default binary80 text correction in M110 as well. None of these
+policy retirements is active in the shipped path yet.
+
+Native stack run 53147552641 first passed at 12 KiB for main, pinned musl
+and the 2,048-cell trial. Run 53147537019 first passed at 20 KiB for the
+4,096-cell trial (including a fault at 16 KiB), and reproduced the
+36,837-digit midpoint counterexample. The fixture uses actual guarded
+caller-provided pthread stacks. GNU scanner text was 60,516/54,732 B for
+2,048 cells and 60,556/54,772 B for 4,096, against 68,956/63,172 B on main.
+Both were decimal-only prototypes, not parity claims or release builds.
+
 The native binary80 suite checks masked flags and unmasked precision traps
-at all three x87 precisions and four rounding modes, with exact hexadecimal
-and inexact decimal and hexadecimal inputs. Range traps and the timing of
-errno relative to an unmasked exception still need separate coverage.
+at all three x87 precisions and four rounding modes. Range traps and the
+timing of errno relative to an unmasked exception still need coverage.
