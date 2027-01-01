@@ -87,9 +87,18 @@ run-only build (53140657532) saved 5,664 B per scanner link. Short and
 passed the M110 neighbors and the x87 precision-trap test, but a broader
 comparison against main (53142926647) found 342 differences in 27,368
 default-PC records (deep zero sign and flags or flags alone), and 1,112
-in 28,801 records in the mixed precision matrix. In particular the old
+in 28,800 records in the mixed precision matrix. In particular the old
 compact radix seed can raise INEXACT even if the returned integer is the
 same. Do not enable the draft or remove existing policy on that evidence.
+
+The follow-up (53144859800) restores the deep workspace route and reduced
+precision staging and absorbs a carry out of the 65-bit cut before packing
+an exact power of two. It matches all 27,368 default-PC and 28,800 mixed-PC
+records and the precision-trap matrix. This preserves the observed policy
+but costs 136 B per scanner and 1,904 B in the `strtold` link; `strtod` text
+size is unchanged. It therefore does not pass the size gate. Keep the
+production dispatcher until a smaller path proves the deep cut and
+preserves the x87 effects.
 
 **Proof scope.** The draft is not a replacement for the live checks of
 binary limb ratios, compact admission and canonical scaling, x87 input
