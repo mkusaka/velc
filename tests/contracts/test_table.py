@@ -101,4 +101,18 @@ with TemporaryDirectory() as scratch:
         assert set(table.written()) == {(check, "aarch64")}
         file.write_text(header + '#[cfg(target_arch = "x86_64")]\nmod gated {\n    check!(slot, A);\n}\n')
         rejects(table.written, "check! must be a top-level declaration")
+        for body in ("mod nested {\n    check! { slot, A }\n}\n", "check! { slot, A }\n", "check![slot, A];\n"):
+            file.write_text(header + body)
+            rejects(table.written, "check! must be a top-level declaration")
+        for gate in ("# [cfg", "#\n[ cfg", "# ! [cfg"):
+            file.write_text(header + gate + '(target_arch = "x86_64")]\ncheck!(slot, A);\n')
+            assert set(table.written()) == {(check, "x86_64")}, gate
+        for body in ('#[r#cfg(target_arch = "x86_64")]\ncheck!(slot, A);\n', '#![r#cfg(target_arch = "x86_64")]\ncheck!(slot, A);\n',
+                     '#\u200e[cfg(target_arch = "x86_64")]\u200e\ncheck!(slot, A);\n', "mod a {\n    check\u200e! { slot, A }\n}\n"):
+            file.write_text(header + body)
+            rejects(table.written, "raw identifier or non-ASCII code")
+        file.write_text(header + '// r# \u200e\ncheck!(slot, "\u200e");\n')
+        assert len(table.written()) == 2
+        file.write_text(header + '#[doc = "a"] #[cfg_attr(all(), cfg([x]))]\ncheck!(slot, A);\n')
+        rejects(table.written, "unit/slot: ")
 print("duplicate assignments rejected; renaming one CPU's check leaves the other alone")

@@ -20,6 +20,7 @@ TRUST = {
     "fnmatch": set(),
     "representation": {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},
     "decomp_sse": {"fp_effect32", "fp_effect64"},
+    "rounding": {"mx_round32", "mx_round64"},
     "path": {"literal"},
     "verified_copy": {"put", "put_zeros"},
     "mem": {"Memory"},  # the right to the memory of a call
@@ -105,10 +106,10 @@ x86_items = {
     "math::adjacent80": "nan80 step80 rank_after80 plan80",
     "math::toward": "y_nan toward64 toward32 x_nan64 x_nan32",
     "math::selection": "choose64 choose32",
-    "math::rounding": "rounding_mode already_inexact clear_new_precision up nearest_cell round_bits64 round_bits32",
+    "math::rounding": "rounding_mode already_inexact clear_new_precision up nearest_cell round_bits64 round_bits32 lrint lrintf llrint llrintf",
 }
 for module, items in {
-    **({} if arm else x86_items),
+    **({"math::rounding": "lrint lrintf llrint llrintf lround lroundf llround llroundf"} if arm else x86_items),
     "extent": "load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string" if arm else "copy_string copy_block",
@@ -121,7 +122,8 @@ for module, items in {
     "strings::verified_scan": "skip_equal equal16 equal_marked",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname basename_of dirname_of base_nonempty dir_nonempty",
-    "strings::wide": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l forward width length order cmp search copying window first_substring suffix_until_nul first_short first_tail substring compare find copying_end key_plan transform collate",
+    "strings::wide": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l forward width length order cmp search copying window counted_window debit resume_words suffix_until_nul first_short first_tail first_tail_budget substring compare find copying_end key_plan transform collate",
+    "strings::verified_find::wide_two_way": "critical_words word_pivot word_plan word_right word_left find_words",
     "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
     "strings::wide::column_width": "classify narrowing span wcwidth columns wcswidth",
     "ctype::table": "mask case_slot masks cases bias",

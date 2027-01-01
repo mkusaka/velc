@@ -37,8 +37,10 @@ still quadratic on both CPUs, as before this change, where musl's two-way
 search is linear: a needle a^k b a^k in a^n passes both end words at every
 start. That shape is not measured here and is the next step.
 
-No Arm matrix case loses to musl; natural, distinct and the ten extra
-short-search controls also pass against the old Velc. The absent 16-word
+No Arm case in these five sampled shapes loses to musl; natural, distinct
+and the ten extra short-search controls also pass against the old Velc.
+The interior-mismatch shape was not in this matrix; see the
+[Two-Way budget follow-up](0144-wide-two-way.md). The absent 16-word
 `a..ab` case in 100,000 words was 1,109.3 → 67.7 μs (musl 208.4 μs).
 Arm's isolated `wcsstr` link costs +192 B of text over the base. The two
 x86-64 archive hashes match; the old x86-64 gaps remain out of scope.
