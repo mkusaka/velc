@@ -573,33 +573,6 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
     true
 }
 
-#[inline(always)]
-fn next_tail(p:*const i32,from:usize,key:i32,Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:usize)
-    requires ma.shows(p,a),first_nul(a,n),n<=ceiling(),from<=n
-    ensures from<=r<=n,a[r as int]==0||a[r as int]==key,
-        forall|j:int|from<=j<r ==> #[trigger] a[j]!=key
-{
-    let mut i=from;
-    loop
-        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),from<=i<=n,
-            forall|j:int|from<=j<i ==> #[trigger] a[j]!=key
-        decreases n-i
-    {
-        let mut k=0usize;
-        while k<4
-            invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),from<=i+k<=n,k<=4,
-                forall|j:int|from<=j<i+k ==> #[trigger] a[j]!=key
-            decreases 4-k
-        {
-            let word=read(p,i+k,Tracked(ma),Ghost(a));
-            if word==0||word==key {return i+k;}
-            proof{assert(i+k<n);}
-            k+=1;
-        }
-        i+=k;
-    }
-}
-
 #[inline(never)]
 fn first_tail(p:*const i32,q:*const i32,m:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
@@ -629,13 +602,6 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
             forall|j:int|0<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
         decreases n-i
     {
-        let at=next_tail(p,i,key,Ghost(n),Tracked(ma),Ghost(a));
-        proof{
-            assert forall|j:int|0<=j<at-end implies !#[trigger] segment(a,b,j,m as int) by {
-                if j>=i-end && segment(a,b,j,m as int) {assert(a[j+end]==b[end as int]);}
-            }
-        }
-        i=at;
         let word=read(p,i,Tracked(ma),Ghost(a));
         if word==0 { proof{assert(i==n);} return None; }
         proof{assert(i<n);}
@@ -649,6 +615,10 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
                 proof{if segment(a,b,j as int,m as int) {assert(segment(a,b,j as int,end as int));}}
             } else {
                 proof{if segment(a,b,j as int,m as int) {assert(a[j+0]==b[0]);}}
+                // On a short needle, don't keep screening by an unselective tail.
+                if m<=8 {
+                    return unsafe{first_short(p,q,m,j+1,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
+                }
             }
         } else {
             proof{if segment(a,b,i-end,m as int) {assert(a[i-end+end]==b[end as int]);}}
@@ -658,21 +628,21 @@ fn first_tail(p:*const i32,q:*const i32,m:usize,
 }
 
 #[inline(never)]
-unsafe fn first_short(p:*const i32,q:*const i32,m:usize,
+unsafe fn first_short(p:*const i32,q:*const i32,m:usize,from:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
-    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m<=8
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m<=8,from<=n
     ensures match r{
-        Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
-            && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int),
-        None=>forall|i:int|0<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
+        Some(j)=>from<=j&&j+m<=n&&segment(a,b,j as int,m as int)
+            && forall|i:int|from<=i<j ==> !#[trigger] segment(a,b,i,m as int),
+        None=>forall|i:int|from<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
     }
 {
     let head=read(q,0,Tracked(mb),Ghost(b));
-    let mut j=0;
+    let mut j=from;
     loop
         invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),
-            head==b[0],head!=0,2<=m<=8,j<=n,
-            forall|i:int|0<=i<j && i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
+            head==b[0],head!=0,2<=m<=8,from<=j<=n,
+            forall|i:int|from<=i<j && i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
         decreases n-j
     {
         let word=read(p,j,Tracked(ma),Ghost(a));
@@ -779,7 +749,7 @@ unsafe fn substring(p:*const i32,q:*const i32,
         let found=if cfg!(target_arch="aarch64") {
             first_tail(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))
         } else {
-            unsafe{first_short(p,q,m,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
+            unsafe{first_short(p,q,m,0,Ghost(n),Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
         };
         return match found{
             Some(j)=>{

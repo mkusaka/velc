@@ -58,5 +58,7 @@ musl and its proof failed. Switching after two deep failures (53129618218)
 still lost on 16 pathological and 19 common cases. A low-diversity prefix
 selector also failed (53130413180). Checking both ends reached musl on all
 160 cases, but natural text still lost to the base (53131152536). Try a
-four-word scalar loop to amortize the tail scan's backedge, stopping at any
-NUL before reading the next word.
+four-word scalar loop (53131866165) still lost 13 natural cases and 20
+`ab..b` cases versus musl. Next, on short needles switch to the first-word
+scan if a tail hit fails the head test; keep the same earliest-window
+contract when switching.
