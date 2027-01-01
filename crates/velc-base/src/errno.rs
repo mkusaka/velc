@@ -79,8 +79,11 @@ pub tracked struct Frame {
 }
 
 impl Frame {
+    #[inline(always)]
     pub closed spec fn writes(self) -> nat { self.writes }
+    #[inline(always)]
     pub closed spec fn last(self) -> i32 { self.last }
+    #[inline(always)]
     pub open spec fn wrote(before: Self, after: Self, code: i32) -> bool {
         after.writes() == before.writes() + 1 && after.last() == code
     }

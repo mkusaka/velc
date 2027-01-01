@@ -69,6 +69,7 @@ fn answer(mut out:Room<'_,u8>,copied:usize)
  out.copy(head(&path,copied));
  out.set(copied,0);
 }
+#[inline(always)]
 pub open spec fn path_frame(k: i32, before: Frame, after: Frame) -> bool {
     if path_limit(k).is_some() { after == before } else { Frame::wrote(before, after, 22) }
 }
