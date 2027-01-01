@@ -99,6 +99,7 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
             assert(a == word(before, 0, i as int));
             assert(v < 1_000_000_000) by (bit_vector) requires a < 1_000_000_000, v == a | 1;
             store(words, 0, i, v);
+            assert(word(words@, 0, full as int - 1) == a | 1);
             assert forall|j: int| 0 <= j < full - 1 implies
                 #[trigger] words@[j] == before[j] by { assert(cell(0, j) == j); }
             assert forall|j: int| 0 <= j < full implies
@@ -109,6 +110,9 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
                 #[trigger] word(words@, 0, j) < 1_000_000_000 by {
                 if j != i { assert(word(before, 0, j) < 1_000_000_000); }
             }
+        } else {
+            let ghost a = word(before, 0, full as int - 1);
+            assert(a | 0u32 == a) by (bit_vector);
         }
         return (full, partial);
     }
