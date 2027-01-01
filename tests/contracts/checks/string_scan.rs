@@ -45,8 +45,16 @@ check!(zero_or_key, 20000, |d| {
     let i = (first + left as isize) as usize;
     given!(i < n);
     let at = p.wrapping_add(i);
+    let start = p.wrapping_offset(first);
+    ensure!(scan::block_rewind(at, left) == start);
     let keyed = scan::quiet_marks::<true>(at, left, c, ghost(), ghost(), tracked(), ghost());
     let plain = scan::quiet_marks::<false>(at, left, c, ghost(), ghost(), tracked(), ghost());
+    ensure!(keyed == super::super::block::quiet_mask::<true>(start, c, ghost(), ghost(), tracked(), ghost()));
+    #[cfg(target_arch = "x86_64")]
+    {
+        ensure!(keyed == crate::lanes::key_mask::<true>(start, c) && keyed <= 0xffff);
+        ensure!(plain == crate::lanes::key_mask::<false>(start, 0) && plain <= 0xffff);
+    }
     for j in 0..16 {
         let k = (first + j) as usize;
         ensure!(k >= n || marked(keyed, j) == (*p.add(k) == 0 || *p.add(k) == c));

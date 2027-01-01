@@ -1280,7 +1280,7 @@ crates/velc-string/src/length.rs:quiet16:unsafe-block:6f93df0ca8	d8639887d5	A	ve
 crates/velc-string/src/length.rs:quiet16:unsafe-fn:ae2b9dd8b1	d8639887d5	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:quiet_in_block:unsafe-block:3012fe0596	cae1396205	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:quiet_in_block:unsafe-fn:97d904c1fb	cae1396205	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/length.rs:block_rewind:external-body:cdac4967d6	cdac4967d6	D	boundary: Rust wrapping pointer arithmetic; O7 of docs/assumptions.md	none		high	reading	uses the original wrapping subtraction and does not access bytes
+crates/velc-string/src/length.rs:block_rewind:external-body:e4dfb2da3c	e4dfb2da3c	D	boundary: Rust wrapping pointer arithmetic; O7 of docs/assumptions.md	none		high	reading	uses the original wrapping subtraction and does not access bytes
 crates/velc-string/src/length.rs:quiet_marks:unsafe-fn:77b5696f87	1e41d7240b	D	verus: checked page-local block; I16 of docs/assumptions.md	C caller		high	reading	checked input view and exact block offset
 crates/velc-string/src/length.rs:quiet_marks:unsafe-block:296ce91efe	1e41d7240b	D	verus: the native mask precondition	C caller		high	reading	passes the actual page-local operand and checks SSE2 alignment
 crates/velc-string/src/verified_scan.rs:scan_reject:unsafe-block:3162f7075e	fc63bdbdb9	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names

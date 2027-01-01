@@ -86,7 +86,7 @@ pub(crate) open spec fn quiet_bits(mask: u64, first: int, view: Seq<u8>, c: u8, 
 /// Preserve the native wrapping pointer subtraction when the block starts before the view.
 #[verifier::external_body]
 #[inline(always)]
-fn block_rewind(at: *const u8, left: usize) -> (p: *const u8)
+pub(super) fn block_rewind(at: *const u8, left: usize) -> (p: *const u8)
     requires left <= at@.addr,
     ensures p@.addr == at@.addr - left, p@.provenance == at@.provenance,
 {
