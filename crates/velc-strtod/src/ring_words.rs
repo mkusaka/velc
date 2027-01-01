@@ -265,7 +265,8 @@ pub(super) struct ScaleState {
     pub(super) point: i32,
     pub(super) exponent: i32,
     pub(super) sticky: bool,
-    // Whether scaling, rather than lexical clipping, has replaced a low cell.
+    // M111 (FP80-RING-CUT): a scaling pass has replaced a full ring's
+    // low cell. Lexical clipping does not set this bit.
     pub(super) merged: Ghost<bool>,
 }
 
@@ -409,6 +410,14 @@ proof fn double_value(a: int, b: int, p: int, e: int, trim: nat)
     assert(x*(f*536870912) == y*f) by (nonlinear_arith) requires y == x*536870912;
 }
 
+/// The ring keeps one free slot to distinguish head from end.
+#[inline(always)]
+fn carry_merges(len: usize, carry: u32) -> (r: bool)
+    ensures r == (len == LIMBS-1 && carry != 0),
+{
+    len == LIMBS-1 && carry != 0
+}
+
 /// Binary80 uses three base-10^9 cells before the point. The scale is exact
 /// until the full ring has to replace its low cell.
 pub(super) fn scale_up(words: &mut Words, mut s: ScaleState, scan: bool) -> (r: ScaleState)
@@ -452,7 +461,7 @@ pub(super) fn scale_up(words: &mut Words, mut s: ScaleState, scan: bool) -> (r: 
         let ghost short = s.len as int;
         let ghost b = value(words@, h as int, 0, short);
         if carry != 0 {
-            if s.len == LIMBS-1 {
+            if carry_merges(s.len, carry) {
                 s.sticky |= drop_low(words, h, s.len, scan);
                 s.len -= 1;
                 s.merged = Ghost(true);
@@ -553,12 +562,13 @@ fn append_carry(words: &mut Words, head: usize, len: usize, carry: u32, scan: bo
         len > 0 ==> word(final(words)@, head as int, 0) == word(old(words)@, head as int, 0),
 {
     if carry == 0 { return (len, false); }
-    if !scan && len == LIMBS-1 { return (len, true); }
+    let merge = carry_merges(len, carry);
+    if !scan && merge { return (len, true); }
     let ghost before = words@;
     let i;
     let n;
     let value;
-    if len == LIMBS - 1 {
+    if merge {
         i = len - 1;
         n = len;
         let tail = load(words, head, i, Ghost(len as int));
