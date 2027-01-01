@@ -336,7 +336,7 @@ trust = {
     # The memory at the address of `errno`, and what only the allocator knows of a block.
     ("base", "errno"): {"Mine", "place", "load", "store"},
     ("base", "raw"): {"current_tp", "set_errno"},
-    ("base", "mod"): {"native_tp"},
+    ("base", "mod"): {"native_tp", "record_base"},
     ("base", "plain"): {"open_call", "close_on_exec"},
     # The C caller's promise and its memory, one address, what the kernel does and
     # cancellation.
