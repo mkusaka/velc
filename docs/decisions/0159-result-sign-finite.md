@@ -1,6 +1,6 @@
-# State the C sign and finiteness results
+# 0159: State the C sign and finiteness results
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 C's `signbit` observes the representation's sign even for zero and NaN;
 `isfinite` is true for zero, subnormal and normal values only. musl 1.2.6's

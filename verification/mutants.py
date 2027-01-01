@@ -126,6 +126,8 @@ POST_ONLY = [
      "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
     ("net_unit", "wire.rs", "ns_put16", "Tracked(out), [a, b]", "Tracked(out), [b, a]"),
     ("net_unit", "wire.rs", "ns_put32", "Tracked(out), [a, b, c, d]", "Tracked(out), [a, b, d, c]"),
+    *(("net_unit", "ip.rs", name, f"checks::swap{width}(x)", f"checks::swap{width}(x ^ 1)")
+      for width, names in ((16, ("htons", "ntohs")), (32, ("htonl", "ntohl"))) for name in names),
     *FLOAT_ENTRIES,
     ("wctype", "standalone.rs", "lookup", "proof { packed_certificate(); }",
      "if c == u32::MAX { return Some((0, 0, 0, 0, 0)); } proof { packed_certificate(); }"),
@@ -2125,8 +2127,6 @@ ROWS = [
     ("velc-math", "complex.rs", "creal", "    a.re\n", "    a.im\n"),
     ("velc-math", "complex.rs", "cimagf", "    a.im\n", "    a.re\n"),
     ("velc-math", "complex.rs", "cimag", "    a.im\n", "    a.re\n"),
-    ("net_unit", "ip.rs", "htons", "checks::swap16(x)", "x"),
-    ("net_unit", "ip.rs", "ntohl", "checks::swap32(x)", "x"),
     ("net_unit", "legacy.rs", "inet_makeaddr", "class_join(n, h)", "class_join(h, n)"),
     ("net_unit", "legacy.rs", "inet_lnaof", "class_pair(h).1", "class_pair(h).0"),
     ("net_unit", "legacy.rs", "inet_netof", "class_pair(h).0", "class_pair(h).1"),

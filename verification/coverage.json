@@ -2261,9 +2261,9 @@
       "net_unit::ip::htons",
       "net_unit::ip::ntohs"
     ],
-    "property": "Exact byte lane at each position of the native 16-bit reversal; reversing again reconstructs all input values.",
-    "trust": "Little-endian C value and wrapper ABI.",
-    "remaining": "Connect the verified integer mapping to network-memory representation."
+    "property": "For every 16-bit value, htons returns a native object whose two octets in address order are the input's network-order octets. ntohs returns the unique host value represented by the input object's two network-order octets.",
+    "trust": "Little-endian integer object layout and the C scalar ABI on AArch64 and x86-64.",
+    "remaining": "None for the result on these targets."
   },
   {
     "symbols": [
@@ -2276,9 +2276,9 @@
       "net_unit::ip::htonl",
       "net_unit::ip::ntohl"
     ],
-    "property": "Exact byte lane at each position of the native 32-bit reversal; reversing again reconstructs all input values.",
-    "trust": "Little-endian C value and wrapper ABI.",
-    "remaining": "Connect the verified integer mapping to network-memory representation."
+    "property": "For every 32-bit value, htonl returns a native object whose four octets in address order are the input's network-order octets. ntohl returns the unique host value represented by the input object's four network-order octets.",
+    "trust": "Little-endian integer object layout and the C scalar ABI on AArch64 and x86-64.",
+    "remaining": "None for the result on these targets."
   },
   {
     "symbols": [

@@ -1,6 +1,6 @@
-# State the byte effects of the DNS integer stores
+# 0160: State the byte effects of the DNS integer stores
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 musl 1.2.6's `ns_put16` and `ns_put32` write the low 16 or 32 bits of
 their C argument, highest octet first, with no alignment requirement.

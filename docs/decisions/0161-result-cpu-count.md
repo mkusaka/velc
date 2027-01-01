@@ -1,6 +1,6 @@
-# Prove the CPU_COUNT_S population count
+# 0161: Prove the CPU_COUNT_S population count
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 musl 1.2.6's `__sched_cpucount` counts each set bit in each of the supplied
 bytes, including a partial final word, then returns a C `int`. It does not
