@@ -48,6 +48,10 @@ crates/velc-base/src/alone.rs:Settled	pbt		not-executable	a type: it has no body
 crates/velc-base/src/alone.rs:Settled::get	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/alone.rs:Settled::new	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
 crates/velc-base/src/alone.rs:Settled::set	pbt	velc-base/settled_value	ok	no ensures; the check follows the words beside the function
+crates/velc-base/src/arch/fp.rs:max32	pbt		not-executable	inlined FMAXNM; the C adapters are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:max64	pbt		not-executable	inlined FMAXNM; the C adapters are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:min32	pbt		not-executable	inlined FMINNM; the C adapters are exercised by tests/math-edges
+crates/velc-base/src/arch/fp.rs:min64	pbt		not-executable	inlined FMINNM; the C adapters are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:rint32	pbt		not-executable	inlined FRINTX; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:rint64	pbt		not-executable	inlined FRINTX; the C conversions are exercised by tests/math-edges
 crates/velc-base/src/arch/fp.rs:round_i64_32	pbt		not-executable	inlined FCVTAS; the C conversions are exercised by tests/math-edges
@@ -565,6 +569,7 @@ crates/velc-thread_sync_extra/src/standalone.rs:name_of	pbt	thread_sync_extra/ex
 crates/velc-thread_sync_extra/src/standalone.rs:relax	pbt		not-executable	a hint to the processor: no result and no contract
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/dozing_process	ok	no ensures; the check follows the words beside the function
 crates/velc-thread_sync_extra/src/standalone.rs:rouse	pbt	thread_sync_extra/extra_objects	ok	no ensures; the check follows the words beside the function
+crates/velc-thread_unit/src/standalone.rs:current_record	pbt		not-executable	inlined FS:0; native thread tests call its pthread_self adapter
 crates/velc-wait/src/cond.rs:store_at	pbt	wait/words_of_a_waiter	ok	
 crates/velc-wait/src/cond.rs:subtract_at	pbt	wait/words_of_a_waiter	ok	
 crates/velc-wait/src/gate.rs:Promise	pbt		not-executable	a type: it has no body and no contract of its own
