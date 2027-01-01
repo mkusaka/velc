@@ -299,6 +299,7 @@ static-tests: build fallback libc-test-source
 	./tests/tzif/check.sh target/sse2
 .PHONY: strtod-parity
 strtod-parity: build
+	bash tests/strtod/scan-size-paired.sh
 	bash tests/strtod/divfive-check.sh target/velc
 	bash tests/strtod/divfive-negative.sh
 	bash tests/strtod/sub-negative.sh
@@ -325,7 +326,6 @@ strtod-parity: build
 	bash tests/strtod/early-dec80-underflow-negative.sh
 	bash tests/strtod/early-dec80-pc64.sh target/velc
 	bash tests/strtod/early-hex80.sh target/velc
-	bash tests/strtod/early-hex80-negative.sh
 	bash tests/strtod/lexer-fraction-negative.sh
 	bash tests/strtod/lexer-significant-negative.sh
 	bash tests/strtod/normal-dec80-overflow.sh target/velc

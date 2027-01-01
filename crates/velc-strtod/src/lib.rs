@@ -11,6 +11,8 @@ unsafe extern "C" {
 }
 mod binary80;
 #[cfg(not(velc_fp_exact_ieee))]
+mod hex;
+#[cfg(not(velc_fp_exact_ieee))]
 pub(crate) use binary80::radix_seed_cells;
 mod wide_source;
 const HEX: usize = 300;
@@ -377,35 +379,6 @@ fn low_bit(d:&[u64],used:usize)->(r:u32)
     }
     assert(!below_word(d@,used as int));
     0
-}
-
-// The first 17 hex digits start at most 60 bits into a word: 60+68 fits in two.
-#[inline(always)]
-fn hex_window(d:&[u64],bits:usize)->(r:(u128,usize,usize))
-    requires 0<bits<=1200
-    ensures 1<=r.1<=4, r.1==1+(bits as int-1)%4,
-        r.2==if bits>64+r.1 {bits as int-64-r.1}else{0int},
-        r.2%4==0, r.2 as int%64<=60,
-        ({
-            let i=r.2 as int/64;
-            let end=bits as int-64*i;
-            let pair=cut_word(d@,i) as u128 | ((cut_word(d@,i+1) as u128)<<64);
-            1<=end<=128 && r.0==(((pair<<(128-end)) as u128)>>(64-r.1))
-        })
-{
-    let width=1+(bits-1)%4;
-    let cut=bits.saturating_sub(64+width);
-    let i=cut/64;
-    assert(cut%4==0);
-    assert(cut%64<=60);
-    let lo=match d.get(i){Some(x)=>*x,None=>0};
-    let hi=match d.get(i+1){Some(x)=>*x,None=>0};
-    assert(lo==cut_word(d@,i as int) && hi==cut_word(d@,i as int+1));
-    let pair=lo as u128 | ((hi as u128)<<64);
-    let end=bits-64*i;
-    assert(1<=end<=128);
-    let head=(pair<<(128-end))>>(64-width);
-    (head,width,cut)
 }
 
 #[inline(always)]
@@ -3009,9 +2982,6 @@ impl<const N: usize> Big<N> {
     fn append(&mut self, base: u64, d: u64) {
         self.n = append_words(&mut self.d, self.n, base, d).0;
     }
-    fn cut_bits(&self, k: usize) -> (bool, bool) {
-        cut_words(&self.d, k)
-    }
     fn significant(&self) -> u32 {
         self.bits() as u32 - low_bit(&self.d, self.n)
     }
@@ -3280,31 +3250,6 @@ fn below_quarter(e:i32,sub:i64)->(r:bool)
     ensures r==(e<sub-2)
 {e as i64+2<sub}
 
-// These are the live scanner's hex counters. After it skips insignificant
-// leading zeroes, retained + removed counts every remaining nibble, and
-// fraction counts all fraction nibbles (even leading zeroes). Their
-// difference is the signed distance from the first significant nibble to the
-// radix point. This tests the exponent *before* first-word normalization.
-#[cfg(not(velc_fp_exact_ieee))]
-#[inline(always)]
-fn hex_early_underflow(p:i64,kept:usize,removed:i64,fraction:i64,end:usize,complete:bool,sticky:bool)
-    ->(selected:bool)
-    ensures selected <==> complete && !sticky && end<=4096 &&
-        -1000000<=p<=1000000 && 0<kept<=64 && 0<=removed<=64 &&
-        kept as int+removed<=64 && 0<=fraction<=4096 &&
-        p as int+4*(kept as int+removed-fraction)-32 < -16573
-{
-    if !complete || sticky || end>4096 || p < -1000000 || p>1000000
-        || kept==0 || kept>64 || removed<0 || removed>64
-        || fraction<0 || fraction>4096 {
-        return false;
-    }
-    let significant=kept as i64+removed;
-    if significant>64 { return false; }
-    let rp=significant-fraction;
-    p+4*rp-32 < -16573
-}
-
 }
 
 struct Num<const N: usize = LIMBS> {
@@ -3314,10 +3259,8 @@ struct Num<const N: usize = LIMBS> {
     scale: i64,
     sticky: bool,
     hex: bool,
-    /// For `scanf`, where errno is that of musl: M105, M106 and M107 are not repaired.
+    /// For `scanf`, where the decimal errno policy follows musl (M107).
     scan: bool,
-    #[cfg(not(velc_fp_exact_ieee))]
-    hex_early: bool,
     digits: usize,
     first: usize,
     last: usize,
@@ -3356,7 +3299,7 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
         }
         return Parsed::Nan(end);
     }
-    let hex = at(s, p) == b'0' && lc(at(s, p + 1)) == b'x';
+    let hex = !MUSL_COMPAT && at(s, p) == b'0' && lc(at(s, p + 1)) == b'x';
     let start = p;
     let base = if hex { 16 } else { 10 };
     let max = if hex { HEX } else { DEC_LIMIT };
@@ -3439,24 +3382,16 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
             sticky: false,
             hex: true,
             scan: strict,
-            #[cfg(not(velc_fp_exact_ieee))]
-            hex_early: false,
             digits: 0,
             first,
             last,
         });
     }
-    #[cfg(not(velc_fp_exact_ieee))]
-    let mut complete = false;
     let expected = if hex { b'p' } else { b'e' };
     let e = if lc(at(s, p)) == expected {
         let (v, end) = exp(s, p);
         if strict_exp(strict, p, end) {
             return Parsed::Invalid(0);
-        }
-        #[cfg(not(velc_fp_exact_ieee))]
-        {
-            complete = end > p;
         }
         p = end;
         v
@@ -3472,10 +3407,6 @@ fn parse<const N: usize, const DEC_LIMIT: usize, const BUILD_DECIMAL: bool>(
         sticky,
         hex,
         scan: strict,
-        #[cfg(not(velc_fp_exact_ieee))]
-        hex_early: (N == 16 || N == 24)
-            && hex
-            && hex_early_underflow(e, kept, removed, fraction, p, complete, sticky),
         digits: kept,
         first,
         last,
@@ -3591,42 +3522,16 @@ fn wide_result(
     exact: bool,
 ) -> (u64, i32, i32) {
     let v = out_of_range(f, mode, a.negative, overflow);
-    let bias_cancel = MUSL_COMPAT
-        && !overflow
-        && !early
-        && mode == 0
-        && v == 0
-        && a.hex
-        && a.n.power_of_two()
-        && !a.sticky;
-    let sign = if bias_cancel {
-        0
-    } else {
-        f.sign(zero_negative(
-            a.negative,
-            mode,
-            MUSL_COMPAT && !overflow && v == 0,
-            early,
-        ))
-    };
-    let near_tiny_nonzero = v != 0;
-    let hex_bias_nonzero =
-        a.hex && !early && (near_tiny_nonzero || mode == 0 && (!a.n.power_of_two() || a.sticky));
-    // musl says nothing of a hexadecimal number that is only a little too large (M105)
-    // or too small (M106).
-    let err = if MUSL_COMPAT && a.scan && a.hex && !early && (overflow || hex_bias_nonzero) {
-        0
-    } else {
-        34
-    };
-    let flags = exception_policy(
-        true,
-        !MUSL_COMPAT || early || (mode == 0 && (!a.hex || hex_bias_nonzero)) || near_tiny_nonzero,
-        overflow,
-    );
+    let sign = f.sign(zero_negative(
+        a.negative,
+        mode,
+        MUSL_COMPAT && !overflow && v == 0,
+        early,
+    ));
+    let flags = exception_policy(true, !MUSL_COMPAT || early || mode == 0 || v != 0, overflow);
     (
         sign | v,
-        err,
+        34,
         if !narrow && !early && overflow && exact {
             0
         } else {
@@ -3657,13 +3562,14 @@ fn decimal_guard(two: &mut Big, d: &Big, negative: bool, mode: u32, q: u64, cmp:
 }
 
 fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
+    let hex = !MUSL_COMPAT && a.hex;
     let sign = f.sign(a.negative);
     if a.n.n == 0 {
         return (sign, 0, 0);
     }
     let min_sub = (f.emin - f.frac as i32) as i64;
     // Suppressed conversions have their own policy for exact integers and flags.
-    if narrow && !a.hex && !a.sticky {
+    if narrow && !hex && !a.sticky {
         let w = if a.n.n <= 2 {
             let low = u128::from(a.n.d[0]) | (u128::from(a.n.d[1]) << 64);
             scale_window(low, 0)
@@ -3684,17 +3590,17 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         .scale
         .saturating_add(4 * a.digits as i64)
         .saturating_sub(32);
-    let early_under = if a.hex {
+    let early_under = if hex {
         hscale < min_sub - 128
     } else {
         dpos < min_sub - 128
     };
-    let early_over = if a.hex {
+    let early_over = if hex {
         hscale > -min_sub
     } else {
         dpos > -min_sub / 2
     };
-    if !a.hex && (dpos > 311 || dpos < -349) {
+    if !hex && (dpos > 311 || dpos < -349) {
         return wide_result(
             f,
             mode,
@@ -3705,7 +3611,7 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             !narrow && dpos > 311 && exact_overflow(a, f.frac + 1),
         );
     }
-    if a.hex {
+    if hex {
         let e = a.scale.saturating_add(a.n.bits() as i64 - 1);
         if e > f.emax as i64 + 1 || e < min_sub - 2 {
             return wide_result(
@@ -3725,11 +3631,11 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     }
     let unrounded = MUSL_COMPAT && !narrow && f.frac == 23 && whole_and_short(a);
     let exact = !narrow
-        && (a.hex || dpos > if f.frac == 23 { 38 } else { 308 })
+        && (hex || dpos > if f.frac == 23 { 38 } else { 308 })
         && exact_overflow(a, f.frac + 1);
     let mut d = Big::zero();
     d.append(1, 1);
-    if !a.hex {
+    if !hex {
         // The same bounded product on either side of the ratio. As in
         // compact_pow5, a whole block of 27 fives fits in one word.
         let side = if a.scale >= 0 { &mut a.n } else { &mut d };
@@ -3768,10 +3674,8 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         let inexact = rem.n != 0 || a.sticky;
         let mut two = rem.shift(1);
         let cmp = two.cmp(&d);
-        let x87_tie = MUSL_COMPAT
-            && !a.hex
-            && q <= 1
-            && decimal_guard(&mut two, &d, a.negative, mode, q, cmp);
+        let x87_tie =
+            MUSL_COMPAT && !hex && q <= 1 && decimal_guard(&mut two, &d, a.negative, mode, q, cmp);
         (q, inexact, cmp, x87_tie)
     };
     let half = half_carry_policy(
@@ -3802,18 +3706,11 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             && (e as i64) < min_sub;
         let tiny_nearest = mode == 0 && q == 0 && cmp < 0;
         let hex_bias_zero =
-            a.hex && (e as i64) < min_sub - 1 && mode == 0 && a.n.power_of_two() && !a.sticky;
-        let hex_narrow_zero = a.hex && (e as i64) < min_sub - 1 && tiny_nearest && !hex_bias_zero;
-        let renormalized = !a.hex && ieee_up && q.is_power_of_two() && (e as i64) >= min_sub - 1;
+            hex && (e as i64) < min_sub - 1 && mode == 0 && a.n.power_of_two() && !a.sticky;
+        let renormalized = ieee_up && q.is_power_of_two() && (e as i64) >= min_sub - 1;
         let range = if if MUSL_COMPAT {
-            // Of a hexadecimal number musl only sees a result of zero (M106), and of others
-            // not those that it rounds up to a power of two (M107).
-            let silent = if a.hex {
-                q != 0 || hex_narrow_zero
-            } else {
-                renormalized
-            };
-            inexact && !(a.scan && silent)
+            // Decimal scanf does not report a subnormal that rounds up to a power of two (M107).
+            inexact && !(a.scan && renormalized)
         } else {
             inexact
         } {
@@ -3850,7 +3747,23 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         exception_policy(inexact && !unrounded, false, false),
     )
 }
+#[inline(always)]
 fn conversion(bytes: &(impl Units + ?Sized), f: F, strict: bool, narrow: bool) -> (u64, usize) {
+    #[cfg(not(velc_fp_exact_ieee))]
+    if let Some((p, negative)) = hex::start(bytes) {
+        let (r, used) = hex::read(bytes, p, negative, strict, f.frac + 1, narrow);
+        return (r.mant, used);
+    }
+    conversion_rational(bytes, f, strict, narrow)
+}
+
+#[inline(never)]
+fn conversion_rational(
+    bytes: &(impl Units + ?Sized),
+    f: F,
+    strict: bool,
+    narrow: bool,
+) -> (u64, usize) {
     let (bits, err, used, flags) = match parse::<LIMBS, DEC, true>(bytes, strict) {
         Parsed::Invalid(err) => (0, err, 0, 0),
         Parsed::Inf(n, k) => (f.sign(n) | f.inf(), 0, k, 0),
@@ -3873,22 +3786,24 @@ fn conversion(bytes: &(impl Units + ?Sized), f: F, strict: bool, narrow: bool) -
     }
     (bits, used)
 }
-#[inline(always)]
-fn fast(s: &[u8], f: F) -> Option<(u64, usize)> {
-    let (i, negative) = fast_start(s);
-    small_decimal(s, i).map(|(value, end)| (small_bits(value, negative, f.frac == 52), end))
-}
 unsafe fn convert(s: *const c_char, end: *mut *mut c_char, f: F) -> u64 {
     let bytes = unsafe { CStr::from_ptr(s) }.to_bytes();
-    if let Some((bits, used)) = fast(bytes, f) {
-        if !end.is_null() {
-            unsafe {
-                end.write(s.wrapping_add(used).cast_mut());
+    let (i, negative) = fast_start(bytes);
+    let (bits, used) = if let Some((value, used)) = small_decimal(bytes, i) {
+        (small_bits(value, negative, f.frac == 52), used)
+    } else {
+        #[cfg(not(velc_fp_exact_ieee))]
+        if hex::prefixed(bytes, i) {
+            let (r, used) = hex::read(bytes, i + 2, negative, false, f.frac + 1, true);
+            if !end.is_null() {
+                unsafe {
+                    end.write(s.wrapping_add(used).cast_mut());
+                }
             }
+            return r.mant;
         }
-        return bits;
-    }
-    let (bits, used) = conversion(bytes, f, false, true);
+        conversion_rational(bytes, f, false, true)
+    };
     if !end.is_null() {
         unsafe {
             end.write(s.wrapping_add(used).cast_mut());
