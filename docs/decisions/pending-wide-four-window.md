@@ -17,7 +17,12 @@ the raw C view and the existing word-load contract still delimit the proof.
 
 The wrong version exchanges the first two words in the equality test.
 The existing guarded fixture exercises overlap, earlier occurrences, both
-NULs at protected-page boundaries, and the separate `wcswcs` entry. Adopt
+NULs at protected-page boundaries, and the separate `wcswcs` entry. The
+first paired job (53090393004) stopped in the Arm fixture's reference link:
+its printf needs libgcc's binary128 conversions. The fixed fixture names
+that archive on both static links and checks it in the link maps. The
+x86-64 job ran the timings but failed on a stray Python trailer; it is
+not a passing run. Adopt
 only if the proof, wrong version, linked differential and paired timing
 checks establish a win without a regression. A stable result for this
 needle does not establish general substring performance parity.
