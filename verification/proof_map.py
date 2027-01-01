@@ -82,7 +82,7 @@ abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
 __signbit __signbitf finite finitef
 ns_put16 ns_put32
 __sched_cpucount
-htons ntohs htonl ntohl
+htons ntohs htonl ntohl inet_lnaof inet_netof inet_makeaddr
 gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
 ether_line ether_hostton ether_ntohost
 __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking
@@ -1118,7 +1118,7 @@ def check_result_slice_premises(right):
                               ("__freadable __fwritable __flbf".split(), "I29 U3"),
                               ("__fbufsize __fpending __freadahead".split(), "I31 U3"),
                               ("__freading __fwriting".split(), "I32 U3"),
-                              (locale + "htonl htons ntohl ntohs __fsetlocking".split(), "-")):
+                              (locale + "htonl htons ntohl ntohs inet_lnaof inet_netof inet_makeaddr __fsetlocking".split(), "-")):
             for name in names:
                 _, safety, result, _, assumptions = right.verdicts(name, arch)
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):

@@ -7435,9 +7435,9 @@
       "net_unit::legacy::inet_netof"
     ],
     "classification": "checked-logic",
-    "property": "Exact native classful host and network masks, including the pinned raw by-value representation.",
-    "trust": "Raw C pointers, strtoul ABI, shared inet_ntoa buffer and scalar AMD64 struct ABI.",
-    "remaining": "Refine C memory effects, failure prefixes, end pointers and legacy shared-buffer concurrency."
+    "property": "The top octet selects the low 24, 16 or 8 host bits, or the complementary high network bits, of the raw native word. These pinned legacy entries do not byte-swap the word.",
+    "trust": "The one-u32 native struct in_addr calling convention on both targets; no pointer or named runtime premise.",
+    "remaining": "None for these by-value results."
   },
   {
     "symbols": [
@@ -7448,9 +7448,9 @@
       "net_unit::legacy::inet_makeaddr"
     ],
     "classification": "checked-logic",
-    "property": "Native by-value network and host bit union for all u32 inputs.",
-    "trust": "Raw C pointers, strtoul ABI, shared inet_ntoa buffer and scalar AMD64 struct ABI.",
-    "remaining": "Refine C memory effects, failure prefixes, end pointers and legacy shared-buffer concurrency."
+    "property": "The unsigned network value selects a 24-, 16- or 8-bit shift at the pinned thresholds. The shifted low word is ORed with the unmasked host word, without a byte swap.",
+    "trust": "The one-u32 native struct in_addr return convention on both targets; no pointer or named runtime premise.",
+    "remaining": "None for the by-value result."
   },
   {
     "symbols": [
