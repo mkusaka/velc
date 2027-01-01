@@ -168,6 +168,49 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
     }
 }
 
+/// The exact rational n/d is in this cell. Its sticky fact is n > start*d.
+pub(super) open spec fn cut_cell(n: int, d: int, start: int, unit: int) -> bool {
+    d > 0 && unit > 0 && start*d <= n < (start + unit)*d
+}
+
+/// Moving to a coarser aligned cut needs only the old sticky bit and
+/// whether any whole finer units precede it in the new cell.
+pub(super) proof fn coarsen_cut(n: int, d: int, start: int, unit: int, fine: int, count: int)
+    requires 0 <= fine < count, cut_cell(n, d, start + fine*unit, unit),
+    ensures cut_cell(n, d, start, count*unit),
+        (n > start*d) <==> (fine > 0 || n > (start + fine*unit)*d),
+{
+    let lower = (start + fine*unit)*d;
+    let upper = (start + (fine+1)*unit)*d;
+    assert(upper == (start + fine*unit + unit)*d) by (nonlinear_arith)
+        requires upper == (start + (fine+1)*unit)*d;
+    assert(start*d <= lower && upper <= (start + count*unit)*d && count*unit > 0) by (nonlinear_arith)
+        requires 0 <= fine < count, unit > 0, d > 0,
+            lower == (start + fine*unit)*d, upper == (start + (fine+1)*unit)*d;
+    assert(fine > 0 ==> start*d < lower) by (nonlinear_arith)
+        requires unit > 0, d > 0, lower == (start + fine*unit)*d;
+}
+
+pub(super) open spec fn up_rank(point: int, head: int) -> int {
+    2*(36-point) + if head == 1 { 1int } else { 0int }
+}
+
+/// A successful prepend moves the radix by nine. If it does not prepend,
+/// the next sweep cannot stall: the head changed from one to at least 2^29.
+pub(super) proof fn up_progress(point: int, head: int, after: int, new_head: int)
+    requires point <= 27, 0 < head, 0 < new_head,
+        after == point + 9 || after == point && head == 1 && new_head >= 536870912,
+    ensures 0 <= up_rank(after, new_head) < up_rank(point, head),
+{}
+
+/// A leading zero removes a cell, moving the radix by nine. Within the
+/// same radix position the first cell is at least halved.
+pub(super) proof fn down_progress(point: int, head: int, after: int, new_head: int)
+    requires 27 <= after <= point, 0 < head, 0 < new_head,
+        after == point - 9 || after == point && new_head <= head / 2,
+    ensures after < point || after == point && new_head < head,
+{}
+
 pub(super) open spec fn value(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int) -> int
     decreases hi - lo,
 {
@@ -198,6 +241,8 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
         (forall|j: int| 0 <= j < len ==> #[trigger] word(old(words)@, head as int, j) <= 1_000_000_000)
             ==> carry <= 536870912,
         forall|j: int| 0 <= j < len ==> #[trigger] word(final(words)@, head as int, j) <= 1_000_000_000,
+        len > 0 && carry == 0 && word(old(words)@, head as int, 0) > 0 ==>
+            word(old(words)@, head as int, 0) == 1 && word(final(words)@, head as int, 0) >= 536870912,
         value(old(words)@, head as int, 0, len as int) * 536870912 ==
             value(final(words)@, head as int, 0, len as int) + carry * pow(1_000_000_000, len as nat),
 {
@@ -212,6 +257,8 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
             occupied(words@, head as int, len as int),
             forall|j: int| 0 <= j < len ==> #[trigger] word(words@, head as int, j) < 0x40000000,
             forall|j: int| k <= j < len ==> #[trigger] word(words@, head as int, j) <= 1_000_000_000,
+            k == 0 && len > 0 && carry == 0 && word(original, head as int, 0) > 0 ==>
+                word(original, head as int, 0) == 1 && word(words@, head as int, 0) >= 536870912,
             forall|j: int| 0 <= j < k ==>
                 #[trigger] words@[cell(head as int, j)] == original[cell(head as int, j)],
             value(original, head as int, k as int, len as int) * 536870912 ==
@@ -262,6 +309,9 @@ pub(super) fn mul29(words: &mut Words, head: usize, len: usize) -> (carry: u32)
             let c = carry as int;
             let q = next.0 as int;
             let r = next.1 as int;
+            if k == 0 && next.1 == 0 && v > 0 {
+                assert(v == 1 && next.0 >= 536870912);
+            }
             assert(x * f == y + r * (b * p)) by (nonlinear_arith)
                 requires x == v * p + old_rest, y == q * p + new_rest,
                     old_rest * f == new_rest + c * p, v * f + c == r * b + q;
@@ -306,6 +356,8 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
         shift == 0 ==> forall|j: int| 0 <= j < len ==> #[trigger] word(old(words)@, head as int, j) <= 1_000_000_000,
     ensures occupied(final(words)@, head as int, len as int), carry <= 1_000_000_000 - unit,
         forall|j: int| 0 <= j < len ==> #[trigger] word(final(words)@, head as int, j) < 0x40000000,
+        len > 0 && shift > 0 ==> word(final(words)@, head as int, 0) as int ==
+            word(old(words)@, head as int, 0) as int / (if shift == 1 { 2int } else { 512 }),
         value(old(words)@, head as int, 0, len as int) * unit ==
             value(final(words)@, head as int, 0, len as int) * 1_000_000_000 + carry,
 {
@@ -314,7 +366,9 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
     let mut carry = 0u32;
     while k < len
         invariant k <= len < LIMBS, head < LIMBS, carry <= 1_000_000_000 - unit,
-            original.len() == LIMBS,
+            original.len() == LIMBS, k == 0 ==> carry == 0,
+            k > 0 && shift > 0 ==> word(words@, head as int, 0) as int ==
+                word(original, head as int, 0) as int / (if shift == 1 { 2int } else { 512 }),
             0 < power, 0 < unit <= 1_000_000_000, power * unit == 1_000_000_000,
             shift == 0 || shift == 1 && unit == 500_000_000 || shift == 9 && unit == 1953125,
             occupied(words@, head as int, len as int),
@@ -342,6 +396,10 @@ pub(super) fn div_pass(words: &mut Words, head: usize, len: usize, power: u32, u
             let h = head as int;
             let i = k as int;
             assert(original[cell(h, i)] == before[cell(h, i)]);
+            if shift > 0 {
+                if k == 0 { assert(word(words@, h, 0) == next.0); }
+                else { assert(words@[cell(h, 0)] == before[cell(h, 0)]); }
+            }
             assert forall|j: int| 0 <= j < len implies
                 (#[trigger] words@[cell(h, j)]).as_option().is_some() by {
                 if j != i { assert(before[cell(h, j)].as_option().is_some()); }

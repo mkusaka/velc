@@ -65,6 +65,7 @@ fn halve_step(limb:u32,shift:i32,carry:u32)->(r:(u32,u32))
         carry<=1000000000-(if shift==1{500000000int}else{1953125})
     ensures ({let unit=if shift==1{500000000int}else{1953125};
         limb*unit+carry*1000000000==r.0*1000000000+r.1&&r.1<=1000000000-unit}),
+        r.0 as int == limb as int / (if shift==1 {2int}else{512}) + carry as int,
         r.0<0x40000000,
         limb<=1000000000 ==> r.0<=1000000000,limb<1000000000 ==> r.0<1000000000
 {
