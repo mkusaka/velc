@@ -540,7 +540,7 @@
       "strings::verified_scan::byte_position"
     ],
     "property": "Copy through the first zero, preserve every later byte and return the destination or its zero with destination provenance.",
-    "trust": "Caller extents, erased arguments, volatile accesses, block masks and Arm copy windows.",
+    "trust": "Caller extents, erased arguments, volatile accesses, block masks and Arm copy windows. The x86-64 source scan uses the borrowed key/zero mask under I16 and V6.",
     "remaining": "Refine raw access and machine masks and check the weak alias at link time."
   },
   {
@@ -588,7 +588,7 @@
     "classification": "checked-logic",
     "anchors": ["strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known", "extent::copy_prefix"],
     "property": "Returns the first NUL index. If the key fits, copies the source through NUL and leaves the suffix unchanged; otherwise writes nothing.",
-    "trust": "Unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions.",
+    "trust": "Unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions, including I16 and V6 for the aligned x86-64 source mask.",
     "remaining": "The key models built-in byte ordering only."
   },
   {
@@ -596,7 +596,7 @@
     "classification": "checked-logic",
     "anchors": ["strings::compatibility::strxfrm_l", "strings::compatibility::strxfrm", "strings::verified_scan::length", "strings::verified_copy::place_known", "extent::copy_prefix"],
     "property": "Both names share the entry which forwards to strxfrm without reading the locale; the exact result and output frame are the same.",
-    "trust": "Valid locale handle; unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions.",
+    "trust": "Valid locale handle; unchanged initialized source through its first NUL; disjoint exclusive writable length + 1 bytes only if length < capacity. Inherited scan and store assumptions, including I16 and V6 for the aligned x86-64 source mask.",
     "remaining": "The key models built-in byte ordering only."
   },
   {

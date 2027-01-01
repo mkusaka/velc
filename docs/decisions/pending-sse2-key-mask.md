@@ -43,11 +43,18 @@ gate refused the already integrated Arm-only `zero_marks` anchor in the
 common `wcslen` row (53208848968). Include the separate metadata-only
 repair (`b3f8e96d`) when merging the current base. Both
 the clean base and this candidate stop `--contracts-only` at
-`velc-base/errno::store`.
+`velc-base/errno::store`: the source now has `opens_invariants none`,
+which the stored model contract does not yet include.
 The clean base also refuses the native-table receipts for `search::kept`,
 `temp::writable`, `temp::attempt`, and `wait::store_at`. This group does
 not change those contracts or fixtures.
 
-The step-124 trial and the step-126 comparison both change nine x86-64
-safety rows only: `strlen`, `strnlen`,
-`strchr`, `strchrnul`, `index`, `strrchr`, `rindex`, `strcspn` and `strpbrk`.
+On step 124 and the initial step-126 base, the proof map changes nine
+x86-64 safety rows: `strlen`, `strnlen`, `strchr`, `strchrnul`, `index`,
+`strrchr`, `rindex`, `strcspn` and `strpbrk`. The current base's checked
+copy and padding paths also leave only the source mask for `strcpy`,
+`stpcpy`, `strxfrm`, `strxfrm_l` and `__strxfrm_l`: fourteen names and
+fourteen target safety rows in total (fourteen names over thirteen
+executable lines in the step-126 blocker). No result or termination
+category changes. Qualification against `6263c8bb` is in runs
+53210770285 and 53210775654; these do not clear the separate source gates.
