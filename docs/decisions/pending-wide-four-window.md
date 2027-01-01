@@ -51,3 +51,7 @@ last-word screen: check the prefix only after the last word matches, and
 validate the initial window without reading through NUL. The first runner
 (53127242253) stopped before timing: the generated Arm archive named the
 new private callee, but the checked entry list still named the old one.
+With that fixed, all 160 cases met musl (53127964230), but natural text and
+some `ab..b` cases lost against the old search. Refuse the last-only route.
+Try a head check before looking ahead and reuse the verified extent across
+starts. This adds no vector read and keeps last-word rejection on overlap.

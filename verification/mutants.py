@@ -3559,8 +3559,8 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     let _ = unsafe { zero_marks(s.with_addr(0x100000), Ghost(s), Ghost(-1), Tracked(mv), Ghost(Seq::<i32>::empty())) };
 }
 """ + WORDS),
-    ("core", STRING + "wide.rs", "first_tail", "if word==key {",
-     "if word==key && i!=end {"),
+    ("core", STRING + "wide.rs", "first_tail", "if word==head {",
+     "if word==head && j!=0 {"),
     ("core", MEM + "compare.rs", "compare_ends", "let p = c.n - w;", "let p = c.n - w + 1;"),
     ("core", MEM + "compare.rs", "compare_ends", "return difference(c, p + i);", "return difference(c, i);"),
     ("core", MEM + "compare.rs", "compare_short", "c.n >= 8 { return compare_ends(c, 8)",

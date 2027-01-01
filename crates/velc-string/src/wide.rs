@@ -576,45 +576,52 @@ unsafe fn suffix_until_nul(p:*const i32,q:*const i32,j:usize,m:usize,
 #[inline(never)]
 fn first_tail(p:*const i32,q:*const i32,m:usize,
         Ghost(n):Ghost<int>,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:Option<usize>)
-    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m
+    requires ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),z(b,usize::MAX),first_nul(a,n),first_nul(b,m as int),2<=m
     ensures match r{
         Some(j)=>j+m<=n&&segment(a,b,j as int,m as int)
             && forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int),
         None=>forall|i:int|0<=i&&i+m<=n ==> !#[trigger] segment(a,b,i,m as int)
     }
 {
-    let end=m-1;
-    let mut i=0usize;
-    while i<end
-        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),i<=end,i<=n,end==m-1
-        decreases end-i
-    {
-        if read(p,i,Tracked(ma),Ghost(a))==0 { proof{assert(i==n);} return None; }
-        proof{assert(i<n);}
-        i+=1;
-    }
-    let key=read(q,end,Tracked(mb),Ghost(b));
-    // Consider a window only after its last word has been read before NUL.
+    let head=read(q,0,Tracked(mb),Ghost(b));
+    let tail=read(q,m-1,Tracked(mb),Ghost(b));
+    let mut j=0usize;
+    let mut known=0usize;
     loop
-        invariant ma.shows(p,a),mb.shows(q,b),first_nul(a,n),n<=ceiling(),end<=i<=n,
-            end==m-1,first_nul(b,m as int),key==b[end as int],key!=0,
-            forall|j:int|0<=j<i-end ==> !#[trigger] segment(a,b,j,m as int)
-        decreases n-i
+        invariant ma.shows(p,a),mb.shows(q,b),z(a,usize::MAX),first_nul(a,n),n<=ceiling(),j<=n,known<=n,
+            first_nul(b,m as int),2<=m<=ceiling(),head==b[0],tail==b[m-1],
+            forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int)
+        decreases n-j
     {
-        let word=read(p,i,Tracked(ma),Ghost(a));
-        if word==0 { proof{assert(i==n);} return None; }
-        proof{assert(i<n);}
-        if word==key {
-            let j=i-end;
-            if unsafe{window(p,q,j,end,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))} {
-                proof{assert(segment(a,b,j as int,m as int));}
-                return Some(j);
+        let word=read(p,j,Tracked(ma),Ghost(a));
+        if word==0 { proof{assert(j==n);} return None; }
+        proof{assert(j<n);}
+        if word==head {
+            // Share validated words across starts; skip lookahead on a head miss.
+            let end=j+m;
+            if known<end {
+                let mut k=if known>j {known} else {j+1};
+                while k<end
+                    invariant ma.shows(p,a),z(a,usize::MAX),first_nul(a,n),n<=ceiling(),j<k<=n,end==j+m,
+                        forall|i:int|0<=i<j ==> !#[trigger] segment(a,b,i,m as int)
+                    decreases n-k
+                {
+                    if read(p,k,Tracked(ma),Ghost(a))==0 { proof{assert(k==n);} return None; }
+                    proof{assert(k<n);}
+                    k+=1;
+                }
+                known=k;
             }
-            proof{if segment(a,b,j as int,m as int) {assert(segment(a,b,j as int,end as int));}}
+            if read(p,end-1,Tracked(ma),Ghost(a))==tail {
+                if unsafe{window(p,q,j,m,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))} {return Some(j);}
+            } else {
+                proof{if segment(a,b,j as int,m as int) {assert(a[j+m-1]==b[m-1]);}}
+            }
         } else {
-            proof{if segment(a,b,i-end,m as int) {assert(a[i-end+end]==b[end as int]);}}
+            proof{if segment(a,b,j as int,m as int) {assert(a[j+0]==b[0]);}}
         }
-        i+=1;
+        proof{assert(!segment(a,b,j as int,m as int));}
+        j+=1;
     }
 }
 
