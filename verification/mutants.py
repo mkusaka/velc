@@ -3438,6 +3438,11 @@ ROWS += [
 ]
 X86_64_ROWS = [
     X86_RECORD_HEAD,
+    ("strtod", "hex.rs", "head_digit", "{ x*16+d }", "{ x*15+d }"),
+    ("strtod", "hex.rs", "push_exp", "{ 10*e+d as i64 }", "{ 9*e+d as i64 }"),
+    ("strtod", "hex.rs", "stage_scale", "let e=exponent+4*p-32;", "let e=exponent+4*p-31;"),
+    ("strtod", "hex.rs", "tail_slots", "else if digits>=17 {9} else {(digits-8) as u32}",
+     "else if digits>=17 {8} else {(digits-8) as u32}"),
     # The binary80 ring is compiled only on default x86-64. The shared
     # arithmetic in limbs.rs still gets its controls on both targets.
     ("strtod", "ring_words.rs", "merge_tail", "let r=a|b;", "let r=a|(b&1);"),
