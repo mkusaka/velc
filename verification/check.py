@@ -19,6 +19,7 @@ TRUST = {
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
     "core": {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},
+    "decomp_sse": {"fp_effect32", "fp_effect64"},
     "path": {"literal"},
     "verified_copy": {"put", "put_zeros"},
     "mem": {"Memory"},  # the right to the memory of a call
@@ -99,6 +100,7 @@ for mod, funcs in {
         full=f"velc::strings::{mod}::{func}"
         if full not in data["func-details"]:
             missing.append(full)
+decomp_x86 = "frexp frexpf nextafter nextafterf logb logbf "
 x86_items = {
     "math::adjacent80": "nan80 step80 rank_after80 plan80",
     "math::toward": "y_nan toward64 toward32 x_nan64 x_nan32",
@@ -130,7 +132,7 @@ for module, items in {
     "math::near": "log_path log_reduce64 log_reduce32 exp_path64 exp_path32 scale64 scale32",
     "math::inverse32": "angle_bits asin_route acos_route truncate_root",
     "math::hypot": "order64 order32 route64 route32 factor64 factor32",
-    "math::decomp": "modf modff step64 step32 normalize64 normalize32 split_exp64 split_exp32 split_frac64 split_frac32 frexp_value modf_tails modf_middle scaled_remainder low_remainder exact_shift64 logb_top64 logb_top32 logb_bits64 logb_bits32",
+    "math::decomp": ("" if arm else decomp_x86) + "modf modff step64 step32 normalize64 normalize32 split_exp64 split_exp32 split_frac64 split_frac32 frexp_value modf_tails modf_middle scaled_remainder low_remainder exact_shift64 logb_top64 logb_top32 logb_bits64 logb_bits32",
     "fnmatch": "fold matches inside next leading_ok find_closing matched retry_star",
     "math::bits": "abs64 sign_copy64 sign64 finite64 classify64 abs32 sign_copy32 sign32 finite32 classify32",
     "path::scans": "given read width reverse fill_byte",

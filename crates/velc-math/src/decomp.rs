@@ -2,11 +2,18 @@
 //! Checked integer representation cores for IEEE nextafter, frexp and modf.
 #[cfg(target_arch = "aarch64")]
 use super::fp::{add32, add64, div32, div64, mul32, mul64, zero32, zero64};
+use super::{decode_binary32, decode_binary64, encode_binary32, encode_binary64};
 #[cfg(target_arch = "x86_64")]
 use core::arch::asm;
-use super::{decode_binary32, decode_binary64, encode_binary32, encode_binary64};
+#[cfg(target_arch = "x86_64")]
+#[path = "decomp_sse.rs"]
+mod sse;
+#[cfg(target_arch = "x86_64")]
+use sse::*;
+#[cfg(target_arch = "x86_64")]
+use vstd::float::float_cast_spec;
 use vstd::prelude::*;
-use vstd::raw_ptr::{PointsTo, ptr_mut_write};
+use vstd::raw_ptr::{ptr_mut_write, PointsTo};
 
 verus! {
 #[allow(unused_imports)]
@@ -958,23 +965,25 @@ fn logb_top64(f: u64) -> (k: u32)
 }
 
 // tag 0 is normal; 1 is nonzero subnormal; 2 is zero; 3 is infinity; 4 is NaN.
+spec fn logb_plan64(bits: u64, out: (u8, i32)) -> bool {
+    &&& out.0 <= 4
+    &&& out.0 == if (bits >> 52) % 2048 == 0 {
+        if bits % 4503599627370496 == 0 {2u8} else {1u8}
+    } else if (bits >> 52) % 2048 == 2047 {
+        if bits % 4503599627370496 == 0 {3u8} else {4u8}
+    } else {0u8}
+    &&& out.0 == 0 ==> out.1 as int == ((bits >> 52) % 2048) as int - 1023
+    &&& out.0 == 1 ==> -1074 <= out.1 <= -1023
+    &&& out.0 == 1 ==> {
+        let top = (out.1+1074) as u32;
+        (bits % 4503599627370496) >> top == 1
+    }
+    &&& out.0 == 3 ==> out.1 == i32::MAX
+    &&& (out.0 == 2 || out.0 == 4) ==> out.1 == i32::MIN
+}
 #[inline(always)]
 fn logb_bits64(bits: u64) -> (out: (u8, i32))
-    ensures
-        out.0 <= 4,
-        out.0 == if (bits >> 52) % 2048 == 0 {
-            if bits % 4503599627370496 == 0 {2u8} else {1u8}
-        } else if (bits >> 52) % 2048 == 2047 {
-            if bits % 4503599627370496 == 0 {3u8} else {4u8}
-        } else {0u8},
-        out.0 == 0 ==> out.1 as int == ((bits >> 52) % 2048) as int - 1023,
-        out.0 == 1 ==> -1074 <= out.1 <= -1023,
-        out.0 == 1 ==> {
-            let top = (out.1+1074) as u32;
-            (bits % 4503599627370496) >> top == 1
-        },
-        out.0 == 3 ==> out.1 == i32::MAX,
-        (out.0 == 2 || out.0 == 4) ==> out.1 == i32::MIN,
+    ensures logb_plan64(bits, out),
 {
     let e = (bits >> 52) & 2047;
     let f = bits & 0xfffffffffffff;
@@ -1022,24 +1031,25 @@ fn logb_top32(f: u32) -> (k: u32)
     k
 }
 
-// tag 0 is normal; 1 is nonzero subnormal; 2 is zero; 3 is infinity; 4 is NaN.
+spec fn logb_plan32(bits: u32, out: (u8, i32)) -> bool {
+    &&& out.0 <= 4
+    &&& out.0 == if (bits >> 23) % 256 == 0 {
+        if bits % 8388608 == 0 {2u8} else {1u8}
+    } else if (bits >> 23) % 256 == 255 {
+        if bits % 8388608 == 0 {3u8} else {4u8}
+    } else {0u8}
+    &&& out.0 == 0 ==> out.1 as int == ((bits >> 23) % 256) as int - 127
+    &&& out.0 == 1 ==> -149 <= out.1 <= -127
+    &&& out.0 == 1 ==> {
+        let top = (out.1+149) as u32;
+        (bits % 8388608) >> top == 1
+    }
+    &&& out.0 == 3 ==> out.1 == i32::MAX
+    &&& (out.0 == 2 || out.0 == 4) ==> out.1 == i32::MIN
+}
 #[inline(always)]
 fn logb_bits32(bits: u32) -> (out: (u8, i32))
-    ensures
-        out.0 <= 4,
-        out.0 == if (bits >> 23) % 256 == 0 {
-            if bits % 8388608 == 0 {2u8} else {1u8}
-        } else if (bits >> 23) % 256 == 255 {
-            if bits % 8388608 == 0 {3u8} else {4u8}
-        } else {0u8},
-        out.0 == 0 ==> out.1 as int == ((bits >> 23) % 256) as int - 127,
-        out.0 == 1 ==> -149 <= out.1 <= -127,
-        out.0 == 1 ==> {
-            let top = (out.1+149) as u32;
-            (bits % 8388608) >> top == 1
-        },
-        out.0 == 3 ==> out.1 == i32::MAX,
-        (out.0 == 2 || out.0 == 4) ==> out.1 == i32::MIN,
+    ensures logb_plan32(bits, out),
 {
     let e = (bits >> 23) & 255;
     let f = bits & 0x7fffff;
@@ -1092,7 +1102,10 @@ pub unsafe extern "C" fn modf(x: f64, integral: *mut f64, Tracked(slot): Tracked
                 }
         },
 {
-    let (whole, frac) = split_frac64(encode_binary64(x));
+    let bits = encode_binary64(x);
+    assert((bits & 0x7fff_ffff_ffff_ffff) >> 52 == 2047 ==>
+        (bits & 0x7fff_ffff_ffff_ffff) >= 0x7ff0_0000_0000_0000) by (bit_vector);
+    let (whole, frac) = split_frac64(bits);
     ptr_mut_write(integral, Tracked(slot), decode_binary64(whole));
     decode_binary64(frac)
 }
@@ -1122,38 +1135,250 @@ pub unsafe extern "C" fn modff(x: f32, integral: *mut f32, Tracked(slot): Tracke
                 }
         },
 {
-    let (whole, frac) = split_frac32(encode_binary32(x));
+    let bits = encode_binary32(x);
+    assert((bits & 0x7fff_ffff) >> 23 == 255 ==>
+        (bits & 0x7fff_ffff) >= 0x7f80_0000) by (bit_vector);
+    let (whole, frac) = split_frac32(bits);
     ptr_mut_write(integral, Tracked(slot), decode_binary32(whole));
     decode_binary32(frac)
 }
 
+#[cfg(target_arch = "x86_64")]
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn nextafter(x: f64, y: f64) -> (r: f64)
+    ensures {
+        let xb = f64_to_bits(x);
+        let yb = f64_to_bits(y);
+        let rb = f64_to_bits(r);
+        let a = xb & 0x7fff_ffff_ffff_ffff;
+        let b = yb & 0x7fff_ffff_ffff_ffff;
+        if a > 0x7ff0_0000_0000_0000 || b > 0x7ff0_0000_0000_0000 {
+            sse_response64(NAN_ADD, x, y, (r, 0))
+        } else if xb == yb || (a == 0 && b == 0) {
+            rb == yb
+        } else if a == 0 {
+            rb & 0x7fff_ffff_ffff_ffff == 1 && rb >> 63 == yb >> 63
+        } else {
+            rb >> 63 == xb >> 63 && (rb & 0x7fff_ffff_ffff_ffff) as int ==
+                if xb >> 63 != yb >> 63 || b < a { a as int - 1 } else { a as int + 1 }
+        }
+    },
+{
+    let (bits, effect) = step64(encode_binary64(x), encode_binary64(y));
+    let result = decode_binary64(bits);
+    match effect {
+        1 => return fp_effect64::<NAN_ADD>(x, y).0,
+        2 => { fp_effect64::<OVERFLOW_ADD>(x, 0.0); }
+        3 => { fp_effect64::<TINY_SQUARES>(x, result); }
+        _ => (),
+    }
+    result
 }
 
-// Hardware bit transport and scalar FP effects are the trust boundary for these wrappers.
+#[cfg(target_arch = "x86_64")]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn nextafter(
-    x: f64,
-    #[cfg_attr(target_arch = "aarch64", allow(unused_mut))] mut y: f64,
-) -> f64 {
+pub extern "C" fn nextafterf(x: f32, y: f32) -> (r: f32)
+    ensures {
+        let xb = f32_to_bits(x);
+        let yb = f32_to_bits(y);
+        let rb = f32_to_bits(r);
+        let a = xb & 0x7fff_ffff;
+        let b = yb & 0x7fff_ffff;
+        if a > 0x7f80_0000 || b > 0x7f80_0000 {
+            sse_response32(NAN_ADD, x, y, (r, 0))
+        } else if xb == yb || (a == 0 && b == 0) {
+            rb == yb
+        } else if a == 0 {
+            rb & 0x7fff_ffff == 1 && rb >> 31 == yb >> 31
+        } else {
+            rb >> 31 == xb >> 31 && (rb & 0x7fff_ffff) as int ==
+                if xb >> 31 != yb >> 31 || b < a { a as int - 1 } else { a as int + 1 }
+        }
+    },
+{
+    let (bits, effect) = step32(encode_binary32(x), encode_binary32(y));
+    let result = decode_binary32(bits);
+    match effect {
+        1 => return fp_effect32::<NAN_ADD>(x, y).0,
+        2 => { fp_effect32::<OVERFLOW_ADD>(x, 0.0); }
+        3 => { fp_effect32::<TINY_SQUARES>(x, result); }
+        _ => (),
+    }
+    result
+}
+
+#[cfg(target_arch = "x86_64")]
+pub open spec fn frexp_finite64(bits: u64) -> bool {
+    ((bits & 0x7fff_ffff_ffff_ffff) >> 52) != 2047
+}
+
+#[cfg(target_arch = "x86_64")]
+pub open spec fn frexp_finite32(bits: u32) -> bool {
+    ((bits & 0x7fff_ffff) >> 23) != 255
+}
+
+#[cfg(target_arch = "x86_64")]
+pub closed spec fn frexp_split64(bits: u64, mantissa: u64, exp: i32) -> bool {
+    mantissa >> 63 == bits >> 63 &&
+    if bits & 0x7fff_ffff_ffff_ffff == 0 {
+        mantissa == bits && exp == 0
+    } else {
+        normalized_fraction(dyadic64(mantissa), 52, 1023) &&
+        exact_exp_reconstruction(dyadic64(bits), dyadic64(mantissa), exp as int)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+pub closed spec fn frexp_split32(bits: u32, mantissa: u32, exp: i32) -> bool {
+    mantissa >> 31 == bits >> 31 &&
+    if bits & 0x7fff_ffff == 0 {
+        mantissa == bits && exp == 0
+    } else {
+        normalized_fraction(dyadic32(mantissa), 23, 127) &&
+        exact_exp_reconstruction(dyadic32(bits), dyadic32(mantissa), exp as int)
+    }
+}
+
+/// # Safety
+/// Only finite inputs require a writable C int at `expo`.
+#[cfg(target_arch = "x86_64")]
+#[allow(improper_ctypes_definitions)] // The optional output right is erased (U3).
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn frexp(x: f64, expo: *mut i32, Tracked(slot): Tracked<&mut Option<PointsTo<i32>>>) -> (r: f64)
+    requires frexp_finite64(f64_to_bits(x)) ==> old(slot) is Some && old(slot)->0.ptr() == expo,
+    ensures
+        if frexp_finite64(f64_to_bits(x)) {
+            final(slot) is Some && final(slot)->0.ptr() == expo && final(slot)->0.is_init() &&
+                frexp_split64(f64_to_bits(x), f64_to_bits(r), final(slot)->0.value())
+        } else {
+            *final(slot) == *old(slot) && f64_to_bits(r) == f64_to_bits(x)
+        },
+{
+    let (bits, e, subnormal) = split_exp64(encode_binary64(x));
+    if subnormal {
+        fp_effect64::<SCALE>(x, decode_binary64(0x43f0000000000000));
+    }
+    if let Some(value) = e {
+        let tracked mut cell = slot.tracked_take();
+        ptr_mut_write(expo, Tracked(&mut cell), value);
+        proof { *slot = Some(cell); }
+    }
+    decode_binary64(bits)
+}
+
+/// # Safety
+/// Only finite inputs require a writable C int at `expo`.
+#[cfg(target_arch = "x86_64")]
+#[allow(improper_ctypes_definitions)] // The optional output right is erased (U3).
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn frexpf(x: f32, expo: *mut i32, Tracked(slot): Tracked<&mut Option<PointsTo<i32>>>) -> (r: f32)
+    requires frexp_finite32(f32_to_bits(x)) ==> old(slot) is Some && old(slot)->0.ptr() == expo,
+    ensures
+        if frexp_finite32(f32_to_bits(x)) {
+            final(slot) is Some && final(slot)->0.ptr() == expo && final(slot)->0.is_init() &&
+                frexp_split32(f32_to_bits(x), f32_to_bits(r), final(slot)->0.value())
+        } else {
+            *final(slot) == *old(slot) && f32_to_bits(r) == f32_to_bits(x)
+        },
+{
+    let (bits, e, subnormal) = split_exp32(encode_binary32(x));
+    if subnormal {
+        fp_effect32::<SCALE>(x, decode_binary32(0x5f800000));
+    }
+    if let Some(value) = e {
+        let tracked mut cell = slot.tracked_take();
+        ptr_mut_write(expo, Tracked(&mut cell), value);
+        proof { *slot = Some(cell); }
+    }
+    decode_binary32(bits)
+}
+
+#[cfg(target_arch = "x86_64")]
+spec fn logb_observed64(x: f64, r: f64, plan: (u8, i32)) -> bool {
+    if plan.0 >= 3 {
+        sse_response64(SQUARE, x, 0.0, (r, 0))
+    } else if plan.0 == 0 {
+        float_cast_spec(plan.1, r)
+    } else {
+        (sse_response64(ZERO_TEST, x, 0.0, (0.0, 1)) &&
+            sse_response64(NEG_RECIP_SQUARE, x, 0.0, (r, 0))) ||
+        (sse_response64(ZERO_TEST, x, 0.0, (0.0, 0)) && float_cast_spec(plan.1, r))
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+spec fn logb_observed32(x: f32, r: f32, plan: (u8, i32)) -> bool {
+    if plan.0 >= 3 {
+        sse_response32(SQUARE, x, 0.0, (r, 0))
+    } else if plan.0 == 0 {
+        float_cast_spec(plan.1, r)
+    } else {
+        (sse_response32(ZERO_TEST, x, 0.0, (0.0, 1)) &&
+            sse_response32(NEG_RECIP_SQUARE, x, 0.0, (r, 0))) ||
+        (sse_response32(ZERO_TEST, x, 0.0, (0.0, 0)) && float_cast_spec(plan.1, r))
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+pub closed spec fn logb_result64(x: f64, r: f64) -> bool {
+    exists|p: (u8, i32)| #[trigger] logb_plan64(f64_to_bits(x), p) && logb_observed64(x, r, p)
+}
+
+#[cfg(target_arch = "x86_64")]
+pub closed spec fn logb_result32(x: f32, r: f32) -> bool {
+    exists|p: (u8, i32)| #[trigger] logb_plan32(f32_to_bits(x), p) && logb_observed32(x, r, p)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn logb(x: f64) -> (r: f64)
+    ensures logb_result64(x, r),
+{
+    let (kind, exp) = logb_bits64(encode_binary64(x));
+    let r = if kind >= 3 {
+        fp_effect64::<SQUARE>(x, 0.0).0
+    } else if kind == 0 {
+        exp as f64
+    } else {
+        // The comparison observes MXCSR.DAZ before selecting the native division.
+        let (_, zero) = fp_effect64::<ZERO_TEST>(x, 0.0);
+        if zero != 0 { fp_effect64::<NEG_RECIP_SQUARE>(x, 0.0).0 }
+        else { exp as f64 }
+    };
+    r
+}
+
+#[cfg(target_arch = "x86_64")]
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn logbf(x: f32) -> (r: f32)
+    ensures logb_result32(x, r),
+{
+    let (kind, exp) = logb_bits32(encode_binary32(x));
+    let r = if kind >= 3 {
+        fp_effect32::<SQUARE>(x, 0.0).0
+    } else if kind == 0 {
+        exp as f32
+    } else {
+        let (_, zero) = fp_effect32::<ZERO_TEST>(x, 0.0);
+        if zero != 0 { fp_effect32::<NEG_RECIP_SQUARE>(x, 0.0).0 }
+        else { exp as f32 }
+    };
+    r
+}
+
+}
+
+#[cfg(target_arch = "aarch64")]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C" fn nextafter(x: f64, y: f64) -> f64 {
     let (bits, effect) = step64(x.to_bits(), y.to_bits());
     let result = f64::from_bits(bits);
-    #[cfg(target_arch = "x86_64")]
-    unsafe {
-        match effect {
-            1 => {
-                asm!("addsd {y}, {x}", y = inout(xmm_reg) y, x = in(xmm_reg) x,
-                     options(nostack));
-                return y;
-            }
-            2 => asm!("addsd {x}, {x}", x = inout(xmm_reg) x => _,
-                      options(nostack)),
-            3 => asm!("mulsd {x}, {x}", "mulsd {y}, {y}", "addsd {x}, {y}",
-                      x = inout(xmm_reg) x => _, y = inout(xmm_reg) result => _,
-                      options(nostack)),
-            _ => (),
-        }
-    }
-    #[cfg(target_arch = "aarch64")]
     match effect {
         1 => return add64(x, y),
         2 => {
@@ -1167,20 +1392,14 @@ pub extern "C" fn nextafter(
     result
 }
 
+#[cfg(target_arch = "aarch64")]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 /// # Safety
 /// `expo` must be a valid writable C int when the input is finite.
 pub unsafe extern "C" fn frexp(x: f64, expo: *mut i32) -> f64 {
     let (bits, e, subnormal) = split_exp64(x.to_bits());
     if subnormal {
-        let scale = f64::from_bits(0x43f0000000000000);
-        #[cfg(target_arch = "x86_64")]
-        unsafe {
-            asm!("mulsd {x}, {scale}", x = inout(xmm_reg) x => _,
-                 scale = in(xmm_reg) scale, options(nostack));
-        }
-        #[cfg(target_arch = "aarch64")]
-        mul64(x, scale);
+        mul64(x, f64::from_bits(0x43f0000000000000));
     }
     if let Some(value) = e {
         unsafe {
@@ -1190,30 +1409,11 @@ pub unsafe extern "C" fn frexp(x: f64, expo: *mut i32) -> f64 {
     f64::from_bits(bits)
 }
 
+#[cfg(target_arch = "aarch64")]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn nextafterf(
-    x: f32,
-    #[cfg_attr(target_arch = "aarch64", allow(unused_mut))] mut y: f32,
-) -> f32 {
+pub extern "C" fn nextafterf(x: f32, y: f32) -> f32 {
     let (bits, effect) = step32(x.to_bits(), y.to_bits());
     let result = f32::from_bits(bits);
-    #[cfg(target_arch = "x86_64")]
-    unsafe {
-        match effect {
-            1 => {
-                asm!("addss {y}, {x}", y = inout(xmm_reg) y, x = in(xmm_reg) x,
-                     options(nostack));
-                return y;
-            }
-            2 => asm!("addss {x}, {x}", x = inout(xmm_reg) x => _,
-                      options(nostack)),
-            3 => asm!("mulss {x}, {x}", "mulss {y}, {y}", "addss {x}, {y}",
-                      x = inout(xmm_reg) x => _, y = inout(xmm_reg) result => _,
-                      options(nostack)),
-            _ => (),
-        }
-    }
-    #[cfg(target_arch = "aarch64")]
     match effect {
         1 => return add32(x, y),
         2 => {
@@ -1227,20 +1427,14 @@ pub extern "C" fn nextafterf(
     result
 }
 
+#[cfg(target_arch = "aarch64")]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 /// # Safety
 /// `expo` must be a valid writable C int when the input is finite.
 pub unsafe extern "C" fn frexpf(x: f32, expo: *mut i32) -> f32 {
     let (bits, e, subnormal) = split_exp32(x.to_bits());
     if subnormal {
-        let scale = f32::from_bits(0x5f800000);
-        #[cfg(target_arch = "x86_64")]
-        unsafe {
-            asm!("mulss {x}, {scale}", x = inout(xmm_reg) x => _,
-                 scale = in(xmm_reg) scale, options(nostack));
-        }
-        #[cfg(target_arch = "aarch64")]
-        mul32(x, scale);
+        mul32(x, f32::from_bits(0x5f800000));
     }
     if let Some(value) = e {
         unsafe {
@@ -1294,8 +1488,8 @@ macro_rules! logb_exports {
 }
 
 #[cfg(target_arch = "x86_64")]
-macro_rules! logb_exports {
-    ($i:ident, $l:ident, $split:ident, $f:ty, $mul:literal, $cmp:literal, $div:literal) => {
+macro_rules! ilogb_export {
+    ($i:ident, $split:ident, $f:ty) => {
         #[cfg_attr(not(test), unsafe(no_mangle))]
         pub extern "C" fn $i(x: $f) -> i32 {
             let (kind, exp) = $split(x.to_bits());
@@ -1304,50 +1498,12 @@ macro_rules! logb_exports {
             }
             exp
         }
-
-        #[cfg_attr(not(test), unsafe(no_mangle))]
-        pub extern "C" fn $l(x: $f) -> $f {
-            let (kind, exp) = $split(x.to_bits());
-            if kind >= 3 {
-                let z: $f;
-                // x*x returns +infinity or propagates/quiets NaN as native SSE.
-                unsafe {
-                    asm!(concat!($mul, " {x}, {x}"), x = inout(xmm_reg) x => z,
-                         options(nomem, nostack));
-                }
-                return z;
-            }
-            if kind == 0 {
-                return exp as $f; // always exactly representable
-            }
-            let zero: u8;
-            // The pinned finite-zero comparison observes MXCSR.DAZ and
-            // reports the denormal-operand flag if DAZ is disabled.
-            unsafe {
-                asm!(concat!($cmp, " {x}, {zero_fp}"), "sete {zero}",
-                     x = in(xmm_reg) x, zero_fp = in(xmm_reg) (0.0 as $f),
-                     zero = lateout(reg_byte) zero,
-                     options(nomem, nostack));
-            }
-            if zero != 0 {
-                let sq: $f;
-                let inf: $f;
-                unsafe {
-                    asm!(concat!($mul, " {x}, {x}"), x = inout(xmm_reg) x => sq,
-                         options(nomem, nostack));
-                    asm!(concat!($div, " {n}, {sq}"), n = inout(xmm_reg) (-1.0 as $f) => inf,
-                         sq = in(xmm_reg) sq, options(nomem, nostack));
-                }
-                return inf;
-            }
-            exp as $f
-        }
     };
 }
 #[cfg(target_arch = "x86_64")]
-logb_exports!(ilogb, logb, logb_bits64, f64, "mulsd", "ucomisd", "divsd");
+ilogb_export!(ilogb, logb_bits64, f64);
 #[cfg(target_arch = "x86_64")]
-logb_exports!(ilogbf, logbf, logb_bits32, f32, "mulss", "ucomiss", "divss");
+ilogb_export!(ilogbf, logb_bits32, f32);
 #[cfg(target_arch = "aarch64")]
 logb_exports!(ilogb, logb, logb_bits64, f64, mul64, zero64, div64);
 #[cfg(target_arch = "aarch64")]

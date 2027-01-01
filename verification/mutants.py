@@ -87,6 +87,17 @@ FLOAT_ENTRIES = [
         ("__fpclassifyf", "classify32(encode_binary32(x))", "finite32(encode_binary32(x))"),
     )
 ]
+X86_DECOMP = [
+    ("core", "velc-math/src/decomp.rs", name, right, wrong)
+    for name, right, wrong in (
+        ("nextafter/1", "fp_effect64::<NAN_ADD>(x, y)", "fp_effect64::<NAN_ADD>(y, x)"),
+        ("nextafterf/1", "fp_effect32::<NAN_ADD>(x, y)", "fp_effect32::<NAN_ADD>(y, x)"),
+        ("frexp/1", "Tracked(&mut cell), value);", "Tracked(&mut cell), value ^ 1);"),
+        ("frexpf/1", "Tracked(&mut cell), value);", "Tracked(&mut cell), value ^ 1);"),
+        ("logb", "fp_effect64::<SQUARE>(x, 0.0)", "fp_effect64::<NAN_ADD>(x, 0.0)"),
+        ("logbf", "fp_effect32::<SQUARE>(x, 0.0)", "fp_effect32::<NAN_ADD>(x, 0.0)"),
+    )
+]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     *FLOAT_ENTRIES,
@@ -3649,11 +3660,11 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     ("ldso", "machine_aarch64.rs", "const", "pub const DTPMOD: u32 = 1028;", "pub const DTPMOD: u32 = 1029;"),
     ("ldso", "machine_aarch64.rs", "const", "pub const TLSDESC: u32 = 1031;", "pub const TLSDESC: u32 = 1030;"),
 ]
-POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD]
+POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP]
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS
 else:
-    ROWS += X86_64_ROWS
+    ROWS += X86_64_ROWS + X86_DECOMP
 REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 

@@ -17,8 +17,15 @@ verification: a public contract named private arithmetic specifications.
 The Arm object job (53122140170) also refused the erased argument at its
 FFI lint; x86-64 matched (53122150025). The contract now names a closed
 specification of the same predicate, and the lint annotation is local to
-the two entries. U3 still requires byte comparison.
+the two entries. The second trial matched Arm objects (53122586458), but
+both proofs stopped at the exceptional-result postcondition (53122576337,
+53122581626). The wrappers now show that an all-ones exponent puts the
+magnitude at or above infinity before using the split's exceptional case.
+The Arm format check also found the import ordering, now corrected.
 
-The remaining x86-64 candidates also have observable native floating-point
-operations. Any proof must preserve those instructions, their operands and
-their order, not infer flags from a proof of the integer decision.
+The x86-64 candidates have observable native FP operations. Two inlined
+const-selected bodies (H2), one per width, carry only the existing SSE
+sequences; the checked entries select the operation and its operands.
+The modeled native result is relational, not a deterministic function of
+operands alone. The numerical effects and status flags are not inferred
+from the proof of the integer decisions. Arm keeps its existing FP paths.

@@ -475,6 +475,7 @@ trust = {
     ("stdio", "sink"): {"Grant", "grant", "whole", "printed", "set_bytes", "send_wide", "broken", "started", "last_error"},
     ("stdio", "stdio"): {"decimal", "long_decimal"},  # floating output in decimal
     ("math", "core"): {"encode_binary32", "decode_binary32", "encode_binary64", "decode_binary64"},  # H1
+    ("math", "decomp_sse"): {"fp_effect32", "fp_effect64"},  # H2
     # The rounding of the floating point unit, and the exceptions that it records.
     ("stdio", "float_fmt"): {"rounding", "raise_hex_flags_masked", "wide_signaling_load", "raise80_invalid"},
     # The argument list, strerror, and bytes that have a value as a slice.
@@ -658,7 +659,8 @@ crate_words = {
     "velc-math/src/adjacent80.rs": {"global_asm!": 1, "include_str!": 1, "unsafe": 2, "no_mangle": 2, "extern": 2},
     "velc-math/src/cbrt.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
     "velc-math/src/core.rs": {"verifier::external_body": 4, "verifier::assume_unsupported_attributes": 10, "unsafe": 10, "no_mangle": 10, "extern": 10},
-    "velc-math/src/decomp.rs": {"verifier::assume_unsupported_attributes": 2, "unsafe": 24, "no_mangle": 10, "extern": 10, "asm!": 13},
+    "velc-math/src/decomp.rs": {"verifier::assume_unsupported_attributes": 8, "unsafe": 24, "no_mangle": 15, "extern": 15, "asm!": 1},
+    "velc-math/src/decomp_sse.rs": {"uninterp": 2, "verifier::external_body": 2, "unsafe": 2, "asm!": 16},
     "velc-math/src/hypot.rs": {"unsafe": 7, "asm!": 5, "no_mangle": 2, "extern": 2},
     "velc-math/src/inverse.rs": {"unsafe": 4, "asm!": 2, "no_mangle": 2, "extern": 2},
     "velc-math/src/inverse32.rs": {"unsafe": 8, "asm!": 6, "no_mangle": 2, "extern": 2},
@@ -1005,7 +1007,7 @@ def check_file(owner, path, prefix):
             "termios": "__ptsname_r cfgetispeed cfgetospeed cfmakeraw grantpt",
             "mb": "localeconv" if path.stem == "locale_ext" else "",
             "math": {"core": "fabs copysign __signbit finite __fpclassify fabsf copysignf __signbitf finitef __fpclassifyf",
-                     "decomp": "modf modff"}.get(path.stem, ""),
+                     "decomp": "modf modff frexp frexpf nextafter nextafterf logb logbf"}.get(path.stem, ""),
             "linux": "getcwd realpath",
             "cryptmd5": "__crypt_md5",
             "cryptsha256": "__crypt_sha256",
