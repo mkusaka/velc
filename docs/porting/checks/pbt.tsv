@@ -233,6 +233,12 @@ crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	velc-lock/signed_word	
 crates/velc-lock/src/word.rs:word!::$module::recalled	pbt	velc-lock/unsigned_word	ok	
 crates/velc-lock/src/word.rs:word!::$module::swap	pbt	velc-lock/signed_word	ok	
 crates/velc-lock/src/word.rs:word!::$module::swap	pbt	velc-lock/unsigned_word	ok	
+crates/velc-math/src/core.rs:decode_binary32	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/core.rs:decode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/core.rs:encode_binary32	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/core.rs:encode_binary64	pbt		not-executable	inlined representation conversion; tested through the C entries by tests/math-edges
+crates/velc-math/src/decomp_sse.rs:fp_effect32	pbt		not-executable	inlined native sequence; exercised by the C callers in tests/math-edges, tests/decomp and tests/math-logbase
+crates/velc-math/src/decomp_sse.rs:fp_effect64	pbt		not-executable	inlined native sequence; exercised by the C callers in tests/math-edges, tests/decomp and tests/math-logbase
 crates/velc-mb/src/wide16_aarch64.rs:odd_marks	pbt	mb/marks_of_odd_bytes	ok	
 crates/velc-mb/src/wide16_aarch64.rs:widen	pbt	mb/widen_16	ok	
 crates/velc-mb/src/wide16_aarch64.rs:widen4	pbt	mb/widen_two_4	ok	
@@ -518,14 +524,16 @@ crates/velc-thread/src/jump.rs:resume	pbt		not-executable	it never returns; test
 crates/velc-thread/src/keys.rs:End	pbt		not-executable	a type: it has no body and no contract of its own
 crates/velc-thread/src/keys.rs:End::close	pbt		not-executable	promises no value; orders ends2 runs its order, with a wrong version
 crates/velc-thread/src/keys.rs:End::deletions	pbt		not-executable	promises no value; orders ends2 runs its order
-crates/velc-thread/src/keys.rs:End::function	pbt		not-executable	promises no value; orders ends2 runs its order
-crates/velc-thread/src/keys.rs:End::open	pbt		not-executable	promises no value; orders ends2 runs its order
+crates/velc-thread/src/keys.rs:End::function	pbt		not-executable	promises no value; orders ends2 runs its order and verification/weak/litmus.py reads it from the source, with a wrong version
+crates/velc-thread/src/keys.rs:End::open	pbt		not-executable	promises no value; orders ends2 runs its order and verification/weak/litmus.py reads it from the source, with a wrong version
 crates/velc-thread/src/keys.rs:Place	pbt		not-executable	a type: it has no body and no contract of its own
-crates/velc-thread/src/keys.rs:Place::empty	pbt		not-executable	promises no value; orders ends2 runs its order
+crates/velc-thread/src/keys.rs:Place::empty	pbt		not-executable	promises no value; orders ends2 runs its order and verification/weak/litmus.py reads it from the source, with a wrong version
 crates/velc-thread/src/keys.rs:Place::set_value	pbt	velc-thread/own_slots	ok	no ensures; the check follows the words beside the function
 crates/velc-thread/src/keys.rs:Place::value	pbt	velc-thread/own_slots	ok	no ensures; the check follows the words beside the function
 crates/velc-thread/src/keys.rs:end	pbt		not-executable	promises no value; the index is below 128 by its precondition, which Verus proves at each call
 crates/velc-thread/src/keys.rs:forget	pbt	velc-thread/forgotten	ok	no ensures; the check follows the words beside the function
+crates/velc-thread/src/keys.rs:mark	pbt		not-executable	promises no value; a word of the record that only the thread and its handlers use
+crates/velc-thread/src/keys.rs:marked	pbt		not-executable	promises no value; tests/aarch64/threads/keys.c checks that a round leaves a planted unmarked slot alone and consumes it when marked; the caller is not proved
 crates/velc-thread/src/keys.rs:place	pbt	velc-thread/own_slots	ok	no ensures; the check follows the words beside the function
 crates/velc-thread/src/rwlock.rs:address	pbt	velc-thread/rwlock_objects	ok	
 crates/velc-thread/src/rwlock.rs:deadline_of	pbt	velc-thread/rwlock_objects	ok	no ensures; the check follows the words beside the function
