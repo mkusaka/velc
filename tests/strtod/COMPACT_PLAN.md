@@ -1,5 +1,11 @@
 # Composed finite compact binary80 decimal plan
 
+> Historical for the default policy: since [record 0173](../../docs/decisions/0173-musl-floating-ring.md)
+> default decimal text goes through the shared ring, and the compatibility
+> stages described here are not reached. "Actual", "live" and "default" below
+> mean the code before that record. The fixtures still compare the shipped
+> result with musl.
+
 For the default compatibility policy, the actual at-most-100-unit
 finite decimal route selects a single checked plan over the original
 byte or wchar view. The plan recognizes the leading whitespace and

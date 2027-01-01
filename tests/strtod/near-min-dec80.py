@@ -37,5 +37,6 @@ with gzip.open(sys.argv[1],"rt") as ref, gzip.open(sys.argv[2],"rt") as crt, gzi
         raise RuntimeError('Missing row-count seal')
     if before:
         before.close()
+        assert old_delta>0, 'prior stream matches current policy'
 print(f'{selected} x87 near-minimum and {other} other records match raw musl'
       +(f'; {old_delta} move from prior policy ({old_bits} bits, {old_flags} public flags, {old_errno} errno)' if before else ''))
