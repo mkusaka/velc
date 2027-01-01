@@ -26,9 +26,13 @@ the map check and distinguish GNU ld's synthetic linker stubs from inputs.
 The first x86-64 job ran the timings but failed on a stray Python trailer.
 The third Arm run (53091468049) reached the fixture's oracle, which used
 WCHAR_MIN as a letter; it is NUL with unsigned wchar_t. Keep four letters but
-use a nonzero minimum in this case. That run showed a large wcsstr win and a
-1.7 ns strtol loss in the survey-3 link, not in the other two links. Check
-strtol across further placements before adopting. The initial x86-64
+use a nonzero minimum in this case. Run 53092365157 passed the repaired
+fixture on both targets. The explicit warmup trial reduced the Arm long
+case from 239 to 170 μs (musl 210 μs), but slowed survey-3 strtol by
+1.15–1.75 ns across three layouts. The parser body was unchanged and
+its address moved by 116 bytes, losing 16-byte alignment in all three.
+Do not adopt that trial. Retry with a zero-initialized rolling window to
+remove the unrolled warmup and shrink the code. The initial x86-64
 assembly check (53090537001) caught
 the shifted line number of the unchanged alias assembly. Refresh the
 ledger without changing the premises, then rerun the check. Adopt

@@ -584,24 +584,20 @@ fn first_four(p:*const i32,q:*const i32,
         None=>forall|i:int|0<=i&&i+4<=n ==> !#[trigger] segment(a,b,i,4)
     }
 {
-    // Keep the previous three words instead of reloading overlapping suffixes.
-    let mut x=read(p,0,Tracked(ma),Ghost(a));
-    if x==0 { proof{assert(n==0);} return None; }
-    proof{assert(n>=1);}
-    let mut y=read(p,1,Tracked(ma),Ghost(a));
-    if y==0 { proof{assert(n==1);} return None; }
-    proof{assert(n>=2);}
-    let mut z=read(p,2,Tracked(ma),Ghost(a));
-    if z==0 { proof{assert(n==2);} return None; }
-    proof{assert(n>=3);}
+    // A zero in the initial window cannot match the nonzero needle.
+    let mut x=0;
+    let mut y=0;
+    let mut z=0;
     let a0=read(q,0,Tracked(mb),Ghost(b));
     let a1=read(q,1,Tracked(mb),Ghost(b));
     let a2=read(q,2,Tracked(mb),Ghost(b));
     let a3=read(q,3,Tracked(mb),Ghost(b));
-    let mut i=3usize;
+    let mut i=0usize;
+    proof{assert(a0!=0);}
     loop
-        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),3<=i<=n,
-            x==a[i-3],y==a[i-2],z==a[i-1],a0==b[0],a1==b[1],a2==b[2],a3==b[3],
+        invariant ma.shows(p,a),first_nul(a,n),n<=ceiling(),i<=n,
+            x==(if i>=3 {a[i-3]}else{0}),y==(if i>=2 {a[i-2]}else{0}),z==(if i>=1 {a[i-1]}else{0}),
+            a0!=0,a0==b[0],a1==b[1],a2==b[2],a3==b[3],
             forall|j:int|0<=j<i-3 ==> !#[trigger] segment(a,b,j,4)
         decreases n-i
     {
@@ -609,13 +605,15 @@ fn first_four(p:*const i32,q:*const i32,
         if w==0 { proof{assert(i==n);} return None; }
         proof{assert(i<n);}
         if w==a3 && z==a2 && y==a1 && x==a0 {
-            proof{assert(segment(a,b,i-3,4));}
+            proof{assert(i>=3);assert(segment(a,b,i-3,4));}
             return Some(i-3);
         }
         proof{
-            assert(!segment(a,b,i-3,4)) by {
-                if segment(a,b,i-3,4) {
-                    assert(a[i-3+0]==b[0] && a[i-3+1]==b[1] && a[i-3+2]==b[2] && a[i-3+3]==b[3]);
+            if i>=3 {
+                assert(!segment(a,b,i-3,4)) by {
+                    if segment(a,b,i-3,4) {
+                        assert(a[i-3+0]==b[0] && a[i-3+1]==b[1] && a[i-3+2]==b[2] && a[i-3+3]==b[3]);
+                    }
                 }
             }
         }
