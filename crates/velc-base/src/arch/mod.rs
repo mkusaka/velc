@@ -14,11 +14,7 @@ pub mod fp;
 mod syscall;
 mod valist;
 
-#[cfg(verus_keep_ghost)]
-pub use aarch64_numbers::identity_number;
 pub use aarch64_numbers::native as native_number;
-#[cfg(verus_keep_ghost)]
-pub use syscall::native_identity_reply;
 #[allow(unused_imports)] // Each component uses its own subset.
 pub use syscall::{Word, native_syscall, syscall, syscall_through};
 #[allow(unused_imports)]
@@ -33,6 +29,17 @@ pub fn pause() {
 }
 
 verus! {
+/// Native ABI numbers of the scalar identity queries.
+pub open spec fn identity_number(op: usize) -> usize {
+    match op {
+        102 => 174usize, 104 => 176usize, 107 => 175usize, 108 => 177usize, 121 => 155usize,
+        _ => usize::MAX,
+    }
+}
+
+/// A reply to one native scalar identity operation, with no particular value specified.
+pub uninterp spec fn native_identity_reply(number: usize, out: usize) -> bool;
+
 /// Bytes of the private thread record that sits immediately below TPIDR_EL0.
 ///
 /// AArch64 uses TLS variant I: the static TLS image starts 16 bytes above the

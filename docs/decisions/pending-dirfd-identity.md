@@ -16,7 +16,10 @@ required the explicit linker-attribute inventory and left the AArch64
 generic translation chain unverified. Use four explicit checked entries,
 the existing linker-only attribute rule, and the verified AArch64 number
 translation feeding the actual `svc` operand. Leave `getpgrp`'s outer
-entry unchanged; it shares the checked adapter.
+entry unchanged; it shares the checked adapter. The first AArch64 proof
+build with ghost re-exports emitted two unexpected spec stubs in the
+Verus object (53193879216). Define both specs at the public architecture
+module instead; do not filter those sections out of the comparison.
 
 The proof control replaces the UID selector on the executing path with
 another legal query. The raw precondition still holds, but the adapter

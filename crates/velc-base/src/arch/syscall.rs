@@ -5,6 +5,8 @@
 //! Operations that AArch64 never had are expressed through their `*at`,
 //! timed or flag-taking successors, as musl does.
 use super::aarch64_numbers::native;
+#[cfg(verus_keep_ghost)]
+use super::native_identity_reply;
 use core::arch::asm;
 use vstd::prelude::*;
 
@@ -39,9 +41,6 @@ impl<T> Word for *mut T {
 }
 
 verus! {
-/// A reply to one native scalar identity operation, with no particular value specified.
-pub uninterp spec fn native_identity_reply(number: usize, out: usize) -> bool;
-
 /// Issue a syscall by its native AArch64 number.
 ///
 /// # Safety

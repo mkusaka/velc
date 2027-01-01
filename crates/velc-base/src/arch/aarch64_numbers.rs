@@ -2,17 +2,11 @@
 //! (9fa28ece75d8a2191de7c5bb53bed224c5947417) by joining on the syscall name.
 //! Regenerate with `tools/aarch64/syscall_table.py`; do not edit by hand.
 
+#[cfg(verus_keep_ghost)]
+use super::identity_number;
 use vstd::prelude::*;
 
 verus! {
-/// Native ABI numbers of the scalar identity queries.
-pub open spec fn identity_number(op: usize) -> usize {
-    match op {
-        102 => 174usize, 104 => 176usize, 107 => 175usize, 108 => 177usize, 121 => 155usize,
-        _ => usize::MAX,
-    }
-}
-
 /// The logical operation id is the x86_64 number. `usize::MAX` means that
 /// AArch64 Linux has no syscall of that name (see `legacy` in `syscall.rs`).
 #[inline(always)]
