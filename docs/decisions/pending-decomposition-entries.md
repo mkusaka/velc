@@ -32,4 +32,13 @@ from the proof of the integer decisions. Arm keeps its existing FP paths.
 The first combined Arm check passed (53123404029), and both whole-object
 comparisons matched step 113 (53123413797, 53123428037). The first combined
 x86-64 verifier run (53123422407) rejected pattern matching on a reference
-rather than on the optional exponent permission itself.
+rather than on the optional exponent permission itself. The x86-64 controls
+from that same source (53123741223) therefore do not count as refusals.
+The next check (53123976823) rejected replacing the optional permission in
+proof mode. Borrowing the inner permission updates the cell while keeping
+the optional frame in place.
+
+Initial assembly jobs stopped at the old ledger's line locations, before
+checking instructions (Arm 53123985335, x86-64 53123749586). The work task
+now regenerates derived tables on the runner; the inventory still compares
+the complete current ledger and source and checks its wrong inputs.

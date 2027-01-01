@@ -92,8 +92,8 @@ X86_DECOMP = [
     for name, right, wrong in (
         ("nextafter/1", "fp_effect64::<NAN_ADD>(x, y)", "fp_effect64::<NAN_ADD>(y, x)"),
         ("nextafterf/1", "fp_effect32::<NAN_ADD>(x, y)", "fp_effect32::<NAN_ADD>(y, x)"),
-        ("frexp/1", "Tracked(&mut cell), value);", "Tracked(&mut cell), value ^ 1);"),
-        ("frexpf/1", "Tracked(&mut cell), value);", "Tracked(&mut cell), value ^ 1);"),
+        ("frexp/1", "Tracked(slot.tracked_borrow_mut()), value);", "Tracked(slot.tracked_borrow_mut()), value ^ 1);"),
+        ("frexpf/1", "Tracked(slot.tracked_borrow_mut()), value);", "Tracked(slot.tracked_borrow_mut()), value ^ 1);"),
         ("logb", "fp_effect64::<SQUARE>(x, 0.0)", "fp_effect64::<NAN_ADD>(x, 0.0)"),
         ("logbf", "fp_effect32::<SQUARE>(x, 0.0)", "fp_effect32::<NAN_ADD>(x, 0.0)"),
     )

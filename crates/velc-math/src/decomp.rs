@@ -1262,9 +1262,7 @@ pub unsafe extern "C" fn frexp(x: f64, expo: *mut i32, Tracked(slot): Tracked<&m
         fp_effect64::<SCALE>(x, decode_binary64(0x43f0000000000000));
     }
     if let Some(value) = e {
-        let tracked mut cell = slot.tracked_take();
-        ptr_mut_write(expo, Tracked(&mut cell), value);
-        proof { *slot = Some(cell); }
+        ptr_mut_write(expo, Tracked(slot.tracked_borrow_mut()), value);
     }
     decode_binary64(bits)
 }
@@ -1290,9 +1288,7 @@ pub unsafe extern "C" fn frexpf(x: f32, expo: *mut i32, Tracked(slot): Tracked<&
         fp_effect32::<SCALE>(x, decode_binary32(0x5f800000));
     }
     if let Some(value) = e {
-        let tracked mut cell = slot.tracked_take();
-        ptr_mut_write(expo, Tracked(&mut cell), value);
-        proof { *slot = Some(cell); }
+        ptr_mut_write(expo, Tracked(slot.tracked_borrow_mut()), value);
     }
     decode_binary32(bits)
 }
