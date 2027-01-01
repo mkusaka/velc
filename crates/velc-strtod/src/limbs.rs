@@ -52,6 +52,7 @@ fn divide_step(limb:u32,power:u32,unit:u32,carry:u32)->(r:(u32,u32))
 fn double_step(limb:u32,carry:u32)->(r:(u32,u32))
     requires limb<0x40000000,carry<0x40000000
     ensures limb*536870912+carry==r.1*1000000000+r.0,r.0<=1000000000,r.1<0x40000000,
+        r.0==1000000000 ==> r.1==0,
         limb<=1000000000 && carry<=536870912 ==> r.1<=536870912,
 {
     assert((limb as u64)<<29==limb as u64*536870912) by(bit_vector) requires limb<0x40000000;
