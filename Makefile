@@ -255,6 +255,7 @@ static-tests: build fallback libc-test-source
 	bash tests/start-needed/check.sh target/velc
 	bash tests/start-needed/lifecycle-boundary.sh target/velc
 	bash tests/start-needed/runtime-ambiguous.sh target/velc/libc.so
+	source tools/env.sh; bash tests/startup-record/check.sh target/velc "$$MUSL_PREFIX"
 	bash tests/start-needed/tls.sh target/velc
 	bash tests/start-chain/check.sh target/velc
 	bash tests/start-chain-tls/check.sh target/velc

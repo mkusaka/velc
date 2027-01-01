@@ -516,7 +516,7 @@ pub(super) unsafe fn drop_images(record: *mut u8) {
 
 /// Leaves everything as it was without the memory for the record.
 unsafe fn enter(alone: &mut Alone, template: Template) -> bool {
-    let record = unsafe { populate(&template) };
+    let record = unsafe { populate(&template, false) };
     if record == 0 {
         return false;
     }

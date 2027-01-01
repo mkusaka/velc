@@ -345,13 +345,18 @@ unsafe fn copy_template(source: usize, dst: usize, n: usize) {
 // after its last byte. All records use the executable's pristine PT_TLS
 // template, never the parent's mutable TLS or BSS. No libc or panic path
 // may run before FS has been set.
-unsafe fn populate(template: &Template) -> usize {
+unsafe fn populate(template: &Template, permanent: bool) -> usize {
     // SAFETY: anonymous mmap requests fresh pages without replacing any mapping.
     let map = unsafe { syscall6(9, 0, template.envelope, 3, 0x22, usize::MAX, 0) };
     if failed(map) || map == 0 {
         return 0;
     }
-    unsafe { populate_at(map, template) }
+    let record = unsafe { populate_at(map, template, permanent) };
+    if record == 0 {
+        // SAFETY: the new mapping was not handed to a thread.
+        let _ = unsafe { syscall3(11, map, template.envelope, 0) };
+    }
+    record
 }
 
 // Only the interpreter publishes a table of startup modules. The static
@@ -374,9 +379,10 @@ unsafe extern "C" {
     fn __velc_startup_images(record: usize) -> usize;
 }
 
-/// Makes a record in the fresh mapping `map`, which is released on failure.
+/// Populate exclusive zeroed storage of at least `template.envelope` bytes.
+/// No storage is released here, including on failure.
 #[inline(never)]
-unsafe fn populate_at(map: usize, template: &Template) -> usize {
+unsafe fn populate_at(map: usize, template: &Template, permanent: bool) -> usize {
     #[cfg(target_arch = "aarch64")]
     let created = crate::tls_above::place(
         map,
@@ -402,11 +408,7 @@ unsafe fn populate_at(map: usize, template: &Template) -> usize {
         template.source,
         template.initialized,
     );
-    let Some(r) = created else {
-        // SAFETY: this fresh record mapping has not been published.
-        let _ = unsafe { syscall3(11, map, template.envelope, 0) };
-        return 0;
-    };
+    let Some(r) = created else { return 0 };
     let tp = ptr::with_exposed_provenance_mut::<u8>(r.tp);
     if template.initialized != 0 {
         unsafe { copy_template(template.source, r.image, template.initialized) }
@@ -440,8 +442,9 @@ unsafe fn populate_at(map: usize, template: &Template) -> usize {
         tp.add(checks::DTV_IMAGE)
             .cast::<usize>()
             .write(if template.present { r.image } else { 0 });
-        tp.add(216).cast::<usize>().write(map);
-        tp.add(224).cast::<usize>().write(template.envelope);
+        let (reap_base, reap_len) = checks::record_mapping(map, template.envelope, permanent);
+        tp.add(216).cast::<usize>().write(reap_base);
+        tp.add(224).cast::<usize>().write(reap_len);
         ptr::with_exposed_provenance_mut::<i32>(r.clear).write(1);
         tp.add(304).cast::<usize>().write(template.bytes);
     }
@@ -473,10 +476,10 @@ unsafe extern "C" fn __velc_thread_allocate(room: usize, guard: usize) -> usize 
         let _ = unsafe { syscall3(11, map, whole, 0) };
         return 0;
     }
-    let record = unsafe { populate_at(map + room, &template) };
-    if record == 0 && room != 0 {
-        // SAFETY: populate_at released only the record, leaving the unused stack.
-        let _ = unsafe { syscall3(11, map, room, 0) };
+    let record = unsafe { populate_at(map + room, &template, false) };
+    if record == 0 {
+        // SAFETY: neither the stack nor its record was handed to a thread.
+        let _ = unsafe { syscall3(11, map, whole, 0) };
     }
     if record != 0 && !unsafe { __velc_tls_images(ptr::with_exposed_provenance_mut(record), true) }
     {
@@ -649,6 +652,11 @@ unsafe extern "C" fn __tls_get_addr(request: *const usize) -> *mut c_void {
     ptr::with_exposed_provenance_mut(address)
 }
 
+#[repr(C, align(16))]
+struct BuiltinTls([u8; checks::BUILTIN_TLS_BYTES]);
+
+static mut BUILTIN_TLS: BuiltinTls = BuiltinTls([0; checks::BUILTIN_TLS_BYTES]);
+
 #[inline(never)]
 unsafe fn init_tls(
     alone: &mut Alone,
@@ -722,7 +730,14 @@ unsafe fn init_tls(
         present: seen,
         canary,
     };
-    let tp = unsafe { populate(&template) };
+    let tp = if checks::builtin_tls_fits(total) {
+        // SAFETY: this static CRT runs once before threads start; the ELF loader
+        // provides exclusive writable zeroed storage, disjoint from PT_TLS.
+        let base = unsafe { (&raw mut BUILTIN_TLS.0).expose_provenance() };
+        unsafe { populate_at(base, &template, true) }
+    } else {
+        unsafe { populate(&template, true) }
+    };
     if tp == 0 {
         _Exit(127);
     }

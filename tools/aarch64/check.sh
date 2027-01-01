@@ -135,6 +135,7 @@ for group in "${groups[@]}"; do
         for name in gaps timezone locale process regex memstr; do background paired "$name"; done
         paired dns ;;
     threads)
+        suite startup-record bash tests/startup-record/check.sh "$lib" "$musl"
         suite threads python3 $t/threads/run.py --musl "$musl" --velc "$lib" --out "$work/threads"
         suite protocol-replay python3 tests/protocol/replay.py "$musl" "$lib"
         suite condition-trace python3 tests/protocol/condition-trace.py "$musl" "$lib"

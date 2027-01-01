@@ -337,7 +337,7 @@ fn wait_kernel(live: &AtomicI32, deadline: *const Timespec, point: bool) -> i32 
 /// # Safety
 /// Nobody uses the `n` bytes at `base` any more.
 unsafe fn unmap(base: usize, n: usize) {
-    if n != 0 {
+    if has_mapping(n) {
         raw(11, [base, n, 0, 0, 0, 0]);
     }
 }
@@ -350,7 +350,7 @@ unsafe fn release(p: *mut Thread) {
     // SAFETY: the caller has exclusive disposal rights to this whole mapping.
     unsafe { unmap(base, length) };
 }
-/// The live record describes one contiguous mapping; a caller's stack is outside it.
+/// A reclaimable record describes one contiguous mapping; an initial static record has none.
 unsafe fn mapping(p: *mut Thread, comer: Tracked<seen::Comer>) -> (usize, usize) {
     let (base, length, _) =
         unsafe { reclaim_range((*p).tls_map, (*p).tls_length, (*p).stack_length, comer) };
@@ -366,6 +366,7 @@ fn reclaim_range(tls: usize, len: usize, stack: usize, comer: Tracked<seen::Come
     ensures
         r.0 as int + stack == tls, r.0 as int + r.1 == tls as int + len,
         stack == 0 ==> r.0 == tls && r.1 == len,
+        (r.1 == 0) == (len == 0 && stack == 0),
         r.2@.place() >= comer@.body.eyes.sees(vm::names().inside),
 {
     (tls - stack, len + stack, vm::wait(comer))
@@ -669,13 +670,12 @@ unsafe extern "C" fn __pthread_exit(result: *mut c_void) -> ! {
             .phase
             .compare_exchange(JOINABLE, EXITING, Ordering::AcqRel, Ordering::Acquire)
             .unwrap_or_else(|s| s);
-        match cleanup_route(previous, robust_cleanup) {
+        match cleanup_route(previous, robust_cleanup, (*p).tls_length) {
             1 => {
                 (*p).phase.store(EXITED, Ordering::Release);
                 exit_task()
             }
-            // Fail closed if an external syscall policy refuses unregistration:
-            // keep the head mapping live for the kernel until task death.
+            // Permanent storage stays live, as does a head the kernel may still use.
             3 => exit_task(),
             2 => {
                 let (base, length) = mapping(p, seen::comer());
