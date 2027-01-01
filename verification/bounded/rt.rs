@@ -3,14 +3,21 @@ use crate::runtime::*;
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;
-#[path = "numbers.rs"]
+#[cfg_attr(target_arch = "aarch64", path = "numbers.rs")]
+#[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
-const HERE: i32 = -100;
+#[cfg(target_arch = "aarch64")]
+use {crate::arch::native_syscall as native, calls::kernel as model};
+#[cfg(target_arch = "x86_64")]
+use {calls::array6 as model, velc_base::gate::raw as native};
 
+#[cfg(target_arch = "aarch64")]
 point!(crate::arch::syscall);
+#[cfg(target_arch = "x86_64")]
+point!(vectors);
 
-calls! { all, crate::arch::native_syscall, velc_base::raw::errno_pointer, velc_thread::cancel::syscall_cp:
+calls! { all, native => model, velc_base::raw::errno_pointer, velc_thread::cancel::syscall_cp:
     point read(d,b,n) => read [d,b,n];
     point write(d,b,n) => write [d,b,n];
     point pread(d,b,n,o) => pread64 [d,b,n,o];
@@ -19,8 +26,14 @@ calls! { all, crate::arch::native_syscall, velc_base::raw::errno_pointer, velc_t
     plain getppid() => getppid [];
     call dup(d) => dup [d];
     call unlinkat(d,p,f) => unlinkat [d,p,f];
-    call unlink(p) => unlinkat [HERE,p,0i32];
+    #[cfg(target_arch = "aarch64")]
+    call unlink(p) => unlinkat [(-100i32),p,0i32];
+    #[cfg(target_arch = "x86_64")]
+    call unlink(p) => unlink [p];
+    #[cfg(target_arch = "aarch64")]
     call pipe(p) => pipe2 [p,0i32];
+    #[cfg(target_arch = "x86_64")]
+    call pipe(p) => pipe [p];
     point fsync(d) => fsync [d];
 }
 
@@ -37,7 +50,12 @@ unsafe fn vectors(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f:
         calls::kernel(n, a, b, c, d, e, f)
     }
 }
-flows! { [crate::arch::native_syscall = vectors, velc_base::raw::errno_pointer = calls::errno_pointer,
+#[cfg(target_arch = "x86_64")]
+use calls::array6 as flow_model;
+#[cfg(target_arch = "aarch64")]
+use vectors as flow_model;
+
+flows! { [native = flow_model, velc_base::raw::errno_pointer = calls::errno_pointer,
           velc_thread::cancel::syscall_cp = point, crate::runtime::__velc_aio_close = no_operations]
     closing {
         let fd: i32 = kani::any();
@@ -49,10 +67,14 @@ flows! { [crate::arch::native_syscall = vectors, velc_base::raw::errno_pointer =
     second_descriptor {
         let (old, new): (i32, i32) = (kani::any(), kani::any());
         let r = dup2(old, new);
-        // F_GETFD gives a flag of an open descriptor, or EBADF.
-        let answer = calls::ANSWERS[0] as isize;
-        kani::assume(old != new || answer == -9 || (old >= 0 && (answer == 0 || answer == 1)));
+        #[cfg(target_arch = "aarch64")]
+        {
+            // F_GETFD gives a flag of an open descriptor, or EBADF.
+            let answer = calls::ANSWERS[0] as isize;
+            kani::assume(old != new || answer == -9 || (old >= 0 && (answer == 0 || answer == 1)));
+        }
         calls::same(r as isize, |m| {
+            #[cfg(target_arch = "aarch64")]
             if old == new {
                 return match m.call(numbers::fcntl, &[old.register(), 1]) {
                     0.. => old as isize,
@@ -60,7 +82,11 @@ flows! { [crate::arch::native_syscall = vectors, velc_base::raw::errno_pointer =
                 };
             }
             loop {
+                #[cfg(target_arch = "aarch64")]
                 let r = m.call(numbers::dup3, &[old.register(), new.register(), 0]);
+                // musl src/unistd/dup2.c uses SYS_dup2 even for equal descriptors.
+                #[cfg(target_arch = "x86_64")]
+                let r = m.call(numbers::dup2, &[old.register(), new.register()]);
                 if r != -16 {
                     return m.ret(r);
                 }
