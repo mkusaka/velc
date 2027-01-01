@@ -8520,25 +8520,25 @@
     "sha256": "f06e876fc762a5463a8ee773162453bfd4b373eac3b33e14d856e0f2fc63344e"
   },
   "tests/strtod/ALIGNMENT.md": {
-    "sha256": "28cceca87b1f2149ebc44460074ac73c2b925195a2e4801e22c8d135a42abcbd"
+    "sha256": "9c5553a8e701f8392595bbe4408f2297d2dd4c6c6bfac799964cc34f248c21fb"
   },
   "tests/strtod/APPEND.md": {
     "sha256": "4d93db631b7e56413d118d956ca57076cb666152c12bdb7d6dff83d1aaddc88d"
   },
   "tests/strtod/BINARY80_EDGES.md": {
-    "sha256": "6d682df776362204d4aaa6895bace681ff884823f511db55a9a1fc2f6129aea2"
+    "sha256": "a032d68d4c70e8a1101beb144b27571f5ddd6ac6c38809b2c0231239fc3adc7c"
   },
   "tests/strtod/BITLENGTH.md": {
     "sha256": "5baf48e6a307c86231df109e2e7b005728c54abdddda7d4a82262eaa7edc9b5e"
   },
   "tests/strtod/COMPACT_DENOMINATOR.md": {
-    "sha256": "e0c52581c61fe8cd8bde1b13b1c629cf2097d5d2bb1b8c3d539ef7b056148354"
+    "sha256": "5782e8eecf31cee6eba2af52eecf2e1698ad45978572e423555d0755cdc8b0cd"
   },
   "tests/strtod/COMPACT_NUMERATOR.md": {
-    "sha256": "fd52f95ce191adf3bf84b272543270f15a8ea6e37f296830ca4937275045336f"
+    "sha256": "c542174d8af40e3062f1d01475cfa1db747fb2227b82ebec77e10ab868200c00"
   },
   "tests/strtod/COMPARE.md": {
-    "sha256": "8b41e877066a74806c433c11924e0caf83e597311e87a9f452116ef1dcadacbd"
+    "sha256": "6e85556d9f0a115523933660b2028c6d764826024cb18fa219c56a98db721fdd"
   },
   "tests/strtod/DIVFIVE.md": {
     "sha256": "5a046be5661f62a2f3c4c90f439bf08557cb4d67be08a17cb588b91f7721bf1a"
@@ -8550,7 +8550,7 @@
     "sha256": "6fcc2d4d667e1247a5f280c3ae1ccc91ec50341250541e6d2314d33abeafbebb"
   },
   "tests/strtod/RATIO_STAGE.md": {
-    "sha256": "5a5657fcbb7c013caaf4861a0bc1279bcce2904a4ba8906f42188cd76bb026d4"
+    "sha256": "dc20dcd0bd6d3a7f3a82418a830b0fea2f0b053624f4f259a8da888e9d3f0741"
   },
   "tests/strtod/REDUCED_PC.md": {
     "sha256": "5d01dbb772ce439edc032f64be1130613008e36c87169b6da5ae485a9614c2ae"
@@ -8559,7 +8559,7 @@
     "sha256": "d0d0b53b2f1e58f7c8acde44cf8205926e6c4a549a4d1f9aa38ae0347f4f335e"
   },
   "tests/strtod/SUBTRACT.md": {
-    "sha256": "e8f91c0041030e29621521cd89c41c04cc1cc92cda1709e5575c80170bd8399c"
+    "sha256": "34409f96d9660a086456d5a17bf5250caf5985899906c6cdeb5187a669718d8d"
   },
   "tests/strtod/X87_PLAN.md": {
     "sha256": "4411025ed7b951de3a39fcd7933cc2a6e6942476a8b0e375a3ad5734ffc89df0"
