@@ -280,19 +280,16 @@ pub(crate) fn literal(text: &[u8], family: i32) -> (r: Result<Option<Address>, i
 {
     let mut copy = [0u8; 512];
     if text.len() >= 512 { return Ok(None); }
-    let mut percent = text.len();
-    let mut i = 0usize;
-    while i < text.len()
-        invariant i <= text.len() < 512, copy@[511] == 0,
-            percent < i || percent == text.len(),
-        decreases text.len() - i,
-    {
-        copy[i] = text[i];
-        if text[i] == 37 && percent == text.len() { percent = i; }
-        i += 1;
-    }
+    copy.as_mut_slice().split_at_mut(text.len()).0.copy_from_slice(text);
     if let Some(v4) = ipv4(&copy) {
         return if family == AF_INET6 { Err(EAI_NODATA) } else { Ok(Some(Address::new(AF_INET, &v4))) };
+    }
+    let mut percent = 0usize;
+    while percent < text.len() && text[percent] != 37
+        invariant percent <= text.len(),
+        decreases text.len() - percent,
+    {
+        percent += 1;
     }
     if percent < 64 && percent < text.len() { copy[percent] = 0; }
     let Some(v6) = ipv6(&copy) else { return Ok(None); };
