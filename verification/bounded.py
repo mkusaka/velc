@@ -22,6 +22,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools"))
 import crates  # noqa: E402
+from mutation_anchor import unique_anchor  # noqa: E402
 VERSION = "0.69.0"
 HARNESSES = {
     "aio": "answers",
@@ -149,7 +150,7 @@ ROWS = [
     ("avl", "standalone.rs", "set_child(y, o, tree::child(z, d,", "set_child(y, o, tree::child(z, o,", "repair_any_node"),
     ("avl", "standalone.rs", "nr != prior", "nr > prior", "repair_any_node"),
     ("avl", "standalone.rs", "(parent, changed && repair(slot, Tracked(&mut *cell), Tracked(&mut *tree)), ", "(parent, changed, ", "delete_from_any_tree"),
-    ("velc-c", "../../velc-math/src/complex.rs", "f32::from_bits(flip32(a.im.to_bits()))", "a.im", "float_parts"),
+    ("velc-c", "../../velc-math/src/complex.rs", "decode_binary32(flip32(encode_binary32(a.im)))", "a.im", "float_parts"),
     ("dirfd", "io.rs", "ret(raw(109, pid as usize, pgid as usize, 0, 0))", "ret(raw(109, pgid as usize, pid as usize, 0, 0))",
      "io::all"),
     ("event", "standalone.rs", "if valid_size(n)", "if n >= 0", "size"),
@@ -339,6 +340,19 @@ def crate(place, tree, unit, vstd):
     package(place, place.name, f"{tree}/velc-{unit}/src/standalone.rs", below, vstd, "[workspace]\n")
 
 
+def wrong_source(root, unit, file):
+    return root / f"crates/velc-{unit.removeprefix('velc-')}/src/{file}"
+
+
+def check_anchors():
+    for unit, file, right, _, harness in ROWS:
+        source = wrong_source(ROOT, unit, file)
+        try:
+            unique_anchor(source.read_text(), right)
+        except (OSError, ValueError) as error:
+            raise SystemExit(f"{unit}::{harness} {file}: stale bounded row: {error}") from None
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--kani", required=True, type=pathlib.Path)
@@ -348,6 +362,7 @@ def main():
     cli.add_argument("--long", action="store_true", help="run the harnesses in LONG")
     cli.add_argument("harnesses", nargs="*", help="UNIT::NAME or UNIT::MODULE::NAME")
     args = cli.parse_args()
+    check_anchors()
     for unit, _, _, _, harness in ROWS:
         if harness not in HARNESSES.get(unit, "").split():
             raise SystemExit(f"wrong version has no default harness: {unit}::{harness}")
@@ -373,11 +388,13 @@ def main():
         shutil.rmtree(place, ignore_errors=True)
         for part in ("crates", "verification/bounded"):
             shutil.copytree(ROOT / part, place / part)
-        source = place / f"crates/velc-{unit.removeprefix('velc-')}/src/{file}"
+        source = wrong_source(place, unit, file)
         text = source.read_text()
-        if text.count(right) != 1:
-            return row, f"stale row: text occurs {text.count(right)} times"
-        source.write_text(text.replace(right, bad))
+        try:
+            start = unique_anchor(text, right)
+        except ValueError as error:
+            return row, f"stale row: {error}"
+        source.write_text(text[:start] + bad + text[start + len(right):])
         crate(place, place / "crates", unit, vstd)
         # A changed dependency has the same package name as the original. Cargo can
         # reuse the original artifact when the copied sources have older timestamps.

@@ -33,7 +33,10 @@ import threading
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/ledger")]
+import ledger
+from mutation_anchor import unique_anchor
+from rust_text import block_end, mask
 import crates  # noqa: E402
 
 # unit, file in crates/velc-UNIT/src, function, correct text, wrong text.
@@ -71,6 +74,7 @@ STORED_TWICE = "fn stored_twice" + TWO_WORDS + """{
     write(y, 1, Relaxed, Tracked(q), Tracked(eyes));
 }"""
 FILE_CALL = ("stdio", "stream_lock.rs", "contend", "before, Some(call.tracked_take())", "before, None")
+INITIAL_BORROW = ("wait", "gate_state.rs", "open_gate", "At::initial(content, word)", "At::initial(content, *(&word))")
 SRAND_INPUT = ("velc-c", "stdlib.rs", "srand", "rng::srand(seed)", "rng::srand(seed ^ 1)")
 L64A_TERMINATOR = ("intparse", "standalone.rs", "l64a", ".take(n + 1)", ".take(n)")
 ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR]
@@ -256,12 +260,13 @@ ROWS = [
     # nobody counts that.
     ("velc-lock", "futex.rs", "park/2", "else { on_return(&mut $c, m, inv.constant(), before, End::Left) });", "else { m });"),
     ("velc-thread", "velc-lock/src/futex.rs", "wait_in_crowd", "else { on_crowd_return(&mut c, inv.constant(), before, End::Left) }", "else {}"),
-    # The list of a private condition: opened with an older receipt, put at an older write,
+    # The list of a private condition: a receipt said to have read an older write, the list put at one,
     # and used after the release that should have passed it on.
     ("wait", "gate_state.rs", "on_enter", "    (share, s.content.tracked_take().open_acquired(eyes))",
      """    assert(eyes.receipt().read == Some(super::proof::view::Write { word: k.lock.word, index: last(before.lock.word).index - 1 }));
     (share, s.content.tracked_take().open_acquired(eyes))"""),
     ("wait", "gate_state.rs", "on_exit", "content.publish(eyes, s.lock.word)", "content.publish(eyes, before.lock.word)"),
+    INITIAL_BORROW,
     ("wait", "gate.rs", "unlock", """    let tracked content = Staged::stage(content, &*eyes);
     let order = Release;
     let old;
@@ -3610,6 +3615,8 @@ unsafe fn nowhere(s: *const i32, Tracked(mv): Tracked<&Extent<i32>>)
     let _ = unsafe { zero_marks(s.with_addr(0x100000), Ghost(s), Ghost(-1), Tracked(mv), Ghost(Seq::<i32>::empty())) };
 }
 """ + WORDS),
+    ("core", STRING + "wide.rs", "first_tail", "if word==key {",
+     "if word==key && i!=end {"),
     ("core", MEM + "compare.rs", "compare_ends", "let p = c.n - w;", "let p = c.n - w + 1;"),
     ("core", MEM + "compare.rs", "compare_ends", "return difference(c, p + i);", "return difference(c, i);"),
     ("core", MEM + "compare.rs", "compare_short", "c.n >= 8 { return compare_ends(c, 8)",
@@ -3704,11 +3711,12 @@ if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS + ARM_SCALING
 else:
     ROWS += X86_64_ROWS + X86_DECOMP + X86_ENV
-REJECTED = re.compile(r"^error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
+# Z3's stream can put its "WARNING: " in front of a line of Verus.
+REJECTED = re.compile(r"^(?:WARNING: )?error: (postcondition|precondition|invariant|assertion|loop invariant|possible|"
                       r"unable to prove|could not prove termination|decreases|requires|`bit_vector` assertion|(?:constructed )?value may fail to meet|cannot show (?:invariant|atomic precondition) holds)[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 # Used twice, for too long or from outside, given to other threads, or without the promise that it asks for.
-MOVED = re.compile(r"^error(?:: lifetime may not live long enough|\[E(?:0382|0133|0515|0597|0603)\]|\[E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
+MOVED = re.compile(r"^error(?:: lifetime may not live long enough|\[E(?:0382|0133|0507|0515|0597|0603)\]|\[E0277\]: `[^`\n]*` cannot be (?:(?:sent|shared) between threads|unpinned))[^\n]*\n\s*--> ([^\n:]+):(\d+):", re.M)
 
 
 # With MUTANTS_WHOLE=1 every wrong version is tried on its whole unit.
@@ -3749,61 +3757,133 @@ def body(text, name):
     raise ValueError(f"no end of {name}")
 
 
-def module(root, path):
-    """The module that the file is in, as Verus names it; None if it is in no or in several places."""
-    found = []
+MODULE_ITEM = re.compile(r'((?:#\[[^\]]*\]\s*)*)(?:pub(?:\([^)]*\))?\s+)?\bmod\s+(\w+)\s*([;{])|[({\[]')
+CFG = re.compile(r'#\!?\[\s*cfg\s*\((.*?)\)\s*\]', re.S)
+INNER_ATTRS = re.compile(r'(?:\s*#!\[[^\]]*\])*')
 
-    def visit(file, name, beside):
-        if file == path:
-            found.append(name)
-        if len(name) > 6 or not file.exists():
-            return
-        # Only what stands at the begin of a line: a module inside braces is not looked for.
-        for attrs, child in re.findall(r'^((?:#\[[^\n]*\]\n)*)(?:pub(?:\([^)]*\))? )?mod (\w+);',
-                                       file.read_text(), re.M):
-            if place := re.search(r'#\[path ?= ?"([^"]+)"\]', attrs):
-                there = (file.parent / place[1]).resolve()
-                visit(there, [*name, child], there.parent)
+
+def module(root, path, machine, command=()):
+    """Return definite local membership and, separately, a unique verifier module name."""
+    root, path = root.resolve(), path.resolve()
+    places = {}
+    flags = {right for left, right in zip(command, command[1:]) if left == "--cfg"}
+    enabled = {f'target_arch="{machine}"', "verus_keep_ghost", "verus_keep_ghost_body", *flags} | {
+        n for n in ledger.KNOWN if ledger.KNOWN[n]}
+    unsupported_mount = re.compile(r'cfg_attr\s*\([^\]]*\b(?:cfg\s*\(|path\s*=)')
+
+    def active(attrs):
+        unknown = False
+        for pred in CFG.findall(attrs):
+            try:
+                tree = ledger.parse(pred)
+            except ledger.Stop:
+                unknown = True
+                continue
+            atoms = ledger.atoms(tree)
+            if all(n in enabled or n in ledger.KNOWN or n in {"test", "kani"}
+                   or n.startswith("target_arch=") for n in atoms):
+                if not ledger.holds(tree, enabled):
+                    return False
             else:
-                here = beside if file == root or beside == file.parent else file.parent / file.stem
-                own = here / f"{child}.rs"
-                visit(own if own.exists() else here / child / "mod.rs", [*name, child], own.parent)
+                unknown = True
+        # A cfg_attr can itself add a cfg; keep such mounts possible, not definite.
+        return None if unknown or unsupported_mount.search(attrs) else True
 
-    visit(root, [], root.parent)
-    places = {tuple(f) for f in found}
-    return "::".join(places.pop()) if len(places) == 1 else None
+    def visit(file, name, home, certainty, seen):
+        if file in seen or not file.is_file():
+            return
+        text = file.read_text()
+        code = mask(text)
+        inner = INNER_ATTRS.match(code)
+        status = active(text[:inner.end()])
+        if status is False:
+            return
+        certainty = certainty and status is True
+        if file == path:
+            places[name] = places.get(name, False) or certainty
+            return
+
+        def walk(start, end, scope, home, definite, inline=False):
+            while m := MODULE_ITEM.search(code, start, end):
+                start = m.end()
+                if m[1] is None:
+                    start = block_end(code, m.start()) or end
+                    continue
+                attrs = text[m.start(1):m.end(1)]
+                status = active(attrs)
+                child = (*scope, m[2])
+                if m[3] == "{":
+                    close = block_end(code, start - 1) or end
+                    inner_end = INNER_ATTRS.match(code, start, close - 1).end()
+                    inside = active(text[start:inner_end])
+                    if status is not False and inside is not False:
+                        walk(inner_end, close - 1, child, home / m[2], definite and status is True and inside is True, True)
+                    start = close
+                elif status is not False:
+                    if mount := re.search(r'#\[\s*path\s*=\s*"([^"]+)"\s*\]', attrs):
+                        there = ((home if inline else file.parent) / mount[1]).resolve()
+                        child_home = there.parent
+                    else:
+                        there, child_home = home / f"{m[2]}.rs", home / m[2]
+                        if not there.exists():
+                            there = child_home / "mod.rs"
+                    visit(there.resolve(), child, child_home, definite and status is True, seen | {file})
+
+        walk(inner.end(), len(code), name, home, certainty)
+
+    visit(root, (), root.parent, True, set())
+    return any(places.values()), "::".join(next(iter(places))) if len(places) == 1 and any(places.values()) else None
 
 
-def failed_post(run, path, first, last, expected="postcondition"):
+def diagnostic_path(path, cwd):
+    return (pathlib.Path(cwd) / path).resolve()
+
+
+def failed_post(run, path, first, last, cwd, expected="postcondition"):
     return {kind for kind, p, line in REJECTED.findall(run.stderr)
-            if pathlib.Path(p).name == path.name and first <= int(line) <= last} == {expected}
+            if diagnostic_path(p, cwd) == path and first <= int(line) <= last} == {expected}
 
 
-def failed_file_admission(run, path):
+def failed_file_admission(run, path, cwd):
     lines = path.read_text().splitlines()
-    return any(kind == "assertion" and pathlib.Path(p).name == path.name and
+    return any(kind == "assertion" and diagnostic_path(p, cwd) == path and 0 < int(n) <= len(lines) and
                lines[int(n) - 1].strip() == "assert(c.lock.calls.trace.now().admitted.contains(key));"
                for kind, p, n in REJECTED.findall(run.stderr))
 
 
-def refused(run, path, row, first, last):
-    """The verifier refuses the function: a failed proof, or a right used twice."""
-    if row == FILE_CALL and not failed_file_admission(run, path):
-        return False
-    if row in POST_ONLY and not failed_post(run, path, first, last):
-        return False
-    if row in ASSERT_ONLY and not failed_post(run, path, first, last, "assertion"):
-        return False
-    moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
-    if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode:
-        return True
+def moves(run, row, cwd):
+    return [(diagnostic_path(m[1], cwd), int(m[2])) for m in MOVED.finditer(run.stderr)
+            if row != INITIAL_BORROW or "error[E0507]" in m[0]]
+
+
+def failure(run):
+    """No signal, successful exit, or successful summary establishes a refusal."""
+    if run.returncode <= 0:
+        return False, None
     try:
-        result = json.loads(run.stdout)["verification-results"]
-    except (ValueError, KeyError):
+        result = json.loads(run.stdout).get("verification-results")
+    except (ValueError, AttributeError):
+        return not re.search(r'"success"\s*:\s*true', run.stdout), None
+    return not (result and result.get("success")), result
+
+
+def refused(run, path, row, first, last, cwd):
+    """The verifier refuses the function: a failed proof, or a right used twice."""
+    failed, result = failure(run)
+    if not failed:
         return False
-    places = [(pathlib.Path(p).name, int(n)) for _, p, n in REJECTED.findall(run.stderr)]
-    return bool(run.returncode and not result.get("success") and result.get("errors")
-                and any(p == path.name and first <= n <= last for p, n in places))
+    if row == FILE_CALL and not failed_file_admission(run, path, cwd):
+        return False
+    if row in POST_ONLY and not failed_post(run, path, first, last, cwd):
+        return False
+    if row in ASSERT_ONLY and not failed_post(run, path, first, last, cwd, "assertion"):
+        return False
+    if any(p == path and first <= n <= last for p, n in moves(run, row, cwd)):
+        return True
+    if row == INITIAL_BORROW:
+        return False
+    places = [(diagnostic_path(p, cwd), int(n)) for _, p, n in REJECTED.findall(run.stderr)]
+    return bool(result and result.get("errors") and any(p == path and first <= n <= last for p, n in places))
 
 
 def proved(key, run):
@@ -3841,6 +3921,43 @@ def source_tree(cache, scratch, relative):
         tree.rename(saved)
 
 
+def enclosing_macro(text, edit):
+    code = mask(text)
+    for m in re.finditer(r"^\s*macro_rules!\s+(\w+)\s*\{", code, re.M):
+        if m.end() <= edit < (block_end(code, m.end() - 1) or m.end()):
+            return m[1]
+    return None
+
+
+def macro_sites(home, macro, entry):
+    for path in home.rglob("*.rs"):
+        code = mask(path.read_text())
+        invocation = "defined" if entry else macro
+        for m in re.finditer(rf"^[ \t]*{re.escape(invocation)}!\s*([{{(\[])", code, re.M):
+            end = block_end(code, m.end() - 1)
+            if end is not None and (not entry or macro in code[m.end():end - 1].split()):
+                yield path.resolve(), code.count("\n", 0, m.start()) + 1
+
+
+def source_file(unit, file, folder):
+    return file if unit == "core" or file.startswith("velc-") else f"{folder}/src/{file}"
+
+
+def check_anchors():
+    import bounded
+    bounded.check_anchors()
+    for unit, file, name, right, _ in dict.fromkeys(ROWS + AARCH64_ROWS + X86_64_ROWS + X86_DECOMP):
+        if name is None and not right:
+            continue  # appended control
+        relative = source_file(unit, file, unit if unit.startswith("velc-") else f"velc-{unit}")
+        try:
+            text = (ROOT / "crates" / relative).read_text()
+            unique_anchor(text, right, *body(text, name))
+        except (OSError, ValueError) as error:
+            raise SystemExit(f"{unit}/{file} {name}: stale row: {error}") from None
+    print("Verus and Kani source anchors match, without running either verifier")
+
+
 def check(row, command, below, run_wrong=subprocess.run):
     unit, file, name, right, wrong = row
     label = f"{unit}/{file} {name or 'file'}: {right!r} -> {wrong!r}".replace("\n", " ")
@@ -3850,12 +3967,12 @@ def check(row, command, below, run_wrong=subprocess.run):
     command = [*plain, *below.imports("verus", unit if whole else None)]
     core = unit == "core"
     folder = unit if whole else f"velc-{unit}"
-    relative = file if core or file.startswith("velc-") else f"{folder}/src/{file}"
+    relative = source_file(unit, file, folder)
     with tempfile.TemporaryDirectory(prefix="mutant-") as scratch, source_tree(below.out, scratch, relative) as tree:
         shutil.copy(ROOT / "rust-toolchain.toml", scratch)
-        path = tree / relative
+        path = (tree / relative).resolve()
         root = tree / ("velc-ffi/src/lib.rs" if core else f"{folder}/src/{'lib' if whole else 'standalone'}.rs")
-        text = path.read_text()
+        text, at = path.read_text(), None
         if name is None and not right:
             path.write_text(text + "verus! {\n" + wrong + "\n}\n")
             # The added lines, in which the refusal has to be.
@@ -3863,15 +3980,14 @@ def check(row, command, below, run_wrong=subprocess.run):
         else:
             try:
                 start, end = body(text, name)
+                at = unique_anchor(text, right, start, end)
             except ValueError as error:
                 return label, f"stale row: {error}"
-            if text[start:end].count(right) != 1:
-                return label, f"stale row: text occurs {text[start:end].count(right)} times"
-            at = text.index(right, start)
             path.write_text(text[:at] + wrong + text[at + len(right):])
-            first, last = text.count("\n", 0, start) + 1, text.count("\n", 0, end) + 1
-        inside = module(root.resolve(), path.resolve())
-        if inside is None and (crate := file.partition("/")[0]) in (below.below(unit) if whole else below.uses):
+            first = text.count("\n", 0, start) + 1
+            last = text.count("\n", 0, end) + 1 + wrong.count("\n") - right.count("\n")
+        local, inside = module(root.resolve(), path, below.machine, command)
+        if not local and (crate := file.partition("/")[0]) in (below.below(unit) if whole else below.uses):
             # Prove the changed dependency and the other imports with it. The
             # caller of the macro must fail, not one of its dependencies.
             wrongly = crates.Crates(below.uses, pathlib.Path(scratch), pathlib.Path(scratch) / "made", below.verus, below.machine, below.shared)
@@ -3879,7 +3995,10 @@ def check(row, command, below, run_wrong=subprocess.run):
                 if problem := wrongly.verify(one)[1]:
                     return label, f"{one} itself does not pass, so the row belongs there: {problem[:300]}"
             command = [*plain, *wrongly.imports("verus", unit if whole else None)]
-            macro = re.findall(r"^macro_rules! (\w+)", text[:at], re.M)[-1]
+            if at is not None:
+                macro = enclosing_macro(text, at)
+        if file == ENTRY and macro is None:
+            return label, "the edited entry has no changed import and matching comparison macro"
         target = pathlib.Path(scratch) / "mutant.o"
         crate = {"rt": "velc_runtime", "core": "velc"}.get(unit, folder.replace("-", "_"))
         # First the changed function alone, which is the same question to the solver as in
@@ -3891,8 +4010,8 @@ def check(row, command, below, run_wrong=subprocess.run):
                     [*command, *more, "--output-json", "--crate-name", crate, "--crate-type", "lib", "--edition", "2021" if core else "2024",
                      "-Cpanic=abort", *(["--verify-only-module", inside] if inside else ["--verify-root"]),
                      "--verify-function", "*" + name.partition("/")[0], str(source)], text=True, capture_output=True, cwd=where)
-            if (refused(alone(root, scratch, *LONGER), path, row, first, last)
-                    and proved((unit, file, name.partition("/")[0]), lambda: alone(ROOT / "crates" / root.relative_to(tree), scratch))):
+            if (refused(alone(root, scratch, *LONGER), path, row, first, last, scratch)
+                    and proved((unit, file, name), lambda: alone(ROOT / "crates" / root.relative_to(tree), scratch))):
                 return label, None
         WHOLES.append(label)
         run = run_wrong(
@@ -3900,31 +4019,27 @@ def check(row, command, below, run_wrong=subprocess.run):
              "--edition", "2021" if core else "2024", "-Cpanic=abort", "-Copt-level=3", "-Crelocation-model=pic",
              "-Ccodegen-units=1", "--emit=obj", "-o", str(target), str(root)],
             text=True, capture_output=True, cwd=scratch)
-        if row == FILE_CALL and not failed_file_admission(run, path):
+        failed, result = failure(run)
+        if not failed or target.exists():
+            return label, "not a completed refusal: " + run.stderr[:300]
+        if row == FILE_CALL and not failed_file_admission(run, path, scratch):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
-        if row in POST_ONLY and not failed_post(run, path, first, last):
+        if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
-        if row in ASSERT_ONLY and not failed_post(run, path, first, last, "assertion"):
+        if row in ASSERT_ONLY and not failed_post(run, path, first, last, scratch, "assertion"):
             return label, "expected only an assertion failure: " + run.stderr[:300]
-        moved = [(pathlib.Path(p).name, int(n)) for p, n in MOVED.findall(run.stderr)]
-        if any(p == path.name and first <= n <= last for p, n in moved) and run.returncode and not target.exists():
+        if file != ENTRY and any(p == path and first <= n <= last for p, n in moves(run, row, scratch)):
             return label, None
-        try:
-            result = json.loads(run.stdout)["verification-results"]
-        except (ValueError, KeyError):
-            return label, "no verifier result: " + run.stderr[:300]
-        if target.exists():
-            return label, "an object was written"
-        if run.returncode == 0 or result.get("success") or not result.get("errors"):
+        if row == INITIAL_BORROW:
+            return label, "expected a move out of a borrow at At::initial: " + run.stderr[:500]
+        if not result or not result.get("errors"):
             return label, "accepted or not compiled: " + run.stderr[:300]
-        places = [(pathlib.Path(p).name, int(n)) for _, p, n in REJECTED.findall(run.stderr)]
+        places = [(diagnostic_path(p, scratch), int(n)) for _, p, n in REJECTED.findall(run.stderr)]
         if macro:
             # The verifier names the line where the unit calls the macro.
-            called = {(p.name, n) for p in root.parent.rglob("*.rs") for n, line in enumerate(p.read_text().splitlines(), 1)
-                      if (line.startswith("defined! {") and macro in line.split() if file == ENTRY else line.startswith(f"{macro}!"))}
-            if not called & set(places):
+            if not set(macro_sites(root.parent, macro, file == ENTRY)).intersection(places):
                 return label, f"rejected elsewhere: {places or run.stderr[:300]}"
-        elif not (places and name == "const") and not any(p == path.name and (name is None or first <= n <= last) for p, n in places):
+        elif not (places and name == "const") and not any(p == path and (name is None or first <= n <= last) for p, n in places):
             return label, f"rejected elsewhere: {places or run.stderr[:300]}"
     return label, None
 
@@ -3935,7 +4050,7 @@ def refusal_margin(runs):
         return f"exhausted at {WRONG_LIMIT}", True
     counts = []
     for run in runs:
-        if not REJECTED.search(run.stderr):
+        if not failure(run)[0] or not REJECTED.search(run.stderr):
             continue
         try:
             modules = json.loads(run.stdout)["times-ms"]["smt"]["smt-run-module-times"]
@@ -3946,7 +4061,7 @@ def refusal_margin(runs):
             return "missing Z3 resource counts", True
         counts.extend(failed)
     if not counts:
-        if any(MOVED.search(run.stderr) for run in runs):
+        if any(failure(run)[0] and MOVED.search(run.stderr) for run in runs):
             return "not SMT (ownership)", False
         return "missing refusal diagnostics", True
     peak = max(counts)
@@ -3993,8 +4108,73 @@ def shard(rows, first, parts):
     return [r for r in rows if owner[group(r)] == first]
 
 
+def test_mounts():
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    with tempfile.TemporaryDirectory() as scratch:
+        tree = pathlib.Path(scratch) / "crates"
+        caller = tree / "velc-fixture/src/standalone.rs"
+        imported = tree / "velc-base/src/lib.rs"
+        caller.parent.mkdir(parents=True)
+        imported.parent.mkdir(parents=True)
+        relative = "velc-base/src/lib.rs"
+        original = "macro_rules! witness { () => { true }; }\n"
+        imported.write_text(original)
+        mount = f'#[path = "{imported}"] mod active;'
+        dormant = f'#[cfg(test)]\n#[path = "{imported}"] mod dormant;\n'
+        caller.write_text(f'mod nested {{\n    {mount}\n}}\n{dormant}')
+        assert module(caller, imported, "aarch64") == (True, "nested::active")
+        caller.write_text(caller.read_text() + f'mod other {{\n    {mount}\n}}\n')
+        assert module(caller, imported, "aarch64") == (True, None)
+
+        @contextlib.contextmanager
+        def copied(_cache, work, _relative):
+            yield pathlib.Path(shutil.copytree(tree, pathlib.Path(work) / "crates"))
+
+        dormant = dormant.replace(str(imported), "../../velc-base/src/lib.rs")
+        (tree / ENTRY).write_text(original)
+        inline = 'mod dormant {\n    #![cfg(test)]\n    #[path = "../../../velc-base/src/lib.rs"] mod local;\n}\n'
+        for relative, name, uses, line, accepted in (
+                (relative, "const", "witness!();\n", 1, True),
+                (relative, "const", dormant + "witness!();\n", 3, True),
+                (relative, "const", inline + "witness!();\n", 5, True),
+                (ENTRY, None, "defined! { other }\ndefined! { witness }\n", 2, True),
+                (ENTRY, None, "defined! { other }\ndefined! { witness }\n", 1, False)):
+            caller.write_text(uses)
+            assert module(caller, (tree / relative), "aarch64") == (False, None)
+            order = []
+            lower = SimpleNamespace(uses={"velc-base": ()}, out=tree.parent, verus="verus", machine="aarch64", shared=None,
+                                    imports=lambda *_: ["original-imports"])
+
+            def changed(_uses, work, *_args):
+                assert (work / "crates" / relative).read_text() == original.replace("true", "false")
+                def verify(crate):
+                    order.append(crate)
+                    return None, None
+                return SimpleNamespace(uses=lower.uses, verify=verify, imports=lambda *_: ["changed-imports"])
+
+            def diagnostic(args, **options):
+                assert order == ["velc-base"] and "changed-imports" in args and "original-imports" not in args
+                file = pathlib.Path(args[-1])
+                result = json.dumps({"verification-results": {"success": False, "errors": 1}})
+                return subprocess.CompletedProcess(args, 1, result, f"error: postcondition not satisfied\n --> {file}:{line}:")
+
+            with patch.dict(globals(), source_tree=copied), patch.object(crates, "Crates", changed):
+                _, failure = check(("fixture", relative, name, "true", "false"), [], lower, diagnostic)
+                assert (failure is None if accepted else failure.startswith("rejected elsewhere")), failure
+    math = ROOT / "crates/velc-math/src"
+    core = ROOT / "crates/velc-ffi/src/lib.rs"
+    for arch in ledger.ARCHES:
+        assert module(core, math / "core.rs", arch) == (True, "math")
+        assert module(math / "lib.rs", math / "core.rs", arch) == (False, None)
+    print("dormant and ambiguous mount controls passed; imported entry edit requires its own defined! site")
+
+
 def test():
     """Names that have no row are refused, alone and beside others."""
+    check_anchors()
+    test_mounts()
     rows, bad = [("one", "a.rs", "f/1"), ("two", "b.rs", "f"), ("one", "a.rs", "g")], 0
     cases = (((), rows), (("one",), [rows[0], rows[2]]), (("two", "one"), rows),
              (("three",), None), (("one", "three"), None), (("three", "two"), None), (("",), None),
@@ -4024,11 +4204,36 @@ def test():
         if (collections.Counter(r for rows in groups for r in rows) != collections.Counter(ROWS)
                 or sum(len(functions(rows)) for rows in groups) != len(functions(ROWS))):
             raise SystemExit(f"lost, duplicated or split a function in {n} parts")
-    # The path attribute can follow another attribute, and the file's crate need not mount it.
-    math = ROOT / "crates/velc-math/src"
-    core = ROOT / "crates/velc-ffi/src/lib.rs"
-    if module(core, math / "core.rs") != "math" or module(math / "lib.rs", math / "core.rs") is not None:
-        raise SystemExit("the floating-point entries must be mutated in core, not in the imported crate")
+    # A failure in a different module with the same basename and line is not a refusal.
+    cwd = ROOT
+    path = ROOT / "crates/one/src/lib.rs"
+    result = json.dumps({"verification-results": {"success": False, "errors": 1}})
+    for place, wanted in ((str(path), True), ("crates/one/src/lib.rs", True), ("crates/two/src/lib.rs", False)):
+        for message in ("error: postcondition not satisfied", "error[E0382]: use of moved value"):
+            run = subprocess.CompletedProcess([], 1, result, f"{message}\n --> {place}:12:")
+            if refused(run, path, None, 12, 12, cwd) != wanted:
+                raise SystemExit(f"wrong refusal for {place}: {message}")
+    print("same-basename diagnostic swap rejected")
+    # Only proof diagnostics can have the Z3 prefix, and the run must really fail.
+    proof, post = "error: assertion failed", "error: postcondition not satisfied"
+    ownership = "error[E0382]: use of moved value"
+    success = json.dumps({"verification-results": {"success": True, "errors": 0}})
+    for error in (proof, post, ownership):
+        for prefix in ("", "WARNING: "):
+            log = f"{prefix}{error}\n --> {path}:12:"
+            for code, data, want in ((1, result, not prefix or error != ownership), (-9, "", False),
+                                     (-9, result, False), (1, success, False), (0, result, False)):
+                run = subprocess.CompletedProcess([], code, data, log)
+                for row, eligible in ((None, True), (SRAND_INPUT, error == proof), (L64A_TERMINATOR, error == proof),
+                                      (ARM_SCALING[0], error == post), (X86_ENV[0], error == post)):
+                    if refused(run, path, row, 12, 12, cwd) != (want and eligible):
+                        raise SystemExit(f"wrong refusal for {row}: {prefix}{error} at exit {code} with {data!r}")
+    exhausted = f"WARNING: error: function body check: resource limit (rlimit) exceeded\n --> {path}:12:"
+    if refused(subprocess.CompletedProcess([], 1, result, exhausted), path, None, 12, 12, cwd):
+        raise SystemExit("accepted a resource limit as a refusal")
+    from mutation import VERUS_ERROR
+    if VERUS_ERROR.findall("WARNING: error: assertion failed\n") != ["assertion failed"]:
+        raise SystemExit("the mutation survey lost a solver-prefixed diagnostic")
     # A later wrong version must see neither a previous edit nor its compiler output.
     relative = "velc-base/src/lib.rs"
     original = (ROOT / "crates" / relative).read_bytes()

@@ -78,6 +78,8 @@ CLASSES = {"refused": "a", "found": "b", "survived": "c", "equal": "d", "undecid
 FLAGS = [f for f in build.FLAGS if not f.startswith(("-Dwarnings", "--error-format"))] + ["--cap-lints=allow"]
 if platform.machine() == "x86_64":
     FLAGS = [f for f in FLAGS if "outline-atomics" not in f]
+# Z3 may prefix a Verus diagnostic when the two write to the same stream.
+VERUS_ERROR = re.compile(r"^(?:WARNING: )?error(?:\[E\d+\])?: (.*)", re.M)
 # What Verus says about a proof; everything else is a fault of the mutant.
 FAILED = re.compile(r"(?:pre|post)condition not satisfied|invariant not satisfied|assertion failed|possible (?:arithmetic|division|bit|truncat)|"
                     r"unable to prove|could not prove termination|decreases not satisfied|requires not satisfied|assertion not satisfied|"
@@ -402,7 +404,7 @@ class Unit:
             finally:
                 self.trees.put(tree)
             if blob is None:
-                first = next((l for l in errors.splitlines() if l.startswith("error")), "?")
+                first = match[0] if (match := VERUS_ERROR.search(errors)) else "?"
                 self.settle(m, "undecided", "compile: " + first[:160])
             elif blob == self.original:
                 self.settle(m, "equal", "object")
@@ -618,7 +620,7 @@ class Crate(Unit):
         """Prove the crates above and the units that name the function. How many were asked, which proof refused it,
         and what went wrong otherwise."""
         def judge(name, log):
-            said = re.findall(r"^error(?:\[E\d+\])?: (.*)", log, re.M) or [log[-100:]]
+            said = VERUS_ERROR.findall(log) or [log[-100:]]
             proof = [t for t in said if FAILED.search(t) and not GAVE_UP.search(t)]
             return (asked, f"{proof[0][:80]} in {name}", None) if proof else (asked, None, f"verus: {said[0][:120]} in {name}")
 

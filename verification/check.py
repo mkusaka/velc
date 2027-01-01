@@ -93,7 +93,7 @@ missing.extend("velc::memory::extra::"+name for name in
 for mod, funcs in {
     "errors": "text_index render",
     "verified_find": "critical fold_critical agree far_step choose_pivot plan_step right_skip left_skip remember grow right left first_start short_length short_string long_string matches find",
-    "verified_scan": "materialize pointer_first pointer_last pointer_set",
+    "verified_scan": "materialize pointer_first pointer_last pointer_set scan_reject",
     "verified_copy": "copy_return token_pointers token_slot",
 }.items():
     for func in funcs.split():
@@ -109,7 +109,7 @@ x86_items = {
 }
 for module, items in {
     **({} if arm else x86_items),
-    "extent": "store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
+    "extent": "load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string" if arm else "copy_string copy_block",
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
@@ -121,7 +121,7 @@ for module, items in {
     "strings::verified_scan": "skip_equal equal16 equal_marked",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname basename_of dirname_of base_nonempty dir_nonempty",
-    "strings::wide": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l forward width length order cmp search copying window first_substring suffix_until_nul first_short substring compare find copying_end key_plan transform collate",
+    "strings::wide": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l forward width length order cmp search copying window first_substring suffix_until_nul first_short first_tail substring compare find copying_end key_plan transform collate",
     "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
     "strings::wide::column_width": "classify narrowing span wcwidth columns wcswidth",
     "ctype::table": "mask case_slot masks cases bias",

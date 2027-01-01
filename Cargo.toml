@@ -14,6 +14,7 @@ doctest = false
 # For clippy and the tests of cargo. The libraries are built by tools/crates.py.
 [dependencies]
 velc-base = { path = "crates/velc-base" }
+velc-math = { path = "crates/velc-math" }
 
 [profile.release]
 opt-level = 3

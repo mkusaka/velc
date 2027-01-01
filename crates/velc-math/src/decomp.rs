@@ -10,7 +10,7 @@ use core::arch::asm;
 mod sse;
 #[cfg(target_arch = "x86_64")]
 use sse::*;
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_arch = "x86_64", verus_keep_ghost))]
 use vstd::float::float_cast_spec;
 use vstd::prelude::*;
 use vstd::raw_ptr::{ptr_mut_write, PointsTo};

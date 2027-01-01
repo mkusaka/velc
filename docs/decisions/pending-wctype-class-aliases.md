@@ -22,3 +22,9 @@ Object baseline: `cb0eb7e6c54b5cc237c065120073c7f6d792ebd6ee2f33a88c299cc1ebe2eb
 `tests/wctype/smoke.c` calls the classifiers and their `_l` variants in
 both built-in locales; the native alias check connects those public names
 to the `__` bodies. No new executable trust or C precondition.
+
+The step 115 merge keeps its target-scoped H2/I33/U3 text, completed-refusal
+check and generated tables/review pins. The census assertion controls now
+require a completed failure and a diagnostic in the exact edited file,
+just like the result controls. Tests exercise signalled and successful
+runs with stale failure diagnostics; neither can count as a refusal.
