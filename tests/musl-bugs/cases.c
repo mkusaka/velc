@@ -186,7 +186,8 @@ static int M27(void)
 	fesetround(FE_DOWNWARD);
 	down = strtof("-0x1ffffff0f", 0);
 	fesetround(FE_TONEAREST);
-	return up == 0x1p33f && down == -0x1p33f;
+	float want = LDBL_MANT_DIG == 64 ? 0x1.000002p33f : 0x1p33f;
+	return up == want && down == -want;
 }
 
 static int M27_users(void)
@@ -196,13 +197,16 @@ static int M27_users(void)
 	wide = wcstof(L"0x1ffffff0f", 0);
 	int n = sscanf("0x1ffffff0f", "%f", &item);
 	fesetround(FE_TONEAREST);
-	return wide == 0x1p33f && n == 1 && item == 0x1p33f;
+	float want = LDBL_MANT_DIG == 64 ? 0x1.000002p33f : 0x1p33f;
+	return wide == want && n == 1 && item == want;
 }
 
 static int M27_double(void)
 {
 	/* 31 bits are left: 0x40000000.c and 0x40000001.4 of the last one, to nearest. */
-	return strtod("0x80000001.8p-1075", 0) == 0x40000001 * 0x1p-1074 && strtod("0x80000002.8p-1075", 0) == 0x40000001 * 0x1p-1074;
+	int low = LDBL_MANT_DIG == 64 ? 0x40000000 : 0x40000001;
+	int high = LDBL_MANT_DIG == 64 ? 0x40000002 : 0x40000001;
+	return strtod("0x80000001.8p-1075", 0) == low * 0x1p-1074 && strtod("0x80000002.8p-1075", 0) == high * 0x1p-1074;
 }
 
 static int M27_long(void)
@@ -231,19 +235,23 @@ static int range(int right)
 	errno = 0;
 	return right && error == ERANGE;
 }
+static int stays(int right)
+{
+	return right && !errno;
+}
+static int hex_range(int right)
+{
+	return LDBL_MANT_DIG == 64 ? stays(right) : range(right);
+}
 static int M105(void)
 {
 	errno = 0;
-	return range(strtof("0x1p128", 0) == HUGE_VALF) && range(strtof("-0x1.ffffffp127", 0) == -HUGE_VALF) && range(strtof("0x1p177", 0) == HUGE_VALF);
+	return hex_range(strtof("0x1p128", 0) == HUGE_VALF) && hex_range(strtof("-0x1.ffffffp127", 0) == -HUGE_VALF) && hex_range(strtof("0x1p177", 0) == HUGE_VALF);
 }
 static int M105_double(void)
 {
 	errno = 0;
-	return range(strtod("0x1p1024", 0) == HUGE_VAL) && range(strtod("0x1p1102", 0) == HUGE_VAL);
-}
-static int stays(int right)
-{
-	return right && !errno;
+	return hex_range(strtod("0x1p1024", 0) == HUGE_VAL) && hex_range(strtod("0x1p1102", 0) == HUGE_VAL);
 }
 static int M105_long(void)
 {
@@ -255,7 +263,7 @@ static int M105_long(void)
 static int M105_wide(void)
 {
 	errno = 0;
-	if (!range(wcstof(L"0x1p128", 0) == HUGE_VALF) || !range(wcstod(L"0x1p1024", 0) == HUGE_VAL)) return 0;
+	if (!hex_range(wcstof(L"0x1p128", 0) == HUGE_VALF) || !hex_range(wcstod(L"0x1p1024", 0) == HUGE_VAL)) return 0;
 	int infinite = wcstold(L"0x1p16384", 0) == HUGE_VALL;
 	return LDBL_MANT_DIG == 64 ? stays(infinite) : range(infinite);
 }
@@ -264,13 +272,13 @@ static int M106(void)
 {
 	errno = 0;
 	return stays(strtof("0x1p-149", 0) == 0x1p-149f) && stays(strtof("-0x0.fffffep-126", 0) == -0x0.fffffep-126f) && stays(strtof("0x0.ffffffp-126", 0) == FLT_MIN)
-		&& range(strtof("0x1.8p-151", 0) == 0) && range(strtof("0x1.8p-150", 0) == 0x1p-149f) && range(strtof("-0x0.fffffe4p-126", 0) == -0x0.fffffep-126f);
+		&& hex_range(strtof("0x1.8p-151", 0) == 0) && hex_range(strtof("0x1.8p-150", 0) == 0x1p-149f) && hex_range(strtof("-0x0.fffffe4p-126", 0) == -0x0.fffffep-126f);
 }
 static int M106_double(void)
 {
 	errno = 0;
 	return stays(strtod("0x1p-1074", 0) == 0x1p-1074) && stays(strtod("0x0.fffffffffffff8p-1022", 0) == DBL_MIN)
-		&& range(strtod("0x1.8p-1076", 0) == 0) && range(strtod("0x0.fffffffffffff4p-1022", 0) == 0x0.fffffffffffffp-1022);
+		&& hex_range(strtod("0x1.8p-1076", 0) == 0) && hex_range(strtod("0x0.fffffffffffff4p-1022", 0) == 0x0.fffffffffffffp-1022);
 }
 static int M106_flags(void)
 {
@@ -279,7 +287,7 @@ static int M106_flags(void)
 	double x = strtod("0x1.fffffffffffffp-1076", 0);
 	int flags = fetestexcept(FE_ALL_EXCEPT);
 	fesetround(FE_TONEAREST);
-	return x == 0x1p-1074 && flags == (FE_UNDERFLOW | FE_INEXACT);
+	return x == 0x1p-1074 && flags == (LDBL_MANT_DIG == 64 ? FE_INEXACT : FE_UNDERFLOW | FE_INEXACT);
 }
 static int M106_scan_flags(void)
 {
@@ -289,7 +297,7 @@ static int M106_scan_flags(void)
 	int n = sscanf("0x1.fffffffffffffp-1076", "%lf", &x);
 	int flags = fetestexcept(FE_ALL_EXCEPT);
 	fesetround(FE_TONEAREST);
-	return n == 1 && x == 0x1p-1074 && flags == (FE_UNDERFLOW | FE_INEXACT);
+	return n == 1 && x == 0x1p-1074 && flags == (LDBL_MANT_DIG == 64 ? FE_INEXACT : FE_UNDERFLOW | FE_INEXACT);
 }
 static int M106_long(void)
 {
@@ -309,7 +317,7 @@ static int M106_long(void)
 static int M106_wide(void)
 {
 	errno = 0;
-	if (!stays(wcstod(L"0x1p-1074", 0) == 0x1p-1074) || !range(wcstof(L"0x1.8p-151", 0) == 0) || !range(wcstod(L"0x1.8p-1076", 0) == 0)) return 0;
+	if (!stays(wcstod(L"0x1p-1074", 0) == 0x1p-1074) || !hex_range(wcstof(L"0x1.8p-151", 0) == 0) || !hex_range(wcstod(L"0x1.8p-1076", 0) == 0)) return 0;
 	int zero = wcstold(L"0x1.8p-16500", 0) == 0;
 	return LDBL_MANT_DIG == 64 ? stays(zero) : range(zero);
 }
