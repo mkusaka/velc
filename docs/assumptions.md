@@ -343,6 +343,19 @@ both sides of the first replacement in each direction, the noncanonical OR
 case and the M110 midpoint neighbors. These tests do not prove equality of
 the internal tuples for every input.
 
+`FP80-HEX-X87` is a separate compatibility premise, not an extension of
+M111. It applies to default x86-64 `strtof`, `strtod`, `strtold`, their locale
+aliases and wide forms, `atof`, and hexadecimal `scanf` items in all three
+widths. With the same
+nonzero leading word, fractional nibbles, suffix bit, signed binary scale
+and destination precision, the x86-64 hex stage and its `scalbnl` and
+narrowing operations have musl's effects at the caller's PC/RC and masks.
+This names the native operation and ABI boundary, including result bits,
+`errno`, floating exceptions and their order; it is not a proof of them.
+The exponent and mantissa checks do not assume this premise. It does not
+cover the projected input scan, the equivalent operand calculation by a
+caller, or the behavior of an interposed `scalbnl` provider.
+
 ## Crates that import each other
 
 | | assumption | used by | test |
