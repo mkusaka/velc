@@ -1,4 +1,4 @@
-# Index contract checks by CPU
+# 0140: Index contract checks by CPU
 
 **2027-01-01 · Adopted**
 

@@ -10,7 +10,8 @@
 #include <wchar.h>
 
 #define C(p) do { if(!(p)) { fprintf(stderr,"fixture line %d\n",__LINE__); exit(94); } } while(0)
-static const wchar_t alphabet[]={L'a',L'b',WCHAR_MIN,WCHAR_MAX};
+/* Unsigned wchar_t has a zero minimum, which would end the string early. */
+static const wchar_t alphabet[]={L'a',L'b',WCHAR_MIN ? WCHAR_MIN : 1,WCHAR_MAX};
 static void expand(wchar_t *out,unsigned len,unsigned x){
     out[len]=0;
     while(len!=0){out[--len]=alphabet[x%4];x/=4;}

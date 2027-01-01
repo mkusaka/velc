@@ -3874,11 +3874,12 @@
       "strings::wide::first_substring",
       "strings::wide::suffix_until_nul",
       "strings::wide::first_short",
+      "strings::wide::first_tail",
       "strings::wide::substring",
       "strings::wide::in_source",
       "strings::wide::ptr"
     ],
-    "property": "Exact earliest wide substring (including empty and single-word needles); for 2..8 words checked first-anchor screening and NUL-bounded executable suffix matching avoid an eager haystack scan while preserving overlapping candidates. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
+    "property": "Exact earliest wide substring (including empty and single-word needles). Arm screens by the last word of each complete NUL-bounded window and can resume short needles at the next candidate with a first-word screen. The x86-64 short scan keeps its NUL-bounded suffix matching. Numeric offset and provenance come from the pinned with_addr primitive.",
     "trust": "Trusted stable C word views with bounded readable extent, exact raw word observations, and address/provenance effect of the existing raw pointer adapter. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
     "remaining": "The raw C view and pointer effects remain trusted. Multiword search still has a quadratic worst case; no general throughput claim."
   },
