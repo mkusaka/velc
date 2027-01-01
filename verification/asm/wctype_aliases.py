@@ -97,8 +97,8 @@ def retargeted_collation(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument('--legacy', action='store_true', help='check the legacy database, integer and thread aliases')
-    group.add_argument('--collation', action='store_true', help='check just the two collation pairs in a hosted DSO')
+    group.add_argument('--legacy', action='store_true', help='check the legacy database, collation and thread aliases')
+    group.add_argument('--collation', action='store_true', help='check just the two collation pairs')
     parser.add_argument('archive', type=Path)
     parser.add_argument('dsos', type=Path, nargs='+')
     args = parser.parse_args()

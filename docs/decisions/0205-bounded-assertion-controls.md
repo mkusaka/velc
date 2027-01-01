@@ -50,4 +50,6 @@ seeds were equal before a call that must copy one to the other. Start
 from independent values and check that a control which skips the save
 reaches that assertion. The other rand48 checks exercise draws through
 the returned saved buffer and preserve the parameter words. Both native
-subtraction models cover negative zero on exact cancellation.
+subtraction models cover negative zero on exact cancellation. These
+checks set the state first, so a wrong initial state of a process would
+pass. `seed48` and the six draws are therefore listed as limited.
