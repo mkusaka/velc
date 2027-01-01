@@ -93,6 +93,12 @@ pub(super) open spec fn coefficient(words: Seq<MaybeUninit<u32>>, full: int, par
     if partial == 0 { high } else { high * pow(10, partial as nat) + word(words, 0, full) }
 }
 
+/// The saturated coefficient after replacing any nonzero omitted digit by a low bit.
+pub(super) open spec fn mark_coefficient(v: int, nonzero: bool) -> int {
+    let low = (v % 1_000_000_000) as u32;
+    v - low + (low | if nonzero { 1u32 } else { 0u32 })
+}
+
 /// Append a significant digit without reading a fresh cell. At the cap,
 /// subsequent nonzero digits set the low bit of the last retained cell.
 #[inline(always)]
@@ -111,8 +117,8 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
             r == (full, partial) &&
             word(final(words)@, 0, full as int - 1) ==
                 (word(old(words)@, 0, full as int - 1) | if digit == 0 { 0u32 } else { 1u32 }) &&
-            coefficient(final(words)@, full as int, 0) == coefficient(old(words)@, full as int, 0)
-                - word(old(words)@, 0, full as int - 1) + word(final(words)@, 0, full as int - 1) &&
+            coefficient(final(words)@, full as int, 0) ==
+                mark_coefficient(coefficient(old(words)@, full as int, 0), digit != 0) &&
             forall|i: int| 0 <= i < full - 1 ==> #[trigger] final(words)@[i] == old(words)@[i]
         },
 {
@@ -141,10 +147,18 @@ pub(super) fn push(words: &mut Words, full: usize, partial: u32, digit: u32) -> 
                 value_frame(before, words@, 0, 0, i as int);
                 value_push(before, 0, 0, i as int);
                 value_push(words@, 0, 0, i as int);
+                let q = coefficient(before, full as int, 0);
+                assert(q % 1_000_000_000 == a);
+                assert(coefficient(words@, full as int, 0) == q - a + v);
+                assert(coefficient(words@, full as int, 0) == mark_coefficient(q, true));
             }
         } else {
             let ghost a = word(before, 0, full as int - 1);
-            assert(a | 0u32 == a) by (bit_vector);
+            let ghost q = coefficient(before, full as int, 0);
+            let ghost low = (q % 1_000_000_000) as u32;
+            assert(a | 0u32 == a && low | 0u32 == low) by (bit_vector);
+            assert(0 <= q % 1_000_000_000 < 1_000_000_000);
+            assert(mark_coefficient(q, false) == q);
         }
         return (full, partial);
     }
@@ -466,7 +480,8 @@ fn skip_head(head: usize, Ghost(span): Ghost<(Seq<MaybeUninit<u32>>, int)>) -> (
 #[inline(always)]
 fn append_carry(words: &mut Words, head: usize, len: usize, carry: u32, scan: bool) -> (r: (usize, bool))
     requires bounded_span(old(words)@, head as int, len as int), carry < 0x40000000,
-    ensures bounded_span(final(words)@, head as int, r.0 as int), len <= r.0 <= len + 1,
+    ensures bounded_span(final(words)@, head as int, r.0 as int),
+        r.0 == (if len < LIMBS-1 && carry != 0 { (len+1) as usize } else { len }),
         r.1 == (!scan && len == LIMBS-1 && carry != 0),
         r.0 == len+1 ==> value(final(words)@, head as int, 0, r.0 as int) ==
             value(old(words)@, head as int, 0, len as int) * 1_000_000_000 + carry,
@@ -515,7 +530,9 @@ fn append_carry(words: &mut Words, head: usize, len: usize, carry: u32, scan: bo
 fn decimal_shift(rem: i32) -> (r: (u32, u32))
     requires 1 <= rem <= 8,
     ensures r.0 > 0, 0 < r.1 <= 1_000_000_000, r.0 * r.1 == 1_000_000_000,
+        r.0 == pow(10, (9-rem) as nat), r.1 == pow(10, rem as nat),
 {
+    proof { reveal_with_fuel(pow, 10); }
     match rem {
         1 => (100_000_000, 10),
         2 => (10_000_000, 100),
@@ -528,6 +545,22 @@ fn decimal_shift(rem: i32) -> (r: (u32, u32))
     }
 }
 
+/// Measure decimal magnitudes on a common grid finer than any input or
+/// alignment exponent. This is a ghost integer, not a workspace.
+pub(super) open spec fn decimal_magnitude(q: int, exponent: int) -> int {
+    q * pow(10, (40_000 + exponent) as nat)
+}
+
+proof fn decimal_rebase(a: int, b: int, exponent: int, shift: nat)
+    requires exponent >= -40_000, a == b * pow(10, shift),
+    ensures decimal_magnitude(a, exponent) == decimal_magnitude(b, exponent+shift),
+{
+    let p = pow(10, (40_000 + exponent) as nat);
+    let d = pow(10, shift);
+    lemma_pow_adds(10, (40_000 + exponent) as nat, shift);
+    assert(a * p == b * (p*d)) by (nonlinear_arith) requires a == b*d;
+}
+
 /// Pad the partial cell and start scaling at a whole radix-10^9 position.
 pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, sticky: bool) -> (r: ScaleState)
     requires filling(old(words)@, full as int, partial as int),
@@ -536,23 +569,36 @@ pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, st
     ensures bounded_span(final(words)@, r.head as int, r.len as int),
         r.len > 0, word(final(words)@, r.head as int, 0) > 0,
         -16600 <= r.point <= 4950, r.point % 9 == 0, r.exponent == 0, r.sticky == sticky,
+        decimal_magnitude(value(final(words)@, r.head as int, 0, r.len as int), r.point as int - 9*r.len)
+            == decimal_magnitude(coefficient(old(words)@, full as int, partial as int), point as int - 9*full - partial),
 {
+    let ghost original = words@;
+    let ghost start_q = coefficient(original, full as int, partial as int);
+    let ghost start_exp = point as int - 9*full - partial;
     let mut len = full;
     if partial != 0 {
         let mut place = partial;
         let mut v = load(words, 0, full, Ghost(full as int + 1));
         assert(word(words@, 0, full as int) == v);
         let ghost before = words@;
-        proof { assert(pow(10, 9) == 1_000_000_000) by { reveal_with_fuel(pow, 10); } }
+        let ghost unpadded = v as int;
+        proof {
+            vstd::arithmetic::power::lemma_pow0(10);
+            assert(pow(10, 9) == 1_000_000_000) by { reveal_with_fuel(pow, 10); }
+        }
         while place < 9
             invariant partial <= place <= 9, v < pow(10, place as nat),
                 pow(10, 9) == 1_000_000_000, full == 0 ==> v > 0,
+                v == unpadded * pow(10, (place-partial) as nat),
             decreases 9-place,
         {
             proof {
                 lemma_pow1(10);
                 lemma_pow_adds(10, place as nat, 1);
                 lemma_pow_increases(10, place as nat+1, 9);
+                lemma_pow_adds(10, (place-partial) as nat, 1);
+                let p = pow(10, (place-partial) as nat);
+                assert(v * 10 == unpadded * (p*10)) by (nonlinear_arith) requires v == unpadded*p;
             }
             v *= 10;
             place += 1;
@@ -567,21 +613,57 @@ pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, st
             #[trigger] word(words@, 0, i) < 1_000_000_000 by {
             if i != full { assert(word(before, 0, i) < 1_000_000_000); }
         }
+        proof {
+            let k = full as int;
+            value_frame(before, words@, 0, 0, k);
+            value_push(words@, 0, 0, k);
+            let q = value(words@, 0, 0, len as int);
+            let h = value(before, 0, 0, k);
+            let p = pow(10, partial as nat);
+            let m = pow(10, (9-partial) as nat);
+            lemma_pow_adds(10, partial as nat, (9-partial) as nat);
+            assert(q == start_q * m) by (nonlinear_arith)
+                requires q == h*(p*m)+v, v == unpadded*m, start_q == h*p+unpadded;
+            decimal_rebase(q, start_q, point as int-9*len, (9-partial) as nat);
+        }
     }
     let mut s = ScaleState { head: 0, len: trim_low_zeros(words, 0, len), point, exponent: 0, sticky };
+    proof {
+        assert(pow(10,9) == 1_000_000_000) by { reveal_with_fuel(pow, 10); }
+        vstd::arithmetic::power::lemma_pow_multiplies(10, 9, (len-s.len) as nat);
+        decimal_rebase(value(words@, 0, 0, len as int), value(words@, 0, 0, s.len as int),
+            point as int-9*len, (9*(len-s.len)) as nat);
+    }
     // The positive offset is a whole number of radix-10^9 places.
     let rem = (s.point + 16605) % 9;
     if rem != 0 {
         let (power, unit) = decimal_shift(rem);
+        let ghost old_exp = s.point as int-9*s.len;
+        let ghost dividend = value(words@, 0, 0, s.len as int);
         let carry = div_pass(words, 0, s.len, power, unit, 0);
+        let ghost quotient = value(words@, 0, 0, s.len as int);
         if prefix_cell(words, 0, s.len, 0) == 0 {
             s.head = skip_head(0, Ghost((words@, s.len as int)));
             s.len -= 1;
             s.point -= 9;
         }
+        assert(value(words@, s.head as int, 0, s.len as int) == quotient);
         let (new_len, _) = append_carry(words, s.head, s.len, carry, false);
         s.len = new_len;
         s.point += 9-rem;
+        proof {
+            let q = value(words@, s.head as int, 0, s.len as int);
+            let e = s.point as int-9*s.len;
+            if carry == 0 {
+                assert(dividend == quotient * power) by (nonlinear_arith)
+                    requires dividend*unit == quotient*1_000_000_000, power*unit == 1_000_000_000, unit > 0;
+                decimal_rebase(dividend, q, old_exp, (9-rem) as nat);
+                assert(e == old_exp+9-rem);
+            } else {
+                decimal_rebase(q, dividend, e, rem as nat);
+                assert(e+rem == old_exp);
+            }
+        }
     }
     s
 }
@@ -732,13 +814,35 @@ pub(super) fn cut80(words: &Words, s: &ScaleState, scan: bool) -> (r: (u64, u64,
     (q, tail, s.exponent + 63)
 }
 
-/// Normalize a bounded decimal span supplied by the lexical front. Reject
-/// an invalid span without taking a reference to uninitialized word storage.
-pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan: bool) -> (r: Option<(u64, u64, i32)>)
-    ensures r.is_some() ==> r.unwrap().0 > 0 && r.unwrap().1 <= 3,
+/// Significant digit count, retained coefficient, and separately omitted tail
+/// for a supplied decimal projection. The lexical front accounts for the point.
+pub(super) open spec fn digit_prefix(s: Seq<u8>, n: nat, scan: bool) -> (int, int, bool)
+    decreases n,
 {
-    if !matches!(point, -16573..=4934) { return None; }
-    let mut words = [MaybeUninit::uninit(); LIMBS];
+    if n == 0 { (0, 0, false) } else {
+        let (k, v, tail) = digit_prefix(s, (n-1) as nat, scan);
+        let d = s[n as int-1] as int - 48;
+        if d < 0 || d > 9 || k == 0 && d == 0 { (k, v, tail) }
+        else if k < 9*CAP { (k+1, v*10+d, tail) }
+        else if scan { (k, mark_coefficient(v, d != 0), tail) }
+        else { (k, v, tail || d != 0) }
+    }
+}
+
+/// Pack the supplied span, retaining exactly the coefficient of the prefix
+/// model. The external sticky bit applies only after the retained cells fill.
+fn pack80(words: &mut Words, src: CompactSource<'_>, sticky: bool, scan: bool) -> (r: Option<(usize, u32, bool)>)
+    ensures r.is_some() ==> {
+        let (full, part, omitted) = r.unwrap();
+        let prefix = digit_prefix(src.decimal_view(), src.decimal_view().len(), scan);
+        let marked = scan && sticky && full == CAP;
+        filling(final(words)@, full as int, part as int) &&
+            (full > 0 || part > 0) && word(final(words)@, 0, 0) > 0 &&
+            9*full + part == prefix.0 && omitted == ((!scan && sticky) || prefix.2) &&
+            coefficient(final(words)@, full as int, part as int) ==
+                (if marked { mark_coefficient(prefix.1, true) } else { prefix.1 })
+    },
+{
     let mut full = 0usize;
     let mut partial = 0u32;
     let mut omitted = !scan && sticky;
@@ -747,21 +851,27 @@ pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan
     while i < n
         invariant i <= n == src.decimal_view().len(), filling(words@, full as int, partial as int),
             full > 0 || partial > 0 ==> word(words@, 0, 0) > 0,
-            -16573 <= point <= 4934,
+            9*full + partial == digit_prefix(src.decimal_view(), i as nat, scan).0,
+            coefficient(words@, full as int, partial as int) == digit_prefix(src.decimal_view(), i as nat, scan).1,
+            omitted == ((!scan && sticky) || digit_prefix(src.decimal_view(), i as nat, scan).2),
         decreases n-i,
     {
         let c = src.decimal_at(i);
+        let ghost prefix = digit_prefix(src.decimal_view(), i as nat, scan);
         i += 1;
+        proof { reveal_with_fuel(digit_prefix, 2); }
         if c == b'.' { continue; }
         let d = digit(c);
         if d >= 10 { return None; }
+        assert(d == c as int-48);
         if full == 0 && partial == 0 && d == 0 { continue; }
         if full == CAP && !scan {
             omitted |= d != 0;
         } else {
             let ghost before = words@;
-            let next = push(&mut words, full, partial, d);
+            let next = push(words, full, partial, d);
             proof {
+                assert(9*next.0 + next.1 == if full == CAP { prefix.0 } else { prefix.0 + 1 });
                 assert(cell(0, 0) == 0);
                 if full == 0 {
                     if partial == 0 { assert(d > 0); }
@@ -778,15 +888,29 @@ pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan
     if full == 0 && partial == 0 { return None; }
     if scan && sticky && full == CAP {
         let ghost before = words@;
-        let next = push(&mut words, full, partial, 1);
+        let next = push(words, full, partial, 1);
         assert(words@[0] == before[0]);
         full = next.0;
         partial = next.1;
     }
-    let aligned = align(&mut words, full, partial, point, omitted);
-    let up = scale_up(&mut words, aligned, scan);
-    let scaled = scale_down(&mut words, up, scan);
-    Some(cut80(&words, &scaled, scan))
+    Some((full, partial, omitted))
+}
+
+/// Normalize a bounded decimal span supplied by the lexical front. Reject
+/// an invalid span without taking a reference to uninitialized word storage.
+pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, scan: bool) -> (r: Option<(u64, u64, i32)>)
+    ensures r.is_some() ==> r.unwrap().0 > 0 && r.unwrap().1 <= 3,
+{
+    if !matches!(point, -16573..=4934) { return None; }
+    let mut words = [MaybeUninit::uninit(); LIMBS];
+    if let Some((full, partial, omitted)) = pack80(&mut words, src, sticky, scan) {
+        let aligned = align(&mut words, full, partial, point, omitted);
+        let up = scale_up(&mut words, aligned, scan);
+        let scaled = scale_down(&mut words, up, scan);
+        Some(cut80(&words, &scaled, scan))
+    } else {
+        None
+    }
 }
 
 pub(super) open spec fn value(words: Seq<MaybeUninit<u32>>, head: int, lo: int, hi: int) -> int

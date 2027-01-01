@@ -1377,6 +1377,8 @@ ROWS = [
     ("strtod", "ring_words.rs", "div_pass", "carry = next.1;", "carry = 0;"),
     ("strtod", "ring_words.rs", "drop_low", "let v = merge_tail(a, b);", "let v = a;"),
     ("strtod", "ring_words.rs", "trim_low_zeros", "while n > 1 && prefix_cell", "while n > 2 && prefix_cell"),
+    ("strtod", "ring_words.rs", "pack80", "omitted |= d != 0;", "omitted |= d == 0;"),
+    ("strtod", "ring_words.rs", "decimal_shift", "2 => (10_000_000, 100),", "2 => (100, 10_000_000),"),
     ("strtod", "ring_words.rs", "scale_up", "s.point += 9;", "s.point += 0;"),
     ("strtod", "ring_words.rs", "scale_down", "s.point -= 9;", "s.point += 9;"),
     ("strtod", "ring_words.rs", "cut80", "t == 500_000_000 && !more", "t == 500_000_000"),
