@@ -1,6 +1,6 @@
-# Bind bounded controls to the property they are meant to test
+# 0205: Bind bounded controls to the property they are meant to test
 
-**2027-01-02 · Review repair**
+**2027-01-01 · Adopted**
 
 The old gate accepted any failed assertion from the harness or syscall
 model. A control claiming to test a syscall number could pass on an
