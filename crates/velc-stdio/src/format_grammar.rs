@@ -88,6 +88,31 @@ fn scan_literal(text:&Text<'_,u8>)->(r:(usize,u8))
     }
 }
 
+// Keep the run of escaped percents shared; ordinary directives need no call.
+#[inline(never)]
+fn percent_pairs(text:&Text<'_,u8>, n:usize)->(pairs:usize)
+    requires n+1<text.whole().len()<=usize::MAX,
+        text.whole()[n as int]==b'%',text.whole()[n+1]==b'%',
+    ensures n+2*pairs<text.whole().len(),
+        forall |k:int|n<=k<n+2*pairs ==> #[trigger] text.whole()[k]==b'%',
+{
+    let ghost data=text.whole();
+    let mut pairs=1usize;
+    proof {
+        assert(data.last()==0);
+        assert(n+2<data.len());
+        assert forall |k:int| n<=k<n+2 implies #[trigger] data[k]==b'%' by {}
+    }
+    while text.look(n+2*pairs)==b'%' && text.look(n+2*pairs+1)==b'%'
+        invariant data==text.whole(),n+2*pairs<data.len(),data.len()<=usize::MAX,data.last()==0,
+            forall |k:int|n<=k<n+2*pairs ==> #[trigger] data[k]==b'%',
+        decreases data.len()-pairs,
+    {
+        pairs+=1;
+    }
+    pairs
+}
+
 pub const PLAIN:u8=0;
 pub const HH:u8=1;
 pub const H:u8=2;
@@ -260,15 +285,9 @@ impl<'a> Input<'a> {
         let ghost data=self.0.whole();
         let first=self.0.look(0);
         let (n,delimiter)=if first==0||first==b'%' {(0,first)} else {scan_literal(&self.0)};
-        let mut pairs=0usize;
-        while self.0.look(n+2*pairs)==b'%' && self.0.look(n+2*pairs+1)==b'%'
-            invariant
-                *self==*old(self),data==self.0.whole(),n+2*pairs<data.len(),data.len()<=usize::MAX,data.last()==0,
-                forall |k:int|n<=k<n+2*pairs ==> #[trigger] data[k]==b'%',
-            decreases data.len()-pairs,
-        {
-            pairs+=1;
-        }
+        let pairs=if delimiter==b'%' && self.0.look(n+1)==b'%' {
+            percent_pairs(&self.0,n)
+        } else { 0 };
         // The first half of the pairs looks like one percent sign for each.
         let text=self.0.first(n+pairs);
         self.0.pass(n+2*pairs);
