@@ -33,10 +33,14 @@ gcc -O2 -fno-builtin a.c -o a && ./a
 == alloc-holes 300s
 cat >a.c <<'EOF'
 #include <errno.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-/* Many live 600-byte blocks, every other one freed: about 150 MiB at most. */
+#include <sys/mman.h>
+static void *same(void *p) { return p; }
+/* Many live 600-byte blocks, every other one freed: about 150 MiB at most.
+ * Then what else needs a mapping of its own. */
 int main(void) {
     enum { N = 200000 };
     static char *p[N];
@@ -47,10 +51,18 @@ int main(void) {
     errno = 0;
     char *big = malloc(1 << 20);
     printf("failed %ld, then a megabyte %s\n", failed, big ? "ok" : strerror(errno));
+    int threads = 0;
+    for (pthread_t t; threads < 8 && !pthread_create(&t, 0, same, 0); threads++) pthread_join(t, 0);
+    char *two = mmap(0, 3 << 12, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    printf("threads %d, guarded page %d\n", threads, two != MAP_FAILED && !mprotect(two + 4096, 4096, PROT_READ));
+    for (int i = 0; i < N; i++) free(p[i]);
     FILE *f = fopen("/proc/self/maps", "r");
     if (!f) return puts("no maps"), 1;
     for (int c; (c = getc(f)) != EOF;) maps += c == '\n';
-    printf("info mappings %ld\n", maps);
+    printf("info mappings %ld after freeing all\n", maps);
+    fclose(f);
+    char l[200];
+    if ((f = fopen("/proc/self/status", "r"))) while (fgets(l, sizeof l, f)) if (!strncmp(l, "VmRSS:", 6)) printf("info after freeing all %s", l);
 }
 EOF
 gcc -O2 -fno-builtin a.c -o a && ./a

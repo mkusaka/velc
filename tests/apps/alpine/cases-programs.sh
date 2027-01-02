@@ -172,7 +172,7 @@ int main(void) {
     return 0;
 }
 EOF
-gcc -O2 -shared -fPIC so.c -o so.so && gcc -O2 -pthread a.c -o a -lm -lcrypt && ./a; echo status $?
+gcc -O2 -shared -fPIC so.c -o so.so && gcc -O2 -pthread a.c -o a -lm -lcrypt && ./a; s=$?; echo status $s; exit $s
 
 == prog-cxx 300s
 cat >a.cc <<'EOF'
@@ -220,7 +220,7 @@ int main() {
     std::promise<int> pr; auto fu = pr.get_future(); std::thread th([&] { pr.set_exception(std::make_exception_ptr(std::logic_error("passed on"))); }); try { fu.get(); } catch (const std::exception &e) { std::cout << e.what() << '\n'; } th.join();
 }
 EOF
-g++ -O2 -std=c++20 -pthread a.cc -o a && ./a; echo status $?
+g++ -O2 -std=c++20 -pthread a.cc -o a && ./a; s=$?; echo status $s; exit $s
 
 == prog-perl 300s
 cat >a.pl <<'EOF'
@@ -264,7 +264,7 @@ t(17);
 print qx(echo back-tick), system("exit 3") >> 8, "\n"; print "π" =~ /\p{Greek}/ ? "greek\n" : "no\n";
 t(18);
 EOF
-perl a.pl; echo status $?
+perl a.pl; s=$?; echo status $s; exit $s
 
 == prog-ruby 300s
 cat >a.rb <<'EOF'
@@ -289,11 +289,12 @@ def deep(n) = deep(n + 1); begin; deep(0); rescue SystemStackError; puts "stack"
 Tempfile.create { _1.write("z" * 100000); _1.flush; puts File.size(_1.path), _1.flock(File::LOCK_EX) }
 puts Dir.glob("*.{rb,sock}").sort.inspect, File.basename(File.realpath(".")), Dir.mkdir("dd"), ENV.fetch("TZ")
 EOF
-ruby a.rb; echo status $?
+ruby a.rb; s=$?; echo status $s; exit $s
 
 == prog-redis 300s
 redis-server --port 7777 --daemonize yes --dir $PWD --save '' --logfile $PWD/r.log --enable-debug-command yes
 for i in $(seq 100); do redis-cli -p 7777 ping >/dev/null 2>&1 && break; sleep 0.1; done
+redis-cli -p 7777 ping || exit 1
 c() { redis-cli -p 7777 "$@"; }
 c set k v; c get k; seq 1 20000 | sed 's/.*/set k& &/' | c --pipe | tail -1; c dbsize; c eval "local s=0 for i=1,100000 do s=s+i end return {s, string.format('%.14g', s/7), tostring(1/3)}" 0
 c zadd z 1.5 a 2.25 b -inf c; c zrange z 0 -1 withscores; c incrbyfloat f 0.1; c incrbyfloat f 1e20; c lpush l 3 1 2; c sort l; c sort l alpha desc
@@ -312,7 +313,7 @@ http { access_log $PWD/logs/access.log; types { text/html html; } default_type t
  server { listen 127.0.0.1:8080; listen 127.0.0.1:8443 ssl; ssl_certificate $PWD/cert.pem; ssl_certificate_key $PWD/key.pem; root $PWD/html; gzip on; gzip_min_length 10; gzip_types text/plain; client_max_body_size 10m;
   location /dir/ { autoindex on; } location /proxy/ { proxy_pass http://127.0.0.1:8080/; } location ~ ^/re/(\d+)$ { return 200 "num \$1\n"; } } }
 EOF
-nginx -e $PWD/logs/error.log -c $PWD/n.conf; echo $?; sleep 0.3
+nginx -e $PWD/logs/error.log -c $PWD/n.conf || exit 1; sleep 0.3; curl -sSf -o /dev/null http://127.0.0.1:8080/ || exit 1
 for u in / /big /dir/ /proxy/big /nothing /re/42; do echo "== $u"; curl -sS -D h http://127.0.0.1:8080$u | sha256sum; grep -vE '^(Date|Last-Modified|Server):' h; done 2>&1
 curl -sS --compressed http://localhost:8080/big | sha256sum; curl -sS -r 100-200 http://localhost:8080/big | sha256sum; curl -sSk https://localhost:8443/big | sha256sum; curl -sS --cacert cert.pem https://localhost:8443/
 curl -sS -Z --parallel-max 20 -o 'out#1' 'http://127.0.0.1:8080/big?[1-200]' 2>&1; cat out* | sha256sum
@@ -324,18 +325,18 @@ grep -E '\[(alert|crit|emerg)\]' logs/error.log | sed 's/.*\[/[/; s/[0-9]\+/N/g'
 == prog-openssl 300s
 head -c 20000000 /dev/zero >z; openssl dgst -sha256 z; openssl enc -aes-256-cbc -pbkdf2 -k secret -S 0102030405060708 -in z | openssl dgst -sha256
 openssl speed -seconds 1 -bytes 1024 -multi 4 sha256 >log 2>&1; echo $?; grep -c '^sha256' log
-openssl genrsa -out k 2048 2>/dev/null; echo hi >m; openssl dgst -sha256 -sign k -out s m; openssl pkey -in k -pubout >p; openssl dgst -sha256 -verify p -signature s m
+openssl genrsa -out k 2048 2>/dev/null; echo hi >m; openssl dgst -sha256 -sign k -out s m; openssl pkey -in k -pubout >p; openssl dgst -sha256 -verify p -signature s m || exit 1
 
 == prog-git 300s
 export GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@example.invalid GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@example.invalid GIT_AUTHOR_DATE='1700000000 +0000' GIT_COMMITTER_DATE='1700000000 +0000'
-git init -q -b main r; cd r; for i in $(seq 1 60); do seq 1 $((i*50)) >f$((i%9)); echo "line $i é" >>log.txt; git add -A; git commit -qm "commit $i"; done
+git init -q -b main r || exit 1; cd r; for i in $(seq 1 60); do seq 1 $((i*50)) >f$((i%9)); echo "line $i é" >>log.txt; git add -A; git commit -qm "commit $i"; done
 git checkout -qb side HEAD~10; echo side >s; git add s; git commit -qm side; git checkout -q main; git merge -q --no-edit side; git log --format='%H %ad %s' --date=iso | head -5; git rev-list --count HEAD
 git grep -n -E 'line [0-9]*7 ' | head -3; git blame -s log.txt | tail -2; git diff --stat HEAD~5 | tail -1; git -c pack.threads=4 gc -q; git fsck --full 2>&1; git count-objects -v | grep -v size
 git clone -q . ../c1; git -C ../c1 rev-parse HEAD; git clone -q --no-local file://$PWD ../c2; git -C ../c2 log --oneline | wc -l; git archive --format=tar HEAD | sha256sum; echo x >>log.txt; git stash -q; git stash pop -q; git status --short; git checkout -q log.txt
-git -c core.pager=cat log --grep='COMMIT 5' -i --format=%s | head -3; git bisect start HEAD HEAD~40 >/dev/null; git bisect run sh -c '! grep -q "line 33 " log.txt' 2>&1 | grep 'first bad'
+git -c core.pager=cat log --grep='COMMIT 5' -i --format=%s | head -3; git bisect start HEAD HEAD~40 >/dev/null; git bisect run sh -c '! grep -q "line 33 " log.txt' 2>&1 | grep 'first bad' || exit 1
 
 == prog-postgresql 600s user
-initdb -D d -U postgres --locale=C.UTF-8 -E UTF8 >init.log 2>&1; echo $?; pg_ctl -D d -w -l pg.log -o "-k $PWD -c listen_addresses=127.0.0.1 -p 5555 -c max_parallel_workers_per_gather=4 -c log_timezone=UTC -c timezone=UTC" start >/dev/null; echo $?
+initdb -D d -U postgres --locale=C.UTF-8 -E UTF8 >init.log 2>&1; echo $?; pg_ctl -D d -w -l pg.log -o "-k $PWD -c listen_addresses=127.0.0.1 -p 5555 -c max_parallel_workers_per_gather=4 -c log_timezone=UTC -c timezone=UTC" start >/dev/null || exit 1
 q() { psql -h 127.0.0.1 -p 5555 -U postgres -XAtq -v ON_ERROR_STOP=0 -c "$1" 2>&1; }
 q "create table t as select g id, md5(g::text) h, (g%97)::numeric/7 n from generate_series(1,300000) g"; q "create index on t(h)"; q "analyze t"
 q "select count(*), sum(n)::numeric(20,6), min(h), max(h) from t"; q "set min_parallel_table_scan_size=0; set parallel_setup_cost=0; select count(*) from t where h like 'ab%'"
@@ -347,7 +348,7 @@ pgbench -h 127.0.0.1 -p 5555 -U postgres -i -s 2 postgres >/dev/null 2>&1; echo 
 pg_dump -h 127.0.0.1 -p 5555 -U postgres -t t postgres | grep -vc restrict; pg_ctl -D d -w stop >/dev/null; echo $?; grep -cE 'PANIC|terminated by signal|TRAP' pg.log; true
 
 == prog-sqlite 300s
-sqlite3 db "pragma journal_mode=wal; create table t(a integer primary key, b text, c real); with recursive g(x) as (select 1 union all select x+1 from g where x<400000) insert into t select x, printf('%08x', x*2654435761 % 4294967296), x/7.0 from g; create index i on t(b); select count(*), sum(c), min(b), max(b) from t; select round(2.5), 1e300*1e10, date('2024-01-31','+1 month'), strftime('%j %W %s','2024-03-01'), upper('abc é'), quote(0.1), printf('%.20g', 1.0/3); pragma integrity_check; vacuum;"; sqlite3 db .dump | sha256sum
+sqlite3 db "pragma journal_mode=wal; create table t(a integer primary key, b text, c real); with recursive g(x) as (select 1 union all select x+1 from g where x<400000) insert into t select x, printf('%08x', x*2654435761 % 4294967296), x/7.0 from g; create index i on t(b); select count(*), sum(c), min(b), max(b) from t; select round(2.5), 1e300*1e10, date('2024-01-31','+1 month'), strftime('%j %W %s','2024-03-01'), upper('abc é'), quote(0.1), printf('%.20g', 1.0/3); pragma integrity_check; vacuum;"; sqlite3 db .dump | sha256sum; [ -s db ]
 
 == prog-node 300s
 cat >a.js <<'EOF'
@@ -365,4 +366,4 @@ const fs = require('fs'), crypto = require('crypto'), zlib = require('zlib'), cp
   process.on('SIGUSR2', () => { console.log('usr2'); process.exit(3); }); process.kill(process.pid, 'SIGUSR2'); setTimeout(() => {}, 1000);
 })();
 EOF
-node a.js; echo status $?
+node a.js; s=$?; echo status $s; [ $s = 3 ]  # the script ends with exit(3)

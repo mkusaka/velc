@@ -5,7 +5,8 @@ Runs the cases of cases*.sh in two Alpine roots that differ in one file, the
 dynamic linker /lib/ld-musl-ARCH.so.1: Alpine's musl and velc's libc.so.
 Needs Linux with unprivileged user namespaces; downloads only pinned files.
 --musl adds a third root with an unpatched musl 1.2.6 for the cases that differ.
---lock resolves PACKAGES again and rewrites packages-ARCH.lock."""
+--lock resolves PACKAGES again, with the network, and rewrites packages-ARCH.lock;
+it runs no case."""
 import argparse, difflib, hashlib, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, time, urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -196,8 +197,10 @@ def main():
     os.umask(0o022)
     work = args.work.resolve()
     base = base_root(work, arch, args.lock)
-    if not args.lock:  # loopback of the private network namespace
-        checked(base, ["/sbin/ip", "link", "set", "lo", "up"])
+    if args.lock:  # it had the network, so no case runs
+        return
+    # loopback of the private network namespace
+    checked(base, ["/sbin/ip", "link", "set", "lo", "up"])
     libs = {"musl": base / f"lib/ld-musl-{arch}.so.1", "velc": args.velc}
     if args.musl:
         libs["ref"] = args.musl
@@ -220,7 +223,9 @@ def main():
             elif a[:3] == b[:3] and a[:3] != b2[:3]:
                 verdict, b = "DIFFERS", b2
         if not verdict:
-            verdict = "DIFFERS" if a[:3] != b[:3] else "same" if a[0] == 0 else "same-failure"
+            # Equal failure tests nothing, unless the case says why musl fails it.
+            expected = re.search(r"^# fails under musl: \S", case[4], re.M)
+            verdict = "DIFFERS" if a[:3] != b[:3] else "same" if a[0] == 0 else "same-failure" if expected else "BOTH-FAIL"
         results[name] = verdict
         slow = tb > 1.3 * ta + 0.3
         if slow:
@@ -234,13 +239,14 @@ def main():
             if "ref" in roots:
                 c = run(roots["ref"], case)
                 print(f"  unpatched musl equals: {'Alpine musl' if c[:3] == a[:3] else 'velc' if c[:3] == b[:3] else 'neither'}")
-        elif verdict == "same-failure":
+        elif verdict in ("same-failure", "BOTH-FAIL"):
             print("\n".join("    " + l[:300] for l in (a[1] + a[2]).decode(errors="replace").splitlines()[-15:]))
     count = {v: list(results.values()).count(v) for v in sorted(set(results.values()))}
     print(f"{arch}: {len(results)} cases {count}")
     print(f"differs: {[n for n, v in results.items() if v == 'DIFFERS']}")
     print(f"unstable: {[n for n, v in results.items() if v == 'UNSTABLE']}")
+    print(f"fails under both: {[n for n, v in results.items() if v == 'BOTH-FAIL']}")
     print(f"over 1.3 times musl: {slower}")
-    sys.exit("DIFFERS" in results.values() or not results)
+    sys.exit(bool({"DIFFERS", "BOTH-FAIL"} & set(results.values())) or not results)
 
 main()

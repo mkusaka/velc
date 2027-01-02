@@ -5,9 +5,10 @@ rss() { for p in /proc/[0-9]*; do [ "$(cat $p/comm 2>/dev/null)" = "$1" ] && awk
 == soak-redis 900s
 redis-server --port 7777 --daemonize yes --dir $PWD --save '' --logfile $PWD/r.log
 for i in $(seq 100); do redis-cli -p 7777 ping >/dev/null 2>&1 && break; sleep 0.1; done
+redis-cli -p 7777 ping || exit 1
 start=$(date +%s); n=0; echo "info start rss $(rss redis-server)"
 while [ $(($(date +%s)-start)) -lt 240 ]; do
-    for size in 16 700 5000; do redis-benchmark -p 7777 -q -n 20000 -c 50 -r 20000 -d $size -t set,get,lpush,lpop,sadd,hset,spop,zadd,zpopmin >/dev/null 2>&1 || echo bench failed; done
+    for size in 16 700 5000; do redis-benchmark -p 7777 -q -n 20000 -c 50 -r 20000 -d $size -t set,get,lpush,lpop,sadd,hset,spop,zadd,zpopmin >/dev/null 2>&1 || { echo bench failed; exit 1; }; done
     redis-cli -p 7777 flushall >/dev/null; redis-cli -p 7777 bgsave >/dev/null; n=$((n+1))
     [ $((n%5)) = 0 ] && echo "info round $n at $(($(date +%s)-start)) s rss $(rss redis-server)"
 done
@@ -21,10 +22,10 @@ daemon on; worker_processes 4; error_log $PWD/logs/error.log; pid $PWD/nginx.pid
 http { access_log off; sendfile on; client_body_temp_path $PWD/tmp/b; proxy_temp_path $PWD/tmp/p; fastcgi_temp_path $PWD/tmp/f; uwsgi_temp_path $PWD/tmp/u; scgi_temp_path $PWD/tmp/s;
  server { listen 127.0.0.1:8080; root $PWD/html; gzip on; gzip_types text/plain application/octet-stream; location /proxy/ { proxy_pass http://127.0.0.1:8080/; } } }
 EOF
-nginx -e $PWD/logs/error.log -c $PWD/n.conf; sleep 0.3
+nginx -e $PWD/logs/error.log -c $PWD/n.conf || exit 1; sleep 0.3
 start=$(date +%s); n=0; echo "info start rss $(rss nginx)"
 while [ $(($(date +%s)-start)) -lt 240 ]; do
-    curl -sS --compressed -Z --parallel-max 50 -o /dev/null 'http://127.0.0.1:8080/small?[1-2000]' -o /dev/null 'http://127.0.0.1:8080/proxy/big?[1-200]' || { echo curl failed; break; }
+    curl -sS --compressed -Z --parallel-max 50 -o /dev/null 'http://127.0.0.1:8080/small?[1-2000]' -o /dev/null 'http://127.0.0.1:8080/proxy/big?[1-200]' || exit 1
     n=$((n+1)); [ $((n%50)) = 0 ] && echo "info round $n at $(($(date +%s)-start)) s rss $(rss nginx)"
 done
 echo "info end rounds $n rss $(rss nginx)"

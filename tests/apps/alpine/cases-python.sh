@@ -2,13 +2,14 @@
 # report; output and times are not. A run without a report shows the end of its log.
 pt() {
     timeout 800 python3 -m test --junit-xml="$PWD/j.xml" "$1" >log 2>&1; echo "status $?"
-    python3 - <<'P' || tail -n 30 log
+    python3 - <<'P' || { tail -n 30 log; return 1; }
 import xml.etree.ElementTree as E
 rows = []
 for t in E.parse("j.xml").iter("testcase"):
     rows.append(t.get("name") + " " + ",".join(sorted(c.tag for c in t if c.tag in ("skipped", "failure", "error"))))
 print("\n".join(sorted(rows)))
 print("info tests", len(rows))
+raise SystemExit(not rows)
 P
 }
 
