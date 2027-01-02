@@ -14,6 +14,7 @@ core/odd2_4_8	crates/velc-mem/src/compare.rs	raw::odd4(c.dst.add(p), c.src.add(p
 core/one_store	crates/velc-string/src/verified_copy.rs	at.write_volatile(b)	at.write_volatile(b | 1)	both
 core/copy_windows	crates/velc-string/src/verified_copy.rs	concat!($store, " {b:", $r, "}, [{d}, {t}]")	concat!($store, " {b:", $r, "}, [{d}]")	aarch64
 core/swap_window	crates/velc-sort/src/lib.rs	copy_nonoverlapping(b,a,N);	copy_nonoverlapping(b,a,N-1);	both
+core/sort_callback	crates/velc-sort/src/lib.rs	unsafe { c(a,b) }	unsafe { c(b,a) }	both
 velc-base/copy_into	crates/velc-base/src/caller.rs	to.add(k), from.len())	to.add(k), from.len().min(63))	both
 velc-lock/seen_word	crates/velc-lock/src/seen.rs	a.fetch_sub(1, order)	a.fetch_sub(2, order)	both
 velc-lock/signed_word	crates/velc-lock/src/word.rs	a.swap(new, order)	{ let _ = a.swap(new, order); new }	both

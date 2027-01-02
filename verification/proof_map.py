@@ -97,7 +97,7 @@ cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
 strchr strchrnul index strrchr rindex strspn strcspn strpbrk
-memchr memrchr
+memchr memrchr bsearch qsort
 strcat strncat strlcpy strlcat strcpy stpcpy strncpy stpncpy
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
@@ -1236,6 +1236,11 @@ def check_result_slice_premises(right):
         if "V10" in right.verdicts(name, "x86_64")[4].split():
             raise SystemExit(f"--test: {name} on x86-64 received the Arm leaf premise")
     for arch in ledger.ARCHES:
+        for name, extra in (("bsearch", set()), ("qsort", {"O10", "O11"})):
+            _, safety, result, ends, used = right.verdicts(name, arch)
+            if (safety, result) != (PROVEN, PROVEN) or kind(ends) != PARTLY or not (
+                    extra | {"I18", "I19", "U3", "U8"}) <= set(used.split()):
+                raise SystemExit(f"--test: {name} on {arch} lacks the conditional callback result")
         for name in ("memchr", "memrchr"):
             _, safety, result, _, used = right.verdicts(name, arch)
             need = {"I15", "I16", "O8", "O9", "V9" if arch == "aarch64" else "V6"}

@@ -18,7 +18,7 @@ TRUST = {
     "block_aarch64": {"stop_mask", "quiet_mask", "zero_words"},
     "block_x86_64": {"stop_mask"},
     "verified_find": {"observe"},
-    "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
+    "sort": {"Answers", "bridge_address", "call_plain", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
     "representation": {"encode_transport32", "decode_binary32", "encode_transport64", "decode_binary64"},
     "decomp_sse": {"fp_effect32", "fp_effect64"},
@@ -139,7 +139,7 @@ for module, items in {
     "fnmatch": "fold matches inside next leading_ok find_closing matched retry_star",
     "math::bits": "abs64 sign_copy64 sign64 finite64 classify64 abs32 sign_copy32 sign32 finite32 classify32",
     "path::scans": "given read width reverse fill_byte",
-    "sort": "bounds window record_at search_pointer windows left sift traced_compare credit_spend credit_total bottom_up heap_depth_word_cap up_heap_band insert limited_insert repair ascending_sample extract reorder sort_cells sort_array search_array rows compare find monotone reverse exchange exchange_bytes",
+    "sort": "bounds window record_at search_pointer windows left sift traced_compare credit_spend credit_total bottom_up heap_depth_word_cap up_heap_band insert limited_insert repair ascending_sample extract reorder sort_cells sort_array search_array rows compare find monotone reverse exchange exchange_bytes bsearch qsort __qsort_r compare_bridge",
     "integer": "magnitude from_magnitude signed_image division swap_pairs rank_at first abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
 }.items():
     missing.extend(f"velc::{module}::{item}" for item in items.split()

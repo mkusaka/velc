@@ -132,6 +132,9 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
 LCAT_WRITE_LOAN = ("core", STRING + "extended.rs", "shared_lcat_caller", "let cap = 2;", "let cap = 3;")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", "velc-sort/src/lib.rs", "bsearch",
+     "unsafe {search_array(key as *const u8,base as *const Raw,n,size,cmp,cells,answers) as P}",
+     "let hit = unsafe {search_array(key as *const u8,base as *const Raw,n,size,cmp,cells,answers) as P}; hit.with_addr(hit.addr() ^ 1)"),
     ("core", MEM + "extra.rs", "memrchr", "searching(&span, x, true)", "searching(&span, x ^ 1, true)"),
     ("core", MEM + "extra.rs", "memchr", "searching(&span, x, false)",
      "{ let r = searching(&span, x, false); r.with_addr(r.addr() ^ 1) }"),
@@ -309,6 +312,7 @@ ENTRY_OBLIGATIONS = {
 }
 ROWS = [
     *ASSERT_ONLY,
+    ("core", "velc-sort/src/lib.rs", "qsort", "let ctx=cmp as P;", "let ctx=null_mut::<c_void>();"),
     FRAME_BYPASS,
     LCAT_WRITE_LOAN,
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
@@ -2649,7 +2653,8 @@ spec"""),
     ("core", SORT + "lib.rs", "search_pointer", "Some(i)=>record_at(s.base,i,", "Some(_i)=>record_at(s.base,0,"),
     # An order that nobody promised, and an array that is smaller than its elements.
     ("core", SORT + "lib.rs", "compare", "    ensures r<=0 ==>", "    ensures s.answers@.ordered(), r<=0 ==>"),
-    ("core", SORT + "lib.rs", "sort_array", "lend_valued(base,n*size)", "lend_valued(base,n)"),
+    ("core", SORT + "lib.rs", "sort_array", "sort_cells(base,n,size,cmp,ctx,cells,answers)",
+     "sort_cells(base,n,size.saturating_add(1),cmp,ctx,cells,answers)"),
     ("velc-bytes", "scans.rs", "clear_tail", "fill_byte(c,i,0);", "fill_byte(c,i,1);"),
     # A store outside the string or to another character, and a store that nobody notices.
     ("velc-bytes", "scans.rs", "fill_byte", "requires j<old(c).limit, old(c).valid(),", "requires old(c).valid(),"),
