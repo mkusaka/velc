@@ -625,6 +625,25 @@
   },
   {
     "symbols": [
+      "strtok"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::verified_scan::scan_set",
+      "strings::verified_scan::scan_reject",
+      "strings::verified_scan::materialize",
+      "strings::verified_copy::mark_token",
+      "strings::verified_copy::token_pointers",
+      "strings::verified_copy::token_slot",
+      "extent::load",
+      "extent::store"
+    ],
+    "property": "Skip policy, token and continuation, and the exact delimiter update.",
+    "trust": "The process-wide continuation pointer is an atomic cell outside the checked tokenizer.",
+    "remaining": "State the global continuation as a loan and carry the result to the entry."
+  },
+  {
+    "symbols": [
       "strverscmp"
     ],
     "classification": "checked-logic",
@@ -2808,6 +2827,23 @@
     "property": "Exact supported UTC half-open interval for i32 tm_year (both success and refusal), Euclidean day split, Gregorian containing January interval with leap-sensitive day count, and derived weekday and yday.",
     "trust": "I35 lends the input and the conditional output; U3 erases the loans. A9 identifies the thread-local errno history and O12 names the UTC literal. ELF binds gmtime_r to the private checked entry.",
     "remaining": "No independent uniqueness theorem for arbitrary date triples or specified padding value. The static gmtime wrapper is not promoted."
+  },
+  {
+    "symbols": [
+      "gmtime"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "civil::tm_at",
+      "civil::decompose",
+      "civil::date_at",
+      "civil::split_day",
+      "civil::clock_fields",
+      "civil::weekday"
+    ],
+    "property": "The conversion of gmtime_r: the supported UTC interval, the day split, the Gregorian date, the weekday and the day of the year.",
+    "trust": "The static result record belongs to the entry, as in C.",
+    "remaining": "State the ownership of the static record and carry the result to the entry."
   },
   {
     "symbols": [
