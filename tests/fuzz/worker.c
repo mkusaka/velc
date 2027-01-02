@@ -7,8 +7,10 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <sys/mman.h>
+#include <sys/ptrace.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
+#include <sys/user.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <ucontext.h>
@@ -206,6 +208,39 @@ static void child_crashed(int number, siginfo_t *info, void *context)
 #endif
 	leave(98);
 }
+#ifdef __x86_64__
+/* The handler of a child sees only the 0 that it came to, not who sent it there:
+ * the work again, one instruction at a time. 0 if it does not get to 0 again. */
+static uint64_t before_zero(void (*work)(void))
+{
+	int status;
+	uint64_t last = 0;
+	struct user_regs_struct r;
+	pid_t p = fork();
+	if (p < 0) die("fuzz: fork\n");
+	if (!p) {
+		if (ptrace(PTRACE_TRACEME, 0, 0, 0) || raise(SIGSTOP)) die("fuzz: ptrace\n");
+		work();
+		leave(0);
+	}
+	while (waitpid(p, &status, 0) != p);
+	if (!WIFSTOPPED(status)) die("fuzz: ptrace\n");
+	for (long n = 0; n < 1 << 22 && WIFSTOPPED(status) && (WSTOPSIG(status) == SIGSTOP || WSTOPSIG(status) == SIGTRAP); n++) {
+		if (ptrace(PTRACE_GETREGS, p, 0, &r)) die("fuzz: ptrace\n");
+		if (!r.rip) break;
+		last = r.rip;
+		if (ptrace(PTRACE_SINGLESTEP, p, 0, 0)) die("fuzz: ptrace\n");
+		while (waitpid(p, &status, 0) != p);
+	}
+	int there = WIFSTOPPED(status) && !ptrace(PTRACE_GETREGS, p, 0, &r) && !r.rip;
+	if (WIFSTOPPED(status)) {
+		kill(p, SIGKILL);
+		while (waitpid(p, &status, 0) != p);
+	}
+	return there ? last : 0;
+}
+#endif
+/* pc is where the child died; for a jump to 0 on x86-64, where it jumped from. */
 int in_child(void (*work)(void), unsigned long *pc, unsigned long *address)
 {
 	size_t size = sizeof *report + edges + region_bytes;
@@ -227,6 +262,9 @@ int in_child(void (*work)(void), unsigned long *pc, unsigned long *address)
 	if (edges) memcpy(counters, report->bytes, edges);
 	if (region_bytes) memcpy(regions, report->bytes + edges, region_bytes);
 	*pc = report->pc, *address = report->address;
+#ifdef __x86_64__
+	if (report->signal && !report->pc) *pc = before_zero(work);
+#endif
 	return report->signal ? report->signal : WIFSIGNALED(status) ? WTERMSIG(status) : 0;
 }
 
