@@ -837,17 +837,33 @@ unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool,
     }
     let tracked writer = md.tracked_borrow_mut();
     let ghost at = writer.read_origin(buf as *const u8);
+    let ghost limit = writer.start()@.addr + writer.image().len();
     proof {
         crate::caller::layouts();
         broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        writer.place_of();
         writer.read_window(buf as *const u8, view);
-        assert(0 <= at && at + end < writer.image().len());
+        assert(limit <= usize::MAX);
+        assert(writer.image() == old);
+        assert(0 <= at && at + end < old.len());
         assert(crate::extent::place(writer.start(), at) == buf);
     }
     let tracked mut tail = writer.split_off(at);
     unsafe { put(buf, end, 0, Tracked(&mut tail)); }
-    proof { rejoin(writer, tail); }
-    TokenStep { token: Some(skip), next: Some(end + 1), skipped: Ghost(skip), tail: Ghost(suffix) }
+    proof {
+        assert(writer.start()@.addr + writer.image().len() + tail.image().len() == limit);
+        rejoin(writer, tail);
+        let updated = old.update(at + end, Some(0u8));
+        assert(writer.image() =~= updated) by {
+            assert forall |i: int| 0 <= i < old.len() implies #[trigger] writer.image()[i] == updated[i] by {
+                if i < at { assert(old.take(at)[i] == old[i]); }
+                else if i != at+end { assert(old.skip(at)[i-at] == old[i]); }
+            }
+        }
+    }
+    let step = TokenStep { token: Some(skip), next: Some(end + 1), skipped: Ghost(skip), tail: Ghost(suffix) };
+    proof { assert(token_step(view, set, old, writer.image(), at, skip_empty, step)); }
+    step
 }
 }
 
