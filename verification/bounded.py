@@ -46,7 +46,8 @@ HARNESSES = {
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
     "netdb": "empty_databases",
-    "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers",
+    "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers "
+              "signal::group_signal signal::change_mask signal::legacy_mask signal::suspend signal::alt_stack",
     "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base",
     "posixmq": "all",
     "postimer": "all",
@@ -153,6 +154,8 @@ COMPLETE = {
         "stdlib::seeds": "srand48 seed48 lcong48", "stdlib::numbers": "rand_r",
         "stdlib::numbers48": "erand48 drand48 nrand48 lrand48 jrand48 mrand48",
         "signal_sets": "sigemptyset sigfillset sigaddset sigdelset sigismember sigorset sigandset sigisemptyset",
+        "signal::group_signal": "killpg", "signal::change_mask": "sigprocmask pthread_sigmask",
+        "signal::legacy_mask": "sighold sigrelse", "signal::suspend": "sigsuspend", "signal::alt_stack": "sigaltstack",
         "thread_setters": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
                           "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize "
                           "pthread_attr_setstacksize pthread_attr_setstack",
@@ -192,6 +195,8 @@ COMPLETE = {
 HARMLESS = {
     ("velc-c", "word_attributes"): "about the answer of the kernel, which only setrobust and setprotocol ask for",
     ("velc-c", "signal_sets"): "representative aligned placements of three sets and an arbitrary observed word",
+    **{("velc-c", f"signal::{h}"): "the Linux status syscall returns zero or a negative errno"
+       for h in ("group_signal", "change_mask", "legacy_mask", "alt_stack")},
     ("termios", "terminal_io"): "zero-or-error replies only for the two limited PID queries",
     ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
     ("posix", "link_target"): "a native readlink result is a Linux error or an int byte count bounded by the requested capacity",
@@ -449,6 +454,17 @@ ROWS = [
      "streams::stdio_ext::discard_windows", ("stdio", "__fpurge discards both cursor windows and keeps the buffer")),
     ("stdio", "stdio_ext.rs", "unsafe { file(p) }.raise(F_ERR);", "unsafe { file(p) }.raise(F_EOF);",
      "streams::stdio_ext::set_error_bit", ("stdio", "__fseterr changes only the error bit")),
+    ("velc-c", "../../velc-thread/src/mask.rs", "Some(pid) => kill(pid, sig),", "Some(_pid) => kill(pgrp, sig),",
+     "signal::group_signal", ("native_signals", "killpg selects the negated group and preserves the signal")),
+    ("velc-c", "../../velc-thread/src/mask.rs", "write_word(old, public_word(word(old)))", "write_word(old, word(old))",
+     "signal::change_mask", ("native_signals", "signal mask output hides all three private signals")),
+    ("velc-c", "../../velc-thread/src/signal.rs", "change_legacy_mask(sig, true)",
+     "change_legacy_mask(sig, false)", "signal::legacy_mask",
+     ("native_signals", "legacy signal mask selects one signal and the block direction")),
+    ("velc-c", "../../velc-thread/src/sigwait.rs", "point(130, mask as usize, 8, 0, 0, 0, 0)",
+     "point(130, mask as usize, 7, 0, 0, 0, 0)", "signal::suspend", REGISTER),
+    ("velc-c", "../../velc-thread/src/signal.rs", "let min = min_alt_stack(auxv::value(51));", "let min = 0;",
+     "signal::alt_stack", ("native_signals", "sigaltstack validates the native minimum before calling Linux")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [
@@ -559,7 +575,7 @@ def kinds(unit, arch):
     if not path.exists():
         return {}
     text = path.read_text()
-    if extra := {"dirfd": "directory.rs", "linux": "locks.rs", "velc-c": "rng.rs"}.get(unit):
+    for extra in {"dirfd": ("directory.rs",), "linux": ("locks.rs",), "velc-c": ("rng.rs", "native_signals.rs")}.get(unit, ()):
         text += path.with_name(extra).read_text()
     text = re.sub(r"//.*", "", text)
     found = {}
