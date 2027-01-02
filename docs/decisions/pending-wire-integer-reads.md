@@ -19,6 +19,10 @@ Neither first job reached differential testing. Run 53334476059 rejected the
 new empty invariant masks because the existing slice coercion and indexed
 read carry default masks. Keep the existing mask scope; the entries do not
 use an atomic invariant. Leave the read permissions and result claims intact.
+Run 53336531346 matched every compared object and passed native tests and proof
+controls; the x86-64 package gate refused the two new linker-only attributes.
+List those exact names in the boundary inventory without changing the check or
+refreshing integration's reviewed manifest.
 
 Reject wrong entry results and a read one byte beyond the four-octet extent.
 Run the pinned integer matrix and read-only guard fixture in native static
