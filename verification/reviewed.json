@@ -3923,7 +3923,7 @@
     "sha256": "0276fdddcf32ee252305ff9d96a8b2e0249489b5f4ecc8864bdff1f5545dc9ce"
   },
   "crates/velc-stdio/src/cookie.rs": {
-    "sha256": "391563e1fa84187e70f73d65bba57661c3b2f206b3ffa5fa53099c39b57ddc21"
+    "sha256": "1c04c19a638de8a7f9dc68f7881c12d09c57ddf98550867cae00ba6b164f64df"
   },
   "crates/velc-stdio/src/err.rs": {
     "sha256": "3da8dcfdd9d85ddc8e6569196699064bade4acb5e521d64e3cc99807c9183863"
@@ -3964,7 +3964,7 @@
       "allocate",
       "resize"
     ],
-    "sha256": "b85cd61dd551418829731e1170255addcd0b0bf42eb2f4369e540603a933bea1",
+    "sha256": "08cb84457e6cd2686048600b58d79d5dac7f651987d42db7f47f55c0d26d8787",
     "type_invariants": [
       "valid",
       "valid"
@@ -5321,7 +5321,7 @@
     "sha256": "d855ef8d6648b6c706787cbb4fdc55e3c480db27befcbc71d4421e5b45d2a04b"
   },
   "tests/civil/proof-negative.sh": {
-    "sha256": "8ba24b8f7f5113109de2b00207b0cba03b00375ba954d360d9b52919fcddef07"
+    "sha256": "761d7ddd79e5ba2443424519d0159d4f14e91ba5cce91d1e31087fc8a8d522b2"
   },
   "tests/civil/smoke.c": {
     "sha256": "04d15ba5451aa87bb6085bcf23964b2a28e4c9c876662f12dd3927117e0d0402"
@@ -9711,7 +9711,7 @@
     "sha256": "7d3acbe72532434037126c450a8c829db17854b417d894ddd626f114732d8e3a"
   },
   "verification/bounded.py": {
-    "sha256": "3248456c9427238f9c65a194cf0e822d734f2bc2b0bd9e877abe88c13835f94a"
+    "sha256": "71f1be0ec5b4813d355b4d7120e1d385b9544532c4c238809adfb14fabbbf706"
   },
   "verification/bounded/accounts.rs": {
     "sha256": "9a809ef92e2d0f2464b4c5b617dcc0003a8e9b49f9bce812a26af59a34760c7f"
@@ -9852,7 +9852,7 @@
   },
   "verification/bounded/stdio.rs": {
     "harness_conditions": 3,
-    "sha256": "3e3899a5ea8434282bbe928a4a679c3708e044fbc538e2d06b8099dc2c2d1120"
+    "sha256": "a303daefefbfb0b2a3bb21320bc281f13c2f5780af27a8bf7c9688031189d275"
   },
   "verification/bounded/stdio_image.rs": {
     "erased_view_construction_sites": 1,
@@ -10045,7 +10045,7 @@
     "sha256": "1e2b93dfc8b2fbb317a3796e41660d0c04d4d233933b7a27a675ca93f12b02b2"
   },
   "verification/check.py": {
-    "sha256": "cdc04c42cd6ab9de6d0a94284fef89c58e62cbf83bca132895d63d21e7768aa1"
+    "sha256": "a7cf6dba39ba0f026fa92768d4bb05477d7ae4ce2cb02c6b71c2c8ac4be200e0"
   },
   "verification/components.py": {
     "sha256": "373fb4a5e850573befe9c243eef6d0a917d9c4a2616d4a87c77eb29b68527ab6"

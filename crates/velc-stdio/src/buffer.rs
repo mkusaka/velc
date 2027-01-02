@@ -637,6 +637,7 @@ impl Buffer {
         ensures
             !r@.reading && !r@.writing && r@.capacity == size,
             r@.unread.len() == 0 && r@.pending.len() == 0 && r@.spare == 0 && r@.room == 0,
+            r.backing() == buf,
         no_unwind
     {
         let tracked mut bytes = Bytes { at: Map::tracked_empty() };
@@ -651,6 +652,10 @@ impl Buffer {
             && used(self.c, a) ==> self.bytes@.at[a].ptr() == there(buf, a)
     }
 
+    pub closed spec fn backing(self) -> *mut u8 {
+        self.c.buf
+    }
+
     /// Memory for the next window, as setvbuf gives it. The one in use stays.
     ///
     /// # Safety
@@ -659,6 +664,7 @@ impl Buffer {
     pub unsafe fn replace(&mut self, buf: *mut u8, size: usize)
         requires reachable(buf, UNGET as int, size as int), old(self).joins(buf, size as int),
         ensures final(self)@ == (Contents { capacity: size as int, ..old(self)@ }),
+            final(self).backing() == buf,
         no_unwind
     {
         proof {
@@ -668,7 +674,7 @@ impl Buffer {
             self.bytes.borrow_mut().at.tracked_remove_keys(gone);
         }
         if self.c.rpos.addr() == 0 && self.c.wbase.addr() == 0 {
-            *self = unsafe { Self::new(buf, size) };
+            *self = unsafe { Buffer::new(buf, size) };
             proof {
                 assert(self@.unread =~= old(self)@.unread);
                 assert(self@.pending =~= old(self)@.pending);
@@ -686,6 +692,8 @@ impl Buffer {
     /// Without room, so that every byte goes to the file at once.
     pub fn unbuffered(&mut self)
         ensures final(self)@ == (Contents { capacity: 0, ..old(self)@ }),
+            final(self).backing() == old(self).backing(),
+            old(self)@.capacity == 0 ==> *final(self) == *old(self),
         no_unwind
     {
         proof { use_type_invariant(&*self); }

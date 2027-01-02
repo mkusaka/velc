@@ -1,6 +1,6 @@
-# Pending: Prove the executing stdio mode parser entry
+# 0274: Prove the executing stdio mode parser entry
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 `__fmodeflags(const char *)` is a static ABI entry with one unrestricted parameter. It may start within a readable object, including at its last byte if that byte is zero. The contract needs initialized, unchanged bytes only through the first NUL; there is no second pointer and no disjointness requirement. The `freopen` path supplies the same string loan; its FILE and kernel operations remain outside this proof.
 

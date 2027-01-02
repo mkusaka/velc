@@ -83,10 +83,10 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-c/src/setjmp.rs": "__sigsetjmp_tail longjmp",
     "crates/velc-sem/src/standalone.rs": "sem_init sem_destroy sem_post sem_trywait sem_getvalue sem_timedwait sem_wait",
     "crates/velc-stdio/src/stdio.rs": "vsnprintf vsprintf",
-    "crates/velc-stdio/src/stdio_ext.rs": "__fsetlocking __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __freadptr __freadptrinc __fseterr __fpurge",
+    "crates/velc-stdio/src/stdio_ext.rs": "__fsetlocking __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __freadptr __freadptrinc __fseterr __fpurge setlinebuf setbuffer",
     "crates/velc-textdomain/src/standalone.rs": "__gettextdomain textdomain",
     "crates/velc-stdio/src/stream_lock.rs": "contended enter kernel_tid leave",
-    "crates/velc-stdio/src/streams.rs": "__fmodeflags __velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow",
+    "crates/velc-stdio/src/streams.rs": "__fmodeflags setvbuf setbuf __velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow",
     "crates/velc-thread_unit/src/standalone.rs": "__velc_equal __velc_self",
     "crates/velc-aio/src/standalone.rs": "aio_error aio_return",
     "crates/velc-thread_sync_extra/src/standalone.rs": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_barrier_destroy pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",
@@ -145,7 +145,7 @@ ENDLESS = {
     "crates/velc-stdio/src/buffer.rs": "send",
     "crates/velc-stdio/src/wide_scan.rs": "solid text",
     # The decoder of another unit ends every character.
-    "crates/velc-stdio/src/wide_streams.rs": "next",
+    "crates/velc-stdio/src/wide_streams.rs": "next_oriented",
     "crates/velc-thread/src/rwlock.rs": "enter leave",
     "crates/velc-temp/src/entropy.rs": "gather",
     "crates/velc-thread_sync_extra/src/standalone.rs": "begin_once enter spin_wait meet await_turn depart destroy_count",
@@ -159,7 +159,8 @@ OPAQUE_SPECS = {"crates/velc-sort/src/lib.rs": ("permutation_rel", "tied"),
                 "crates/velc-net_unit/src/wire_comp.rs": ("chain",),
                 "crates/velc-random/src/standalone.rs": ("lcg64_spec",),
                 "crates/velc-strtod/src/ring_words.rs": ("upward_carry", "divided_words"),
-                "crates/velc-wctype/src/standalone.rs": ("encodes", "decoded", "packed_rows")}
+                "crates/velc-wctype/src/standalone.rs": ("encodes", "decoded", "packed_rows"),
+                "crates/velc-stdio/src/wide_streams.rs": ("widened",)}
 # Types whose content only trusted bodies know: ghost ones, and a C function.
 OPAQUE_TYPES = {"crates/velc-aio/src/standalone.rs": "pub struct Aiocb",
                 "crates/velc-aio/src/list.rs": ("pub(super) tracked struct Operation", "pub(super) tracked struct Notice"),

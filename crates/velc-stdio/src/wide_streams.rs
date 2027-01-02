@@ -5,6 +5,8 @@ use super::super::caller::lendable;
 use super::super::caller::{Room, at, at_mut, head};
 use super::*;
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 unsafe extern "C" {
     fn __ctype_get_mb_cur_max() -> usize;
     fn __velc_stream_mb_decode(
@@ -177,9 +179,13 @@ pub(super) fn decode_byte(b:u8,state:&mut u32,utf:bool)->Decoded {
 }
 /// The next character of the stream, or `WEOF`. The byte that ends a character too early
 /// stays in the stream.
-#[verifier::exec_allows_no_decreases_clause]
 fn next(f:&mut Stream<'_>)->u32 {
     orient(f);
+    next_oriented(f)
+}
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn next_oriented(f:&mut Stream<'_>)->u32 {
     let utf=is_utf(f);
     let window=f.buffer().peek();
     let n=if window.len()<4 {window.len()} else {4};
@@ -218,6 +224,43 @@ fn next(f:&mut Stream<'_>)->u32 {
         first=false;
     }
 }
+/// The first `n` bytes are ASCII and stand widened behind the first `used` characters.
+#[verifier::opaque]
+spec fn widened(all:Seq<MemContents<i32>>,used:int,bytes:Seq<u8>,n:int)->bool {
+    forall|j:int| 0<=j<n ==> (#[trigger] bytes[j])<128 && all[used+j]==MemContents::Init(bytes[j] as i32)
+}
+proof fn widen_step(all:Seq<MemContents<i32>>,used:int,bytes:Seq<u8>,n:int)
+    requires widened(all,used,bytes,n),0<=used,0<=n<bytes.len(),used+n<all.len(),bytes[n]<128,
+    ensures widened(all.update(used+n,MemContents::Init(bytes[n] as i32)),used,bytes,n+1),
+{reveal(widened);}
+/// Widen buffered ASCII without entering the multibyte decoder for each byte.
+#[inline(always)]
+fn widen_line_ascii(line:&mut Room<'_,i32>,used:usize,last:usize,bytes:&[u8])->(r:(usize,bool))
+    requires used<=last<old(line).all().len(),
+    ensures r.0<=bytes.len(), used+r.0<=last, final(line).all().len()==old(line).all().len(),
+        r.1 == (r.0>0 && bytes@[r.0 as int-1]==10),
+        widened(final(line).all(),used as int,bytes@,r.0 as int),
+{
+    let room=last-used;
+    let bound=if bytes.len()<room {bytes.len()} else {room};
+    let mut i=0;
+    proof {reveal(widened);}
+    while i<bound
+        invariant i<=bound<=bytes.len(),used+bound<=last<line.all().len(),
+            line.all().len()==old(line).all().len(),
+            widened(line.all(),used as int,bytes@,i as int),
+            forall|j:int| 0<=j<i ==> #[trigger] bytes@[j]!=10,
+        decreases bound-i,
+    {
+        let b=bytes[i];
+        if b>=128 {return (i,false);}
+        proof {widen_step(line.all(),used as int,bytes@,i as int);}
+        line.set(used+i,b as i32);
+        i+=1;
+        if b==10 {return (i,true);}
+    }
+    (i,false)
+}
 /// Reads a line of at most `n-1` characters and puts a zero behind it. Tells how
 /// many there are.
 ///
@@ -230,11 +273,18 @@ unsafe fn read_wide_line(dst:*mut i32,n:i32,mut f:Stream<'_>)->(r:usize)
     let mut line=unsafe{Room::new(dst,n as usize)};
     let last=wide_line_last(n);
     let mut used=0;
+    if last!=0 {orient(&mut f);}
     while used<last
         invariant used<=last,last+1==n,line.all().len()==n,
         decreases last-used,
     {
-        let wc=next(&mut f);
+        let (got,ended)=widen_line_ascii(&mut line,used,last,f.buffer().peek());
+        if got!=0 {
+            f.buffer().skip(got);
+            used+=got;
+            if ended || used==last {break;}
+        }
+        let wc=next_oriented(&mut f);
         if wc==WEOF {break;}
         line.set(used,wc as i32);
         used+=1;

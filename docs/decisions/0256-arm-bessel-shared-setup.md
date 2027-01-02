@@ -1,4 +1,6 @@
-# Hold the Arm Bessel setup trials
+# 0256: Hold the Arm Bessel setup trials
+
+**2027-01-02 · Trial not adopted**
 
 The correction polynomials for j0/j1/y0/y1 use the same band and squared
 argument for both rational terms; jn and yn also use these functions as

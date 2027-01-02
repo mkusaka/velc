@@ -1,6 +1,6 @@
-# Check native spawn descriptor actions and C11 scheduling results
+# 0276: Check native spawn descriptor actions and C11 scheduling results
 
-**2027-01-02 · Result checks**
+**2027-01-02 · Adopted**
 
 For musl's descriptor-only spawn actions, compare the error branches,
 allocation size, published node, links and neighboring fields. The entry

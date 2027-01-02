@@ -1,8 +1,8 @@
-# Try sharing regex tag writes only on AArch64
+# 0266: Try sharing regex tag writes only on AArch64
 
-**2027-01-02 · Adopted for handoff**
+**2027-01-02 · Adopted**
 
-The [both-target trial](pending-share-regex-tag-writes.md) saved 332
+The [both-target trial](0265-share-regex-tag-writes.md) saved 332
 executable bytes in each layout on AArch64. Keep the existing inline
 parallel writer and the exclusive slice in the backtracker on x86-64;
 sharing failed the speed gate there. Limit the cell-slice writer to

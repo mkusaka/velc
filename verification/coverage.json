@@ -9240,23 +9240,40 @@
     "remaining": "That the digits and names are the right ones; it is tested."
   },
   {
-    "symbols": [
-      "_flushlbf",
-      "setlinebuf"
-    ],
+    "symbols": ["_flushlbf"],
     "classification": "unverified",
     "anchors": [],
-    "property": "The flush and line-buffer adapters pass the same operands as musl to fflush and setvbuf.",
-    "trust": "Caller supplies a live FILE; delegated stream effects are modeled.",
+    "property": "The flush adapter passes a null stream to fflush.",
+    "trust": "The native harness models fflush's effects.",
     "remaining": "No end-to-end FILE or I/O refinement."
   },
   {
-    "symbols": ["getw", "putw", "setbuf", "setbuffer"],
+    "symbols": ["getw", "putw"],
     "classification": "unverified",
     "anchors": [],
-    "property": "The native harnesses compare the exact one-int transfer and buffer setup operands.",
-    "trust": "A live stream and valid C objects; underlying fread, fwrite and setvbuf effects are modeled.",
+    "property": "The native harness compares the exact one-int transfer, including EOF for a short getw read and errno preservation except for a delegated transfer effect.",
+    "trust": "A live stream and valid C objects; underlying fread and fwrite effects are modeled.",
     "remaining": "No end-to-end FILE or kernel I/O refinement."
+  },
+  {
+    "symbols": ["setlinebuf"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::setlinebuf", "stdio::streams::setvbuf", "stdio::buffer_math::buffer_plan"],
+    "property": "Sets the configured bit and enables line buffering only when the existing capacity is positive. The actual Buffer value stays unchanged.",
+    "trust": "I38 lends serialized initialized FILE metadata and no new backing; U3 erases the loans.",
+    "remaining": "No later I/O or buffer lifetime claim."
+  },
+  {
+    "symbols": ["setbuf", "setbuffer"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::setbuf", "stdio::streams::stdio_ext::setbuffer", "stdio::streams::setvbuf"],
+    "property": "The exact native mode and capacity are forwarded. The configured bit is set, line buffering is cleared and the actual Buffer metadata follows the chosen mode.",
+    "trust": "I38 lends the initialized FILE fields and only the live writable backing span when installed; U3 erases the loans.",
+    "remaining": "Backings that overlap modified FILE metadata are not modeled. No later I/O or buffer lifetime claim.",
+    "caller_scope": {
+      "setbuf": "replacement backing is separate from the modified FILE metadata",
+      "setbuffer": "replacement backing is separate from the modified FILE metadata"
+    }
   },
   {
     "symbols": ["__freadptr", "__freadptrinc", "__fseterr", "__fpurge", "fpurge"],
@@ -12545,6 +12562,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "stdio::streams::setvbuf",
       "stdio::buffer::Buffer::capacity",
       "stdio::buffer::Buffer::new",
       "stdio::buffer::Buffer::replace",
@@ -12658,9 +12676,12 @@
       "stdio::syslog::stderr_window",
       "stdio::vararg_verified::narrow"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition. The buffer of a stream keeps its invariant for every order of calls: no access outside its memory, no read of a byte without a value, and the bytes come out in the order in which they went in.",
-    "trust": "Pointers and memory of the C caller, C functions of the program, memcpy and the allocator, system calls, locks, that only one operation at a time uses the buffer, and the composition of the steps.",
-    "remaining": "A contract for the whole function."
+    "property": "An invalid mode clears line buffering, preserves the other named fields and returns minus one. A valid mode returns zero, sets only the configured flag bit, and enables line buffering only for line mode with positive resulting capacity. The new backing, when installed, is the original pointer advanced through the unget reserve. Active windows are preserved.",
+    "trust": "I38 lends the initialized FILE fields and only the live writable backing span when installed; U3 erases the loans.",
+    "remaining": "Backings that overlap modified FILE metadata are not modeled. No later I/O or buffer lifetime claim.",
+    "caller_scope": {
+      "setvbuf": "replacement backing is separate from the modified FILE metadata"
+    }
   },
   {
     "symbols": [
@@ -13665,6 +13686,7 @@
       "stdio::streams::wide_streams::encode_count",
       "stdio::streams::wide_streams::read_wide_line",
       "stdio::streams::wide_streams::wide_line_last",
+      "stdio::streams::wide_streams::widen_line_ascii",
       "stdio::syslog::body_end",
       "stdio::syslog::header_window",
       "stdio::syslog::lost_connection",

@@ -268,3 +268,28 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0252 Check native signal mask and single-call adapters](0252-bounded-signal-adapters.md) | Adopted | Seven signal and mask adapters are checked completely by Kani. |
 | 2027-01-02 | [0253 Check native filesystem view and directory-descriptor results](0253-bounded-filesystem-views.md) | Adopted | Three filesystem and descriptor wrappers are checked completely by Kani. |
 | 2027-01-02 | [0254 Check partial-item reads and untouched native outputs](0254-bounded-frames.md) | Adopted | Kani compares short reads of `getw`, every live stream member and uninitialized results. |
+| 2027-01-02 | [0255 Keep the current Arm AVL repair layout](0255-arm-avl-repair-layout.md) | Trial not adopted | Two Arm `tsearch` layouts gained nothing over the present tree repair. |
+| 2027-01-02 | [0256 Hold the Arm Bessel setup trials](0256-arm-bessel-shared-setup.md) | Trial not adopted | Shared Arm Bessel setup saved less than 15 ns on the ranked rows. |
+| 2027-01-02 | [0257 Buffer legacy crypt input up to each block boundary](0257-crypt-block-buffering.md) | Adopted | Legacy crypt buffers input to each block boundary and is faster than musl on both CPUs. |
+| 2027-01-02 | [0258 Widen the buffered ASCII prefix of a wide line](0258-fgetws-buffered-ascii.md) | Adopted | `fgetws` widens a buffered ASCII prefix at once. |
+| 2027-01-02 | [0259 Give fixed UTF-8 and UTF-16 conversions a Unicode loop](0259-iconv-fixed-unicode.md) | Adopted | Fixed UTF-8 and UTF-16 conversions have a loop of their own. |
+| 2027-01-02 | [0260 Keep the seven-digit scanf exponent emitter](0260-loop-scanf-exponent-digits.md) | Trial not adopted | A digit loop for scanf exponents saved 48 bytes in one root and cost 16 in another. |
+| 2027-01-02 | [0261 Keep printf decimal limb conversion inline](0261-outline-printf-limb-text.md) | Trial not adopted | Outlining the printf limb text made both roots larger. |
+| 2027-01-02 | [0262 Keep normalized x86-64 exact decimal powers in the table](0262-pack-x86-fine-decimal-powers.md) | Trial not adopted | Rebuilding normalized x86-64 powers saved about 600 bytes and lost speed. |
+| 2027-01-02 | [0263 Keep x86-64 decimal multiplier words together](0263-pack-x86-decimal-table-words.md) | Trial not adopted | Packing the zero low words of the x86-64 powers saved about 200 bytes and lost speed. |
+| 2027-01-02 | [0264 Bind FILE buffer-window entries to the actual fields](0264-result-stdio-buffer-entries.md) | Adopted | Five stream window entries are proved on the actual fields. |
+| 2027-01-02 | [0265 Try sharing regex tag writes between the matching engines](0265-share-regex-tag-writes.md) | Trial not adopted | Sharing regex tag writes on both CPUs lost speed on x86-64. |
+| 2027-01-02 | [0266 Try sharing regex tag writes only on AArch64](0266-share-arm-regex-tag-writes.md) | Adopted | Arm alone shares the regex tag writes and saves 332 bytes. |
+| 2027-01-02 | [0267 Do not use variable-length iconv page suffixes on x86-64](0267-trim-iconv-identity-prefixes.md) | Trial not adopted | Variable-length iconv page suffixes saved 7,840 bytes and lost speed. |
+| 2027-01-02 | [0268 Try sharing the ASCII half of legacy iconv pages](0268-share-iconv-ascii-halves.md) | Adopted | Legacy iconv pages share their ASCII half, about 6.5 KB smaller and faster. |
+| 2027-01-02 | [0269 Keep the separate narrow decimal scanf fallback](0269-share-narrow-scan-ring.md) | Trial not adopted | One decimal ring for the narrow scanner saved 1.3 KB and lost speed. |
+| 2027-01-02 | [0270 Keep sequential and positional printf execution separate](0270-share-printf-execution.md) | Trial not adopted | Sequential and positional printf keep separate execution. |
+| 2027-01-02 | [0271 Keep the scanf refill continuation inline](0271-share-scanf-refill-first.md) | Trial not adopted | A shared scanf refill made `fscanf` larger. |
+| 2027-01-02 | [0272 Keep typed buffer growth inline on x86-64](0272-share-typed-buffer-growth.md) | Trial not adopted | Typed buffer growth stays inline on x86-64. |
+| 2027-01-02 | [0273 Verify FILE buffer configuration](0273-stdio-buffer-configuration.md) | Adopted | `setvbuf` and its three adapters are proved on the actual fields. |
+| 2027-01-02 | [0274 Prove the executing stdio mode parser entry](0274-stdio-mode-entry.md) | Adopted | `__fmodeflags` is proved for every terminated mode string. |
+| 2027-01-02 | [0275 Keep the binary80 tangent polynomial temporaries on the x87 stack](0275-tan80-resident-polynomial.md) | Adopted | The binary80 tangent keeps its temporaries on the x87 stack. |
+| 2027-01-02 | [0276 Check native spawn descriptor actions and C11 scheduling results](0276-bounded-spawn-descriptors-c11.md) | Adopted | 21 descriptor, spawn action, query and C11 names are checked completely by Kani. |
+| 2027-01-02 | [0277 Keep the narrow scanf text bridge](0277-carry-narrow-scanf-scale.md) | Trial, not adopted | saves 1.1 KB on x86-64, but 22 of 112 timing rows fail |
+| 2027-01-02 | [0278 Try sharing the January base of timezone transitions](0278-share-timezone-january-base.md) | Adopted | `localtime` is 680 B smaller on x86-64 and 480 B on AArch64, all timing rows pass |
+| 2027-01-02 | [0279 Keep the raw errno recorder compatible with initialization checking](0279-bounded-errno-recorder.md) | Adopted | an initialized pair instead of an `Option`, which Kani cannot track beside uninitialized output |

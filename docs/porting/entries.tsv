@@ -1595,10 +1595,10 @@ fgetwc	aarch64	stdio	code	-	!pointer-call __velc_stream_enter __velc_stream_leav
 fgetwc	x86_64	stdio	code	-	!pointer-call __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next
 fgetwc_unlocked	aarch64	stdio	code	__fgetwc_unlocked getwc_unlocked	!pointer-call velc_stdio::streams::wide_streams::next
 fgetwc_unlocked	x86_64	stdio	code	__fgetwc_unlocked getwc_unlocked	!pointer-call velc_stdio::streams::wide_streams::next
-fgetws	aarch64	stdio	code	fgetws_unlocked	!pointer-call __errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next
-fgetws	x86_64	stdio	code	fgetws_unlocked	!pointer-call __errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next
-fgetws_unlocked	aarch64	stdio	code	fgetws	!pointer-call __errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next
-fgetws_unlocked	x86_64	stdio	code	fgetws	!pointer-call __errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next
+fgetws	aarch64	stdio	code	fgetws_unlocked	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_stream_enter __velc_stream_leave __velc_stream_mb_decode velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::underflow
+fgetws	x86_64	stdio	code	fgetws_unlocked	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_stream_enter __velc_stream_leave __velc_stream_mb_decode velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::underflow
+fgetws_unlocked	aarch64	stdio	code	fgetws	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_stream_enter __velc_stream_leave __velc_stream_mb_decode velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::underflow
+fgetws_unlocked	x86_64	stdio	code	fgetws	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_stream_enter __velc_stream_leave __velc_stream_mb_decode velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::underflow
 fgetxattr	aarch64	xattr	code	-	!system-call __errno_location
 fgetxattr	x86_64	xattr	code	-	!system-call __errno_location
 fileno	aarch64	stdio	code	fileno_unlocked	__errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED

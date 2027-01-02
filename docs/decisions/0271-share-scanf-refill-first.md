@@ -1,6 +1,6 @@
-# Keep the scanf refill continuation inline
+# 0271: Keep the scanf refill continuation inline
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 Keep the already-buffered byte read inline but move the refill and the
 following byte read into one cold body. The `Reader` invariant made the

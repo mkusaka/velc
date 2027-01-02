@@ -85,6 +85,14 @@ static void unusual(void){
 
 int main(int argc,char **argv){
     if(argc>1 && !strcmp(argv[1],"bad")){unusual();return 33;}
+    if(argc>1 && !strcmp(argv[1],"leap")){
+        if(setenv("TZ","STD0DST-1,M2.5.0/0,M3.1.0/0",1))return 95;
+        for(time_t d=-1;d<=1;d++){
+            one(951609600+d,0);
+            one(952210800+d,0);
+        }
+        flush();return 34;
+    }
     const time_t special[]={LLONG_MIN,LLONG_MAX,-2208988800LL,-1,0,1,946684800,951782400,
         1704067200,1710053999,1710054000,1710054001,1730613599,1730613600,1730613601,
         2135912400,2147483647,2147483648LL};

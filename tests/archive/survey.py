@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Native, static file-backed size survey; leaves the archive size gate alone."""
 import argparse
+from collections import Counter
 import itertools
 import os
 from pathlib import Path
@@ -73,25 +74,92 @@ def run(*args, **kwargs):
 
 
 # Wide readelf section columns: name, type, VA, file offset, size, ES, flags.
-SECTION = re.compile(r'^\s*\[\s*\d+\]\s+(\S+)\s+(\S+)\s+(?:[0-9a-f]+\s+){2}'
-                     r'([0-9a-f]+)\s+[0-9a-f]+\s+([A-Z]*)\s+\d+\s+\d+\s+\d+\s*$')
+SECTION = re.compile(r'^\s*\[\s*\d+\]\s+(\S+)\s+(\S+)\s+([0-9a-f]+)\s+[0-9a-f]+\s+'
+                     r'([0-9a-f]+)\s+[0-9a-f]+\s+([A-Za-z]*)\s+\d+\s+\d+\s+\d+\s*$')
+BUCKETS = ("text", "ro", "data", "bss", "unwind")
+UNWIND = (".eh_frame", ".gcc_except_table", ".ARM.exidx", ".ARM.extab")
+# GNU ld uses either one line or a section name followed by this continuation.
+INPUT = re.compile(r'^\s+(\S+\s+)?0x([0-9a-f]+)\s+0x([0-9a-f]+)(?:\s+(.+?))?\s*$')
 
 
-def size(exe):
-    totals = [0] * 5  # executable, read-only, initialized writable, NOBITS, unwind subset
+def sections(exe):
     for line in run("readelf", "-SW", exe).stdout.splitlines():
-        if not (row := SECTION.match(line)):
+        if (row := SECTION.match(line)) and "A" in row[5]:
+            name, kind, address, length, flags = row.groups()
+            bucket = ("bss" if kind == "NOBITS" else "unwind" if name.startswith(UNWIND)
+                      else "text" if "X" in flags else "data" if "W" in flags else "ro")
+            yield int(address, 16), int(length, 16), bucket
+
+
+def size(allocated):
+    totals = Counter()
+    for _, length, bucket in allocated:
+        totals[bucket] += length
+    if not totals["text"]:
+        raise SystemExit("no allocated executable sections")
+    return totals["text"], totals["ro"] + totals["unwind"], totals["data"], totals["bss"], totals["unwind"]
+
+
+def containing(ranges, at, n):
+    return next((value for start, length, value in ranges if start <= at and at + n <= start + length), None)
+
+
+def map_inputs(text, allocated):
+    for line in text.splitlines():
+        if not (row := INPUT.fullmatch(line)):
             continue
-        name, kind, length, flags = row.groups()
-        if "A" not in flags:
+        prefix, address, length, source = row.groups()
+        at, n = int(address, 16), int(length, 16)
+        bucket = containing(allocated, at, n) if n else None
+        if bucket is None:
             continue
-        n = int(length, 16)
-        totals[3 if kind == "NOBITS" else 0 if "X" in flags else 2 if "W" in flags else 1] += n
-        if kind != "NOBITS" and name.startswith((".eh_frame", ".gcc_except_table", ".ARM.exidx", ".ARM.extab")):
-            totals[4] += n
-    if not totals[0]:
-        raise SystemExit(f"no allocated executable sections in {exe}")
-    return totals
+        if prefix and prefix.strip() == "*fill*":
+            member = "[linker fill]"
+        elif source and (archive := re.search(r'\.a\(([^()]+)\)$', source)):
+            member = archive[1]
+        elif source and source.endswith(".o"):
+            member = Path(source).name
+        elif source == "linker stubs":
+            member = "[linker stubs]"
+        else:
+            continue
+        yield at, n, bucket, member
+
+
+def attribution(root, layout, provider, maptext, exe, allocated):
+    def emit(kind, *fields):
+        print(kind, os.uname().machine, root, layout, provider, *fields, sep="\t")
+
+    spans = list(map_inputs(maptext, allocated))
+    grouped = Counter()
+    for _, n, bucket, member in spans:
+        grouped[bucket, member] += n
+    if not any(bucket == "text" and member not in {"main.o", "crt1.o"} for bucket, member in grouped):
+        raise SystemExit(f"{root}: no code members in link map")
+    for (bucket, member), n in sorted(grouped.items()):
+        emit("input", bucket, n, member)
+    for bucket in BUCKETS:
+        actual = sum(n for _, n, kind in allocated if kind == bucket)
+        accounted = sum(n for (kind, _), n in grouped.items() if kind == bucket)
+        emit("residual", bucket, actual - accounted)
+
+    # Several aliases can designate the same range. Report it once.
+    symbols = {}
+    for line in run("nm", "-S", "--defined-only", "--demangle=auto", exe).stdout.splitlines():
+        fields = line.split(maxsplit=3)
+        if len(fields) != 4 or not all(re.fullmatch(r'[0-9a-fA-F]+', s) for s in fields[:2]):
+            continue
+        address, length, _, name = fields
+        at, n = int(address, 16), int(length, 16)
+        bucket = containing(allocated, at, n) if n else None
+        if bucket not in ("text", "ro", "data"):
+            continue
+        key = at, n, bucket
+        symbols.setdefault(key, set()).add(name)
+    members = [(at, n, member) for at, n, _, member in spans]
+    for (at, n, bucket), aliases in sorted(symbols.items()):
+        names = " | ".join(sorted(aliases))
+        emit("symbol", bucket, n, containing(members, at, n) or "[no map member]", names)
 
 
 def main():
@@ -99,6 +167,7 @@ def main():
     ap.add_argument("musl", type=Path, help="prefix with the pinned musl headers and library")
     ap.add_argument("velc", type=Path, help="directory with crt1.o and the static archive")
     ap.add_argument("roots", nargs="*", metavar="ROOT")
+    ap.add_argument("--attribution", action="store_true", help="also print sized ELF symbols and mapped inputs")
     args = ap.parse_args()
     musl, velc = args.musl.resolve(), args.velc.resolve()
     roots = args.roots or ROOTS
@@ -136,7 +205,8 @@ def main():
                 linked = run("gcc", "-static", "-no-pie", "-nostdlib", "-Wl,--build-id=none",
                              f"-Wl,-Map={mapfile},--trace-symbol={symbol}", *flags, "-o", exe, crt, obj,
                              "-Wl,--start-group", archive, "-lgcc", "-lgcc_eh", "-Wl,--end-group")
-                loaded = re.findall(r"^LOAD (.*(?:/libc|/libvelc)\.a)$", mapfile.read_text(), re.M)
+                maptext = mapfile.read_text()
+                loaded = re.findall(r"^LOAD (.*(?:/libc|/libvelc)\.a)$", maptext, re.M)
                 if set(loaded) != {str(archive)}:
                     raise SystemExit(f"{root} {provider}: wrong archives in link map: {loaded}")
                 wanted = str(crt) if symbol == "_start" else str(archive) + "("
@@ -147,9 +217,12 @@ def main():
                     raise SystemExit(f"{root} {provider}: not static")
                 result = run(exe, input="2 1.5\n", cwd=work, env={"TZ": "UTC0", "LC_ALL": "C"})
                 outputs.append((result.stdout, result.stderr))
-                text, ro, data, bss, unwind = size(exe)
+                allocated = list(sections(exe))
+                text, ro, data, bss, unwind = size(allocated)
                 print("survey", os.uname().machine, root, layout, provider, text + ro + data,
                       text, ro, data, bss, unwind, sep="\t", flush=True)
+                if args.attribution:
+                    attribution(root, layout, provider, maptext, exe, allocated)
             if len(set(outputs)) != 1:
                 raise SystemExit(f"{root}: output mismatch {outputs!r}")
 
