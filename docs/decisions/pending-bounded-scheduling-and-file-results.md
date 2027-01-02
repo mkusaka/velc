@@ -30,3 +30,7 @@ the delegated close, independent of flags. Check the actual no-op entry
 bodies for legacy account and host/service databases. Attribute an alias
 only after the native assembly gate confirms its ELF entry is exactly the
 checked body, in the archive and DSO.
+
+The initial registrations accidentally put these controls in the x86-64
+list only. The Arm trial did not count as a hand-in. Move them into the
+shared list; require the full set of exact refusals on each CPU.

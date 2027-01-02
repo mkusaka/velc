@@ -413,6 +413,19 @@ ROWS = [
      "date_wrappers", ("fsmeta", "timestamp wrapper routing operands")),
     ("fsmeta", "checks.rs", "Timespec{sec:t.mtime,nsec:0}", "Timespec{sec:t.atime,nsec:0}",
      "date_wrappers", ("fsmeta", "timestamp wrapper forwards both timespecs")),
+    ("accounts", "standalone.rs", "fn getgroups(n: i32, out: *mut u32) -> i32 {", "fn getgroups(n: i32, out: *mut u32) -> i32 {\n    let n = n ^ 1;", "group_list", REGISTER),
+    ("temp", "tempfile.rs", "buf.expose_provenance(),\n            n,\n            flags as usize,", "buf.expose_provenance(),\n            n,\n            (flags ^ 1) as usize,", "random_bytes", REGISTER),
+    ("tmpfile", "standalone.rs", "ret(raw(319, name as usize, flags as usize, 0))", "ret(raw(319, name as usize, 0, 0))", "memory_descriptor", REGISTER),
+    ("posix", "posix.rs", "let size = checks::readlink_len(n);", "let size = n;", "link_target", ("posix", "readlink forwards the path and effective capacity")),
+    ("posix", "posix.rs", "unsafe { __clock_gettime(checks::CLOCK_REALTIME, out) }", "unsafe { __clock_gettime(1, out) }", "utc_base", ("posix", "timespec_get requests realtime only for TIME_UTC")),
+    ("thread_meta", "standalone.rs", "[(&raw mut cpu).expose_provenance(), 0, 0, 0, 0, 0]", "[(&raw mut cpu).expose_provenance(), 1, 0, 0, 0, 0]", "current_cpu", ("thread_meta", "getcpu requests only the CPU index")),
+    ("vector", "checks.rs", "pub const KERNEL_SIGSET_SIZE:usize=8;", "pub const KERNEL_SIGSET_SIZE:usize=16;", "timed_waits", ("vector", "timed wait passes the native signal mask and size")),
+    ("dirfd", "directory.rs", "    state::descriptor(d)\n", "    d.tell as c_int\n", "directory::metadata", ("directory", "directory accessors return the cached descriptor and position")),
+    ("dirfd", "directory.rs", "Some(fd) => unsafe { close(fd.fd) },", "Some(fd) => unsafe { close(fd.fd ^ 1) },", "directory::closes_handle", ("directory", "closedir closes the descriptor and frees the handle")),
+    ("dirfd", "directory.rs", "state::descriptor(meta), plan.offset, plan.whence", "state::descriptor(meta), plan.offset, plan.whence + 1", "directory::sets_position", ("directory", "directory repositioning uses SEEK_SET")),
+    ("accounts", "utmp.rs", "fn endutxent() {}", "fn endutxent() { crate::set_errno(7); }", "empty_databases", ("accounts", "empty account database entries preserve errno")),
+    ("netdb", "reference_empty.rs", "fn sethostent(_stay: i32) {}", "fn sethostent(_stay: i32) { crate::set_errno(7); }", "empty_databases", ("netdb", "empty network database entries preserve errno")),
+    ("linux", "locks.rs", "    unsafe { close(fd) }\n}", "    unsafe { close(fd ^ 1) }\n}", "locks::close_flags", ("locks", "posix_close forwards only the descriptor to close")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [
@@ -466,19 +479,6 @@ X86_ROWS = [
     ("thread_meta", "standalone.rs", "sched_status(raw(sched_number(SchedCall::Yield), [0; 6]))",
      "sched_status(raw(sched_number(SchedCall::Min), [0; 6]))", "all", NUMBER),
     ("thread_meta", "reference_disposition.rs", "concurrency_result(value)", "concurrency_result(0)", "constants", ("thread_meta", "pthread_setconcurrency(n) == if n < 0 { 22 } else if n > 0 { 11 } else { 0 }")),
-    ("accounts", "standalone.rs", "fn getgroups(n: i32, out: *mut u32) -> i32 {", "fn getgroups(n: i32, out: *mut u32) -> i32 {\n    let n = n ^ 1;", "group_list", REGISTER),
-    ("temp", "tempfile.rs", "buf.expose_provenance(),\n            n,\n            flags as usize,", "buf.expose_provenance(),\n            n,\n            (flags ^ 1) as usize,", "random_bytes", REGISTER),
-    ("tmpfile", "standalone.rs", "ret(raw(319, name as usize, flags as usize, 0))", "ret(raw(319, name as usize, 0, 0))", "memory_descriptor", REGISTER),
-    ("posix", "posix.rs", "let size = checks::readlink_len(n);", "let size = n;", "link_target", ("posix", "readlink forwards the path and effective capacity")),
-    ("posix", "posix.rs", "unsafe { __clock_gettime(checks::CLOCK_REALTIME, out) }", "unsafe { __clock_gettime(1, out) }", "utc_base", ("posix", "timespec_get requests realtime only for TIME_UTC")),
-    ("thread_meta", "standalone.rs", "[(&raw mut cpu).expose_provenance(), 0, 0, 0, 0, 0]", "[(&raw mut cpu).expose_provenance(), 1, 0, 0, 0, 0]", "current_cpu", ("thread_meta", "getcpu requests only the CPU index")),
-    ("vector", "checks.rs", "pub const KERNEL_SIGSET_SIZE:usize=8;", "pub const KERNEL_SIGSET_SIZE:usize=16;", "timed_waits", ("vector", "timed wait passes the native signal mask and size")),
-    ("dirfd", "directory.rs", "    state::descriptor(d)\n", "    d.tell as c_int\n", "directory::metadata", ("directory", "directory accessors return the cached descriptor and position")),
-    ("dirfd", "directory.rs", "Some(fd) => unsafe { close(fd.fd) },", "Some(fd) => unsafe { close(fd.fd ^ 1) },", "directory::closes_handle", ("directory", "closedir closes the descriptor and frees the handle")),
-    ("dirfd", "directory.rs", "state::descriptor(meta), plan.offset, plan.whence", "state::descriptor(meta), plan.offset, plan.whence + 1", "directory::sets_position", ("directory", "directory repositioning uses SEEK_SET")),
-    ("accounts", "utmp.rs", "fn endutxent() {}", "fn endutxent() { crate::set_errno(7); }", "empty_databases", ("accounts", "empty account database entries preserve errno")),
-    ("netdb", "reference_empty.rs", "fn sethostent(_stay: i32) {}", "fn sethostent(_stay: i32) { crate::set_errno(7); }", "empty_databases", ("netdb", "empty network database entries preserve errno")),
-    ("linux", "locks.rs", "    unsafe { close(fd) }\n}", "    unsafe { close(fd ^ 1) }\n}", "locks::close_flags", ("locks", "posix_close forwards only the descriptor to close")),
 ]
 
 
