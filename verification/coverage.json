@@ -555,8 +555,8 @@
       "strings::verified_scan::byte_position"
     ],
     "property": "Copies up to n bytes or through the first NUL, then pads the remainder of n with zero and preserves later bytes. Returns the destination, or its first written NUL/end of the n-byte window for stpncpy, with destination provenance.",
-    "trust": "I14 for disjoint writable and initialized source extents (no bytes for n=0), U3 for erasure, O2/O3 for scalar addresses and reads, O6 for the exact volatile store, V4 for native zero padding. The AArch64 scan also uses I16 for its page-local source loads.",
-    "remaining": "None for x86-64; AArch64 still needs its source mask and two-window copy refinement."
+    "trust": "I14 for disjoint writable and initialized source extents (no bytes for n=0), U3 for erasure, O2/O3 for scalar addresses and reads, O6 for the exact volatile store, V4 for native zero padding. AArch64 additionally uses I16/O7/V7 for the checked page-local source mask and V8 for exact two-window copies.",
+    "remaining": "None for the bounded copy result and write frame on either target; the native padding loop is not promoted here."
   },
   {
     "symbols": [
