@@ -427,39 +427,41 @@ fn plane_for(table: &Table, c: u32, Ghost(t): Ghost<Seq<Row>>) -> (r: Option<Pla
     Some(Plane { first, stop, base })
 }
 
-proof fn plane_end(table: &Table, t: Seq<Row>, p: Plane, i: usize)
+proof fn plane_end(table: &Table, t: Seq<Row>, p: Plane, i: int)
     requires encodes(table, t), ordered(t), plane_span(t, p), p.first <= i < p.stop,
-    ensures i < table.ends.len(), p.base | table.ends@[i as int] as u32 == t[i as int].1,
+    ensures i < table.ends.len(), p.base as int + table.ends@[i] as int == t[i].1 as int,
 {
     reveal(encodes);
-    packed_slot(i as int);
+    packed_slot(i);
     if p.first < i {
-        assert(t[p.first as int].1 < t[i as int].0);
+        assert(t[p.first as int].1 < t[i].0);
     }
     if i < p.stop - 1 {
-        assert(t[i as int].1 < t[p.stop as int - 1].0);
+        assert(t[i].1 < t[p.stop as int - 1].0);
     }
-    let end = t[i as int].1;
+    let end = t[i].1;
     let base = p.base;
     assert(base <= end <= (base | 65535u32));
-    assert(base | (end as u16) as u32 == end) by(bit_vector)
+    assert(base as u64 + end as u16 as u64 == end as u64) by(bit_vector)
         requires base & 65535 == 0, base <= end <= (base | 65535u32);
 }
 
 #[inline(always)]
 fn bounds_at(table: &Table, p: Plane, i: usize, Ghost(t): Ghost<Seq<Row>>) -> (r: Option<(u32,u32)>)
     requires encodes(table, t), certificate(t), ordered(t), plane_span(t, p), p.first <= i < p.stop,
-    ensures r == Some((t[i as int].0, t[i as int].1)),
+    ensures match r {
+        Some((lo, hi)) => p.base as int + lo as int == t[i as int].0 as int
+            && p.base as int + hi as int == t[i as int].1 as int,
+        None => false,
+    },
 {
-    let lo = if i == p.first { p.base } else {
-        proof { plane_end(table, t, p, i-1); }
+    let lo = if i == p.first { 0 } else {
+        proof { plane_end(table, t, p, i as int - 1); }
         let prev = *table.ends.get(i-1)?;
-        let before = p.base | prev as u32;
-        assert(row_valid(t[i as int - 1]));
-        before + 1
+        prev as u32 + 1
     };
-    proof { plane_end(table, t, p, i); }
-    Some((lo, p.base | *table.ends.get(i)? as u32))
+    proof { plane_end(table, t, p, i as int); }
+    Some((lo, *table.ends.get(i)? as u32))
 }
 
 #[inline(always)]
@@ -479,6 +481,7 @@ fn locate(table: &Table, p: Plane, c: u32, Ghost(t): Ghost<Seq<Row>>) -> (r: Opt
          assert(t[p.stop as int - 1].1 < t[j].0);
      }
  }
+ let needle=c-p.base;
  let mut low=p.first;
  let mut high=p.stop;
  while low<high
@@ -489,7 +492,7 @@ fn locate(table: &Table, p: Plane, c: u32, Ghost(t): Ghost<Seq<Row>>) -> (r: Opt
  {
     let i=mid(low,high);
     let (lo,hi)=bounds_at(table,p,i,Ghost(t))?;
-    let kind=route(c,lo,hi);
+    let kind=route(needle,lo,hi);
     if kind==0 {
        assert forall|j:int| i<=j<t.len() implies c < (#[trigger] t[j]).0 by {
            if i<j {assert(t[i as int].1<t[j].0);}
@@ -502,7 +505,7 @@ fn locate(table: &Table, p: Plane, c: u32, Ghost(t): Ghost<Seq<Row>>) -> (r: Opt
        low=advance(i,high);
     } else {
        assert(contains(t,i as int,c));
-       return Some((i,lo,hi));
+       return Some((i,p.base+lo,p.base+hi));
     }
  }
  proof { if c<=0x10ffff {no_scalar_gap(t,low as int,c);} }

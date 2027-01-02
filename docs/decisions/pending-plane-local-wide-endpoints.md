@@ -21,4 +21,14 @@ savings and paired classification, case, fnmatch and regex timings.
 
 The first x86-64 verification job (53289441994) stopped before proof
 because the old `Properties` alias was unused after erasure. Inline
-its tuple in the two specifications that still use it.
+its tuple in the two specifications that still use it. The revised
+x86-64 pair 53290355537 passed the pinned Unicode, static/owned PIE and
+449 shipped corpus checks, then failed 28 of 44 joint timing rows. Both
+regex layouts saved 3,088 B (read-only −3,120 B including unwind +16 B;
+text +32 B; no data or BSS change). Largest losses were default backref
++53.81%/+60.261 ns, default UTF-8 class +30.02%/+70.254 ns, and direct
+wide-alpha up to +39.63%/+3.226 ns. Eliminate reattaching the plane
+base on each comparison; restore the full bounds only on a hit. The
+revised verification job (53290347517) found a ghost index typed as
+`usize` although proof subtraction returns `int`; use an integer index
+in the lemma.
