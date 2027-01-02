@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/auxv.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #include "fuzz.h"
@@ -16,7 +17,20 @@ static unsigned char good[2][1 << 16];
 static size_t size[2];
 static int file;
 static char path[64];
-static unsigned long low, high;     /* the C library in memory */
+static struct { unsigned long low, high; } libc, program, vdso;     /* in memory */
+
+static void span(unsigned long base, unsigned long *low, unsigned long *high)
+{
+	const Elf64_Ehdr *e = (void *)base;
+	const Elf64_Phdr *p = (void *)(base + e->e_phoff);
+	*low = *high = base;
+	for (int k = 0; k < e->e_phnum; k++) if (p[k].p_type == PT_LOAD && base + p[k].p_vaddr + p[k].p_memsz > *high) *high = base + p[k].p_vaddr + p[k].p_memsz;
+}
+/* Code that is there before a damaged object is loaded. */
+static int own(unsigned long at)
+{
+	return (at >= libc.low && at < libc.high) || (at >= program.low && at < program.high) || (at >= vdso.low && at < vdso.high);
+}
 
 void fuzz_setup(void)
 {
@@ -28,10 +42,11 @@ void fuzz_setup(void)
 		close(f);
 	}
 	if (!dladdr((void *)dlopen, &i)) abort();
-	low = high = (unsigned long)i.dli_fbase;
-	const Elf64_Ehdr *e = i.dli_fbase;
-	const Elf64_Phdr *p = (void *)(low + e->e_phoff);
-	for (int k = 0; k < e->e_phnum; k++) if (p[k].p_type == PT_LOAD && low + p[k].p_vaddr + p[k].p_memsz > high) high = low + p[k].p_vaddr + p[k].p_memsz;
+	span((unsigned long)i.dli_fbase, &libc.low, &libc.high);
+	if (!dladdr((void *)fuzz_setup, &i) || !getauxval(AT_SYSINFO_EHDR)) abort();
+	span((unsigned long)i.dli_fbase, &program.low, &program.high);
+	/* Its one segment starts at the header, whatever address it was linked at. */
+	vdso.low = getauxval(AT_SYSINFO_EHDR), vdso.high = vdso.low + 0x2000;
 	file = memfd_create("object", 0);
 	snprintf(path, sizeof path, "/proc/self/fd/%d", file);
 }
@@ -71,9 +86,10 @@ void fuzz_one(void)
 	if (ftruncate(file, 0) || pwrite(file, bad, size[which], 0) != (ssize_t)size[which]) abort();
 	unsigned long pc, address;
 	int signal = in_child(load, &pc, &address);
-	/* A damaged object can name any place as its code. That it dies there is not the fault of the loader. */
-	if (!signal || (patches && (pc < low || pc >= high) && pc)) return;
-	put_int("signal", signal), put_int("pc in libc.so", pc - low), put_int("address", address);
+	/* A damaged object can name any place as its code. That it dies there, or after that code ran,
+	 * is not the fault of the loader: it can jump to 0 or call the C library with anything. */
+	if (!signal || (patches && ((pc && !own(pc)) || leaves(load, own)))) return;
+	put_int("signal", signal), put_int("pc in libc.so", pc - libc.low), put_int("address", address);
 	/* The engine sees the end of a worker. */
 	abort();
 }

@@ -19,7 +19,6 @@
 static struct shared *S;
 /* hooks.c */
 void fuzz_watch(struct shared *s, int most, unsigned mask);
-void fuzz_rewind(int back);
 unsigned char *fuzz_counters(int kind, size_t *n);
 static unsigned char *counters, *regions;
 static size_t edges, region_bytes;
@@ -215,12 +214,11 @@ static void limits(void)
 #ifdef __x86_64__
 #include <sys/ptrace.h>
 #include <sys/user.h>
-/* The handler of a child sees only the 0 that it came to, not who sent it there:
- * the work again, one instruction at a time. 0 if it does not get to 0 again. */
-static uint64_t before_zero(void (*work)(void))
+/* The work again in a traced child, one instruction at a time: does it ever run
+ * one that is not the worker's own? */
+int leaves(void (*work)(void), int (*own)(unsigned long))
 {
-	int status;
-	uint64_t last = 0;
+	int status, left = 0;
 	struct user_regs_struct r;
 	pid_t p = fork();
 	if (p < 0) die("fuzz: fork\n");
@@ -232,29 +230,26 @@ static uint64_t before_zero(void (*work)(void))
 	}
 	while (waitpid(p, &status, 0) != p);
 	if (!WIFSTOPPED(status)) die("fuzz: ptrace\n");
-	for (long n = 0; n < 1 << 22 && WIFSTOPPED(status) && (WSTOPSIG(status) == SIGSTOP || WSTOPSIG(status) == SIGTRAP); n++) {
+	for (long n = 0; !left && n < 1 << 22 && WIFSTOPPED(status) && (WSTOPSIG(status) == SIGSTOP || WSTOPSIG(status) == SIGTRAP); n++) {
 		if (ptrace(PTRACE_GETREGS, p, 0, &r)) die("fuzz: ptrace\n");
-		if (!r.rip) break;
-		last = r.rip;
+		/* A jump to 0 runs nothing there. */
+		left = r.rip && !own(r.rip);
 		if (ptrace(PTRACE_SINGLESTEP, p, 0, 0)) die("fuzz: ptrace\n");
 		while (waitpid(p, &status, 0) != p);
 	}
-	int there = WIFSTOPPED(status) && !ptrace(PTRACE_GETREGS, p, 0, &r) && !r.rip;
 	if (WIFSTOPPED(status)) {
 		kill(p, SIGKILL);
 		while (waitpid(p, &status, 0) != p);
 	}
-	return there ? last : 0;
+	return left;
 }
 #endif
-/* pc is where the child died; for a jump to 0 on x86-64, where it jumped from. */
 int in_child(void (*work)(void), unsigned long *pc, unsigned long *address)
 {
 	size_t size = sizeof *report + edges + region_bytes;
 	int status;
 	if (!report && (report = mmap(0, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0)) == MAP_FAILED) die("fuzz: mmap\n");
 	memset(report, 0, size);
-	fuzz_rewind(0);
 	pid_t p = fork();
 	if (p < 0) die("fuzz: fork\n");
 	if (!p) {
@@ -269,9 +264,6 @@ int in_child(void (*work)(void), unsigned long *pc, unsigned long *address)
 	if (edges) memcpy(counters, report->bytes, edges);
 	if (region_bytes) memcpy(regions, report->bytes + edges, region_bytes);
 	*pc = report->pc, *address = report->address;
-#ifdef __x86_64__
-	if (report->signal && !report->pc) fuzz_rewind(1), *pc = before_zero(work);
-#endif
 	return report->signal ? report->signal : WIFSIGNALED(status) ? WTERMSIG(status) : 0;
 }
 

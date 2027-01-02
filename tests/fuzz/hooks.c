@@ -13,19 +13,10 @@ void __sanitizer_cov_8bit_counters_init(void *a, void *b) { (void)a, (void)b; }
 void __sanitizer_cov_pcs_init(void *a, void *b) { (void)a, (void)b; }
 /* Loops compare millions of times, so only some comparisons of an input are kept. */
 static int budget;
-static unsigned calls, sparse, turn;
+static unsigned calls, sparse;
 static struct shared *shared;
 /* All of this is static: a loader that has not relocated itself yet calls the hooks too. */
 void fuzz_watch(struct shared *s, int most, unsigned mask) { shared = s, budget = most, sparse = mask; }
-/* Keeps what the hooks count, or goes back to it. Where they write, and what of it
- * stays in a register, follows from these counts. */
-void fuzz_rewind(int back)
-{
-	static int b;
-	static unsigned c, t, r;
-	if (back) budget = b, calls = c, turn = t, shared->ring_at = r;
-	else b = budget, c = calls, t = turn, r = shared->ring_at;
-}
 static inline void operands(uint64_t a, uint64_t b, unsigned size)
 {
 	if (budget <= 0 || a == b || calls++ & sparse) return;
@@ -44,6 +35,7 @@ void __sanitizer_cov_trace_const_cmp4(uint32_t a, uint32_t b) { operands(b, a, 4
 void __sanitizer_cov_trace_const_cmp8(uint64_t a, uint64_t b) { operands(b, a, 8); }
 void __sanitizer_cov_trace_switch(uint64_t value, uint64_t *cases)
 {
+	static unsigned turn;
 	if (cases[0]) operands(value, cases[2 + turn++ % cases[0]], cases[1] / 8 ? cases[1] / 8 : 1);
 }
 
