@@ -19,6 +19,8 @@ mod memstream;
 #[path = "stdio_ext.rs"]
 mod stdio_ext;
 pub(crate) use memstream::with_scan_source;
+#[cfg(kani)]
+pub(crate) use stdio_ext::bounded::{check_status_entries, status_errno};
 #[path = "perror.rs"]
 mod perror;
 #[path = "popen.rs"]

@@ -17,12 +17,16 @@ WIDE = {'wctype_l': '__wctype_l', 'wctrans_l': '__wctrans_l'}
 WIDE.update({f'isw{kind}_l': f'__isw{kind}_l' for kind in
              'alnum alpha blank cntrl ctype digit graph lower print punct space upper xdigit'.split()})
 WIDE.update({f'{name}_l': f'__{name}_l' for name in ('towlower', 'towupper', 'towctrans')})
+STDIO_STATUS = {
+    'clearerr_unlocked': 'clearerr', 'feof_unlocked': 'feof', 'ferror_unlocked': 'ferror',
+    '_IO_feof_unlocked': 'feof', '_IO_ferror_unlocked': 'ferror', 'fileno_unlocked': 'fileno',
+}
 LEGACY = {
     'endutent': 'endutxent', 'setutent': 'setutxent', 'getutent': 'getutxent', 'getutid': 'getutxid',
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
     'endnetent': 'endhostent', 'setnetent': 'sethostent', 'qsort_r': '__qsort_r',
     'gmtime_r': '__gmtime_r', 'fpurge': '__fpurge',
-    **COLLATION, **HOSTED_STRINGS,
+    **COLLATION, **HOSTED_STRINGS, **STDIO_STATUS,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
 }
 LEGACY.update({f'__{name}_internal': name for name in 'strtol strtoll strtoimax strtoul strtoull strtoumax'.split()})
@@ -87,18 +91,17 @@ def check(path, dynamic, pairs):
     print(f'{path.name}: {len(pairs)} aliases share their checked entries; wrong target refused')
 
 
-def retargeted_collation(path):
+def refuse_retargeted(path, pairs, symbol, replacement, message):
     image = path.read_bytes()
-    _, _, original = defined_export(image, b'__strcoll_l')
-    _, _, other = defined_export(image, b'__wcscoll_l')
-    # Preserve st_name, type, binding and visibility; retarget only the strong export.
+    _, _, original = defined_export(image, symbol)
+    _, _, other = defined_export(image, replacement)
+    # Preserve st_name, type, binding and visibility; retarget only the dynamic row.
     wrong = image[:original+6] + image[other+6:other+24] + image[original+24:]
     with tempfile.TemporaryDirectory() as tmp:
         dso = Path(tmp) / path.name
         dso.write_bytes(wrong)
-        refuse(lambda: check(dso, True, COLLATION),
-               'dynamic __strcoll_l has a different ELF entry than its checked body')
-    print(f'{path.name}: retargeted strong dynamic collation entry refused')
+        refuse(lambda: check(dso, True, pairs), message)
+    print(f'{path.name}: retargeted {symbol.decode()} dynamic entry refused')
 
 
 def main():
@@ -116,7 +119,11 @@ def main():
     for dso in args.dsos:
         check(dso, True, pairs)
         if args.collation:
-            retargeted_collation(dso)
+            refuse_retargeted(dso, COLLATION, b'__strcoll_l', b'__wcscoll_l',
+                              'dynamic __strcoll_l has a different ELF entry than its checked body')
+        if args.legacy:
+            refuse_retargeted(dso, LEGACY, b'feof_unlocked', b'ferror',
+                              'feof_unlocked has a different ELF entry than feof')
     print(f'ELF alias identity checks took {time.monotonic()-start:.3f}s')
 
 
