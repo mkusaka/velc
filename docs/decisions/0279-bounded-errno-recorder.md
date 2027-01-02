@@ -1,4 +1,6 @@
-# Keep the raw errno recorder compatible with initialization checking
+# 0279: Keep the raw errno recorder compatible with initialization checking
+
+**2027-01-02 · Adopted**
 
 The complete x86-64 baseline selection in run 53270799434 reached the
 inherited `filesystem_view` harness and two of its wrong bodies. Kani

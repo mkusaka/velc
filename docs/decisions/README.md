@@ -292,3 +292,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0276 Check native spawn descriptor actions and C11 scheduling results](0276-bounded-spawn-descriptors-c11.md) | Adopted | 21 descriptor, spawn action, query and C11 names are checked completely by Kani. |
 | 2027-01-02 | [0277 Keep the narrow scanf text bridge](0277-carry-narrow-scanf-scale.md) | Trial, not adopted | saves 1.1 KB on x86-64, but 22 of 112 timing rows fail |
 | 2027-01-02 | [0278 Try sharing the January base of timezone transitions](0278-share-timezone-january-base.md) | Adopted | `localtime` is 680 B smaller on x86-64 and 480 B on AArch64, all timing rows pass |
+| 2027-01-02 | [0279 Keep the raw errno recorder compatible with initialization checking](0279-bounded-errno-recorder.md) | Adopted | an initialized pair instead of an `Option`, which Kani cannot track beside uninitialized output |
