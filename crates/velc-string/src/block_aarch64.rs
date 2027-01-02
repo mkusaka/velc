@@ -106,19 +106,3 @@ pub(super) unsafe fn copy_words(d: *mut i32, s: *const i32) {
              out("v0") _, options(nostack, preserves_flags));
     }
 }
-
-/// Set four bits per position j where p[j] is first and q[j] is last.
-#[inline(always)]
-pub(super) unsafe fn both_mask(p: *const u8, q: *const u8, first: u8, last: u8) -> u64 {
-    let mask: u64;
-    // SAFETY: the caller guarantees that both groups of 16 bytes are readable.
-    unsafe {
-        asm!("dup v2.16b, {a:w}", "dup v3.16b, {b:w}", "ldr q0, [{p}]", "ldr q1, [{q}]",
-             "cmeq v0.16b, v0.16b, v2.16b", "cmeq v1.16b, v1.16b, v3.16b", "and v0.16b, v0.16b, v1.16b",
-             "shrn v0.8b, v0.8h, #4", "fmov {m}, d0",
-             p = in(reg) p, q = in(reg) q, a = in(reg) u32::from(first), b = in(reg) u32::from(last),
-             m = lateout(reg) mask, out("v0") _, out("v1") _, out("v2") _, out("v3") _,
-             options(nostack, readonly, preserves_flags));
-    }
-    mask
-}

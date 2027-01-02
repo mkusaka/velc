@@ -130,6 +130,7 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # Expose the NUL to the scan without lending the writable append window.
 LCAT_WRITE_LOAN = ("core", STRING + "extended.rs", "shared_lcat_caller", "let cap = 2;", "let cap = 3;")
+ARM_SUBSTRING_KEYS = ("core", STRING + "verified_find.rs", "both_marks", "both_key_mask(p,q,first,last,", "both_key_mask(p,q,last,last,")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     ("core", "velc-sort/src/lib.rs", "bsearch",
@@ -2586,6 +2587,7 @@ spec"""),
     ("core", STRING + "extended.rs", "memmem", "false, true, Tracked(mh)", "false, false, Tracked(mh)"),
     ("core", STRING + "extended.rs", "strstr", "false, false, Tracked(mh)", "true, false, Tracked(mh)"),
     ("core", STRING + "extended.rs", "strcasestr", "true, false, Tracked(mh)", "false, false, Tracked(mh)"),
+    ("core", STRING + "verified_find.rs", "observe", "byte_at(s, i,", "byte_at(s, 0,"),
     ("core", STRING + "verified_find.rs", "first_start", "        r\n    }", "        r+1\n    }"),
     ("core", STRING + "verified_find.rs", "short_length", "while i<=4", "while i<=3"),
     ("core", STRING + "verified_find.rs", "find", "if short<=4 { short }", "if short<=5 { short }"),
@@ -3717,6 +3719,7 @@ AARCH64_ROWS = [
     ("core", STRING + "wide.rs", "zero_marks", "zero_words(block, Ghost(p)",
      "zero_words(block.with_addr(block.addr() | 4), Ghost(p)"),
     ARM_RECORD_HEAD,
+    ARM_SUBSTRING_KEYS,
     ("mb", "lib.rs", "three", "if pair&0xc0c0!=0x8080 {return None;}",
      "if pair&0xc0c0!=0x8080 && !(128<=b&&192<=c) {return None;}"),
     ("velc-math", "hyper.rs", "tanh_route", "return if h>c { if h>d {4} else {3} }", "return if h>c { if h>d {4} else {4} }"),
