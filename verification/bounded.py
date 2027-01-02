@@ -473,7 +473,7 @@ ROWS = [
      "streams::stdio_ext::native_words", ("stdio", "getw returns EOF for a short item")),
     ("stdio", "streams.rs", "fwrite((&raw const value).cast(), size_of::<c_int>(), 1, stream)",
      "fwrite((&raw const value).cast(), 1, 1, stream)", "streams::stdio_ext::native_words", ("stdio", "stdio native words forward one int and the stream")),
-    ("stdio", "stdio_ext.rs", "\n    buf.is_null()\n}", "\n    !buf.is_null()\n}",
+    ("stdio", "stdio_ext.rs", "if buf.addr() == 0 { 2 } else { 0 }", "if buf.addr() != 0 { 2 } else { 0 }",
      "streams::stdio_ext::buffer_config", ("stdio", "stdio buffer helpers forward the native mode and extent")),
     ("stdio", "stdio_ext.rs", "setvbuf(p, ptr::null_mut(), 1, 0,", "setvbuf(p, ptr::null_mut(), 0, 0,",
      "streams::stdio_ext::buffer_config", ("stdio", "stdio buffer helpers forward the native mode and extent")),

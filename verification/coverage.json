@@ -9268,7 +9268,7 @@
     "classification": "checked-logic",
     "anchors": ["stdio::streams::setbuf", "stdio::streams::stdio_ext::setbuffer", "stdio::streams::setvbuf"],
     "property": "The exact native mode and capacity are forwarded. The configured bit is set, line buffering is cleared and the actual Buffer metadata follows the chosen mode.",
-    "trust": "I38 lends the initialized FILE fields and only the live writable backing span when installed; U3 erases the loans. O13 binds setbuffer's native null test.",
+    "trust": "I38 lends the initialized FILE fields and only the live writable backing span when installed; U3 erases the loans.",
     "remaining": "Backings that overlap modified FILE metadata are not modeled. No later I/O or buffer lifetime claim.",
     "caller_scope": {
       "setbuf": "replacement backing is separate from the modified FILE metadata",
