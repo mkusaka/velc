@@ -784,8 +784,8 @@ unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool,
     Tracked(md): Tracked<&mut Option<Extent<u8>>>, Tracked(rd): Tracked<&Extent<u8>>,
     Ghost(view): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>, Ghost(same): Ghost<bool>) -> (step: TokenStep)
     requires token_loan(buf, delimiters, view, set, *old(md), *rd, *ms, same, skip_empty),
-    ensures final(md) is Some <==> old(md) is Some,
-        final(md) is Some ==> final(md)->0.start() == old(md)->0.start(),
+    ensures (*final(md) is Some) <==> (*old(md) is Some),
+        *final(md) is Some ==> final(md)->0.start() == old(md)->0.start(),
         token_step(view, set, token_reader(*old(md), *rd).image(), token_reader(*final(md), *rd).image(),
             token_reader(*old(md), *rd).read_origin(buf as *const u8), skip_empty, step),
         step.token matches Some(i) ==> i < view.len(),
@@ -885,8 +885,8 @@ unsafe fn token_pointers(buf: *mut u8, delimiters: *const u8, skip_empty: bool,
     Tracked(md): Tracked<&mut Option<Extent<u8>>>, Tracked(rd): Tracked<&Extent<u8>>,
     Ghost(view): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>, Ghost(same): Ghost<bool>) -> (r: TokenPointers)
     requires token_loan(buf, delimiters, view, set, *old(md), *rd, *ms, same, skip_empty),
-    ensures final(md) is Some <==> old(md) is Some,
-        final(md) is Some ==> final(md)->0.start() == old(md)->0.start(),
+    ensures (*final(md) is Some) <==> (*old(md) is Some),
+        *final(md) is Some ==> final(md)->0.start() == old(md)->0.start(),
         token_taken(buf, view, set, token_reader(*old(md), *rd).image(), token_reader(*final(md), *rd).image(),
             token_reader(*old(md), *rd).read_origin(buf as *const u8), skip_empty, r)
 {
