@@ -128,7 +128,7 @@ iswprint_l iswpunct_l iswspace_l iswupper_l iswxdigit_l
 towlower towupper towctrans __towlower_l __towupper_l __towctrans_l towlower_l towupper_l towctrans_l
 wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
-nan nanf wcwidth wcswidth
+nan nanf wcwidth wcswidth insque remque
 """.split())
 # Arm conjugation and rand_r retain their complete Kani results.
 WHOLE_X86 = {"conj", "conjf", "rand_r"}

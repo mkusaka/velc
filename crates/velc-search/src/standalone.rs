@@ -224,6 +224,100 @@ pub open spec fn splice(before: Nodes, after: Nodes, prev: *mut Node, next: *mut
         && (k != next || next@.addr == 0) ==> #[trigger] after[k] == before[k]
 }
 
+/// A linear list has null endpoints; a circular list wraps at both ends.
+pub open spec fn neighbour(q: Seq<*mut Node>, i: int, ring: bool) -> *mut Node {
+    if i < 0 { if ring { q[q.len()-1] } else { ptr::null_mut() } }
+    else if i >= q.len() { if ring { q[0] } else { ptr::null_mut() } }
+    else { q[i] }
+}
+
+pub open spec fn in_order(nodes: Nodes, q: Seq<*mut Node>, ring: bool) -> bool {
+    &&& q.no_duplicates()
+    &&& forall|i: int| 0 <= i < q.len() ==> #[trigger] ordered_node(nodes, q, i, ring)
+}
+
+pub open spec fn ordered_node(nodes: Nodes, q: Seq<*mut Node>, i: int, ring: bool) -> bool {
+    &&& q[i]@.addr != 0 && live(nodes, q[i])
+    &&& nodes[q[i]].value().prev == neighbour(q, i-1, ring)
+    &&& nodes[q[i]].value().next == neighbour(q, i+1, ring)
+}
+
+pub open spec fn insert_after(q: Seq<*mut Node>, k: int, item: *mut Node) -> Seq<*mut Node> {
+    Seq::new(q.len()+1, |j: int| if j <= k { q[j] } else if j == k+1 { item } else { q[j-1] })
+}
+
+pub open spec fn without(q: Seq<*mut Node>, k: int) -> Seq<*mut Node> {
+    Seq::new((q.len()-1) as nat, |j: int| if j < k { q[j] } else { q[j+1] })
+}
+
+proof fn ordered_insertion(before: Nodes, after: Nodes, q: Seq<*mut Node>, k: int, ring: bool,
+    item: *mut Node, cell: PointsTo<Node>)
+    requires
+        in_order(before, q, ring), 0 <= k < q.len(), !q.contains(item), item@.addr != 0,
+        cell.ptr() == item, cell.is_init(), cell.value().prev == q[k],
+        cell.value().next == neighbour(q, k+1, ring),
+        splice(before, after, q[k], neighbour(q, k+1, ring), item, item),
+    ensures in_order(after.insert(item, cell), insert_after(q, k, item), ring),
+{
+    let out = insert_after(q, k, item);
+    let result = after.insert(item, cell);
+    assert forall|a: int, b: int| 0 <= a < out.len() && 0 <= b < out.len() && a != b implies out[a] != out[b] by {
+        if a == k+1 || b == k+1 {
+            let j = if a == k+1 { b } else { a };
+            assert(q.contains(out[j]));
+        } else {
+            let x = if a <= k { a } else { a-1 };
+            let y = if b <= k { b } else { b-1 };
+            assert(q[x] != q[y]);
+        }
+    }
+    assert forall|j: int| 0 <= j < out.len() implies #[trigger] ordered_node(result, out, j, ring) by {
+        if j != k+1 {
+            let i = if j <= k { j } else { j-1 };
+            let n = q.len() as int;
+            let next = neighbour(q, k+1, ring);
+            assert(ordered_node(before, q, i, ring));
+            assert(out[j] == q[i] && q.contains(q[i]));
+            assert(q[i] == q[k] <==> i == k);
+            assert(q[i] == next <==> (i == k+1 || ring && k == n-1 && i == 0)) by {
+                if k+1 < n { assert(q[i] == q[k+1] <==> i == k+1); }
+                else if ring { assert(q[i] == q[0] <==> i == 0); }
+            }
+            if q[i] != q[k] && q[i] != next { assert(after[q[i]] == before[q[i]]); }
+        }
+    }
+    assert(out.no_duplicates());
+}
+
+proof fn ordered_removal(before: Nodes, after: Nodes, q: Seq<*mut Node>, k: int, ring: bool)
+    requires in_order(before, q, ring), 0 <= k < q.len(),
+        splice(before, after, neighbour(q, k-1, ring), neighbour(q, k+1, ring),
+            neighbour(q, k+1, ring), neighbour(q, k-1, ring)),
+    ensures in_order(after, without(q, k), ring),
+{
+    let out = without(q, k);
+    assert forall|a: int, b: int| 0 <= a < out.len() && 0 <= b < out.len() && a != b implies out[a] != out[b] by {
+        assert(q[if a < k { a } else { a+1 }] != q[if b < k { b } else { b+1 }]);
+    }
+    assert forall|j: int| 0 <= j < out.len() implies #[trigger] ordered_node(after, out, j, ring) by {
+        let i = if j < k { j } else { j+1 };
+        let n = q.len() as int;
+        let prev = neighbour(q, k-1, ring);
+        let next = neighbour(q, k+1, ring);
+        assert(ordered_node(before, q, i, ring));
+        assert(q[i] == prev <==> (i == k-1 || ring && k == 0 && i == n-1)) by {
+            if k > 0 { assert(q[i] == q[k-1] <==> i == k-1); }
+            else if ring { assert(q[i] == q[n-1] <==> i == n-1); }
+        }
+        assert(q[i] == next <==> (i == k+1 || ring && k == n-1 && i == 0)) by {
+            if k+1 < n { assert(q[i] == q[k+1] <==> i == k+1); }
+            else if ring { assert(q[i] == q[0] <==> i == 0); }
+        }
+        if q[i] != prev && q[i] != next { assert(after[q[i]] == before[q[i]]); }
+    }
+    assert(out.no_duplicates());
+}
+
 /// # Safety
 /// The caller lends a fresh writable item and the live neighbours, if present.
 #[allow(improper_ctypes_definitions)]
@@ -237,6 +331,9 @@ pub unsafe extern "C" fn insque(item: *mut Node, p: *mut Node,
     ensures final(slot).ptr() == item, final(slot).is_init(), final(slot).value().prev == p,
         final(slot).value().next == successor(*old(nodes), p),
         splice(*old(nodes), *final(nodes), p, successor(*old(nodes), p), item, item),
+        forall|q: Seq<*mut Node>, k: int, ring: bool|
+            in_order(*old(nodes), q, ring) && 0 <= k < q.len() && q[k] == p && !q.contains(item) ==>
+            #[trigger] in_order(final(nodes).insert(item, *final(slot)), insert_after(q, k, item), ring),
 {
     let next = if p.addr() == 0 {
         ptr::null_mut()
@@ -251,7 +348,16 @@ pub unsafe extern "C" fn insque(item: *mut Node, p: *mut Node,
     if next_present {
         ptr_mut_ref(next, Tracked(nodes.tracked_borrow_mut(next))).prev = item;
     }
-    assert(nodes.dom() =~= old(nodes).dom());
+    proof {
+        assert(nodes.dom() =~= old(nodes).dom());
+        slot.is_nonnull();
+        assert forall|q: Seq<*mut Node>, k: int, ring: bool|
+            in_order(*old(nodes), q, ring) && 0 <= k < q.len() && q[k] == p && !q.contains(item) implies
+            #[trigger] in_order(nodes.insert(item, *slot), insert_after(q, k, item), ring) by {
+            assert(ordered_node(*old(nodes), q, k, ring));
+            ordered_insertion(*old(nodes), *nodes, q, k, ring, item, *slot);
+        }
+    }
 }
 
 /// # Safety
@@ -269,6 +375,9 @@ pub unsafe extern "C" fn remque(item: *mut Node, Tracked(nodes): Tracked<&mut No
         let n = old(nodes)[item].value();
         splice(*old(nodes), *final(nodes), n.prev, n.next, n.next, n.prev)
     }),
+        forall|q: Seq<*mut Node>, k: int, ring: bool|
+            in_order(*old(nodes), q, ring) && 0 <= k < q.len() && q[k] == item ==>
+            #[trigger] in_order(*final(nodes), without(q, k), ring),
 {
     let n = ptr_ref(item, Tracked(nodes.tracked_borrow(item)));
     let (prev, next) = (n.prev, n.next);
@@ -279,7 +388,15 @@ pub unsafe extern "C" fn remque(item: *mut Node, Tracked(nodes): Tracked<&mut No
     if prev_present {
         ptr_mut_ref(prev, Tracked(nodes.tracked_borrow_mut(prev))).next = next;
     }
-    assert(nodes.dom() =~= old(nodes).dom());
+    proof {
+        assert(nodes.dom() =~= old(nodes).dom());
+        assert forall|q: Seq<*mut Node>, k: int, ring: bool|
+            in_order(*old(nodes), q, ring) && 0 <= k < q.len() && q[k] == item implies
+            #[trigger] in_order(*nodes, without(q, k), ring) by {
+            assert(ordered_node(*old(nodes), q, k, ring));
+            ordered_removal(*old(nodes), *nodes, q, k, ring);
+        }
+    }
 }
 }
 
