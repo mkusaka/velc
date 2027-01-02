@@ -22,3 +22,7 @@ boundary rows in a separate mode with its own output-size and musl
 comparison checks. The first x86-64 proof (53275830135) stopped at the
 positive-remainder case of the division-step lemma; make the product
 order and division identity explicit without changing executing code.
+Native x86-64 size (53275835347) saved 678/680 B in default/alternate
+links: text fell 800 B, read-only bytes grew 122/120 B, and data, BSS
+and musl sizes were unchanged. The shared January body is 137 B;
+`rule_local` shrank to 523 B and `from_rule` to 932 B.
