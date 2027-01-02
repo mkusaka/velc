@@ -12,8 +12,10 @@ exports them. A scratch ELF retargets only `__strcoll_l` to the existing
 stay fixed; refusal must identify the changed strong dynamic entry.
 
 The common gate now checks both exported names of the legacy database,
-collation, thread and integer aliases, of the two byte copies and of the
-wide descriptors too. On x86-64 the collation and copy subsets run for
+collation, thread and integer aliases and of the wide descriptors too.
+`stpcpy`, `stpncpy` and `strchrnul` have private owners: their public
+names are compared with the private bodies, and a dynamic export of an
+owner is refused. On x86-64 the collation and string subsets run for
 both libraries of all four profiles. The standalone scalar ctype checker
 had the same weak-only comparison and now checks its strong names in
 both DSOs. `__velc_equal` is intentionally private, so check the two
