@@ -449,7 +449,7 @@ pub open spec fn musl_month_seconds(m:int,leap:bool)->int {
         else if m==3 {7776000} else if m==4 {10368000} else if m==5 {13046400}
         else if m==6 {15638400} else if m==7 {18316800} else if m==8 {20995200}
         else if m==9 {23587200} else if m==10 {26265600} else {28857600};
-    seconds + if leap && m>=2 {86400} else {0}
+    seconds + if leap && m>=2 {86400int} else {0int}
 }
 
 proof fn january_order(min:int,max:int)
