@@ -243,10 +243,41 @@ fn widen_line_ascii(line:&mut Room<'_,i32>,used:usize,last:usize,bytes:&[u8])->(
         decreases bound-i,
     {
         let b=bytes[i];
-        if b>=128 {return (i,false);}
+        if b>=128 {
+            proof {
+                assert forall|j:int| 0<=j<i implies #[trigger] line.all()[used+j].is_init()
+                    && line.all()[used+j].value()==bytes@[j] as i32 && bytes@[j]<128 by {};
+            }
+            return (i,false);
+        }
+        let ghost before=line.all();
         line.set(used+i,b as i32);
+        proof {
+            assert forall|j:int| 0<=j<i+1 implies #[trigger] line.all()[used+j].is_init()
+                && line.all()[used+j].value()==bytes@[j] as i32 && bytes@[j]<128 by {
+                if j<i {
+                    assert(line.all()[used+j]==before[used+j]);
+                    assert(before[used+j].is_init()
+                        && before[used+j].value()==bytes@[j] as i32 && bytes@[j]<128);
+                } else {
+                    assert(j==i);
+                    assert(line.all()[used+j].is_init() && line.all()[used+j].value()==b as i32);
+                    assert(bytes@[j]==b);
+                }
+            }
+        }
         i+=1;
-        if b==10 {return (i,true);}
+        if b==10 {
+            proof {
+                assert forall|j:int| 0<=j<i implies #[trigger] line.all()[used+j].is_init()
+                    && line.all()[used+j].value()==bytes@[j] as i32 && bytes@[j]<128 by {};
+            }
+            return (i,true);
+        }
+    }
+    proof {
+        assert forall|j:int| 0<=j<i implies #[trigger] line.all()[used+j].is_init()
+            && line.all()[used+j].value()==bytes@[j] as i32 && bytes@[j]<128 by {};
     }
     (i,false)
 }
