@@ -241,6 +241,8 @@ fn same(a: &Termios, b: &Termios) {
 )]
 #[cfg_attr(target_arch = "x86_64", kani::stub(super::raw, terminal_native))]
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+// The digit divisions take CaDiCaL about 29 minutes on Arm, Kissat about 21.
+#[kani::solver(kissat)]
 fn pty_name_r() {
     use calls::Argument;
     use core::mem::MaybeUninit;
