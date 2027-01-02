@@ -38,7 +38,7 @@ pt test_time
 == py-locale 900s
 pt test_locale
 
-== py-locale 900s
+== py-_locale 900s
 pt test__locale
 
 == py-c_locale_coercion 900s
