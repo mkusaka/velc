@@ -1,4 +1,6 @@
-# Check the shipped zeroing wrappers
+# 0311: Check the shipped zeroing wrappers
+
+**2027-01-03 · Adopted**
 
 Musl 1.2.6's `bzero` and `explicit_bzero` send the original destination and
 count to `memset` with a zero fill. The `explicit_bzero` barrier comes after

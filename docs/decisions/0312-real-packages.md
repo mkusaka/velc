@@ -1,6 +1,6 @@
-# Run Alpine's packages on velc against musl
+# 0312: Run Alpine's packages on velc against musl
 
-**2027-01-03 · Adopted (first step)**
+**2027-01-03 · Adopted**
 
 ## Tried
 
