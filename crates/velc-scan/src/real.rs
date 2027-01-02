@@ -9,6 +9,16 @@ use vstd::prelude::*;
 
 unsafe extern "C" {
     fn __velc_scan_float80(s: *const u8, len: usize, out: *mut FloatValue) -> usize;
+    #[cfg(target_arch = "x86_64")]
+    fn __velc_scan_float_scaled(
+        s: *const u8,
+        len: usize,
+        scale: i32,
+        double: bool,
+        narrow: bool,
+        out: *mut u64,
+    );
+    #[cfg(target_arch = "aarch64")]
     fn __velc_scan_float(
         s: *const u8,
         len: usize,
@@ -101,7 +111,12 @@ impl Paper {
     }
 }
 /// The rewritten item.
-struct Token<'a> {room:Room<'a,u8>,len:usize}
+struct Token<'a> {
+    room:Room<'a,u8>,
+    len:usize,
+    #[cfg(target_arch = "x86_64")]
+    scale:i32,
+}
 impl<'a> Token<'a> {
     /// All bytes so far have a value.
     spec fn wf(self)->bool {
@@ -257,6 +272,9 @@ fn narrower(text:&Token<'_>,double:bool,assigned:bool)->u64
 {
     let mut bits=0;
     // SAFETY: the token has so many bytes with a value.
+    #[cfg(target_arch = "x86_64")]
+    unsafe {__velc_scan_float_scaled(text.room.spot(0).cast_const(),text.len,text.scale,double,assigned,&mut bits)};
+    #[cfg(target_arch = "aarch64")]
     unsafe {__velc_scan_float(text.room.spot(0).cast_const(),text.len,double,assigned,&mut bits)};
     bits
 }
@@ -457,6 +475,12 @@ fn lex<S:Source>(c:&mut Item<S>,extended:bool,out:&mut Token<'_>)->Result<Option
         kept+=1;
     }
     let scale=scale(point,e,kept,hex);
+    #[cfg(target_arch = "x86_64")]
+    if !extended && !hex {
+        out.scale=scale;
+        assert(out.scale==scale && -SCALE_LIMIT<=out.scale<=SCALE_LIMIT);
+        return Ok(None);
+    }
     if scale!=0 {
         let (sign,digits)=scale_text(scale);
         out.push(mark);
@@ -480,7 +504,11 @@ fn lex<S:Source>(c:&mut Item<S>,extended:bool,out:&mut Token<'_>)->Result<Option
 #[inline(never)]
 fn convert<S:Source>(c:&mut Item<S>,size:Size,assigned:bool)->Result<FloatValue,Fail> {
     let mut paper=Paper(MaybeUninit::uninit());
-    let mut token=Token{room:paper.room(),len:0};
+    let mut token=Token{
+        room:paper.room(),len:0,
+        #[cfg(target_arch = "x86_64")]
+        scale:0,
+    };
     if let Some(value)=lex(c,size==Size::Extended,&mut token)? {return Ok(value);}
     Ok(convert_text(&token,size,assigned))
 }

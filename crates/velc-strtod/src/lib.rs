@@ -3818,6 +3818,12 @@ fn conversion_rational(
             (v, e, k, flags)
         }
     };
+    publish_narrow(err, flags);
+    (bits, used)
+}
+
+#[inline(always)]
+fn publish_narrow(err: i32, flags: i32) {
     if flags != 0 {
         unsafe {
             feraiseexcept(flags);
@@ -3828,8 +3834,8 @@ fn conversion_rational(
             __errno_location().write(err);
         }
     }
-    (bits, used)
 }
+
 unsafe fn convert(s: *const c_char, end: *mut *mut c_char, f: F) -> u64 {
     let bytes = unsafe { CStr::from_ptr(s) }.to_bytes();
     let (i, negative) = fast_start(bytes);
@@ -3874,6 +3880,97 @@ pub unsafe extern "C" fn __velc_scan_float(
     }
     used
 }
+// The original text bridge stays available; the scanner has already read a decimal scale.
+#[cfg(not(test))]
+core::arch::global_asm!(".hidden __velc_scan_float_scaled");
+/// # Safety
+/// `s` holds `len` readable initialized bytes; `out` is aligned and writable.
+/// The window is a normalized scanner token with a separate decimal scale.
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn __velc_scan_float_scaled(
+    s: *const u8,
+    len: usize,
+    scale: i32,
+    double: bool,
+    narrow: bool,
+    out: *mut u64,
+) {
+    let bytes = unsafe { core::slice::from_raw_parts(s, len) };
+    let f = if double { F64 } else { F32 };
+    let negative = bytes.first() == Some(&b'-');
+    let start = usize::from(negative);
+    let digits = bytes.get(start..).unwrap_or(&[]);
+    let bits = if digits.starts_with(b"0x") {
+        #[cfg(not(velc_fp_exact_ieee))]
+        {
+            hex::read(
+                bytes,
+                start + 2,
+                negative,
+                true,
+                f.frac + 1,
+                narrow,
+                End::NONE,
+            )
+            .0
+            .mant
+        }
+        #[cfg(velc_fp_exact_ieee)]
+        {
+            conversion(bytes, f, true, narrow, End::NONE).0
+        }
+    } else {
+        scan_decimal(digits, scale, f, negative, narrow)
+    };
+    unsafe { out.write(bits) };
+}
+
+fn scan_decimal(bytes: &[u8], scale: i32, f: F, negative: bool, narrow: bool) -> u64 {
+    if bytes == b"inf" {
+        return f.sign(negative) | f.inf();
+    }
+    if bytes == b"nan" {
+        return f.inf() | (1u64 << (f.frac - 1));
+    }
+    if bytes.is_empty() || bytes.len() > DEC {
+        publish_narrow(22, 0);
+        return 0;
+    }
+    let mut n = Big::<LIMBS>::zero();
+    let mut digits = 0;
+    for &b in bytes {
+        let d = b.wrapping_sub(b'0');
+        if d >= 10 {
+            publish_narrow(22, 0);
+            return 0;
+        }
+        if digits == 0 && d == 0 {
+            continue;
+        }
+        if n.n <= 1 {
+            n.n = append_words(&mut n.d, n.n, 10, u64::from(d)).0;
+        } else {
+            n.append(10, u64::from(d));
+        }
+        digits += 1;
+    }
+    let mut a = Num {
+        n,
+        negative,
+        end: bytes.len(),
+        scale: i64::from(scale),
+        sticky: false,
+        hex: false,
+        scan: true,
+        digits,
+        first: bytes.len() - digits,
+        last: bytes.len(),
+    };
+    let (bits, err, flags) = numeric(&mut a, f, rounding(), narrow);
+    publish_narrow(err, flags);
+    bits
+}
+
 /// # Safety
 /// Valid C string; optional endptr points to aligned writable storage.
 #[cfg_attr(not(test), unsafe(no_mangle))]

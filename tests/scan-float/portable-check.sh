@@ -29,6 +29,10 @@ build() {
 build scan "$scan"
 build strtod "$fp"
 readelf -sW strtod.o | grep -E 'GLOBAL +HIDDEN.*__velc_scan_float$' >/dev/null
+if [[ $(uname -m) == x86_64 ]]; then
+    readelf -sW strtod.o | grep -E 'GLOBAL +HIDDEN.*__velc_scan_float_scaled$' >/dev/null
+    nm -u scan.o | grep -E 'U +__velc_scan_float_scaled$' >/dev/null
+fi
 objs=(scan.o strtod.o)
 if [[ ${VELC_SCAN_IN_ARCHIVE:-0} == 1 ]]; then objs=(); fi
 cc=$musl/bin/musl-gcc

@@ -3556,6 +3556,7 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
+    ("scan", "real.rs", "lex", "out.scale=scale;", "out.scale=0;"),
     ("core", STRING + "length.rs", "quiet_marks", "borrowed_key_mask::<true>(block, key,",
      "borrowed_key_mask::<true>(block.with_addr(block.addr() | 1), key,"),
     X86_RECORD_HEAD,
