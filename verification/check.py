@@ -17,7 +17,7 @@ TRUST = {
     "key_read": {"Memory"},
     "block_aarch64": {"stop_mask", "quiet_mask", "zero_words"},
     "block_x86_64": {"stop_mask"},
-    "verified_find": {"observe"},
+    "mem": {"sample"},
     "sort": {"Answers", "bridge_address", "call_plain", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
     "representation": {"encode_transport32", "decode_binary32", "encode_transport64", "decode_binary64"},
@@ -34,7 +34,7 @@ AARCH64 = {
     "mem": {"unlikely"},
     "compare": {"odd16", "read_mask64", "arm_key_mask"},
     "verified_copy": {"put_windows"},
-    "verified_find": {"both_marks"},
+    "verified_find": {"both_key_mask"},
     "wide": {"move4"},
 }
 # The same for x86-64.

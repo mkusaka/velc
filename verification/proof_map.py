@@ -97,7 +97,7 @@ cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
 strchr strchrnul index strrchr rindex strspn strcspn strpbrk
-memchr memrchr bsearch qsort
+memchr memrchr bsearch qsort strstr strcasestr
 strcat strncat strlcpy strlcat strcpy stpcpy strncpy stpncpy
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
@@ -1223,6 +1223,12 @@ def check_result_slice_premises(right):
             if (result, ends) != (NATIVE, NATIVE) or safety == NATIVE or not need <= set(assumptions.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks its scoped native verdict or premises")
     for arch in ledger.ARCHES:
+        for name in ("strstr", "strcasestr"):
+            _, safety, result, _, used = right.verdicts(name, arch)
+            if (safety, result) != (PROVEN, PROVEN) or not {"I14", "O2", "O9", "U3"} <= set(used.split()):
+                raise SystemExit(f"--test: {name} on {arch} lacks the checked text-search result")
+        if right.verdicts("memmem", arch)[2] == PROVEN:
+            raise SystemExit(f"--test: memmem on {arch} still excludes indeterminate padding")
         for name, extra in (("bsearch", set()), ("qsort", {"O10", "O11"})):
             _, safety, result, ends, used = right.verdicts(name, arch)
             if (safety, result) != (PROVEN, PROVEN) or kind(ends) != PARTLY or not (
