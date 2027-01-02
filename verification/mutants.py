@@ -3502,6 +3502,7 @@ spec"""),
     ("ldso", "tables.rs", "own", "protected && self.kind()", "self.kind()"),
     ("ldso", "tables.rs", "own", "self.bind() == 0 ||", "self.bind() == 1 ||"),
     ("core", STRING + "wide.rs", "wcsnlen", "length(s, n, Tracked(ma)", "length(ptr(s, 1), n, Tracked(ma)"),
+    ("core", STRING + "wide.rs", "wcsrchr", "find::<true>(s, c, Tracked(ma)", "find::<true>(ptr(s, 1), c, Tracked(ma)"),
 ]
 # Code that only exists on x86-64.
 ROWS += [

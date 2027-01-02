@@ -3904,13 +3904,14 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::wide::wcsrchr",
       "strings::wide::search",
       "strings::wide::find",
       "strings::wide::ptr"
     ],
-    "property": "Last occurrence or absence, including a NUL key. The pointer offset and provenance follow from the pinned with_addr primitive.",
-    "trust": "Raw view, reads and pointer result materialization. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
-    "remaining": "Connect the proved address and provenance to the C pointer representation and the caller's live object."
+    "property": "Bounds and provenance of the loads from the caller's terminated wide view and of any non-null returned pointer.",
+    "trust": "Initialized caller words through NUL (I14), erased loans (U3), scalar addressing (O2), and with_addr pointer result materialization.",
+    "remaining": "The entry makes no whole C result claim."
   },
   {
     "symbols": [

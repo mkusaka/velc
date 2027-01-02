@@ -1069,11 +1069,17 @@ unsafe extern "C" fn wcsnlen(s: *const i32, n: usize, Tracked(ma): Tracked<&Exte
 }
 }
 
+verus! {
 /// # Safety
 /// `s` is a wide string: aligned, and readable and unchanged up to its first zero.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcsrchr(s: *const i32, c: i32) -> *mut i32 {
-    unsafe { find::<true>(s, c, Tracked::assume_new(), Ghost::assume_new()) }
+unsafe extern "C" fn wcsrchr(s: *const i32, c: i32, Tracked(ma): Tracked<&Extent<i32>>, Ghost(a): Ghost<Seq<i32>>) -> *mut i32
+    requires ma.shows(s, a), z(a, usize::MAX),
+{
+    unsafe { find::<true>(s, c, Tracked(ma), Ghost(a)) }
+}
 }
 
 /// # Safety
