@@ -1,4 +1,6 @@
-# Check partial-item reads and untouched native outputs
+# 0254: Check partial-item reads and untouched native outputs
+
+**2027-01-02 · Adopted**
 
 Step 128 review points 4 and 5. Use musl 1.2.6 `src/stdio/{fread,getw}.c`: a
 short read can change any proper prefix of the integer while returning zero
