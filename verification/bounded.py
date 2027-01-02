@@ -60,7 +60,8 @@ HARNESSES = {
     "scan": "scanner::window scanner::decimal_field",
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "spawn": "attributes",
-    "stdio": "streams::stdio_ext::native_words streams::stdio_ext::buffer_config streams::stdio_ext::flush_all",
+    "stdio": "streams::stdio_ext::native_words streams::stdio_ext::buffer_config streams::stdio_ext::flush_all "
+             "streams::stdio_ext::unread_window streams::stdio_ext::discard_windows streams::stdio_ext::set_error_bit",
     "strtod": "scaled::quarters",
     "sysadmin": "all secure time_setters",
     "temp": "random_bytes",
@@ -174,7 +175,8 @@ COMPLETE = {
                             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
                             "posix_spawnattr_getschedparam posix_spawnattr_setschedparam"},
     "stdio": {"streams::stdio_ext::native_words": "getw putw", "streams::stdio_ext::buffer_config": "setbuf setbuffer setlinebuf",
-              "streams::stdio_ext::flush_all": "_flushlbf"},
+              "streams::stdio_ext::flush_all": "_flushlbf", "streams::stdio_ext::unread_window": "__freadptr",
+              "streams::stdio_ext::discard_windows": "__fpurge", "streams::stdio_ext::set_error_bit": "__fseterr"},
     "sysadmin": {"secure": "issetugid", "time_setters": "settimeofday stime"},
     "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
                 "terminal_io": "tcdrain tcsetpgrp unlockpt"},
@@ -194,6 +196,8 @@ HARMLESS = {
     ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
     ("posix", "link_target"): "a native readlink result is a Linux error or an int byte count bounded by the requested capacity",
     ("thread_meta", "current_cpu"): "Linux getcpu returns zero or a negative errno",
+    **{("stdio", f"streams::stdio_ext::{h}"): "well-formed native cursor address image; no buffer bytes are accessed"
+       for h in ("unread_window", "discard_windows", "set_error_bit")},
     ("thread_sync_extra", "spin"): "about trylock and lock only",
 }
 SHORT = "the kernel answers an int or an error, and at most four calls"
@@ -439,6 +443,12 @@ ROWS = [
      "streams::stdio_ext::buffer_config", ("stdio", "stdio buffer helpers forward the native mode and extent")),
     ("stdio", "stdio_ext.rs", "unsafe { fflush(ptr::null()) };", "unsafe { fflush((&raw const OUTPUT).cast()) };",
      "streams::stdio_ext::flush_all", ("stdio", "_flushlbf forwards NULL to fflush")),
+    ("stdio", "stdio_ext.rs", "size.write(f.unread())", "size.write(0)",
+     "streams::stdio_ext::unread_window", ("stdio", "__freadptr returns exactly the unread window")),
+    ("stdio", "stdio_ext.rs", "    f.stop_writing();\n    f.stop_reading();", "    f.stop_writing();",
+     "streams::stdio_ext::discard_windows", ("stdio", "__fpurge discards both cursor windows and keeps the buffer")),
+    ("stdio", "stdio_ext.rs", "unsafe { file(p) }.raise(F_ERR);", "unsafe { file(p) }.raise(F_EOF);",
+     "streams::stdio_ext::set_error_bit", ("stdio", "__fseterr changes only the error bit")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [

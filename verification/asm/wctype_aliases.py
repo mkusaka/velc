@@ -21,6 +21,7 @@ LEGACY = {
     'endutent': 'endutxent', 'setutent': 'setutxent', 'getutent': 'getutxent', 'getutid': 'getutxid',
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
     'endnetent': 'endhostent', 'setnetent': 'sethostent',
+    'fpurge': '__fpurge',
     **COLLATION, **HOSTED_STRINGS,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
 }

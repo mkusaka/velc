@@ -13,3 +13,11 @@ shared stdio boundaries. Compare the exact stream, pointer, mode and size,
 including NULL. Caller pointer validity, interposition and the delegated
 stream operation remain at the C boundary. These harnesses do not test
 underlying I/O, locking or the global stream list.
+
+`__freadptr`, `__fpurge` and `__fseterr` use an address-only model of all
+well-formed stream cursor states. These entries inspect or update cursor
+metadata but do not read buffer bytes. This avoids a fixed allocation or
+input-length restriction. Count `fpurge` separately only after the native
+ELF gate confirms its identity with `__fpurge`. Do not claim `__freadptrinc`:
+velc saturates the advance at unread length, whereas musl adds the supplied
+increment directly.

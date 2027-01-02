@@ -122,6 +122,129 @@ fn buffer_config() {
     }
 }
 
+// Model the addresses of all live cursors, without allocating a fixed byte window.
+fn symbolic_file() -> (File, [usize; 8], u32, [i32; 4]) {
+    use crate::buffer::bounded_image::window;
+    let words: [usize; 8] = kani::any();
+    let [rpos, rend, floor, wpos, wbase, wend, buf, cap] = words;
+    kani::assume(if rpos == 0 {
+        rend == 0
+    } else {
+        floor != 0 && floor <= rpos && rpos <= rend
+    });
+    kani::assume(if wbase == 0 {
+        wpos == 0 && wend == 0
+    } else {
+        wbase <= wpos && wpos <= wend
+    });
+    kani::assume((rpos == 0 || wbase == 0) && buf > 8 && buf.checked_add(cap).is_some());
+    let (flags, cells): (u32, [i32; 4]) = kani::any();
+    let f = File::new(cells[0], flags, &DESCRIPTOR, window(words));
+    f.pipe_pid.set(cells[1]);
+    f.mode.set(cells[2]);
+    f.line_byte.set(cells[3]);
+    (f, words, flags, cells)
+}
+
+fn frame(f: &File, cells: [i32; 4], before: i32) {
+    let at = usize::from(kani::any::<u8>() & 3);
+    assert!(
+        [
+            f.fd.get(),
+            f.pipe_pid.get(),
+            f.mode.get(),
+            f.line_byte.get()
+        ][at]
+            == cells[at]
+    );
+    assert!(unsafe { calls::ERRNO } == before);
+}
+
+#[kani::proof]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn unread_window() {
+    use core::mem::MaybeUninit;
+    let (f, words, flags, cells) = symbolic_file();
+    let (before, a, b, old): (i32, usize, usize, usize) = kani::any();
+    let unread = words[1] - words[0];
+    let mut out = [
+        MaybeUninit::new(a),
+        if unread == 0 {
+            MaybeUninit::new(old)
+        } else {
+            MaybeUninit::uninit()
+        },
+        MaybeUninit::new(b),
+    ];
+    let supplied = unread != 0 || kani::any();
+    unsafe {
+        calls::ERRNO = before;
+        let size = if supplied {
+            out[1].as_mut_ptr()
+        } else {
+            calls::Argument::free()
+        };
+        let p = __freadptr((&raw const f).cast(), size);
+        if unread == 0 {
+            assert!(p.is_null() && out[1].assume_init() == old);
+        } else {
+            kani::assert(
+                p.addr() == words[0] && out[1].assume_init() == unread,
+                "__freadptr returns exactly the unread window",
+            );
+        }
+        assert!(out[0].assume_init() == a && out[2].assume_init() == b);
+        let at = usize::from(kani::any::<u8>() & 7);
+        assert!(
+            crate::buffer::bounded_image::image(f.buffer())[at] == words[at]
+                && f.flags.get() == flags
+        );
+    }
+    frame(&f, cells, before);
+}
+
+#[kani::proof]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn discard_windows() {
+    let (f, words, flags, cells) = symbolic_file();
+    let before: i32 = kani::any();
+    let mut want = words;
+    want[0] = 0;
+    want[1] = 0;
+    want[3] = 0;
+    want[4] = 0;
+    want[5] = 0;
+    unsafe {
+        calls::ERRNO = before;
+        let status = __fpurge((&raw const f).cast());
+        let at = usize::from(kani::any::<u8>() & 7);
+        kani::assert(
+            status == 0 && crate::buffer::bounded_image::image(f.buffer())[at] == want[at],
+            "__fpurge discards both cursor windows and keeps the buffer",
+        );
+    }
+    assert!(f.flags.get() == flags);
+    frame(&f, cells, before);
+}
+
+#[kani::proof]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn set_error_bit() {
+    let (f, words, flags, cells) = symbolic_file();
+    let before: i32 = kani::any();
+    unsafe {
+        calls::ERRNO = before;
+        __fseterr((&raw const f).cast());
+        kani::assert(
+            f.flags.get() == (flags | 32),
+            "__fseterr changes only the error bit",
+        );
+        let at = usize::from(kani::any::<u8>() & 7);
+        assert!(crate::buffer::bounded_image::image(f.buffer())[at] == words[at]);
+    }
+    frame(&f, cells, before);
+}
+
 static mut FLUSH: Option<usize> = None;
 
 unsafe extern "C" fn flush_model(file: *const c_void) -> i32 {
