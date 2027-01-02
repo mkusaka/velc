@@ -2,8 +2,9 @@
 """Check the shipped no-op __cxa_finalize on both native C ABIs."""
 import argparse
 from pathlib import Path
+import subprocess
 
-from elf import defined_export, locate, public_control, refuse
+from elf import locate, public_control, refuse
 
 NAME = '__cxa_finalize'
 # x86-64 returns through the caller's stack address; AArch64 through X30.
@@ -17,6 +18,16 @@ def check(image, arch):
     if code != RET[arch]:
         raise ValueError(OBLIGATION)
     return at
+
+
+def check_hosted(path):
+    # The hosted DSO need not carry both kinds of dynamic hash table.
+    rows = subprocess.check_output(['readelf', '--dyn-syms', '--wide', path], text=True, timeout=30)
+    if "Symbol table '.dynsym'" not in rows:
+        raise ValueError('missing hosted dynamic symbol table')
+    if any(len(s) >= 8 and s[6] != 'UND' and s[7].split('@', 1)[0] == NAME
+           for s in map(str.split, rows.splitlines())):
+        raise ValueError('hosted DSO defines the runtime finalizer')
 
 
 def main():
@@ -34,7 +45,9 @@ def main():
         public_control(image, args.arch, NAME)
         print(f'{path.name}: {NAME} returns without effects; planted store and wrong owner refused')
     if args.hosted:
-        defined_export(args.hosted.read_bytes(), NAME.encode(), absent=True)
+        refuse(lambda: check_hosted(args.owned), 'hosted DSO defines the runtime finalizer')
+        check_hosted(args.hosted)
+        print(f'{args.hosted.name}: no {NAME} definition; owned DSO refused as hosted')
 
 
 if __name__ == '__main__':
