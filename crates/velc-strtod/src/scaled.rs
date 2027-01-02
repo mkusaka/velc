@@ -24,7 +24,7 @@ const EXACT_STEPS: i32 = 2;
 const FIVE27: u64 = 7_450_580_596_923_828_125;
 
 /// Normalized exact powers `5^i`. Keep the shifts together to avoid per-entry padding.
-static FINE: ([u128; STEP as usize], [u8; STEP as usize]) = {
+const fn fine_table() -> ([u128; STEP as usize], [u8; STEP as usize]) {
     let mut shifts = [0; STEP as usize];
     let mut table = [0; STEP as usize];
     let (mut p, mut i) = (1u128, 0);
@@ -36,7 +36,37 @@ static FINE: ([u128; STEP as usize], [u8; STEP as usize]) = {
         i += 1;
     }
     (table, shifts)
+}
+
+#[cfg(target_arch = "aarch64")]
+static FINE: ([u128; STEP as usize], [u8; STEP as usize]) = fine_table();
+
+// The low word is zero for every normalized 5^i through i = 27.
+#[cfg(target_arch = "x86_64")]
+static FINE: ([u64; STEP as usize], [u64; 28], [u8; STEP as usize]) = {
+    let (original, shifts) = fine_table();
+    let mut high = [0; STEP as usize];
+    let mut low = [0; 28];
+    let mut i = 0;
+    while i < STEP as usize {
+        high[i] = (original[i] >> 64) as u64;
+        let k = i.saturating_sub(27);
+        if k != 0 {
+            low[k] = original[i] as u64;
+        }
+        assert!(join(low[k], high[i]) == original[i]);
+        i += 1;
+    }
+    (high, low, shifts)
 };
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn fine_words(i: usize) -> Option<u128> {
+    let high = *FINE.0.get(i)?;
+    let low = *FINE.1.get(i.saturating_sub(27))?;
+    Some(join(low, high))
+}
 
 /// 5^(55 j) = m * 2^-shift with bit 255 of m set and the rest cut off. Limbs
 /// are in ascending order.
@@ -121,8 +151,21 @@ const fn factors() -> [Factor; COARSE] {
     table
 }
 
+// Keep the shift out of the padded multiplier record on x86-64.
 #[cfg(target_arch = "x86_64")]
-static FACTORS: [Factor; COARSE] = factors();
+static FACTORS: ([[u64; 4]; COARSE], [i16; COARSE]) = {
+    let original = factors();
+    let mut words = [[0; 4]; COARSE];
+    let mut shifts = [0; COARSE];
+    let mut i = 0;
+    while i < COARSE {
+        words[i] = original[i].m;
+        shifts[i] = original[i].shift as i16;
+        assert!(shifts[i] as i32 == original[i].shift);
+        i += 1;
+    }
+    (words, shifts)
+};
 
 #[inline(always)]
 const fn split(x: u128) -> [u64; 2] {
@@ -310,8 +353,10 @@ fn parts(
     let q = q as i32;
     let j = q.div_euclid(STEP);
     let index = q.rem_euclid(STEP) as usize;
-    let fine = *FINE.0.get(index)?;
-    let up = u32::from(*FINE.1.get(index)?);
+    #[cfg(target_arch = "aarch64")]
+    let (fine, up) = (*FINE.0.get(index)?, u32::from(*FINE.1.get(index)?));
+    #[cfg(target_arch = "x86_64")]
+    let (fine, up) = (fine_words(index)?, u32::from(*FINE.2.get(index)?));
     let zeros = w.leading_zeros();
     let product = wide(w << (zeros & 127), fine);
     let mut scale = q + shift as i32 - zeros as i32 - up as i32;
@@ -319,9 +364,9 @@ fn parts(
     if j != 0 {
         #[cfg(target_arch = "x86_64")]
         {
-            let factor = FACTORS.get((j - LOW) as usize)?;
-            (low, high, sticky) = high_half(product, &factor.m);
-            scale += 256 - factor.shift;
+            let i = (j - LOW) as usize;
+            (low, high, sticky) = high_half(product, FACTORS.0.get(i)?);
+            scale += 256 - i32::from(*FACTORS.1.get(i)?);
         }
         #[cfg(target_arch = "aarch64")]
         if let Some(factor) = FACTORS.0.get((j + 7) as usize) {
@@ -655,9 +700,13 @@ mod bounded;
 /// Whether `x * 2^k` is `w / 10^q` for some k.
 #[inline(never)]
 fn is_ratio(x: u128, w: u128, q: i32) -> bool {
-    let Some(fine) = FINE.0.get(q as usize) else {
+    #[cfg(target_arch = "aarch64")]
+    let fine = FINE.0.get(q as usize).copied();
+    #[cfg(target_arch = "x86_64")]
+    let fine = fine_words(q as usize);
+    let Some(fine) = fine else {
         return false;
     };
     let odd = |v: u128| v >> (v.trailing_zeros() & 127);
-    wide(odd(x), odd(*fine)) == (odd(w), 0)
+    wide(odd(x), odd(fine)) == (odd(w), 0)
 }
