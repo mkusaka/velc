@@ -53,11 +53,39 @@ FORMATS(b_real, "%g", 3.25)
 FORMATS(b_fixed, "%.2f", 1234.5678)
 static uint64_t b_asprintf(long n, long a) { uint64_t r = 0; (void)a; while (n--) { char *s; r += asprintf(&s, "%d %s", 12345, "value"); free(s); } return r; }
 static uint64_t b_swprintf(long n, long a) { wchar_t s[64]; uint64_t r = 0; (void)a; while (n--) r += swprintf(s, 64, L"%d %ls %s", 12345, L"value", "text"); return r; }
-#define SCANS(name, text, ...) static uint64_t name(long n, long a) { char s[64]; int i, j; double d; uint64_t r = 0; (void)a; (void)s; (void)i; (void)j; (void)d; \
+#define SCANS(name, text, ...) static uint64_t name(long n, long a) { char s[64]; int i, j; double d; long double x; uint64_t r = 0; (void)a; (void)s; (void)i; (void)j; (void)d; (void)x; \
 	while (n--) r += sscanf(text, __VA_ARGS__); return r; }
 SCANS(b_scan_int, "12 -345", "%d %d", &i, &j)
 SCANS(b_scan_word, "some words", "%63s", s)
 SCANS(b_scan_real, "3.25", "%lf", &d)
+SCANS(b_scan_exp, "1.2345678901234567e-203", "%lf", &d)
+SCANS(b_scan_extended, "-123.375e-12", "%Lf", &x)
+SCANS(b_scan_hex, "0x1.2345p+17", "%Lf", &x)
+SCANS(b_scan_hex_narrow, "0x1.2345p+17", "%lf", &d)
+SCANS(b_scan_ring_long, "1.23456789012345678901234567e-321", "%lf", &d)
+SCANS(b_scan_suppressed, "16777217.5", "%*f%n", &i)
+#define FILE_SCAN(name, call, type, fmt) static uint64_t name(long n, long a) { \
+    type v; uint64_t r = 0; (void)a; while (n--) { \
+        int got = call(memory, fmt, &v); if (got == EOF) rewind(memory); r += (uint64_t)got; \
+    } return r; }
+FILE_SCAN(b_fscan_real, fscanf, double, "%lf")
+FILE_SCAN(b_fscan_hex, fscanf, long double, "%Lf")
+FILE_SCAN(b_fscan_suppressed, fscanf, int, "%*f%n")
+FILE_SCAN(b_fwscan_real, fwscanf, double, L"%lf")
+FILE_SCAN(b_fscan_extended, fscanf, long double, "%Lf")
+static const char *const numeric[] = {
+    "3.25 ", "1.2345678901234567e-203 ", "0x1.2345p+17 ", "16777217.5 ",
+    "-123.375e-12 ", "1.23456789012345678901234567e-321 "
+};
+#define CONVERSION(name, type, call, text) static uint64_t name(long n, long a) { \
+    volatile type result = 0; (void)a; while (n--) result = call(text, NULL); return result != 0; }
+CONVERSION(b_strtod_fraction, double, strtod, "1.2345")
+CONVERSION(b_strtod_positive, double, strtod, "12345e30")
+CONVERSION(b_strtod_long, double, strtod, "1.2345678901234567890123456789e-46")
+CONVERSION(b_strtod_tiny, double, strtod, "1.2345678901234567e-310")
+CONVERSION(b_strtold_fraction, long double, strtold, "1.2345")
+CONVERSION(b_strtold_long, long double, strtold, "1.2345678901234567890123456789e-46")
+CONVERSION(b_wcstod_fraction, double, wcstod, L" 1.2345")
 SCANS(b_scan_set, "key=value;", "%31[a-z]=%31[^;]", s, s + 32)
 static uint64_t b_swscanf(long n, long a) { wchar_t s[64]; int i; uint64_t r = 0; (void)a; while (n--) r += swscanf(L"12 word", L"%d %63ls", &i, s); return r; }
 /* A line has 31 letters. */
@@ -86,6 +114,17 @@ static const struct { const char *name; uint64_t (*run)(long, long); long a; } C
 	{"snprintf/%g", b_real, 0}, {"snprintf/%.2f", b_fixed, 0}, {"asprintf/%d_%s", b_asprintf, 0}, {"swprintf/%d_%ls_%s", b_swprintf, 0},
 	{"sscanf/%d_%d", b_scan_int, 0}, {"sscanf/%s", b_scan_word, 0}, {"sscanf/%lf", b_scan_real, 0}, {"sscanf/%[]", b_scan_set, 0},
 	{"swscanf/%d_%ls", b_swscanf, 0}, {"fscanf/%s", b_fscanf, 0}, {"fwscanf/%s", b_fwscanf, 0},
+	{"sscanf/exp", b_scan_exp, 0}, {"sscanf/hex", b_scan_hex, 0}, {"sscanf/suppressed", b_scan_suppressed, 0},
+	{"fscanf/real", b_fscan_real, 0}, {"fscanf/exp", b_fscan_real, 1},
+	{"fscanf/hex", b_fscan_hex, 2}, {"fscanf/suppressed", b_fscan_suppressed, 3},
+	{"fwscanf/real", b_fwscan_real, 0}, {"fscanf/unbuffered-real", b_fscan_real, 0},
+	{"sscanf/extended", b_scan_extended, 0}, {"fscanf/extended", b_fscan_extended, 4},
+	{"sscanf/hex-narrow", b_scan_hex_narrow, 0}, {"fscanf/hex-narrow", b_fscan_real, 2},
+	{"sscanf/ring-long", b_scan_ring_long, 0}, {"fscanf/ring-long", b_fscan_real, 5},
+	{"strtod/fraction", b_strtod_fraction, 0}, {"strtod/positive", b_strtod_positive, 0},
+	{"strtod/long", b_strtod_long, 0}, {"strtod/tiny", b_strtod_tiny, 0},
+	{"strtold/fraction", b_strtold_fraction, 0}, {"strtold/long", b_strtold_long, 0},
+	{"wcstod/fraction", b_wcstod_fraction, 0},
 };
 #define COUNT (sizeof CASES / sizeof *CASES)
 
@@ -106,7 +145,15 @@ int main(int argc, char **argv)
 	need(out >= 0 && fd >= 0 && !ftruncate(fd, FILE_SIZE));
 	char *text = mmap(NULL, FILE_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 	need(text != MAP_FAILED);
-	for (size_t i = 0; i < FILE_SIZE; i++) text[i] = i % 32 == 31 ? '\n' : 'a' + i % 26;
+	if (CASES[c].run == b_fscan_real || CASES[c].run == b_fscan_hex ||
+	    CASES[c].run == b_fscan_suppressed || CASES[c].run == b_fwscan_real || CASES[c].run == b_fscan_extended) {
+		const char *record = numeric[CASES[c].a];
+		size_t i = 0, n = strlen(record);
+		for (; i + n <= FILE_SIZE; i += n) memcpy(text + i, record, n);
+		memset(text + i, ' ', FILE_SIZE - i);
+	} else {
+		for (size_t i = 0; i < FILE_SIZE; i++) text[i] = i % 32 == 31 ? '\n' : 'a' + i % 26;
+	}
 	need(!munmap(text, FILE_SIZE));
 	memset(data, 'd', sizeof data);
 	memset(line, 'l', sizeof line - 1);
@@ -116,6 +163,7 @@ int main(int argc, char **argv)
 		need(!setvbuf(null, NULL, _IONBF, 0));
 		need(!setvbuf(stdout, NULL, _IONBF, 0));
 	}
+	if (!strcmp(argv[1], "fscanf/unbuffered-real")) need(!setvbuf(memory, NULL, _IONBF, 0));
 	if (argc == 4) {
 		sink += CASES[c].run(5, CASES[c].a);
 		mark();

@@ -14,7 +14,9 @@ step.c gives the instructions of one call, the sixth, with the names of the func
 are in. It writes them to WORK/trace, with the text of each. With --paired, use prior=LIB and candidate=LIB, skip
 instruction tracing, and compare by layout with an identical prior A/A.
 --source may select a different paired driver using the same case-list
-and timing command line as bench.c.
+and timing command line as bench.c. --strict-prior requires both prior
+limits to hold. A named --rare-case may lose to prior if it still
+matches or beats musl in that layout.
 """
 import argparse
 import collections
@@ -93,6 +95,9 @@ def main():
     cli.add_argument("--host", action="store_true")
     cli.add_argument("--paired", action="store_true", help="gate candidate against prior in each layout")
     cli.add_argument("--source", type=pathlib.Path, help="alternate C timing driver for --paired")
+    cli.add_argument("--strict-prior", action="store_true", help="require both prior limits")
+    cli.add_argument("--rare-case", action="append", default=[], metavar="CASE",
+                     help="allow a prior loss only at or below musl time")
     cli.add_argument("--rounds", type=int, default=12)
     cli.add_argument("--samples", type=int, default=3)
     cli.add_argument("--milliseconds", type=float, default=2, help="length of a sample under musl")
@@ -102,8 +107,8 @@ def main():
     libs = {n: pathlib.Path(p) for n, p in (x.split("=", 1) for x in args.libs)}
     if args.paired and (args.host or set(libs) != {"prior", "candidate"} or args.rounds < 8 or args.rounds % 2):
         cli.error("--paired needs prior=LIB and candidate=LIB, an even number of rounds (at least eight), and no --host")
-    if args.source and not args.paired:
-        cli.error("--source requires --paired")
+    if (args.source or args.strict_prior or args.rare_case) and not args.paired:
+        cli.error("an alternate driver or timing gate requires --paired")
     args.work.mkdir(parents=True)
     pads = (0, 20) if args.paired else PADS
     programs = link(args.work, args.musl, libs, args.host, pads, args.paired, args.source or HERE / "bench.c")
@@ -111,6 +116,8 @@ def main():
     cases = [c for c in output(programs["musl", 0]).split() if not args.only or any(o in c for o in args.only)]
     if not cases:
         cli.error("no cases selected")
+    if set(args.rare_case) - set(cases):
+        cli.error("every --rare-case must be selected")
     cpu = str(max(os.sched_getaffinity(0)))
 
     if not args.paired:
@@ -143,7 +150,7 @@ def main():
     (args.work / "result.json").write_text(json.dumps({"cpu": info, "raw": {f"{c} {t}": v for (c, t), v in raw.items()}}))
     if args.paired:
         failed = False
-        print("P case threads layout prior-ns candidate-ns musl-ns ratio ratio-q1 ratio-q3 delta-ns aa-q1 aa-q3 gate")
+        print("P case threads layout prior-ns candidate-ns musl-ns ratio ratio-q1 ratio-q3 delta-ns aa-q1 aa-q3 candidate/musl class gate")
         for (case, threads), by in raw.items():
             for pad in pads:
                 a, b, m, aa = (by[n][pad] for n in ("prior", "candidate", "musl", "aa"))
@@ -153,12 +160,15 @@ def main():
                 a1, _, a3 = statistics.quantiles([y / x for x, y in zip(a, aa)])
                 ratio = statistics.median(ratios)
                 delta = statistics.median(y - x for x, y in zip(a, b))
-                loss = ratio > 1.05 and delta > 1
+                loss = (ratio > 1.05 or delta > 1) if args.strict_prior else (ratio > 1.05 and delta > 1)
+                reference = statistics.median(y / x for x, y in zip(m, b))
+                rare = case in args.rare_case
+                loss = loss and (not rare or reference > 1)
                 failed |= loss
                 layout = "alternate" if pad else "default"
                 print(f"P {case} {threads} {layout} {statistics.median(a):.3f} {statistics.median(b):.3f} "
                       f"{statistics.median(m):.3f} {ratio:.4f} {q1:.4f} {q3:.4f} {delta:+.3f} "
-                      f"{a1:.4f} {a3:.4f} {'FAIL' if loss else 'pass'}")
+                      f"{a1:.4f} {a3:.4f} {reference:.4f} {'rare' if rare else 'frequent'} {'FAIL' if loss else 'pass'}")
         return failed
     print("T case threads library ns ratio-to-musl first-quartile third-quartile lowest highest")
     for (case, threads), by in raw.items():

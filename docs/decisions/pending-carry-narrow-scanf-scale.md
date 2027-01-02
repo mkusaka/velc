@@ -13,4 +13,7 @@ Check that the ordinary ratio-parser wrapper leaves the static scanner
 links and that its replacement actually saves file-backed bytes. Compare
 cursor state, rounding, flags, suppression, range and timing before
 considering adoption. The existing token and result ownership obligations
-are unchanged; no new assumed body is introduced.
+are unchanged; no new assumed body is introduced. The paired driver
+predeclares hexadecimal, long-decimal and far-range cases as rare. All
+other cases must meet both prior limits; a rare loss is allowed only at
+or below pinned musl's time in the same native layout.
