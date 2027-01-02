@@ -789,8 +789,12 @@ unsafe extern "C" fn timegm(tm: *mut Tm, Tracked(input): Tracked<&mut Option<Inp
     let tracked value = input.tracked_take();
     let tracked mut slot = output_tm(tm, value);
     ptr_mut_write(tm, Tracked(&mut slot), next);
-    proof { *out.borrow_mut() = Some(slot); }
-    sec
+    let r = sec;
+    proof {
+        assert(r == sec);
+        *out.borrow_mut() = Some(slot);
+    }
+    r
 }
 }
 

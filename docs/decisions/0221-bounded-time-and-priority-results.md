@@ -1,6 +1,6 @@
-# Check native clock and priority results
+# 0221: Check native clock and priority results
 
-**2027-01-02 · Result checks**
+**2027-01-02 · Adopted**
 
 Keep musl 1.2.6's C boundaries where the compared entries call the same
 callee. The time setters pass a realtime clock selector and normalized

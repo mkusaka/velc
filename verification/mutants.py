@@ -83,6 +83,7 @@ A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q
 FRAME_BYPASS = ("confquery", "standalone.rs", "path_query", "Some(r) => r,",
                 "Some(r) => { set_errno(22); r },")
 ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH,
+                ("civil", "standalone.rs", "timegm", "let r = sec;", "let r = sec.wrapping_add(1);"),
                ("intparse", "standalone.rs", "convert", "store_end(s, end, r.end,", "store_end(s, end, r.end ^ 1,"),
                ("intparse", "standalone.rs", "convert", "report(r.err, r.value,", "report(r.err ^ 1, r.value,"),
                ("intparse", "standalone.rs", "convert", "    assert(*frame == *old(frame));",
@@ -130,8 +131,8 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # Expose the NUL to the scan without lending the writable append window.
 LCAT_WRITE_LOAN = ("core", STRING + "extended.rs", "shared_lcat_caller", "let cap = 2;", "let cap = 3;")
-LENGTH_ADDRESS = ("core", STRING + "length.rs", "observe", "ptr_add(s as *mut u8, i)", "ptr_add(s as *mut u8, 0)")
 GMTIME_ADDRESS = ("civil", "standalone.rs", "__gmtime_r", "ptr_mut_write(out,", "ptr_mut_write(out.with_addr(out.addr() ^ 8),")
+ARM_SUBSTRING_KEYS = ("core", STRING + "verified_find.rs", "both_marks", "both_key_mask(p,q,first,last,", "both_key_mask(p,q,last,last,")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     ("core", "velc-sort/src/lib.rs", "bsearch",
@@ -251,8 +252,11 @@ POST_ONLY = [
      "stop_mask(p, q, Ghost(a), Ghost(b), Ghost(i),\n        Tracked(ma.read(a, av)), Ghost(av), Tracked(mb.read(b, bv)), Ghost(bv))",
      "stop_mask(p, p, Ghost(a), Ghost(a), Ghost(i),\n        Tracked(ma.read(a, av)), Ghost(av), Tracked(ma.read(a, av)), Ghost(av))"),
     ("core", EXTENT, "element", "ptr_add(p, i)", "ptr_add(p, 0)"),
-    ("core", STRING + "length.rs", "observe", "unsafe { read_volatile_byte(at as *const u8, Tracked(cell)) }",
-     "(unsafe { read_volatile_byte(at as *const u8, Tracked(cell)) }) ^ 1"),
+    ("core", "velc-string/src/length.rs", "observe",
+     "ptr_add(s as *mut u8, i) };\n    let ghost origin = scan_origin(*mv, s, view);\n    proof { assert(scan_lanes(*mv, s, view, origin)); }\n"
+     "    let tracked cell = mv.tracked_borrow(origin + i);\n    proof { assert(*cell == mv[origin+i]); }",
+     "ptr_add(s as *mut u8, 0) };\n    let ghost origin = scan_origin(*mv, s, view);\n    proof { assert(scan_lanes(*mv, s, view, origin)); }\n"
+     "    let tracked cell = mv.tracked_borrow(origin + 0);\n    proof { assert(*cell == mv[origin+0]); }"),
     ("velc-base", "raw.rs", "errno_pointer", "tc.addr() + checks::ERRNO_OFFSET",
      "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
     *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")
@@ -314,12 +318,10 @@ ROWS = [
     ("core", "velc-sort/src/lib.rs", "qsort", "let ctx=cmp as P;", "let ctx=null_mut::<c_void>();"),
     FRAME_BYPASS,
     LCAT_WRITE_LOAN,
-    LENGTH_ADDRESS,
     GMTIME_ADDRESS,
     ("civil", "standalone.rs", "__velc_tm_seconds", "field::<5>(tm, Tracked(c))", "field::<4>(tm, Tracked(c))"),
     ("civil", "standalone.rs", "__gmtime_r", "\n    out\n}", "\n    out.with_addr(out.addr() ^ 8)\n}"),
     ("civil", "standalone.rs", "__gmtime_r", "set_framed(75,", "set_framed(22,"),
-    ("civil", "standalone.rs", "timegm", "\n    sec\n}", "\n    sec ^ 1\n}"),
     ("civil", "standalone.rs", "timegm", "set_framed(75,", "set_framed(22,"),
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     *ENTRY_OBLIGATIONS,
@@ -3723,6 +3725,7 @@ AARCH64_ROWS = [
     ("core", STRING + "wide.rs", "zero_marks", "zero_words(block, Ghost(p)",
      "zero_words(block.with_addr(block.addr() | 4), Ghost(p)"),
     ARM_RECORD_HEAD,
+    ARM_SUBSTRING_KEYS,
     ("mb", "lib.rs", "three", "if pair&0xc0c0!=0x8080 {return None;}",
      "if pair&0xc0c0!=0x8080 && !(128<=b&&192<=c) {return None;}"),
     ("velc-math", "hyper.rs", "tanh_route", "return if h>c { if h>d {4} else {3} }", "return if h>c { if h>d {4} else {4} }"),
@@ -4207,7 +4210,7 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row == FRAME_BYPASS and not failed_post(run, path, first, last, scratch, "callee may open invariants"):
             return label, "expected the unframed call to violate the invariant mask: " + run.stderr[:300]
-        if row in (LCAT_WRITE_LOAN, LENGTH_ADDRESS, GMTIME_ADDRESS) and not failed_post(run, path, first, last, scratch, "precondition"):
+        if row in (LCAT_WRITE_LOAN, GMTIME_ADDRESS) and not failed_post(run, path, first, last, scratch, "precondition"):
             return label, "expected only the missing loan precondition to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]

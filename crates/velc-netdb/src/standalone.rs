@@ -15,6 +15,9 @@ use velc_base::caller;
 use velc_base::errno;
 use velc_base::files;
 use velc_base::heap;
+#[cfg(kani)]
+#[path = "../../../verification/bounded/netdb.rs"]
+mod bounded;
 mod hostent;
 mod local;
 mod reference_empty;

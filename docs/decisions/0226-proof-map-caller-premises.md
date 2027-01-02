@@ -1,6 +1,6 @@
-# Refuse proof-map rows that omit erased C-entry premises
+# 0226: Refuse proof-map rows that omit erased C-entry premises
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 The premise document names the scope of each assumption. It can lose an
 entry without invalidating Verus's proof of the body: batch P's four

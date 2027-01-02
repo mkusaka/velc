@@ -1,6 +1,8 @@
-# Share the x86-64 binary80 ring scaling body
+# 0229: Share the x86-64 binary80 ring scaling body
 
-**Trial.** Compile `scale80` once instead of inlining the same alignment,
+**2027-01-02 · Adopted**
+
+Compile `scale80` once instead of inlining the same alignment,
 scaling and cut sequence into both `normalize80` and the prepacked scanner
 bridge. Keep the compact and short-integer admissions and the same
 `scan=true` ring policy, initialized-cell rights, quotient/cut obligations

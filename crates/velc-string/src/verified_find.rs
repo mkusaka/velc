@@ -1076,7 +1076,17 @@ unsafe fn both_marks(hay:*const u8, pos:usize, gap:usize, first:u8, last:u8,
             assert(loan.key_reads(hay@.addr+(end as int+j)));
         }
     }
-    unsafe { both_key_mask(p,q,first,last,Tracked(&loan)) }
+    let mask = unsafe { both_key_mask(p,q,first,last,Tracked(&loan)) };
+    proof {
+        assert forall |j:int| 0<=j<16 implies
+            #[trigger] byte_mark(mask,j)==(hraw[pos+j]==first && hraw[pos+j+gap]==last) by {
+            assert(loan.key_reads(hay@.addr+(pos as int+j)));
+            assert(loan.key_reads(hay@.addr+(end as int+j)));
+            assert(loan.key_value(p@.addr+j)==hraw[pos as int+j]);
+            assert(loan.key_value(q@.addr+j)==hraw[end as int+j]);
+        }
+    }
+    mask
 }
 
 /// The earliest of 16 starts where both bytes are equal, or 16.

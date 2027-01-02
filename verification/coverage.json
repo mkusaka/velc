@@ -364,7 +364,7 @@
       "strings::verified_scan::byte_position"
     ],
     "property": "Least occurrence or absence for terminated strings, including the short-window path. Critical factorization in opposite orders and safe jumps for long needles. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; prefix filters, NUL discovery and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
-    "trust": "I14 permits overlapping initialized views; U3 erases their loans. O2/O9 bind the actual scalar addresses and bytes, I16 and V6/V7 cover the page-local prefix filter, and V10 covers Arm's two endpoint windows.",
+    "trust": "I14 permits overlapping initialized views; U3 erases their loans. O2/O9 bind the actual scalar addresses and bytes, I16 and V6/V7 cover the page-local prefix filter, and V12 covers Arm's two endpoint windows.",
     "remaining": "No instruction-count or timing theorem; NUL discovery and prefix-filter loads are outside the pair count."
   },
   {
@@ -384,7 +384,7 @@
       "strings::verified_scan::byte_position"
     ],
     "property": "Least occurrence or absence in bounded byte windows, including embedded NUL. Critical factorization in opposite orders and safe jumps. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; prefix filters and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
-    "trust": "O2/O9 bind the actual scalar reads, U3 erases the loans, I16/V6 cover the SSE2 prefix filter, and V10 covers Arm's two endpoint windows. The common scanner's views require initialized bytes.",
+    "trust": "O2/O9 bind the actual scalar reads, U3 erases the loans, I16/V6 cover the SSE2 prefix filter, and V12 covers Arm's two endpoint windows. The common scanner's views require initialized bytes.",
     "remaining": "Partial for C object representations: an initialized byte loan cannot describe indeterminate padding. Empty and longer needles do not need a byte loan. No instruction-count or timing theorem."
   },
   {
@@ -573,8 +573,7 @@
     "trust": "I14 lends the initialized source and a disjoint exclusive destination through the appended payload and new NUL, not the supplied bound. When strlcat finds no NUL in the first n bytes, it only borrows shared readable views, allowed to overlap; at n=0 it does not access the destination. U3 erases loans. O2/O3/O6/O7 cover address, scalar read/store and rewind; I16 and V6 cover x86-64 masks, V7/V8 cover the AArch64 mask and copy windows.",
     "remaining": "None for the pinned results and write frames.",
     "termination_scope": {
-      "strncat": "caller scope does not establish shared prefix reads with disjoint copied ranges",
-      "strlcat": "caller scope requires a writable destination even for the bounded no-write case"
+      "strncat": "caller scope does not establish shared prefix reads with disjoint copied ranges"
     }
   },
   {
@@ -585,10 +584,7 @@
     "anchors": ["strings::extended::strlcpy", "strings::verified_copy::copy_fit"],
     "property": "Exact source length, truncated payload and trailing NUL when capacity is nonzero; no write at zero capacity and untouched bytes beyond the written prefix.",
     "trust": "I14 lends the source and a disjoint writable destination only through the last byte written, with no destination bytes needed at zero capacity. U3 erases loans. O2/O3/O6/O7 cover scalar accesses and rewind, I16 and V6 cover the x86-64 mask, V7/V8 cover AArch64 mask and copy windows.",
-    "remaining": "None for the pinned result and write frame.",
-    "termination_scope": {
-      "strlcpy": "caller scope does not establish read access through the untouched destination tail"
-    }
+    "remaining": "None for the pinned result and write frame."
   },
   {
     "symbols": ["strxfrm"],
@@ -1036,9 +1032,9 @@
       "posix::checks::readlink_len",
       "posix::checks::readlink_result"
     ],
-    "property": "Length adaptation and result for zero-length link reads.",
+    "property": "Both native results check the number, path, descriptor where applicable, and output address and length. A zero-length read uses a private byte and suppresses a positive count.",
     "trust": "Kernel link bytes, destination ownership and raw pointer mapping.",
-    "remaining": "Prove the temporary-buffer branch and result-write frame."
+    "remaining": "The kernel's actual writes to the supplied buffer are not modeled."
   },
   {
     "symbols": [
@@ -1958,7 +1954,7 @@
       "sort::bottom_up"
     ],
     "property": "Sorted rank sequence and bijective input-position permutation under a consistent order; heap, insertion, monotone and budgeted ordered-prefix repair paths plus word-swap range coverage. Actual allocation-free downward largest-child selection and upward repair maintain the heap outside the moving hole, restore every heap edge, and preserve the element permutation and untouched suffix. The actual Floyd extraction additionally proves twice reached depth and no more than 126 callbacks per extraction on x86-64. The actual heap builder separately proves at most 2(n−1) callbacks by a geometric descendant-credit argument, including its final unsuccessful comparison. The actual total compare trace now proves at most 131(n−1) callback calls when n>0, zero for n=0 or zero-width records, and at most n(n−1)/2 for n<=12. It composes every prepass (including a failed repair), the linear builder, and the Floyd extraction ceiling; callback duration is not bounded.",
-    "trust": "I1 and U3 lend the caller's records; I18 requires returning callbacks that do not modify those records. I19 makes sorting conditional on comparator order; the byte permutation holds without it. O10 ties the actual plain adapter/context to the callback, and O11 covers native byte swaps.",
+    "trust": "I18 lends the caller's records and requires returning callbacks that do not modify them. U3 erases the loan. I19 makes sorting conditional on comparator order; the byte permutation holds without it. O10 ties the actual plain adapter/context to the callback, and O11 covers native byte swaps.",
     "remaining": "No comparator is proved by libc, and its duration is not bounded. The qsort result carries the actual caller array and callback premises through the C body."
   },
   {
@@ -1975,7 +1971,7 @@
       "sort::find"
     ],
     "property": "Search completeness, match and bounds under monotone comparator signs; actual find-loop strictly halves each remaining interval and requires at most 64 comparisons on x86-64.",
-    "trust": "I1/U3 lend the actual array; I18 binds the key and record pointers at the callback. Under I19's partition and steady-sign condition a matching record is returned if one exists, otherwise null. A hit retains the array's provenance.",
+    "trust": "I18 lends the actual array and binds the key and record pointers at the callback; U3 erases the loan. Under I19's partition and steady-sign condition a matching record is returned if one exists, otherwise null. A hit retains the array's provenance.",
     "remaining": "No claim about comparator duration or arbitrary comparator side effects outside the borrowed array."
   },
   {
@@ -2410,9 +2406,9 @@
     "anchors": [
       "posix::checks::utc_result"
     ],
-    "property": "Time base and return status policy.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno.",
-    "remaining": "Prove conditional syscall and timestamp write effects."
+    "property": "Both native harnesses check the supported time base, exact realtime request, return status and caller frame.",
+    "trust": "The clock_gettime boundary supplies the native timestamp and status.",
+    "remaining": "No clock accuracy or dispatch claim for the underlying service."
   },
   {
     "symbols": [
@@ -2489,9 +2485,9 @@
       "dirfd::directory::dirfd",
       "dirfd::lifecycle::descriptor"
     ],
-    "property": "Return current descriptor from live directory state.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno. External directory lifecycle and fd syscalls.",
-    "remaining": "Compose the checked state decisions with raw descriptor ownership and kernel cursor effects."
+    "property": "Both native entry checks return the cached descriptor from live directory state without changing errno.",
+    "trust": "The C caller holds the live directory handle.",
+    "remaining": "Descriptor ownership and the validity of the handle are not checked by this accessor."
   },
   {
     "symbols": [
@@ -2502,9 +2498,9 @@
       "dirfd::directory::telldir",
       "dirfd::lifecycle::position"
     ],
-    "property": "Current logical position, including seek failures.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno. External directory lifecycle and fd syscalls.",
-    "remaining": "Compose the checked state decisions with raw descriptor ownership and kernel cursor effects."
+    "property": "Both native entry checks return the cached logical position, including seek failures, without changing errno.",
+    "trust": "The C caller holds the live directory handle.",
+    "remaining": "The accessor does not inspect the kernel cursor."
   },
   {
     "symbols": [
@@ -2514,9 +2510,9 @@
     "anchors": [
       "dirfd::lifecycle::take_close"
     ],
-    "property": "Logical close consumes one live file descriptor and resets the local cursor.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno. External directory lifecycle and fd syscalls.",
-    "remaining": "Compose the checked state decisions with raw descriptor ownership and kernel cursor effects."
+    "property": "Both native harnesses check that a live handle's descriptor is closed and then that same handle is freed, on both success and error.",
+    "trust": "The close and free effects are modeled; the caller owns the live handle.",
+    "remaining": "No kernel close, cancellation or allocator behavior is proved."
   },
   {
     "symbols": [
@@ -2528,9 +2524,9 @@
       "dirfd::lifecycle::seek_call",
       "dirfd::lifecycle::seek_complete"
     ],
-    "property": "Seek versus rewind cursor reset and failed lseek return policy.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno. External directory lifecycle and fd syscalls.",
-    "remaining": "Compose the checked state decisions with raw descriptor ownership and kernel cursor effects."
+    "property": "Both native harnesses check SEEK_SET operands, cursor reset, cached position and errno for one call with an uncontended directory lock.",
+    "trust": "The lseek C boundary supplies the result; the caller owns the live handle.",
+    "remaining": "Contention, lock ordering and kernel position changes are outside this check."
   },
   {
     "symbols": [
@@ -2932,9 +2928,9 @@
       "vector::checks::copy_timespec",
       "vector::checks::kernel_mask"
     ],
-    "property": "Local timeout and mask argument formation.",
+    "property": "Both native harnesses compare cancellation routing, every live operand, the mask package and the copied timeout, which a kernel write must not change in the caller's storage.",
     "trust": "Kernel signal mask, timeout and readiness effects; raw caller memory.",
-    "remaining": "Prove the raw call isolation and result status for interrupted waits."
+    "remaining": "No proof of scheduler, signal delivery or cancellation effects."
   },
   {
     "symbols": [
@@ -3353,9 +3349,9 @@
     "anchors": [
       "temp::checks::raw_errno"
     ],
-    "property": "Native error-word interpretation for raw randomness requests.",
+    "property": "Both native checks compare the syscall number, buffer, length, flags, cancellation route and full result including short counts and errno.",
     "trust": "Linux source quality and transfer semantics, syscall, requested flags and user memory.",
-    "remaining": "Prove full adapter association and the short-count return against a kernel contract."
+    "remaining": "No proof of entropy quality or kernel writes."
   },
   {
     "symbols": [
@@ -4968,9 +4964,9 @@
     "anchors": [
       "accounts::err"
     ],
-    "property": "Recognizes Linux kernel errno range.",
+    "property": "Both native entry checks compare the syscall number, count, output pointer, result and errno.",
     "trust": "Kernel, gid buffer and syscall binding.",
-    "remaining": "Refine syscall argument and output buffer contract."
+    "remaining": "The kernel's writes to the group list are not modeled."
   },
   {
     "symbols": [
@@ -5397,9 +5393,9 @@
     "anchors": [
       "tmpfile::error"
     ],
-    "property": "Linux result decoding and errno distinction.",
-    "trust": "Raw C resources, syscalls, pathname ownership, errno, kernel and stdio ownership effects.",
-    "remaining": "Machine-check full path and descriptor lifetime composition."
+    "property": "Both native entry checks compare memfd_create routing, name address, flags, result and errno.",
+    "trust": "The caller owns the name; Linux owns descriptor creation and validates both operands.",
+    "remaining": "No proof of kernel resource creation or descriptor lifetime."
   },
   {
     "symbols": [
@@ -6559,9 +6555,9 @@
     "symbols": ["endutent", "endutxent", "setutent", "setutxent", "updwtmp", "updwtmpx"],
     "classification": "checked-logic",
     "anchors": ["accounts::utmp::endutxent", "accounts::utmp::setutxent", "accounts::utmp::updwtmpx"],
-    "property": "The no-op bodies do not access their arguments.",
-    "trust": "The native C ABI and weak entries.",
-    "remaining": "No whole-effect contract for the no-op entries."
+    "property": "The native harness executes each no-op body and checks errno preservation; ELF identity checks associate the weak entries with the same bodies.",
+    "trust": "Native C ABI.",
+    "remaining": "No record database is implemented or claimed."
   },
   {
     "symbols": ["utmpname", "utmpxname"],
@@ -9787,9 +9783,9 @@
       "thread_meta::sched_word",
       "thread_meta::error"
     ],
-    "property": "Linux syscall routes, signed input and errno decisions.",
+    "property": "Linux syscall routes, signed input and errno decisions. The getcpu check compares the native request and private CPU reply on both CPUs; x86-64 is limited to the direct syscall route.",
     "trust": "Kernel scheduler/CPU/interval observations, C buffer validity and raw syscall ABI.",
-    "remaining": "No vDSO getcpu optimization, migration/affinity promises, privileged setters or ENOSYS-only exported placeholder functions."
+    "remaining": "No x86-64 vDSO getcpu comparison, migration/affinity promises, or scheduler effects."
   },
   {
     "symbols": [
@@ -10379,7 +10375,7 @@
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Delegates unchanged descriptor to ordinary native close and ignores all flags as pinned musl does.",
+    "property": "Both native harnesses check that posix_close delegates the unchanged descriptor, ignores all flags and propagates close's result and errno.",
     "trust": "Linux close behavior, C caller ownership and interaction with descriptor lifetime, and errno/cancellation effects.",
     "remaining": "Mechanize native descriptor ownership and kernel close effects; no cancellation equivalence is asserted."
   },
@@ -10730,9 +10726,9 @@
     "symbols": ["endhostent", "endnetent", "endservent", "sethostent", "setnetent", "setservent"],
     "classification": "checked-logic",
     "anchors": ["netdb::reference_empty::sethostent", "netdb::reference_empty::endhostent", "netdb::reference_empty::setservent", "netdb::reference_empty::endservent"],
-    "property": "The empty bodies do not access a database or the input.",
-    "trust": "The C ABI, weak aliases and pointer identities are checked by native tests.",
-    "remaining": "No whole-effect contract for the void entries."
+    "property": "Both native harnesses execute the empty bodies and check unchanged errno; ELF identity checks associate the weak entries with the same bodies.",
+    "trust": "Native C ABI.",
+    "remaining": "No database is enumerated."
   },
   {
     "symbols": [
@@ -11032,9 +11028,9 @@
     "symbols": ["endspent", "setspent"],
     "classification": "checked-logic",
     "anchors": ["accounts::reference_empty::setspent", "accounts::reference_empty::endspent"],
-    "property": "The pinned void bodies do not access a database.",
+    "property": "Both native harnesses execute the pinned void bodies and check unchanged errno.",
     "trust": "Native C ABI and symbol identity.",
-    "remaining": "No whole-effect contract for the void entries."
+    "remaining": "No database is enumerated."
   },
   {
     "symbols": [

@@ -4,6 +4,7 @@ source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 t=$(mktemp -d);trap 'rm -rf -- "$t"' EXIT
 for pair in overlap callback returned;do
  mkdir "$t/$pair"
+ cp tests/sort-search/entry.rs "$t/$pair/"
  python3 - "$t/$pair" "$pair" <<'PY'
 from pathlib import Path
 import sys
@@ -15,7 +16,6 @@ a,b={
 }[sys.argv[2]]
 assert s.count(a)==1
 (d/'sort.rs').write_text(s.replace(a,b))
-(d/'entry.rs').write_text('#![no_std]\nuse velc_base::caller;\n#[path="sort.rs"] mod sort;\n')
 PY
  d="$t/$pair"
  if verus --compile --output-json --crate-name sortaddress --crate-type lib --edition 2021 --emit obj -Cpanic=abort -Copt-level=3 "$d/entry.rs" -o "$d/wrong.o" >"$d/json" 2>"$d/err";then
