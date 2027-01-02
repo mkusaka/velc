@@ -92,7 +92,7 @@ __sched_cpucount
 htons ntohs htonl ntohl inet_lnaof inet_netof inet_makeaddr
 gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
 ether_line ether_hostton ether_ntohost
-__freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking
+__freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking __fmodeflags
 __freadptr __freadptrinc __fseterr __fpurge fpurge
 cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
@@ -1194,7 +1194,7 @@ def wrong_decomposition(right):
 
 
 def check_result_slice_premises(right):
-    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp cfgetispeed cfgetospeed cfmakeraw".split()
+    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp cfgetispeed cfgetospeed cfmakeraw __fmodeflags".split()
     descriptors = [f"{prefix}{stem}{suffix}" for stem in ("wctype", "wctrans")
                    for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
     case = [f"{prefix}{stem}{suffix}" for stem in ("towlower", "towupper", "towctrans")
@@ -1226,6 +1226,8 @@ def check_result_slice_premises(right):
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):
                     raise SystemExit(f"--test: {name} on {arch} needs full result and premises {wanted}, got {safety}; {result}; {assumptions}")
     for arch in ledger.ARCHES:
+        if right.verdicts("__fmodeflags", arch)[3] != PROVEN:
+            raise SystemExit(f"--test: __fmodeflags on {arch} lost its checked scan measure")
         mask = "O4 U3 V1" if arch == "aarch64" else "U3 V2"
         for name in "strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp".split():
             expected = "I14 O2 O3 U3" if name == "strverscmp" else f"I14 I16 O2 O3 {mask}"

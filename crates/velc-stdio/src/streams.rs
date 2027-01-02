@@ -1494,7 +1494,8 @@ core::arch::global_asm!(
 );
 
 unsafe fn reopen(f: &File, path: *const u8, mode: *const u8) -> bool {
-    let flags = unsafe { __fmodeflags(mode) };
+    let (n, cells) = unsafe { super::caller::string(mode) };
+    let flags = unsafe { __fmodeflags(mode, n, cells) };
     flush(f);
     if path.is_null() {
         if flags & O_CLOEXEC != 0 {
@@ -1757,9 +1758,25 @@ pub unsafe extern "C" fn __overflow(stream: &File, c: c_int) -> (r: c_int)
 }
 }
 
+verus! {
 /// # Safety
-/// The caller must supply a readable NUL-terminated C string.
+/// The caller lends the initialized mode bytes through the first NUL (I1).
+#[allow(improper_ctypes_definitions)] // Erased string loan (U3).
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __fmodeflags(mode: *const u8) -> i32 {
-    super::output_bounds::raw_mode_flags(&unsafe { Text::bytes(mode) }).flags
+pub unsafe extern "C" fn __fmodeflags(
+    mode: *const u8,
+    Ghost(n): Ghost<int>,
+    Tracked(cells): Tracked<&super::caller::Cells<u8>>,
+) -> (r: i32)
+    requires super::caller::holds(*cells, mode as *mut u8, n + 1),
+        super::caller::ends(*cells, n),
+    ensures exists |plan: super::output_bounds::ModePlan|
+        #[trigger] super::output_bounds::mode_of(plan, super::caller::content(*cells, n).push(0u8))
+        && plan.flags == r,
+{
+    let text = Text::known(mode, Ghost(n), Tracked(cells));
+    let plan = super::output_bounds::raw_mode_flags(&text);
+    plan.flags
+}
 }

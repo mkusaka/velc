@@ -1143,6 +1143,8 @@ ROWS = [
     ("stdio", "streams.rs", "setvbuf", "unsafe { b.replace(start, cap) };", "b.unbuffered();"),
     ("stdio", "streams.rs", "setvbuf", "ptr_mut_write(fp, Tracked(flags), bits | F_SVB)", "ptr_mut_write(fp, Tracked(flags), bits ^ F_SVB)"),
     ("stdio", "stdio_ext.rs", "setlinebuf", "setvbuf(p, ptr::null_mut(), 1, 0,", "setvbuf(p, ptr::null_mut(), 0, 0,"),
+    ("stdio", "streams.rs", "__fmodeflags", "Text::known(mode,", "Text::known(mode.with_addr(mode.addr() ^ 1),"),
+    ("stdio", "streams.rs", "__fmodeflags", "\n    plan.flags\n}", "\n    plan.flags ^ 1\n}"),
     ("stdio", "output_bounds.rs", "build_mode", "ModePlan{access,", "ModePlan{access:access & WR,"),
     ("stdio", "output_bounds.rs", "build_mode", "0o2100i32", "0o100i32"),
     ("stdio", "buffer_math.rs", "write_step", "Some((true,first-sent,second))", "Some((true,first,second))"),

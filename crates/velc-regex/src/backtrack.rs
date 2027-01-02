@@ -15,6 +15,8 @@ use crate::{
     matching::{Mode, UNSET, stamp, submatches},
     tnfa::{BACK_REFERENCE, Tnfa},
 };
+#[cfg(target_arch = "aarch64")]
+use core::cell::Cell;
 
 /// A choice to return to. Its tags are the last row of `Choices::tags`.
 #[derive(Clone, Copy)]
@@ -249,10 +251,15 @@ pub fn run(
                 (state, chosen) = (Some(entry.state), entry.tags);
             } else {
                 let tags = choices.push(entry.state, &mut search)?;
+                #[cfg(target_arch = "aarch64")]
+                let tags = Cell::from_mut(tags).as_slice_of_cells();
                 stamp(tags, entry.tags, &tnfa.tags, search.at.pos);
             }
         }
-        stamp(&mut search.tags, chosen, &tnfa.tags, search.at.pos);
+        let tags = &mut *search.tags;
+        #[cfg(target_arch = "aarch64")]
+        let tags = Cell::from_mut(tags).as_slice_of_cells();
+        stamp(tags, chosen, &tnfa.tags, search.at.pos);
 
         loop {
             if let Some(current) = state {
@@ -284,11 +291,16 @@ pub fn run(
                             (state, chosen) = (Some(t.target), t.tags);
                         } else {
                             let tags = choices.push(t.target, &mut search)?;
+                            #[cfg(target_arch = "aarch64")]
+                            let tags = Cell::from_mut(tags).as_slice_of_cells();
                             stamp(tags, t.tags, &tnfa.tags, search.at.pos);
                         }
                     }
                     if state.is_some() {
-                        stamp(&mut search.tags, chosen, &tnfa.tags, search.at.pos);
+                        let tags = &mut *search.tags;
+                        #[cfg(target_arch = "aarch64")]
+                        let tags = Cell::from_mut(tags).as_slice_of_cells();
+                        stamp(tags, chosen, &tnfa.tags, search.at.pos);
                     }
                 }
                 continue;

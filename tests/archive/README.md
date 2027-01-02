@@ -12,6 +12,13 @@ no code with the cutter. A crate that the units import, such as `velc_base`, is 
 | `relink.sh`, `throw.cc` | join members with `ld -r`, then a C++ program throws and catches with them |
 | `foreign.py` | names of Rust in the members |
 | `size.py`, `sizes.json` | the size of small programs |
+| `survey.py`, `survey.c` | native, two-layout file-backed sizes against musl for isolated callers |
+
+Run `python3 tests/archive/survey.py MUSL_PREFIX VELC_LIB [ROOT...]` on
+native Linux or request `suites static-survey` with `tools/lab/run.sh`.
+Compare the `file` column (allocated executable, read-only and initialized
+writable sections), not ELF file length. BSS and unwind are reported separately;
+unwind is already included in `file`. The ordinary archive size gate is unchanged.
 
 `wrong.py`, `hooks.py` and `needs.py` make their wrong archives with functions of the cutter.
 Only the checker, the linker and musl judge them.
