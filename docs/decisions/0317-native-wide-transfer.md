@@ -1,4 +1,6 @@
-# Compose wide transfers with the owned byte copies
+# 0317: Compose wide transfers with the owned byte copies
+
+**2027-01-03 · Adopted**
 
 Use the emitted entries rather than adding a second Rust byte-copy model.
 `verification/asm/wide_transfer.py` checks both wrappers in the split

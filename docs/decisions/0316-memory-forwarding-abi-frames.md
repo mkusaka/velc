@@ -1,4 +1,6 @@
-# Check the callees' native register frames
+# 0316: Check the callees' native register frames
+
+**2027-01-03 · Adopted**
 
 Extend the existing emitted-code checks for `memcpy`, `memmove`, `memset`
 and `memcmp`, rather than asking the forwarding proofs to assume their
