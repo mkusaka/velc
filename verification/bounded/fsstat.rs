@@ -41,8 +41,11 @@ unsafe fn vfs_kernel(
         let p = core::ptr::with_exposed_provenance_mut::<[u64; 15]>(b);
         let at = usize::from(kani::any::<u8>() % 15);
         assert!(p.cast::<u64>().add(at).read() == 0);
-        p.write(WRITTEN);
-        calls::kernel(n, a, b, c, d, e, f)
+        let raw = calls::kernel(n, a, b, c, d, e, f);
+        if raw == 0 {
+            p.write(WRITTEN);
+        }
+        raw
     }
 }
 

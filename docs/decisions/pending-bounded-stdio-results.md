@@ -7,8 +7,11 @@ unlocked metadata operations unchecked. Avoid treating a model of an
 uncontended stream lock or a fixed-size buffer as a full result.
 
 Check `getw` and `putw` against musl's one-native-int read or write. Model
-all reachable item counts (zero or one), any signed int and either errno
-outcome. Check `setbuf`, `setbuffer`, `setlinebuf` and `_flushlbf` at their
+all reachable item counts (zero or one) and any signed int. Observe the
+original errno at each delegate and include both preservation and an
+arbitrary errno change from user stream callbacks. `setvbuf` changes no
+errno; refuse a wrapper that clears it. Check `setbuf`, `setbuffer`,
+`setlinebuf` and `_flushlbf` at their
 shared stdio boundaries. Compare the exact stream, pointer, mode and size,
 including NULL. Caller pointer validity, interposition and the delegated
 stream operation remain at the C boundary. These harnesses do not test
