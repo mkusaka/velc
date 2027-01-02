@@ -1,6 +1,6 @@
-# Pending: Refuse the wide key-search trials
+# 0298: Refuse the wide key-search trials
 
-**2027-01-02 · Refused**
+**2027-01-02 · Rejected**
 
 Keep the current `wcschr` and `wcsrchr` routes. A proof of the replacement is not enough when the emitted code loses the short scans.
 

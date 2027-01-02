@@ -1,6 +1,6 @@
-# Keep the full-width wide-character endpoints
+# 0295: Keep the full-width wide-character endpoints
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 All 17 Unicode planes in the pinned musl oracle end at existing interval
 boundaries. Store low u16 endpoints, u8 selectors and 18 plane offsets
