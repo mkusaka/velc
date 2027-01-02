@@ -152,11 +152,14 @@ COMPLETE = {
     "makeshim": {"terminal_name": "ctermid", "login_name": "getlogin", "tty_name": "ttyname"},
     "dirfd": {"io::is_terminal": "isatty", "io::descriptor_mode": "fchmod", "io::process_break": "brk sbrk",
               "io::legacy_device": "__xmknod __xmknodat", "io::directory_records": "posix_getdents",
-              "directory::metadata": "dirfd telldir", "directory::closes_handle": "closedir"},
+              "io::symbolic_link_mode": "lchmod", "directory::metadata": "dirfd telldir", "directory::closes_handle": "closedir"},
     "event": {"size": "epoll_create", "word_io": "eventfd_read eventfd_write"},
     "execpath": {"resource_limits": "getrlimit"},
     "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat", "descriptor_owner": "fchown"},
     "fsstat": {"native": "stat_native fstat_native", "filesystem_view": "statvfs fstatvfs"},
+    "ipc": {"file_key": "ftok"},
+    "mb": {"multibyte::initial_state": "mbsinit",
+           "multibyte::locale_ext::locale_answers": "localeconv __ctype_get_mb_cur_max"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
               "linux::polling": "poll", "locks::close_flags": "posix_close"},
     "netdb": {"empty_databases": "sethostent endhostent setservent endservent"},
@@ -181,9 +184,13 @@ COMPLETE = {
                         "pthread_mutexattr_getpshared pthread_condattr_getclock pthread_condattr_getpshared "
                         "pthread_barrierattr_getpshared"},
     "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime", "delays": "sleep usleep", "alarms": "alarm",
-              "link_target": "readlink readlinkat", "utc_base": "timespec_get"},
+              "link_target": "readlink readlinkat", "utc_base": "timespec_get",
+              "stat_compat": "__xstat __lxstat __fxstat __fxstatat"},
+    "posixmq": {"unlink_name": "mq_unlink"},
+    "postimer": {"callback::handle_operations": "timer_gettime timer_settime timer_getoverrun timer_delete"},
     "procfd": {"wait_any": "wait3"},
     "quad": {"parts": "creall cimagl conjl cprojl"},
+    "sem": {"initialize": "sem_init", "destroy": "sem_destroy", "observe_count": "sem_getvalue"},
     "spawn": {"attributes": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
                             "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
                             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
@@ -207,6 +214,7 @@ COMPLETE = {
     "thread_unit": {"c11_sleep": "thrd_sleep", "c11_yield": "thrd_yield",
                     "reads_self": "__velc_self", "cleanup_record": "_pthread_cleanup_push _pthread_cleanup_pop"},
     "vector": {"timed_waits": "ppoll pselect"},
+    "wctype": {"byte_conversions": "btowc wctob"},
 }
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
 HARMLESS = {
@@ -217,6 +225,8 @@ HARMLESS = {
     ("termios", "terminal_io"): "zero-or-error replies only for the two limited PID queries",
     ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
     ("posix", "link_target"): "a native readlink result is a Linux error or an int byte count bounded by the requested capacity",
+    ("posixmq", "unlink_name"): "Linux mq_unlink returns zero or a negative errno",
+    ("postimer", "callback::handle_operations"): "live handles; zero or negative errno statuses, and any nonnegative overrun count",
     ("fsstat", "filesystem_view"): "the native statfs status is zero or a negative errno",
     ("tmpfile", "directory_descriptor"): "the acyclic native and procfd routes, with zero/error statuses and all nonnegative F_GETFD replies",
     ("dirfd", "io::descriptor_mode"): "acyclic native and procfd paths, zero/error statuses and all nonnegative F_GETFD replies",

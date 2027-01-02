@@ -1,8 +1,8 @@
-# Trial: native leaf adapters and timer handles
+# Check native leaf adapters and timer handles
 
 Scope: Linux LP64, x86-64 and AArch64 separately. Compare the shipped
 entries with the musl 1.2.6 stat, IPC, locale, semaphore and timer sources.
-This trial registers focused harnesses without promoting their names.
+The 19 names were not COMPLETE on either target at the post-repair base.
 
 Use the real entry up to a native instruction or the common C delegate.
 Do not claim the delegate's implementation, kernel layouts, cancellation,
@@ -34,4 +34,7 @@ and a live allocated locale, with arbitrary category-map words. A
 mutation referring only to the default-ctype object must be refused.
 Timer models use direct kernel IDs or live tagged owner records, permit
 arbitrary non-null callback address words, and check only local effects.
-Keep both architecture verdicts independent.
+Keep both architecture verdicts independent. Focus checks include all
+users of the staged boundary helper, including the existing filesystem
+and cleanup harnesses. The complete defaults also exercise the shared
+runner command on both architectures.

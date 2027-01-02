@@ -3674,9 +3674,9 @@
     "anchors": [
       "mb::multibyte::initial"
     ],
-    "property": "Null state or zero state word selects true.",
+    "property": "Both native entries return true for a null pointer or a zero first state word and preserve the state and errno.",
     "trust": "A supplied state points to initialized native storage.",
-    "remaining": "Bridge logical pending character to the actual state word."
+    "remaining": "No model of the operation that produced the input state."
   },
   {
     "symbols": [
@@ -5791,9 +5791,9 @@
     "anchors": [
       "wctype::btow"
     ],
-    "property": "Proved byte-to-wide or wide-to-byte range and code-unit policy given locale observation.",
-    "trust": "Pinned generated table contents, C ABI, locale observation and descriptor input lifetime.",
-    "remaining": "Connect fully validated build artifact table and raw entry point to executable specification."
+    "property": "Both native entries check the byte-to-wide result, including EOF and high-bit input, for each locale width without changing errno.",
+    "trust": "Native C ABI and the locale query returning the installed character width.",
+    "remaining": "The locale query is a separate result; no locale lifetime claim."
   },
   {
     "symbols": [
@@ -6303,9 +6303,9 @@
     "anchors": [
       "wctype::wtob"
     ],
-    "property": "Proved byte-to-wide or wide-to-byte range and code-unit policy given locale observation.",
-    "trust": "Pinned generated table contents, C ABI, locale observation and descriptor input lifetime.",
-    "remaining": "Connect fully validated build artifact table and raw entry point to executable specification."
+    "property": "Both native entries check the wide-to-byte result, including EOF and the single-byte locale code units, without changing errno.",
+    "trust": "Native C ABI and the locale query returning the installed character width.",
+    "remaining": "The locale query is a separate result; no locale lifetime claim."
   },
   {
     "symbols": [
@@ -7265,9 +7265,9 @@
     "anchors": [
       "ipc::key_bits"
     ],
-    "property": "Actual LP64 ID/bit composition, kernel result decoding or vararg command admission, as applicable.",
-    "trust": "Kernel ABI and effects, valid writable buffers and native C vararg/machine register discipline; no cancellation instrumentation.",
-    "remaining": "Refine raw syscall effects, pointer bound and variadic argument transfer."
+    "property": "Both native ftok entries pass the path to stat, combine the low inode, device and project bits on success, and preserve the delegate errno on either result.",
+    "trust": "A live pathname, the native stat layout and the common stat delegate.",
+    "remaining": "No proof of the delegate or the kernel file lookup."
   },
   {
     "symbols": [
@@ -8220,9 +8220,9 @@
       "postimer::callback::pack",
       "postimer::callback::unpack"
     ],
-    "property": "Verified actual notification admission, scalar kernel handle range and exact Linux raw or errno return branches.",
+    "property": "Verified actual notification admission, scalar kernel handle range and exact Linux raw or errno return branches. The four native handle operations check direct IDs and live owner records, the caller frame and the local deletion mark before wake.",
     "trust": "Linux timer clock effects, shared clock/kernel ABI, C pointer validity, sigevent byte transfer, process and signal lifetime.",
-    "remaining": "The threads of SIGEV_THREAD are not modeled. No end-to-end timing/signal or kernel safety proof."
+    "remaining": "No proof of SIGEV_THREAD execution, atomic ordering, end-to-end timing or signal delivery, or kernel safety."
   },
   {
     "symbols": [
@@ -10583,9 +10583,9 @@
     "anchors": [
       "posix::posix::normalize_stat"
     ],
-    "property": "The actual stat write preserves each typed semantic field and timestamp and zeros pad/reserved words.",
+    "property": "Both native compatibility adapters ignore the version and forward to the matching stat entry, preserving its return, errno and output frame, including partial writes. The underlying stat conversion preserves the typed fields and timestamps and zeros pad/reserved words.",
     "trust": "Native kernel writes, C pointer validity, and wrapper ABI.",
-    "remaining": "Mechanize kernel input/output contract; ignored compatibility version is not glibc ABI support."
+    "remaining": "No proof of the delegated kernel input/output contract; ignored compatibility version is not glibc ABI support."
   },
   {
     "symbols": [
@@ -10595,9 +10595,9 @@
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Pinned version-ignorant mknod adapters and no-follow chmod delegation.",
-    "trust": "C pointer and kernel effects.",
-    "remaining": "Mechanize the kernel adapter boundary; tested only on fixture-owned files, links, and FIFOs."
+    "property": "Both native checks cover version-ignorant mknod dispatch and lchmod forwarding to fchmodat with no-follow, preserving its result and errno.",
+    "trust": "C pointer validity, the common chmod delegate and kernel effects.",
+    "remaining": "No proof of filesystem or delegated kernel effects."
   },
   {
     "symbols": [
@@ -13210,9 +13210,9 @@
     "anchors": [
       "mb::multibyte::mode_width"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
-    "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
-    "remaining": "A contract for the whole function."
+    "property": "Both native checks use the calling thread's selector, cover the global, all built-in and live allocated locale cases, and preserve locale state and errno.",
+    "trust": "The installed native thread record and valid locale and category-map lifetimes.",
+    "remaining": "No locale publication, lifetime or ordering claim."
   },
   {
     "symbols": [
