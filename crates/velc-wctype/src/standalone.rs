@@ -162,6 +162,22 @@ spec fn packed_rows() -> Seq<Row> {
     rows(table::ENDS@, table::PROPERTIES@)
 }
 
+// Whether the whole interval lies in one of the whitespace ranges, or
+// intersects any of them. For a single code point the predicates agree.
+spec fn space_inside(lo: u32, hi: u32) -> bool {
+    9 <= lo && hi <= 13 || 32 <= lo && hi <= 32 || 0x85 <= lo && hi <= 0x85
+        || 0x2000 <= lo && hi <= 0x2006 || 0x2008 <= lo && hi <= 0x200a
+        || 0x2028 <= lo && hi <= 0x2029 || 0x205f <= lo && hi <= 0x205f
+        || 0x3000 <= lo && hi <= 0x3000
+}
+
+spec fn space_overlap(lo: u32, hi: u32) -> bool {
+    9 <= hi && lo <= 13 || 32 <= hi && lo <= 32 || 0x85 <= hi && lo <= 0x85
+        || 0x2000 <= hi && lo <= 0x2006 || 0x2008 <= hi && lo <= 0x200a
+        || 0x2028 <= hi && lo <= 0x2029 || 0x205f <= hi && lo <= 0x205f
+        || 0x3000 <= hi && lo <= 0x3000
+}
+
 spec fn valid_slot(ends: Seq<u32>, properties: Seq<Properties>, i: int) -> bool {
     let hi = (ends[i] >> 8) as int;
     let lo = if i == 0 { 0int } else { (ends[i-1] >> 8) as int + 1 };
@@ -169,6 +185,8 @@ spec fn valid_slot(ends: Seq<u32>, properties: Seq<Properties>, i: int) -> bool 
     lo <= hi <= 0x10ffff && mask <= 0xfff
         && 0 <= lo + lower as int && hi + lower as int <= 0x10ffff
         && 0 <= lo + upper as int && hi + upper as int <= 0x10ffff
+        && (if mask & 512u32 != 0 { space_inside(lo as u32, hi as u32) }
+            else { !space_overlap(lo as u32, hi as u32) })
 }
 
 spec fn valid_chunk(ends: Seq<u32>, props: Seq<Properties>, lo: int, hi: int) -> bool
@@ -316,6 +334,20 @@ spec fn contains(t: Seq<Row>, i: int, c: u32) -> bool {
     0 <= i < t.len() && t[i].0 <= c <= t[i].1
 }
 
+proof fn covering_row(t: Seq<Row>, c: u32, last: int)
+    requires certificate(t), 0 <= last < t.len(), c <= t[last].1,
+    ensures exists|i:int| 0 <= i <= last && contains(t, i, c),
+    decreases last,
+{
+    if t[last].0 <= c {
+        assert(contains(t, last, c));
+    } else {
+        assert(last > 0);
+        assert(t[last].0 as int == t[last-1].1 as int + 1);
+        covering_row(t, c, last-1);
+    }
+}
+
 spec fn codepoint_row(c: u32) -> Option<Row> {
     if c > 0x10ffff {
         None
@@ -363,6 +395,22 @@ pub closed spec fn class_answer(c: u32, tag: usize) -> i32 {
         Some(row) => row.2 & b != 0u32,
         None => false,
     } { 1i32 } else { 0i32 }
+}
+
+proof fn space_projection(c: u32)
+    ensures class_answer(c, 10) == if space_inside(c, c) { 1i32 } else { 0i32 },
+{
+    if c <= 0x10ffff {
+        packed_certificate();
+        let t = packed_rows();
+        covering_row(t, c, t.len() as int - 1);
+        let i = choose|j:int| contains(t, j, c);
+        assert(contains(t, i, c));
+        packed_slot(i);
+        reveal(packed_rows);
+        let row = t[i];
+        assert((row.2 & 512u32 != 0) == space_inside(c, c));
+    }
 }
 
 #[verifier::assume_unsupported_attributes]
@@ -437,7 +485,13 @@ pub extern "C" fn __iswpunct_l(c: u32, _locale: *mut u8) -> (r: i32)
     ensures r == class_answer(c, 9), { iswpunct(c) }
 #[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
 pub extern "C" fn iswspace(c: u32) -> (r: i32)
-    ensures r == class_answer(c, 10), { iswctype(c, 10) }
+    ensures r == class_answer(c, 10),
+{
+    // A whitespace-only caller does not need the general wide tables.
+    proof { space_projection(c); }
+    matches!(c, 9..=13 | 32 | 0x85 | 0x2000..=0x2006 | 0x2008..=0x200a
+        | 0x2028..=0x2029 | 0x205f | 0x3000) as i32
+}
 #[verifier::assume_unsupported_attributes] #[unsafe(no_mangle)]
 pub extern "C" fn __iswspace_l(c: u32, _locale: *mut u8) -> (r: i32)
     ensures r == class_answer(c, 10), { iswspace(c) }
