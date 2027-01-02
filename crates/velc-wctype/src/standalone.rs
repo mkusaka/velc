@@ -15,6 +15,7 @@ unsafe extern "C" {
 const _: () = {
     let ends = table::ENDS;
     let mut next = 0u32;
+    let mut plane = 0;
     let mut i = 0;
     while i < ends.len() {
         let word = ends[i];
@@ -24,37 +25,50 @@ const _: () = {
         let lower = table::DELTAS[l as usize];
         let upper = table::DELTAS[u as usize];
         assert!(next <= hi && hi <= 0x10ffff);
+        assert!(table::PLANES[plane] as usize <= i && i < table::PLANES[plane + 1] as usize);
+        assert!(
+            word == (plane as u32) << 24 | (table::LOW[i] as u32) << 8 | table::SELECTORS[i] as u32
+        );
+        if hi & 0xffff == 0xffff {
+            plane += 1;
+            assert!(table::PLANES[plane] as usize == i + 1);
+        }
         assert!(mask <= 0x0fff);
         assert!(0 <= next as i64 + lower as i64 && hi as i64 + lower as i64 <= 0x10ffff);
         assert!(0 <= next as i64 + upper as i64 && hi as i64 + upper as i64 <= 0x10ffff);
         next = hi + 1;
         i += 1;
     }
-    assert!(next == 0x110000);
+    assert!(next == 0x110000 && plane == 17 && table::PLANES[0] == 0);
 };
 
 verus! {
 type Row = (u32, u32, u32, i32, i32);
 type Properties = (u32, i32, i32);
 
-// Adjacent rows need only their last code point. The low byte selects the
-// mask and two indices into the shared case-delta palette.
+// Search one plane using its endpoints; read the palette selector only on a hit.
 struct Table {
-    ends: [u32; table::ENDS.len()],
+    ends: [u16; table::LOW.len()],
+    selectors: [u8; table::SELECTORS.len()],
+    planes: [u16; 18],
     codes: [(u16, u8, u8); table::CODES.len()],
     deltas: [i32; table::DELTAS.len()],
 }
 
 #[verifier::opaque]
 spec fn encodes(table: &Table, t: Seq<Row>) -> bool {
-    t == rows(table.ends@, decoded(table.codes@, table.deltas@))
+    &&& t == rows(table::ENDS@, decoded(table.codes@, table.deltas@))
+    &&& table.ends@ == table::LOW@
+    &&& table.selectors@ == table::SELECTORS@
+    &&& table.planes@ == table::PLANES@
 }
 
 exec static PACKED: Table
     ensures encodes(&PACKED, packed_rows()),
 {
     proof { reveal(encodes); reveal(packed_rows); }
-    Table { ends: table::ENDS, codes: table::CODES, deltas: table::DELTAS }
+    Table { ends: table::LOW, selectors: table::SELECTORS, planes: table::PLANES,
+            codes: table::CODES, deltas: table::DELTAS }
 }
 
 spec fn class_bit(tag: usize) -> u32 {
@@ -195,6 +209,7 @@ spec fn valid_slot(ends: Seq<u32>, i: int) -> bool {
     let mask = mask as u32;
     let (lower, upper) = (delta_at(table::DELTAS@, l as int), delta_at(table::DELTAS@, u as int));
     0 <= slot < table::CODES@.len() && l < table::DELTAS@.len() && u < table::DELTAS@.len()
+        && table::LOW@[i] == hi as u16 && table::SELECTORS@[i] == slot as u8
         && lo <= hi <= 0x10ffff && mask <= 0xfff
         && 0 <= lo + lower as int && hi + lower as int <= 0x10ffff
         && 0 <= lo + upper as int && hi + upper as int <= 0x10ffff
@@ -257,6 +272,22 @@ certify_slots!(
     slots12: 3072..3179,
 );
 
+macro_rules! certify_planes {
+    ($($p:literal),+ $(,)?) => { verus! {
+        proof fn packed_plane(p: int)
+            requires 0 <= p < 17,
+            ensures plane_words(p),
+        {
+            $(if p == $p {
+                assert(plane_words($p)) by(compute_only);
+                return;
+            })+
+            assert(false);
+        }
+    } };
+}
+certify_planes!(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
+
 verus! {
 proof fn decoded_row_valid(i: int)
     requires 0 <= i < packed_rows().len(),
@@ -310,22 +341,18 @@ proof fn packed_certificate()
 }
 
 #[inline(always)]
-fn unpack(table: &Table, i: usize, Ghost(t): Ghost<Seq<Row>>) -> (row: Option<Row>)
-    requires encodes(table, t), i < table.ends.len(),
+fn unpack(table: &Table, i: usize, lo: u32, hi: u32, Ghost(t): Ghost<Seq<Row>>) -> (row: Option<Row>)
+    requires encodes(table, t), i < t.len(), lo == t[i as int].0, hi == t[i as int].1,
     ensures row == Some(t[i as int]),
 {
-    proof { reveal(encodes); reveal(decoded); }
-    let lo = if i == 0 { 0 } else {
-        let prev = *table.ends.get(i-1)?;
-        assert(prev >> 8 < u32::MAX) by(bit_vector);
-        (prev >> 8) + 1
-    };
-    let end = *table.ends.get(i)?;
-    assert(end & 255u32 <= 255u32) by(bit_vector);
-    let (mask, l, u) = table.codes.get((end & 255) as usize).copied().unwrap_or((0, 0, 0));
+    proof { reveal(encodes); reveal(decoded); packed_slot(i as int); }
+    let slot = *table.selectors.get(i)?;
+    let ghost w = table::ENDS@[i as int];
+    assert(w & 255u32 <= 255u32) by(bit_vector);
+    let (mask, l, u) = table.codes.get(slot as usize).copied().unwrap_or((0, 0, 0));
     let lower = table.deltas.get(l as usize).copied().unwrap_or(0);
     let upper = table.deltas.get(u as usize).copied().unwrap_or(0);
-    Some((lo, end >> 8, mask as u32, lower, upper))
+    Some((lo, hi, mask as u32, lower, upper))
 }
 
 spec fn found(t: Seq<Row>, c: u32, r: Option<(usize, Row)>) -> bool {
@@ -354,40 +381,115 @@ proof fn no_scalar_gap(t:Seq<Row>,k:int,c:u32)
     }
 }
 
-#[inline(always)]
-fn bounds_at(ends: &[u32], i: usize, Ghost(props): Ghost<Seq<Properties>>) -> (r: Option<(u32,u32)>)
-    requires i < ends.len(),
-    ensures r == Some((rows(ends@, props)[i as int].0, rows(ends@, props)[i as int].1)),
-{
-    let lo = if i == 0 { 0 } else {
-        let prev = *ends.get(i-1)?;
-        assert(prev >> 8 < u32::MAX) by(bit_vector);
-        (prev >> 8) + 1
-    };
-    Some((lo, *ends.get(i)? >> 8))
+spec fn plane_words(p: int) -> bool {
+    let first = table::PLANES@[p] as int;
+    let stop = table::PLANES@[p+1] as int;
+    &&& 0 <= first < stop <= table::ENDS@.len()
+    &&& if p == 0 { first == 0 } else {
+        first > 0 && (table::ENDS@[first-1] >> 8) as int + 1 == p * 65536
+    }
+    &&& (table::ENDS@[stop-1] >> 8) as int == p * 65536 + 65535
+}
+
+#[derive(Clone, Copy)]
+struct Plane { first: usize, stop: usize, base: u32 }
+
+spec fn plane_span(t: Seq<Row>, p: Plane) -> bool {
+    &&& p.first < p.stop <= t.len()
+    &&& p.base & 65535u32 == 0
+    &&& t[p.first as int].0 == p.base
+    &&& t[p.stop as int - 1].1 == p.base | 65535u32
 }
 
 #[inline(always)]
-fn locate(ends: &[u32], c: u32, Ghost(props): Ghost<Seq<Properties>>) -> (r: Option<usize>)
-    requires certificate(rows(ends@, props)),
+fn plane_for(table: &Table, c: u32, Ghost(t): Ghost<Seq<Row>>) -> (r: Option<Plane>)
+    requires encodes(table, t), c <= 0x10ffff,
+    ensures r.is_some(), match r {
+        Some(p) => plane_span(t, p) && p.base <= c <= (p.base | 65535u32),
+        None => false,
+    },
+{
+    proof { reveal(encodes); }
+    assert(c <= 0x10ffff ==> c >> 16 <= 16) by(bit_vector);
+    let plane = (c >> 16) as usize;
+    let first = *table.planes.get(plane)? as usize;
+    let stop = *table.planes.get(plane + 1)? as usize;
+    let base = c & 0xffff0000;
+    proof {
+        packed_plane(plane as int);
+        assert((c >> 16) << 16 == base && base & 65535 == 0) by(bit_vector)
+            requires base == c & 0xffff0000;
+        assert((plane as u32) << 16 == (plane as u32) * 65536) by(bit_vector);
+        assert((plane as u32) << 16 == base);
+        assert(base | 65535 == base + 65535) by(bit_vector) requires base & 65535 == 0;
+        assert((c & 0xffff0000) <= c <= ((c & 0xffff0000) | 65535)) by(bit_vector);
+        assert(base <= c <= (base | 65535));
+    }
+    Some(Plane { first, stop, base })
+}
+
+proof fn plane_end(table: &Table, t: Seq<Row>, p: Plane, i: usize)
+    requires encodes(table, t), ordered(t), plane_span(t, p), p.first <= i < p.stop,
+    ensures i < table.ends.len(), p.base | table.ends@[i as int] as u32 == t[i as int].1,
+{
+    reveal(encodes);
+    packed_slot(i as int);
+    if p.first < i {
+        assert(t[p.first as int].1 < t[i as int].0);
+    }
+    if i < p.stop - 1 {
+        assert(t[i as int].1 < t[p.stop as int - 1].0);
+    }
+    let end = t[i as int].1;
+    let base = p.base;
+    assert(base <= end <= (base | 65535u32));
+    assert(base | (end as u16) as u32 == end) by(bit_vector)
+        requires base & 65535 == 0, base <= end <= (base | 65535u32);
+}
+
+#[inline(always)]
+fn bounds_at(table: &Table, p: Plane, i: usize, Ghost(t): Ghost<Seq<Row>>) -> (r: Option<(u32,u32)>)
+    requires encodes(table, t), certificate(t), ordered(t), plane_span(t, p), p.first <= i < p.stop,
+    ensures r == Some((t[i as int].0, t[i as int].1)),
+{
+    let lo = if i == p.first { p.base } else {
+        proof { plane_end(table, t, p, i-1); }
+        let prev = *table.ends.get(i-1)?;
+        let before = p.base | prev as u32;
+        assert(row_valid(t[i as int - 1]));
+        before + 1
+    };
+    proof { plane_end(table, t, p, i); }
+    Some((lo, p.base | *table.ends.get(i)? as u32))
+}
+
+#[inline(always)]
+fn locate(table: &Table, p: Plane, c: u32, Ghost(t): Ghost<Seq<Row>>) -> (r: Option<(usize,u32,u32)>)
+    requires encodes(table, t), certificate(t), plane_span(t, p), p.base <= c <= (p.base | 65535u32),
     ensures match r {
-        Some(i) => contains(rows(ends@, props), i as int, c),
+        Some((i, lo, hi)) => contains(t, i as int, c) && lo == t[i as int].0 && hi == t[i as int].1,
         None => c > 0x10ffff,
     },
 {
- let ghost t = rows(ends@, props);
- proof { certificate_order(t); }
- let mut low=0;
- let mut high=ends.len();
+ proof {
+     certificate_order(t);
+     assert forall|j:int| 0<=j<p.first implies (#[trigger] t[j]).1<c by {
+         assert(t[j].1 < t[p.first as int].0);
+     }
+     assert forall|j:int| p.stop<=j<t.len() implies c<(#[trigger] t[j]).0 by {
+         assert(t[p.stop as int - 1].1 < t[j].0);
+     }
+ }
+ let mut low=p.first;
+ let mut high=p.stop;
  while low<high
- invariant low<=high<=t.len(), certificate(t), ordered(t),
-    t == rows(ends@, props), t.len() == ends.len(),
+ invariant p.first<=low<=high<=p.stop, certificate(t), ordered(t), encodes(table, t), plane_span(t, p),
     forall|j:int| 0<=j<low ==> (#[trigger] t[j]).1 < c,
     forall|j:int| high<=j<t.len() ==> c < (#[trigger] t[j]).0,
  decreases high-low
  {
     let i=mid(low,high);
-    let (lo,hi)=bounds_at(ends,i,Ghost(props))?;
+    let (lo,hi)=bounds_at(table,p,i,Ghost(t))?;
     let kind=route(c,lo,hi);
     if kind==0 {
        assert forall|j:int| i<=j<t.len() implies c < (#[trigger] t[j]).0 by {
@@ -401,19 +503,11 @@ fn locate(ends: &[u32], c: u32, Ghost(props): Ghost<Seq<Properties>>) -> (r: Opt
        low=advance(i,high);
     } else {
        assert(contains(t,i as int,c));
-       return Some(i);
+       return Some((i,lo,hi));
     }
  }
  proof { if c<=0x10ffff {no_scalar_gap(t,low as int,c);} }
  None
-}
-
-proof fn encoding_view(table: &Table, t: Seq<Row>) -> (props: Seq<Properties>)
-    requires encodes(table, t),
-    ensures t == rows(table.ends@, props),
-{
-    reveal(encodes);
-    decoded(table.codes@, table.deltas@)
 }
 
 proof fn beyond_unicode(t: Seq<Row>, c: u32)
@@ -434,13 +528,13 @@ fn find(table: &Table, c: u32, Ghost(t): Ghost<Seq<Row>>) -> (r: Option<(usize, 
     requires encodes(table, t), certificate(t),
     ensures found(t, c, r),
 {
-    let ghost props;
-    proof { props = encoding_view(table, t); }
-    let Some(i) = locate(&table.ends, c, Ghost(props)) else {
+    if c > 0x10ffff {
         proof { beyond_unicode(t, c); }
         return None;
-    };
-    let row = unpack(table, i, Ghost(t))?;
+    }
+    let p = plane_for(table, c, Ghost(t))?;
+    let (i, lo, hi) = locate(table, p, c, Ghost(t))?;
+    let row = unpack(table, i, lo, hi, Ghost(t))?;
     proof { within_row(t, i, row, c); }
     Some((i, row))
 }

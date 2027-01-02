@@ -333,7 +333,8 @@ done
 # Packed intervals cannot encode a gap independently of the next start.
 # Invert the first two ends to make the shipped partition invalid instead.
 cp -R crates/velc-wctype/src "$temp/wctype-gap"
-sed -i 's/0x0000800, 0x0000901,/0x0000a00, 0x0000901,/' "$temp/wctype-gap/table.rs"
+sed -i -e 's/0x0000800, 0x0000901,/0x0000a00, 0x0000901,/' \
+    -e 's/^    8, 9, 13, 31,/    10, 9, 13, 31,/' "$temp/wctype-gap/table.rs"
 ! cmp -s "$temp/wctype-gap/table.rs" crates/velc-wctype/src/table.rs
 status=0
 velc-with rustc --crate-name velc_wctype --crate-type lib --edition 2024 -Cpanic=abort --emit=obj \

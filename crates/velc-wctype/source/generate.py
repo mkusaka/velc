@@ -26,6 +26,25 @@ def render(rows):
            f"pub(super) const ENDS: [u32; {len(ends)}] = ["]
     for i in range(0, len(ends), 8):
         out.append("    " + ", ".join(f"0x{word:07x}" for word in ends[i:i+8]) + ",")
+    # Every plane already ends at an interval boundary. Keep the original
+    # words for the certificate; running code stores only the low endpoint.
+    planes = [0]
+    for i, word in enumerate(ends):
+        if word >> 8 & 0xffff == 0xffff:
+            assert word >> 24 == len(planes) - 1
+            planes.append(i + 1)
+    assert len(planes) == 18 and planes[-1] == len(ends) < 65536
+    low = [word >> 8 & 0xffff for word in ends]
+    selectors = [word & 255 for word in ends]
+    for p, (first, stop) in enumerate(zip(planes, planes[1:])):
+        assert all((p << 24) | (low[i] << 8) | selectors[i] == ends[i]
+                   for i in range(first, stop))
+    for name, kind, values in (("LOW", "u16", low), ("SELECTORS", "u8", selectors),
+                               ("PLANES", "u16", planes)):
+        out.append("];")
+        out.append(f"pub(super) const {name}: [{kind}; {len(values)}] = [")
+        for i in range(0, len(values), 16):
+            out.append("    " + ", ".join(map(str, values[i:i+16])) + ",")
     palette = list(dict.fromkeys(d for _, lower, upper in props for d in (lower, upper)))
     assert len(palette) <= 256
     indices = {d: i for i, d in enumerate(palette)}
