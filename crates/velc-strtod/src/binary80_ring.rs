@@ -48,7 +48,7 @@ fn decimal(bytes: &(impl Units + ?Sized), a: &Num<0>) -> Result80 {
         return early(point > 8222, a.negative);
     }
     let raw = bytes.section(a.first, a.last).compact_source();
-    match words::normalize80(raw, point as i32, a.sticky) {
+    match words::normalize80(raw, point as i32, a.sticky, true) {
         Some(Decimal80::Short(word, factor, op)) => unsafe {
             __velc_dec80_short(word, factor, if a.negative { -1 } else { 1 }, op)
         },
@@ -101,5 +101,5 @@ pub(super) fn limbs(
     if let Some((word, factor, op)) = words::prepacked_short80(x, full, digits, point) {
         return unsafe { __velc_dec80_short(word, factor, if negative { -1 } else { 1 }, op) };
     }
-    round(words::scale80(x, full, digits, point), negative)
+    round(words::scale80(x, full, digits, point, true), negative)
 }

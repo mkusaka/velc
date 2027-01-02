@@ -157,7 +157,7 @@ fn wide_end(trimmed: &[i32], p: *mut *mut i32) -> End {
 unsafe fn cv(s: *const i32, p: *mut *mut i32, f: F) -> u64 {
     let all = unsafe { view(s) };
     let (trimmed, skip) = trim(all);
-    let (bits, used) = conversion(trimmed, f, false, true, wide_end(trimmed, p));
+    let (bits, used) = conversion::<false>(trimmed, f, false, true, wide_end(trimmed, p));
     unsafe {
         set_end(s, p, all.len(), skip, used);
     }

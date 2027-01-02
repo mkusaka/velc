@@ -3571,7 +3571,77 @@ fn decimal_guard(two: &mut Big, d: &Big, negative: bool, mode: u32, q: u64, cmp:
     guard.cmp(&envelope) < 0 && !exact_guard_boundary
 }
 
-fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
+// The cut keeps the whole mantissa and the zero/half ordering of its tail.
+// A quarter representative preserves every narrow rounding boundary, including
+// the half-cell windows used for the two lowest subnormal quotients.
+#[cfg(not(velc_fp_exact_ieee))]
+fn ring_facts(
+    src: CompactSource<'_>,
+    point: i32,
+    f: F,
+    negative: bool,
+    mode: u32,
+    sticky: bool,
+) -> Option<(i32, u64, bool, i32, bool)> {
+    use super::limbs::words::{Decimal80, normalize80};
+    let (mant, scale, tail) = match normalize80(src, point, false, false)? {
+        Decimal80::Short(word, factor, op) => {
+            let value = match op {
+                0 => u64::from(word),
+                1 if word.checked_rem(factor)? == 0 => u64::from(word.checked_div(factor)?),
+                2 => u64::from(word) * u64::from(factor),
+                _ => return None,
+            };
+            let shift = value.leading_zeros();
+            if value == 0 {
+                return None;
+            }
+            (value << (shift & 63), -(shift as i32), 0)
+        }
+        Decimal80::Cut(cut) => {
+            let [a, b, c] = cut.cells.map(u128::from);
+            let mant = u64::try_from((a * 1_000_000_000 + b) * 1_000_000_000 + c).ok()?;
+            (mant, cut.exponent, cut.tail & 3)
+        }
+    };
+    if mant < 1 << 63 {
+        return None;
+    }
+    let e = scale + 63;
+    let shift = e.max(f.emin) - f.frac as i32 - scale;
+    if shift > 65 {
+        return Some((e, 0, true, -1, false));
+    }
+    if shift <= 0 {
+        return None;
+    }
+    let unit = 1u128 << (shift + 2);
+    let value = 4 * u128::from(mant) + u128::from(tail);
+    let q = (value / unit) as u64;
+    let rest = value % unit;
+    let half = unit / 2;
+    let cmp = rest.cmp(&half) as i32;
+    let guard = if shift >= 63 {
+        let step = 1u128 << (shift - 63);
+        if negative && mode == 0 && q <= 1 && (cmp > 0 || cmp == 0 && sticky) {
+            let distance = rest - half;
+            distance < u128::from(3 - q) * step && !(q == 0 && distance == 2 * step)
+        } else {
+            !negative && mode != 0 && q == 0 && cmp < 0 && half - rest < step
+        }
+    } else {
+        false
+    };
+    Some((e, q, rest != 0 || sticky, cmp, guard))
+}
+
+fn numeric<const RING: bool>(
+    a: &mut Num,
+    f: F,
+    mode: u32,
+    narrow: bool,
+    #[cfg_attr(velc_fp_exact_ieee, allow(unused_variables))] source: Option<CompactSource<'_>>,
+) -> (u64, i32, i32) {
     let hex = !MUSL_COMPAT && a.hex;
     let sign = f.sign(a.negative);
     if a.n.n == 0 {
@@ -3643,51 +3713,61 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     let exact = !narrow
         && (hex || dpos > if f.frac == 23 { 38 } else { 308 })
         && exact_overflow(a, f.frac + 1);
-    let mut d = Big::zero();
-    d.append(1, 1);
-    if !hex {
-        // The same bounded product on either side of the ratio. As in
-        // compact_pow5, a whole block of 27 fives fits in one word.
-        let side = if a.scale >= 0 { &mut a.n } else { &mut d };
-        let mut power = a.scale.unsigned_abs();
-        while power != 0 {
-            let (step, factor) = if power >= 27 {
-                (27, binary80::FIVE27)
-            } else {
-                (1, 5)
-            };
-            side.append(factor, 0);
-            power -= step;
+    let (e, mut q, inexact, cmp, x87_tie) = if RING {
+        #[cfg(not(velc_fp_exact_ieee))]
+        match source.and_then(|src| ring_facts(src, dpos as i32, f, a.negative, mode, a.sticky)) {
+            Some(facts) => facts,
+            None => return (sign, 22, 0),
         }
-    }
-    let floor = a.n.ratio_floor(&d);
-    let e = floor + a.scale as i32;
+        #[cfg(velc_fp_exact_ieee)]
+        return (sign, 22, 0);
+    } else {
+        let mut d = Big::zero();
+        d.append(1, 1);
+        if !hex {
+            // A whole block of 27 fives fits in one word.
+            let side = if a.scale >= 0 { &mut a.n } else { &mut d };
+            let mut power = a.scale.unsigned_abs();
+            while power != 0 {
+                let (step, factor) = if power >= 27 {
+                    (27, binary80::FIVE27)
+                } else {
+                    (1, 5)
+                };
+                side.append(factor, 0);
+                power -= step;
+            }
+        }
+        let e = a.n.ratio_floor(&d) + a.scale as i32;
+        if e > f.emax {
+            return wide_result(f, mode, a, true, early_over, narrow, exact);
+        }
+        // Far below the lowest bit the quotient is zero and the rest below half a bit.
+        if below_quarter(e, min_sub) {
+            (e, 0, true, -1, false)
+        } else {
+            let quant = e.max(f.emin) - f.frac as i32;
+            let shift = a.scale as i32 - quant;
+            let mut rem = if shift >= 0 {
+                a.n.shift(shift)
+            } else {
+                a.n.clone()
+            };
+            if shift < 0 {
+                d = d.shift(-shift);
+            }
+            let q = rem.div_small_quot(&d);
+            let inexact = rem.n != 0 || a.sticky;
+            let mut two = rem.shift(1);
+            let cmp = two.cmp(&d);
+            let tie =
+                MUSL_COMPAT && q <= 1 && decimal_guard(&mut two, &d, a.negative, mode, q, cmp);
+            (e, q, inexact, cmp, tie)
+        }
+    };
     if e > f.emax {
         return wide_result(f, mode, a, true, early_over, narrow, exact);
     }
-    // Far below the lowest bit nothing is left to divide, and the numbers would not fit
-    // (`numbers_fit`): the quotient is 0 and the rest below half of a bit.
-    let (mut q, inexact, cmp, x87_tie) = if below_quarter(e, min_sub) {
-        (0, true, -1, false)
-    } else {
-        let quant = e.max(f.emin) - f.frac as i32;
-        let shift = a.scale as i32 - quant;
-        let mut rem = if shift >= 0 {
-            a.n.shift(shift)
-        } else {
-            a.n.clone()
-        };
-        if shift < 0 {
-            d = d.shift(-shift);
-        }
-        let q = rem.div_small_quot(&d);
-        let inexact = rem.n != 0 || a.sticky;
-        let mut two = rem.shift(1);
-        let cmp = two.cmp(&d);
-        let x87_tie =
-            MUSL_COMPAT && q <= 1 && decimal_guard(&mut two, &d, a.negative, mode, q, cmp);
-        (q, inexact, cmp, x87_tie)
-    };
     let half = half_carry_policy(
         a.negative,
         mode,
@@ -3773,18 +3853,18 @@ impl End {
 }
 
 #[inline(always)]
-fn conversion(
+fn conversion<const RING: bool>(
     bytes: &(impl Units + ?Sized),
     f: F,
     strict: bool,
     narrow: bool,
     out: End,
 ) -> (u64, usize) {
-    conversion_started(bytes, f, strict, narrow, real_start(bytes), out)
+    conversion_started::<RING>(bytes, f, strict, narrow, real_start(bytes), out)
 }
 
 #[inline(always)]
-fn conversion_started(
+fn conversion_started<const RING: bool>(
     bytes: &(impl Units + ?Sized),
     f: F,
     strict: bool,
@@ -3797,11 +3877,11 @@ fn conversion_started(
         let (r, used) = hex::read(bytes, start.0 + 2, start.1, strict, f.frac + 1, narrow, out);
         return (r.mant, used);
     }
-    conversion_rational(bytes, f, strict, narrow, start)
+    conversion_rational::<RING>(bytes, f, strict, narrow, start)
 }
 
 #[inline(never)]
-fn conversion_rational(
+fn conversion_rational<const RING: bool>(
     bytes: &(impl Units + ?Sized),
     f: F,
     strict: bool,
@@ -3814,7 +3894,12 @@ fn conversion_rational(
         Parsed::Nan(k) => (f.inf() | (1u64 << (f.frac - 1)), 0, k, 0),
         Parsed::Num(ref mut a) => {
             let k = a.end;
-            let (v, e, flags) = numeric(a, f, rounding(), narrow);
+            let source = if RING {
+                Some(bytes.section(a.first, a.last).compact_source())
+            } else {
+                None
+            };
+            let (v, e, flags) = numeric::<RING>(a, f, rounding(), narrow, source);
             (v, e, k, flags)
         }
     };
@@ -3841,7 +3926,7 @@ unsafe fn convert(s: *const c_char, end: *mut *mut c_char, f: F) -> u64 {
             base: s as usize,
             unit: 1,
         };
-        conversion_started(bytes, f, false, true, (i, negative), out)
+        conversion_started::<false>(bytes, f, false, true, (i, negative), out)
     };
     if !end.is_null() {
         unsafe {
@@ -3862,7 +3947,7 @@ pub unsafe extern "C" fn __velc_scan_float(
     out: *mut u64,
 ) -> usize {
     let bytes = unsafe { core::slice::from_raw_parts(s, len) };
-    let (bits, used) = conversion(
+    let (bits, used) = conversion::<MUSL_COMPAT>(
         bytes,
         if double { F64 } else { F32 },
         true,

@@ -1167,7 +1167,7 @@ pub(crate) fn prepacked_short80(words:&Words,full:usize,partial:u32,point:i32)->
 
 /// Scale filled limbs in place, shared with the scanner's prepacked input.
 #[inline(never)]
-pub(crate) fn scale80(words: &mut Words, full: usize, partial: u32, point: i32) -> Cut80
+pub(crate) fn scale80(words: &mut Words, full: usize, partial: u32, point: i32, legacy_tail: bool) -> Cut80
     requires filling(old(words)@, full as int, partial as int),
         full > 0 || partial > 0, word(old(words)@, 0, 0) > 0, -16573 <= point <= 8222,
 {
@@ -1179,12 +1179,12 @@ pub(crate) fn scale80(words: &mut Words, full: usize, partial: u32, point: i32) 
     let scaled = scale_down(words, up, true);
     assert(!scaled.merged@ ==> magnitude(words@, scaled) == initial);
     assert(initial == binary_magnitude(q, point as int-9*full-partial, 0));
-    cut80(words, &scaled, true)
+    cut80(words, &scaled, legacy_tail)
 }
 
 /// Normalize a bounded decimal span supplied by the lexical front. Reject
 /// an invalid span without taking a reference to uninitialized word storage.
-pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool) -> (r: Option<Decimal80>)
+pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool, legacy_tail: bool) -> (r: Option<Decimal80>)
     ensures match r {
         Some(Decimal80::Short(word, factor, op)) =>
             !sticky && 0 < word < 1_000_000_000 && 0 < factor <= 100_000_000 &&
@@ -1221,7 +1221,7 @@ pub(crate) fn normalize80(src: CompactSource<'_>, point: i32, sticky: bool) -> (
             let (factor,op)=short_operand(point);
             return Some(Decimal80::Short(first,factor,op));
         }
-        Some(Decimal80::Cut(scale80(&mut words, full, partial, point)))
+        Some(Decimal80::Cut(scale80(&mut words, full, partial, point, legacy_tail)))
     } else {
         None
     }
