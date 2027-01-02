@@ -108,7 +108,9 @@ static size_t changes_itself(const unsigned char *p, size_t n, int cflags)
 		if (!plain && p[i] >= '1' && p[i] <= '9') references++, early |= !closed[p[i] - '0'];
 	}
 	if (!early || !repeats) return 24;
-	/* \1\(a\{0,\}\)\{66\} has 66 copies of what changes: no end for 4 characters, in velc. */
+	/* Copies multiply what changes. Seconds on x86-64 in velc / musl for \1\(a\{0,\}\)\{N\}: N = 16 takes
+	 * 0.22 / 0.12 for 10 characters, N = 66 23 / 11 for 6, and N = 200 36 / 18 for 4. The bound is coarse:
+	 * \1\(a\)\{16\} ends at once in both and gets the empty subject too. */
 	return repeats > 3 || copies(p, n) > 15 * n ? 0 : repeats > 2 ? 2 : references > 1 ? 5 : 10;
 }
 /* With REG_ICASE a range has a transition for each letter in it, so one that goes to a character
