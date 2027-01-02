@@ -253,7 +253,7 @@ static mut OLD_STAT: (u8, i32, usize, usize, i32) = (u8::MAX, 0, 0, 0, 0);
 static mut STAT_RESULT: i32 = 0;
 static mut STAT_ERRNO: i32 = 0;
 static mut STAT_BEFORE: i32 = 0;
-static mut STAT_BYTE: (usize, u8) = (usize::MAX, 0);
+static mut STAT_BYTE: (usize, bool, bool, u8, u8) = (usize::MAX, false, false, 0, 0);
 
 unsafe fn stat_reply(
     kind: u8,
@@ -268,9 +268,18 @@ unsafe fn stat_reply(
             "legacy stat delegate sees the caller errno",
         );
         OLD_STAT = (kind, fd, path.addr(), out.addr(), flags);
-        let (at, byte) = STAT_BYTE;
+        let (at, initialized, writes, original, byte) = STAT_BYTE;
         if at < size_of::<Stat>() {
-            out.cast::<u8>().add(at).write(byte);
+            let cell = out.cast::<u8>().add(at);
+            if initialized {
+                kani::assert(
+                    cell.read() == original,
+                    "legacy stat output reaches the delegate unchanged",
+                );
+            }
+            if writes {
+                cell.write(byte);
+            }
         }
         calls::ERRNO = STAT_ERRNO;
         STAT_RESULT
@@ -343,7 +352,7 @@ fn stat_compat() {
         STAT_RESULT = retval;
         STAT_ERRNO = after;
         STAT_BEFORE = before;
-        STAT_BYTE = (if written { at - 8 } else { usize::MAX }, byte);
+        STAT_BYTE = (at.wrapping_sub(8), has_old, written, original, byte);
         calls::ERRNO = before;
         let result = match kind {
             0 => __xstat(version, path, out),

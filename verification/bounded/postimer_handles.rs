@@ -9,7 +9,7 @@ mod numbers;
 
 static mut MARK: (*const AtomicI32, i32) = (ptr::null(), 0);
 static mut INPUT_WORD: (usize, u64) = (0, 0);
-static mut COPY_BYTE: usize = usize::MAX;
+static mut COPY_BYTE: (usize, bool, u8) = (usize::MAX, false, 0);
 static mut COPIED: (bool, u8) = (false, 0);
 
 #[repr(align(8))]
@@ -51,13 +51,20 @@ unsafe fn record(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: 
             0
         };
         // Observe one arbitrary byte of any partial copy, including copy failure.
-        let at = COPY_BYTE;
-        if out != 0 && at < 32 && kani::any() {
-            let byte = kani::any();
-            ptr::with_exposed_provenance_mut::<u8>(out)
-                .add(at)
-                .write(byte);
-            COPIED = (true, byte);
+        let (at, initialized, old) = COPY_BYTE;
+        if out != 0 && at < 32 {
+            let cell = ptr::with_exposed_provenance_mut::<u8>(out).add(at);
+            if initialized {
+                kani::assert(
+                    cell.read() == old,
+                    "timer output reaches the kernel unchanged",
+                );
+            }
+            if kani::any() {
+                let byte = kani::any();
+                cell.write(byte);
+                COPIED = (true, byte);
+            }
         }
         raw
     }
@@ -123,7 +130,7 @@ fn handle_operations() {
     calls::frame_raw_errno(before);
     unsafe {
         INPUT_WORD = (input_at, word);
-        COPY_BYTE = at.wrapping_sub(8);
+        COPY_BYTE = (at.wrapping_sub(8), initialized, old);
         let result = match choice & 3 {
             0 => {
                 let result = timer_getoverrun(handle);

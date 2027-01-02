@@ -24,8 +24,10 @@ ftok, but the timer found the same unsupported layout in the shared raw
 errno recorder. Represent its presence bit and errno as separate words.
 No compilation stop is a refusal.
 
-Stat adapters check optional writes to an observed byte on either
-return path, including overlaps with the path. A failing `ftok` delegate
+Stat adapters check an observed byte before and after optional delegate
+writes on either return path, including overlaps with the path. Native
+ELF checks pair `fstat`/`fstatat` with their hidden delegate bodies and
+reject a cross-pair target. A failing `ftok` delegate
 may write part of its local stat image. Check errno separately from the
 result of each delegate. The locale selector covers every static object
 and a live allocated locale, with arbitrary category-map words. A
