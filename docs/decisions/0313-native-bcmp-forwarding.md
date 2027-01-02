@@ -1,4 +1,6 @@
-# Check the emitted bcmp tail transfer
+# 0313: Check the emitted bcmp tail transfer
+
+**2027-01-03 · Adopted**
 
 Musl 1.2.6 `src/string/bcmp.c` returns `memcmp`'s exact result, not merely
 an equal/unequal flag. The wrapper check accepts one tail transfer only,

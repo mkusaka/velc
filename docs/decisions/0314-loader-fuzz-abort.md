@@ -1,4 +1,6 @@
-# The loader fuzzer reported a damaged object's own death as velc's
+# 0314: The loader fuzzer reported a damaged object's own death as velc's
+
+**2027-01-03 · Adopted**
 
 Fuzz run 53292912082 (x86-64, target loader) had 16 findings "velc dies (signal 6)
 on an excluded input", each only behind the inputs before it.
