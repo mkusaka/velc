@@ -22,8 +22,8 @@ and 14 minutes of Cargo builds, some of them waiting for the shared target.
 Splitting is what helps. One harness is too long for any division with CaDiCaL:
 29 minutes on AArch64, nearly all of it in one call over the digit divisions.
 Run 53309665537 divided the jobs with CaDiCaL: the AArch64 part with this
-harness still took 29.5 minutes. Kissat is one more solver whose answer is
-trusted, here for one harness; Kani bundles it.
+harness still took 29.5 minutes. Kani bundles Kissat. Its answer
+was already trusted for two `quad` harnesses on AArch64; on x86-64 it is new.
 
 ## Results
 
@@ -47,7 +47,7 @@ AArch64 machine and was stopped.
 
 The cost is more machines per run. The times are of a job, not of a run: in run
 53323340828 the AArch64 parts waited for machines and started at 16:18, 16:25
-and 16:42, so the last ended 43 minutes after the first began. Without free
+and 16:42, so the last ended 42 minutes after the first began. Without free
 machines the division gains little; fewer parts would then be better.
 
 The parts are balanced by count, not by time. The `TIME` lines of the logs give

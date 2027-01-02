@@ -4390,7 +4390,7 @@
     "sha256": "e8d22b38a6c9f107dea398a7dcf65016be45c66b59736445bff212da58dcc472"
   },
   "crates/velc-strtod/src/scaled.rs": {
-    "sha256": "888ef66f68912f76f75e0346e2e87a06a10cbc0fda803d35cb0d86479c1cb51d"
+    "sha256": "77690a02585bee693f6a4ce7fd494e4c6221ed0a45d84dc111288b3c3cdaa666"
   },
   "crates/velc-strtod/src/standalone.rs": {
     "sha256": "25273a3d3888592bf4806a2c889a28fe6281e2957a99d7e980f41f1016f9345d"
@@ -9726,7 +9726,7 @@
     "sha256": "7fdf4b6b74a1a69a982905778b670de9efa495a64af5de9e67515c1d81323614"
   },
   "verification/bounded.py": {
-    "sha256": "1166b29e6309931f235248aa44c94bb8301ccc8edcafa87e6910593c5c11d1b3"
+    "sha256": "01c95d648f0ffce45d9f212ec524fc4131c81a28a7e1e7e24db10fa9bc9f56fe"
   },
   "verification/bounded/accounts.rs": {
     "sha256": "9a809ef92e2d0f2464b4c5b617dcc0003a8e9b49f9bce812a26af59a34760c7f"
