@@ -150,16 +150,6 @@ fn text(buf: &[u8]) -> (r: &[u8])
     match buf.get(..n) { Some(r) => r, None => buf }
 }
 
-/// Copy only the destination prefix selected by the source length.
-#[inline(always)]
-fn copy_name_prefix(to: &mut [u8], from: &[u8])
-    requires from.len() <= old(to).len(),
-    ensures final(to)@ == from@ + old(to)@.subrange(from.len() as int, old(to).len() as int),
-{
-    let Some(head) = to.get_mut(..from.len()) else { return; };
-    head.copy_from_slice(from);
-}
-
 /// Store at most 255 bytes and a zero byte. The rest of `to` stays.
 fn set_text(to: &mut Canon, from: &[u8])
     ensures ({
@@ -168,8 +158,19 @@ fn set_text(to: &mut Canon, from: &[u8])
             && forall|i: int| n < i < 256 ==> #[trigger] final(to)@[i] == old(to)@[i]
     }),
 {
-    let i = if from.len() < 255 { from.len() } else { 255 };
-    copy_name_prefix(to, caller::head(from, i));
+    let mut i = 0usize;
+    while i < 255
+        invariant i <= 255, i <= from.len(), forall|j: int| 0 <= j < i ==> #[trigger] to@[j] == from@[j],
+            forall|j: int| i <= j < 256 ==> #[trigger] to@[j] == old(to)@[j],
+        ensures i <= 255, i == 255 || i == from.len(), i <= from.len(),
+            forall|j: int| 0 <= j < i ==> #[trigger] to@[j] == from@[j],
+            forall|j: int| i <= j < 256 ==> #[trigger] to@[j] == old(to)@[j],
+        decreases 255 - i,
+    {
+        let Some(&b) = from.get(i) else { break; };
+        to[i] = b;
+        i += 1;
+    }
     to[i] = 0;
 }
 

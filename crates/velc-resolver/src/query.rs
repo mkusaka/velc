@@ -305,6 +305,27 @@ unsafe fn ask(q: &[u8; 280], n: Option<usize>, answer: *mut u8, room: i32) -> (r
     r.len
 }
 
+/// Locate the suffix after the inserted dot.
+#[inline(always)]
+fn join_suffix(left: usize, right: usize, _cap: usize) -> (r: (usize, usize))
+    requires left + right + 1 < _cap,
+    ensures r.0 == left + 1, r.1 == r.0 + right, r.1 < _cap,
+{
+    let start = left + 1;
+    (start, start + right)
+}
+
+/// Copy a slice, preserving the bytes on both sides of its destination.
+#[inline(always)]
+fn join_copy(to: &mut [u8], first: usize, last: usize, from: &[u8])
+    requires first <= last <= old(to).len(), last == first + from.len(),
+    ensures final(to)@ == old(to)@.subrange(0, first as int) + from@
+        + old(to)@.subrange(last as int, old(to).len() as int),
+{
+    let Some(window) = to.get_mut(first..last) else { return; };
+    window.copy_from_slice(from);
+}
+
 /// Store `a`, a dot and `b` in `to`, which has only zero bytes.
 pub(super) fn join(to: &mut [u8], a: &[u8], b: &[u8])
     requires a.len() + b.len() + 1 < old(to).len(), forall|i: int| 0 <= i < old(to).len() ==> #[trigger] old(to)@[i] == 0,
@@ -313,29 +334,10 @@ pub(super) fn join(to: &mut [u8], a: &[u8], b: &[u8])
             if i < a.len() { a@[i] } else if i == a.len() { 46 }
             else if i <= a.len() + b.len() { b@[i - a.len() - 1] } else { 0 }),
 {
-    let ghost size = to.len();
-    let mut i = 0usize;
-    while i < a.len()
-        invariant i <= a.len(), a.len() + b.len() + 1 < size, to.len() == size,
-            forall|j: int| 0 <= j < size ==> #[trigger] to@[j] == if j < i { a@[j] } else { 0 },
-        decreases a.len() - i,
-    {
-        *caller::at_mut(to, i) = a[i];
-        i += 1;
-    }
-    *caller::at_mut(to, i) = 46;
-    let start = i + 1;
-    i = 0;
-    while i < b.len()
-        invariant i <= b.len(), a.len() + b.len() + 1 < size, to.len() == size, start == a.len() + 1,
-            forall|j: int| 0 <= j < size ==> #[trigger] to@[j] == (
-                if j < a.len() { a@[j] } else if j == a.len() { 46 }
-                else if j < start + i { b@[j - start] } else { 0 }),
-        decreases b.len() - i,
-    {
-        *caller::at_mut(to, start + i) = b[i];
-        i += 1;
-    }
+    let (start, end) = join_suffix(a.len(), b.len(), to.len());
+    join_copy(to, 0, a.len(), a);
+    *caller::at_mut(to, a.len()) = 46;
+    join_copy(to, start, end, b);
 }
 
 /// # Safety
