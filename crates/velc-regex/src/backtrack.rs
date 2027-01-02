@@ -13,7 +13,7 @@ use crate::{
     capture::{ABSENT, Span},
     chars::{Cursor, Subject},
     matching::{Mode, UNSET, stamp, submatches},
-    tnfa::{BACK_REFERENCE, Tnfa},
+    tnfa::{BACK_REFERENCE, Tnfa, Transition},
 };
 #[cfg(target_arch = "aarch64")]
 use core::cell::Cell;
@@ -89,17 +89,32 @@ impl Choices {
 
     fn pop(&mut self, search: &mut Search<'_, '_>) -> Option<u32> {
         let choice = self.list.pop()?;
+        #[cfg(not(target_arch = "x86_64"))]
         let start = self.tags.len().saturating_sub(search.tags.len());
-        for (tag, saved) in search.tags.iter_mut().zip(self.tags.get(start..)?) {
-            *tag = *saved;
+        #[cfg(not(target_arch = "x86_64"))]
+        {
+            for (tag, saved) in search.tags.iter_mut().zip(self.tags.get(start..)?) {
+                *tag = *saved;
+            }
+            self.tags.truncate(start);
         }
-        self.tags.truncate(start);
+        // One tag at a time: on x86-64 this is faster and smaller.
+        #[cfg(target_arch = "x86_64")]
+        for tag in search.tags.iter_mut().rev() {
+            *tag = self.tags.pop()?;
+        }
         let at = &mut search.at;
         (at.pos, at.after, at.next) = (choice.pos, choice.after, choice.next);
         search.path = choice.path;
         search.saved = self.list.last().map_or(0, |c| c.path.kept);
         Some(choice.state)
     }
+}
+
+/// The reference that the transitions of a state match, and where it leads.
+fn back_reference(leaving: &[Transition]) -> Option<(u32, u32)> {
+    let t = leaving.first()?;
+    (t.assertions & BACK_REFERENCE != 0).then_some((t.backref, t.target))
 }
 
 struct Search<'a, 'b> {
@@ -124,11 +139,6 @@ fn equal<T: PartialEq>(all: &[T], start: usize, row: &[T]) -> bool {
 }
 
 impl Search<'_, '_> {
-    fn back_reference(&self, state: u32) -> Option<(u32, u32)> {
-        let t = self.tnfa.leaving(state).first()?;
-        (t.assertions & BACK_REFERENCE != 0).then_some((t.backref, t.target))
-    }
-
     /// Whether the path was in this state before, with nothing changed since. It
     /// would come here for ever. If not, the state is noted.
     fn again(&mut self, state: u32) -> Result<bool, i32> {
@@ -261,9 +271,25 @@ pub fn run(
         let tags = Cell::from_mut(tags).as_slice_of_cells();
         stamp(tags, chosen, &tnfa.tags, search.at.pos);
 
+        // Whether `state` is a choice that was returned to. The mark of its
+        // empty reference is taken back then. On x86-64 this is done where the
+        // state is looked up anyway; on AArch64 that made the code larger.
+        #[cfg(target_arch = "x86_64")]
+        let mut resumed = false;
         loop {
             if let Some(current) = state {
                 state = None;
+                let leaving = tnfa.leaving(current);
+                #[cfg(target_arch = "x86_64")]
+                {
+                    if resumed
+                        && back_reference(leaving).is_some()
+                        && let Some(passed) = search.passed.get_mut(current as usize)
+                    {
+                        *passed = false;
+                    }
+                    resumed = false;
+                }
                 let moved = if current == tnfa.accepting {
                     let pos = search.at.pos;
                     if end < pos || end == pos && wins(&search.tags, best, &tnfa.layout.maximize) {
@@ -273,7 +299,7 @@ pub fn run(
                         }
                     }
                     false
-                } else if let Some((number, target)) = search.back_reference(current) {
+                } else if let Some((number, target)) = back_reference(leaving) {
                     search.repeat(current, number, target)?
                 } else if search.at.next == 0 {
                     false
@@ -283,7 +309,7 @@ pub fn run(
                     true
                 };
                 if moved {
-                    for t in tnfa.leaving(current) {
+                    for t in leaving {
                         if !mode.takes(tnfa, t, &search.at) {
                             continue;
                         }
@@ -306,13 +332,23 @@ pub fn run(
                 continue;
             }
             state = choices.pop(&mut search);
-            let Some(resumed) = state else {
-                break;
-            };
-            if search.back_reference(resumed).is_some()
-                && let Some(passed) = search.passed.get_mut(resumed as usize)
+            #[cfg(target_arch = "x86_64")]
             {
-                *passed = false;
+                if state.is_none() {
+                    break;
+                }
+                resumed = true;
+            }
+            #[cfg(not(target_arch = "x86_64"))]
+            {
+                let Some(resumed) = state else {
+                    break;
+                };
+                if back_reference(tnfa.leaving(resumed)).is_some()
+                    && let Some(passed) = search.passed.get_mut(resumed as usize)
+                {
+                    *passed = false;
+                }
             }
         }
         if end >= 0 {
