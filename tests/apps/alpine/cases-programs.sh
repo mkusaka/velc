@@ -281,7 +281,7 @@ c zadd z 1.5 a 2.25 b -inf c; c zrange z 0 -1 withscores; c incrbyfloat f 0.1; c
 redis-benchmark -p 7777 -q -n 20000 -c 20 -P 4 -t set,get,lpush 2>&1 | tr '\r' '\n' | grep -c 'requests per second'
 c bgsave; for i in $(seq 100); do c info persistence | grep -q 'rdb_bgsave_in_progress:0' && break; sleep 0.1; done; c info persistence | grep -o 'rdb_last_bgsave_status:ok'
 c debug reload; c dbsize; c get k19999; c config set appendonly yes; sleep 1; c bgrewriteaof; sleep 1; c shutdown nosave; sleep 0.3
-grep -ciE 'crash|assert|bug report' r.log
+grep -ciE 'crash|assert|bug report' r.log; true
 
 == prog-nginx 300s user
 mkdir -p html logs tmp; seq 1 200000 >html/big; echo '<p>hello</p>' >html/index.html; mkdir html/dir; touch -d '2020-01-01' html/dir/a html/dir/b html/index.html html/big
@@ -312,7 +312,7 @@ export GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@example.invalid GIT_COMMITTER_NAME=a
 git init -q -b main r; cd r; for i in $(seq 1 60); do seq 1 $((i*50)) >f$((i%9)); echo "line $i é" >>log.txt; git add -A; git commit -qm "commit $i"; done
 git checkout -qb side HEAD~10; echo side >s; git add s; git commit -qm side; git checkout -q main; git merge -q --no-edit side; git log --format='%H %ad %s' --date=iso | head -5; git rev-list --count HEAD
 git grep -n -E 'line [0-9]*7 ' | head -3; git blame -s log.txt | tail -2; git diff --stat HEAD~5 | tail -1; git -c pack.threads=4 gc -q; git fsck --full 2>&1; git count-objects -v | grep -v size
-git clone -q . ../c1; git -C ../c1 rev-parse HEAD; git clone -q --no-local file://$PWD ../c2; git -C ../c2 log --oneline | wc -l; git archive --format=tar HEAD | sha256sum; echo x >>log.txt; git stash -q; git stash pop -q; git status --short
+git clone -q . ../c1; git -C ../c1 rev-parse HEAD; git clone -q --no-local file://$PWD ../c2; git -C ../c2 log --oneline | wc -l; git archive --format=tar HEAD | sha256sum; echo x >>log.txt; git stash -q; git stash pop -q; git status --short; git checkout -q log.txt
 git -c core.pager=cat log --grep='COMMIT 5' -i --format=%s | head -3; git bisect start HEAD HEAD~40 >/dev/null; git bisect run sh -c '! grep -q "line 33 " log.txt' 2>&1 | grep 'first bad'
 
 == prog-postgresql 600s user
@@ -325,7 +325,7 @@ q "select timestamptz '2024-06-01 00:00+00' at time zone 'America/New_York', dat
 q "select s from unnest(array['b','A','a','B','é']) s order by s"; q "select 1/0"; q "do \$\$ begin raise notice 'plpgsql %', (select count(*) from pg_class where relkind='r'); end \$\$"
 q "begin; update t set n=n+1 where id%10=0; rollback"; q "vacuum full t"; q "copy (select * from t where id<5) to stdout"; q "copy (select id from t where id<4) to program 'wc -l >$PWD/wc'"; cat wc
 pgbench -h 127.0.0.1 -p 5555 -U postgres -i -s 2 postgres >/dev/null 2>&1; echo $?; pgbench -h 127.0.0.1 -p 5555 -U postgres -c 8 -j 4 -t 300 postgres 2>/dev/null | grep -E 'processed|failed'
-pg_dump -h 127.0.0.1 -p 5555 -U postgres -t t postgres | grep -vc restrict; pg_ctl -D d -w stop >/dev/null; echo $?; grep -cE 'PANIC|terminated by signal|TRAP' pg.log
+pg_dump -h 127.0.0.1 -p 5555 -U postgres -t t postgres | grep -vc restrict; pg_ctl -D d -w stop >/dev/null; echo $?; grep -cE 'PANIC|terminated by signal|TRAP' pg.log; true
 
 == prog-sqlite 300s
 sqlite3 db "pragma journal_mode=wal; create table t(a integer primary key, b text, c real); with recursive g(x) as (select 1 union all select x+1 from g where x<400000) insert into t select x, printf('%08x', x*2654435761 % 4294967296), x/7.0 from g; create index i on t(b); select count(*), sum(c), min(b), max(b) from t; select round(2.5), 1e300*1e10, date('2024-01-31','+1 month'), strftime('%j %W %s','2024-03-01'), upper('abc é'), quote(0.1), printf('%.20g', 1.0/3); pragma integrity_check; vacuum;"; sqlite3 db .dump | sha256sum
