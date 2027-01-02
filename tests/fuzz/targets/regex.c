@@ -102,13 +102,14 @@ static size_t changes_itself(const unsigned char *p, size_t n, int cflags)
 	for (size_t i = 0; i < n; i++) {
 		int plain = p[i] != '\\' || i + 1 == n;
 		i += !plain;
-		repeats += p[i] == '*' ? plain : (p[i] == '+' || p[i] == '{') && plain == extended;
+		repeats += p[i] == '*' ? plain : p[i] && strchr("+?{", p[i]) && plain == extended;
 		if (p[i] == '(' && plain == extended && depth < 200) open[depth++] = ++groups;
 		if (p[i] == ')' && plain == extended && depth) closed[open[--depth]] = 1;
 		if (!plain && p[i] >= '1' && p[i] <= '9') references++, early |= !closed[p[i] - '0'];
 	}
 	if (!early || !repeats) return 24;
-	return repeats > 3 ? 0 : repeats > 2 ? 2 : references > 1 ? 5 : 10;
+	/* \1\(a\{0,\}\)\{66\} has 66 copies of what changes: no end for 4 characters, in velc. */
+	return repeats > 3 || copies(p, n) > 15 * n ? 0 : repeats > 2 ? 2 : references > 1 ? 5 : 10;
 }
 /* With REG_ICASE a range has a transition for each letter in it, so one that goes to a character
  * above 127 has more than a thousand, and each step looks at all of them. Seconds as above for
