@@ -111,6 +111,11 @@ int main(void){
     }
    }else C(!r&&used==2&&written==need&&!memcmp(area,expected,need),132);
   }
+  if(j==0){
+   memcpy(area+1,"\xe9X!",4);
+   r=one(a,area+1,2,area,3,&used,&written);
+   C(!r&&used==2&&written==3&&!memcmp(area,"\xc3\xa9X!",4),138);
+  }
   C(iconv_close(a)==0,133);
  }
  /* A zero table entry denotes NUL for byte zero and an error for an unmapped byte. */

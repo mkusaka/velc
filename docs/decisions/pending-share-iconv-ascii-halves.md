@@ -18,5 +18,13 @@ The first x86-64 pair (53267132146) passed behavior before failing timing.
 Both links saved 7,104 file-backed bytes. Sixteen of 28 rows lost both
 limits: ASCII up to +24.59%/+7.464 ns, mixed +21.17%/+4.607 ns, dense
 +22.97%/+4.602 ns, and IBM1047 +16.85%/+2.942 ns. Reverse lookup and
-replacement improved; the UTF-16 control passed. The next revision picks
-the decoder before the UTF-8 loop to avoid dispatching on each byte.
+replacement improved; the UTF-16 control passed. Picking the decoder
+before the loop reduced losses to 9/28 and saved 6,896 B per layout
+(53267775703), but the direct paths still failed the speed gate.
+
+The next revision keeps the cursor state locally, as the fixed Unicode
+path already does. It writes complete output units in the same order,
+then publishes the four cursor slots on success or partial failure.
+The active cursor slots remain distinct from each other and the data.
+An overlap control checks that the next byte is not overwritten during
+this direct conversion.

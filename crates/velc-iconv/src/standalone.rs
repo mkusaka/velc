@@ -751,19 +751,21 @@ unsafe fn direct_utf8(
     ol: *mut usize,
     decode: impl Fn(u8) -> Option<u16>,
 ) -> usize {
-    loop {
+    let mut p = unsafe { input.read() }.cast::<u8>();
+    let mut dst = unsafe { output.read() }.cast::<u8>();
+    let mut left = unsafe { il.read() };
+    let mut room = unsafe { ol.read() };
+    let original = left;
+    let error = loop {
         // Read only the byte being committed, including for overlapping buffers.
-        let p = unsafe { input.read() };
-        let a = unsafe { p.cast::<u8>().read() };
-        let Some(c) = decode(a) else {
-            return errs(84);
+        let Some(c) = decode(unsafe { p.read() }) else {
+            break 84;
         };
-        let Some((b, n, left, room)) = direct(c, unsafe { il.read() }, unsafe { ol.read() }) else {
-            return errs(7);
+        let Some((b, n, rest, space)) = direct(c, left, room) else {
+            break 7;
         };
-        let dst = unsafe { output.read() }.cast::<u8>();
         if dst.is_null() {
-            return errs(7);
+            break 7;
         }
         // The complete character fits. Never write a partial sequence on E2BIG.
         unsafe {
@@ -774,15 +776,24 @@ unsafe fn direct_utf8(
             if n == 3 {
                 dst.add(2).write(b[2]);
             }
-            input.write(p.add(1));
+            p = p.add(1);
+            dst = dst.add(n);
+        }
+        left = rest;
+        room = space;
+        if left == 0 {
+            break 0;
+        }
+    };
+    if left != original {
+        unsafe {
+            input.write(p.cast());
             il.write(left);
-            output.write(dst.add(n).cast());
+            output.write(dst.cast());
             ol.write(room);
         }
-        if left == 0 {
-            return 0;
-        }
     }
+    if error == 0 { 0 } else { errs(error) }
 }
 
 /// # Safety
