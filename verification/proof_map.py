@@ -97,7 +97,7 @@ cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
 strchr strchrnul index strrchr rindex strspn strcspn strpbrk
-memchr memrchr bsearch qsort strstr strcasestr
+memchr memrchr bsearch qsort strstr strcasestr gmtime_r timegm
 strcat strncat strlcpy strlcat strcpy stpcpy strncpy stpncpy
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
@@ -1227,6 +1227,10 @@ def check_result_slice_premises(right):
             _, safety, result, _, used = right.verdicts(name, arch)
             if (safety, result) != (PROVEN, PROVEN) or not {"I14", "O2", "O9", "U3"} <= set(used.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks the checked text-search result")
+        for name in ("gmtime_r", "timegm"):
+            _, safety, result, _, used = right.verdicts(name, arch)
+            if (safety, result) != (PROVEN, PROVEN) or not {"I35", "U3", "A9", "O12"} <= set(used.split()):
+                raise SystemExit(f"--test: {name} on {arch} lost its UTC entry and errno proof")
         if right.verdicts("memmem", arch)[2] == PROVEN:
             raise SystemExit(f"--test: memmem on {arch} still excludes indeterminate padding")
         for name, extra in (("bsearch", set()), ("qsort", {"O10", "O11"})):

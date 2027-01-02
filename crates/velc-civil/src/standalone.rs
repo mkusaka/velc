@@ -3,13 +3,19 @@
 use core::ffi::{c_char, c_int, c_long};
 use core::mem::MaybeUninit;
 use core::ptr::{addr_of_mut, null_mut};
+use velc_base::{caller::Cells, errno::{Frame, set_framed}};
+#[cfg(verus_keep_ghost)]
+use velc_base::{caller::{holds, layouts, valued}, heap};
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::PointsToRaw;
 use vstd::{
     prelude::*,
-    raw_ptr::{PointsTo, ptr_mut_write},
+    raw_ptr::{PointsTo, ptr_mut_write, ptr_ref},
 };
 
 const _: () = assert!(size_of::<Tracked<&mut Option<PointsTo<i32>>>>() == 0);
 
+verus! {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Tm {
@@ -25,11 +31,17 @@ pub struct Tm {
     pub gmtoff: c_long,
     pub zone: *const c_char,
 }
-verus! {
+global layout Tm is size == 56, align == 8;
+
 struct Date {
     year: i64, month: i64, day: i64, yday: i64,
 }
 }
+const _: () = {
+    assert!(core::mem::offset_of!(Tm, sec) == 0 && core::mem::offset_of!(Tm, min) == 4);
+    assert!(core::mem::offset_of!(Tm, hour) == 8 && core::mem::offset_of!(Tm, mday) == 12);
+    assert!(core::mem::offset_of!(Tm, mon) == 16 && core::mem::offset_of!(Tm, year) == 20);
+};
 static UTC: &[u8] = b"UTC\0";
 
 verus! {
@@ -39,6 +51,7 @@ fn floor_pair(n: i64, d: i64) -> (out: (i64,i64))
             n as int == d as int*out.0 as int + out.1,
             if n < 0 {-((-1-n) as int/d as int)-1 == out.0} else {n as int/d as int == out.0},
             n as int % d as int == out.1, n as int / d as int == out.0,
+    opens_invariants none
 {
     let x = if n < 0 { -1-n } else { n };
     let d_u=d as u64;
@@ -67,6 +80,7 @@ fn split_day(t: i64) -> (out: (i64,i64))
             0 <= out.1 < 86400,
             out.0 as int * 86400 + out.1 == t,
             out.0 as int==t as int/86400,
+    opens_invariants none
 {
     floor_pair(t,86400)
 }
@@ -75,6 +89,7 @@ fn clock_fields(s: i64) -> (out: (i32,i32,i32))
     requires 0 <= s < 86400,
     ensures 0 <= out.0 < 24, 0 <= out.1 < 60, 0 <= out.2 < 60,
         out.0 as int*3600 + out.1 as int*60 + out.2 == s,
+    opens_invariants none
 {
     let (hour,left)=floor_pair(s,3600);
     let (minute,second)=floor_pair(left,60);
@@ -84,6 +99,7 @@ fn clock_fields(s: i64) -> (out: (i32,i32,i32))
 fn weekday(d: i64) -> (w: i32)
     requires -1_000_000_000_000 <= d <= 1_000_000_000_000,
     ensures 0 <= w < 7, w == (d as int+4)%7,
+    opens_invariants none
 {
     let (_,r)=floor_pair(d+4,7);
     r as i32
@@ -93,6 +109,7 @@ fn month_parts(mon: i32) -> (out: (i64,i64))
     ensures -178_956_971 <= out.0 <= 178_956_971,
         1 <= out.1 <= 12,
         out.0 as int*12 + out.1 == mon as int+1,
+    opens_invariants none
 {
     let (q,r)=floor_pair(mon as i64,12);
     (q,r+1)
@@ -123,6 +140,7 @@ fn in_tm_year(y: i64) -> (r: Option<i32>)
     requires -3_000_000_000 <= y <= 3_000_000_000,
     ensures match r {Some(v) => v == y as int-1900,
           None => y as int-1900 < i32::MIN || y as int-1900 > i32::MAX},
+    opens_invariants none
 {
     let n = y-1900;
     if n < i32::MIN as i64 || n > i32::MAX as i64 {None} else {Some(n as i32)}
@@ -131,6 +149,7 @@ fn in_tm_year(y: i64) -> (r: Option<i32>)
 fn normalized_secs(d: i64, hour: i32, min: i32, sec: i32) -> (r: i64)
     requires -1_000_000_000_000 <= d <= 1_000_000_000_000,
     ensures r == d as int*86400 + hour as int*3600 + min as int*60 + sec as int,
+    opens_invariants none
 {
     d*86400 + hour as i64*3600 + min as i64*60 + sec as i64
 }
@@ -198,6 +217,7 @@ fn epoch_day(y:i64,m:i64,d:i64)-> (o:i64)
     ensures o == gregorian_epoch(y as int,m as int,d as int),
         -4_000_000_000_000 <= o <= 4_000_000_000_000,
         -2_500_000_000 <= y <= 2_500_000_000 ==> -1_000_000_000_000 <= o <= 1_000_000_000_000,
+    opens_invariants none
 {
     let start=if m<=2 {y-1} else {y};
     let (era,yr)=floor_pair(start,400);
@@ -228,6 +248,7 @@ pub open spec fn legacy_year_domain(t:int)->bool {
 }
 fn fits_int32(x:i64)->(ok:bool)
     ensures ok==int32(x as int),
+    opens_invariants none
 {(i32::MIN as i64..=i32::MAX as i64).contains(&x)}
 fn legacy_year(t:i64)->(r:Option<(i64,i32)>)
     ensures r.is_some()==legacy_year_domain(t as int),
@@ -276,6 +297,10 @@ fn legacy_month(m:i32,leap:i32)->(r:i32)
 }
 spec fn year_length(y:int)->int { if leap_spec(y) {366} else {365} }
 spec fn january(y:int)->int { gregorian_epoch(y,1,1) }
+spec fn days_in_month(y:int,m:int)->int {
+    if m==2 { if leap_spec(y) {29} else {28} }
+    else if m==4 || m==6 || m==9 || m==11 {30} else {31}
+}
 
 proof fn january_closed(y:int)
     ensures january(y)==(y-1)*365+(y-1)/4-(y-1)/100+(y-1)/400+306-719468
@@ -350,6 +375,7 @@ fn month_of_ordinal(ordinal:i64)->(out:(i64,i64))
         (out.0>=10) == (ordinal>=306),
         (out.0==1 || out.0==3 || out.0==6 || out.0==8)
             ==> out.1<=30,
+    opens_invariants none
 {
     if ordinal<31 {(0,ordinal+1)}
     else if ordinal<61 {(1,ordinal-30)}
@@ -375,6 +401,7 @@ fn date_at(day:i64)->(o:Date)
         o.yday as int == day as int - january(o.year as int),
         january(o.year as int)<=day<january(o.year as int+1),
         -2_500_000_000 <= o.year <= 2_500_000_000,
+    opens_invariants none
 {
     let (era,era_day)=floor_pair(day+719468,146097);
     let (c,_)=floor_pair(era_day,36524);
@@ -449,11 +476,13 @@ fn decompose(t:i64)->(out:Option<Civil>)
             v.weekday as int==(t as int/86400+4)%7 &&
             v.date.yday as int==t as int/86400-january(v.date.year as int) &&
             0<=v.hour<24 && 0<=v.min<60 && 0<=v.sec<60 &&
-            1<=v.date.month<=12 && 1<=v.date.day<=31 &&
+            1<=v.date.month<=12 && 1<=v.date.day<=days_in_month(v.date.year as int,v.date.month as int) &&
+            0<=v.date.yday<year_length(v.date.year as int) &&
             gregorian_epoch(v.date.year as int,v.date.month as int,v.date.day as int)*86400
               + v.hour as int*3600+v.min as int*60+v.sec as int==t,
         None => !time_representable(t as int),
     },
+    opens_invariants none
 {
     let ghost first=i32::MIN as int+1900;
     let ghost past=i32::MAX as int+1901;
@@ -489,6 +518,7 @@ fn decompose(t:i64)->(out:Option<Civil>)
 fn encode_fields(year:i32,mon:i32,mday:i32,hour:i32,min:i32,sec:i32)->(r:i64)
     ensures r == gregorian_epoch(year as int+1900+mon as int/12,mon as int%12+1,mday as int)*86400
         + hour as int*3600+min as int*60+sec as int,
+    opens_invariants none
 {
     let (year_inc,month)=month_parts(mon);
     proof {
@@ -542,8 +572,37 @@ pub unsafe extern "C" fn __year_to_secs(year: i64, is_leap: *mut c_int,
 }
 }
 
-fn tm_at(t: i64) -> Option<Tm> {
-    let v = decompose(t)?;
+verus! {
+uninterp spec fn utc_address() -> *const c_char;
+
+/// The address of the immutable C literal used by the UTC conversion.
+#[verifier::external_body]
+#[inline(always)]
+fn utc_name() -> (p: *const c_char)
+    ensures p == utc_address(),
+    opens_invariants none
+{
+    UTC.as_ptr().cast()
+}
+
+spec fn utc_fields(x: Tm, t: int) -> bool {
+    let y = x.year as int + 1900;
+    let m = x.mon as int + 1;
+    let d = t/86400;
+    &&& 1 <= m <= 12 && 1 <= x.mday <= days_in_month(y,m)
+    &&& 0 <= x.hour < 24 && 0 <= x.min < 60 && 0 <= x.sec < 60
+    &&& gregorian_epoch(y,m,x.mday as int)*86400 + x.hour as int*3600 + x.min as int*60 + x.sec == t
+    &&& x.wday as int == (d+4)%7 && x.yday as int == d-january(y)
+    &&& x.isdst == 0 && x.gmtoff == 0 && x.zone == utc_address()
+}
+
+#[allow(clippy::question_mark)] // Explicit branch for the checked conversion.
+fn tm_at(t: i64) -> (r: Option<Tm>)
+    ensures r.is_some() == time_representable(t as int),
+        r matches Some(x) ==> utc_fields(x,t as int),
+    opens_invariants none
+{
+    let Some(v) = decompose(t) else { return None; };
     let d = v.date;
     Some(Tm {
         sec: v.sec,
@@ -556,32 +615,84 @@ fn tm_at(t: i64) -> Option<Tm> {
         yday: d.yday as i32,
         isdst: 0,
         gmtoff: 0,
-        zone: UTC.as_ptr().cast(),
+        zone: utc_name(),
     })
 }
 
+// The first six members may be initialized independently of the derived fields.
+#[allow(dead_code)]
+pub tracked struct Input {
+    tracked fields: Cells<i32>,
+    tracked rest: Option<PointsToRaw>,
+}
+
+spec fn reads_tm(c: Cells<i32>, p: *const Tm) -> bool {
+    holds(c, p as *mut i32, 6) && valued(c, 6)
+}
+
+spec fn input_seconds(c: Cells<i32>) -> int {
+    let y = c.map[5].value() as int;
+    let m = c.map[4].value() as int;
+    gregorian_epoch(y+1900+m/12, m%12+1, c.map[3].value() as int)*86400
+        + c.map[2].value() as int*3600 + c.map[1].value() as int*60 + c.map[0].value()
+}
+
+#[inline(always)]
+fn field<const I: usize>(p: *const Tm, Tracked(c): Tracked<&Cells<i32>>) -> (r: i32)
+    requires I < 6, reads_tm(*c,p),
+    ensures r == c.map[I as int].value(),
+    opens_invariants none
+{
+    proof { layouts(); }
+    let q = velc_base::heap::at(p as *mut i32,I);
+    *ptr_ref(q as *const i32, Tracked(c.map.tracked_borrow(I as int)))
+}
+
 /// The seconds since 1970 of any members, also where no tm could hold the
-/// normalized year.
+/// normalized year. The derived members are not read.
 ///
 /// # Safety
-/// The input points to one readable C tm; its derived members are not read.
+/// The input lends the six initialized calendar fields of a C tm.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __velc_tm_seconds(tm: *const Tm) -> c_long {
-    let (year, mon, mday, hour, min, sec) = unsafe {
-        (
-            (*tm).year,
-            (*tm).mon,
-            (*tm).mday,
-            (*tm).hour,
-            (*tm).min,
-            (*tm).sec,
-        )
-    };
+pub unsafe extern "C" fn __velc_tm_seconds(tm: *const Tm, Tracked(c): Tracked<&Cells<i32>>) -> (r: c_long)
+    requires reads_tm(*c,tm),
+    ensures r == input_seconds(*c),
+    opens_invariants none
+{
+    let (year, mon, mday, hour, min, sec) = (
+        field::<5>(tm, Tracked(c)), field::<4>(tm, Tracked(c)), field::<3>(tm, Tracked(c)),
+        field::<2>(tm, Tracked(c)), field::<1>(tm, Tracked(c)), field::<0>(tm, Tracked(c)),
+    );
     encode_fields(year, mon, mday, hour, min, sec)
+}
+
+spec fn writable_tm(p: *mut Tm, input: Input) -> bool {
+    &&& p@.addr % 8 == 0 && p@.addr + 56 <= usize::MAX
+    &&& input.fields.map.dom() == vstd::set_lib::set_int_range(0, 6)
+    &&& input.rest is Some && input.rest->0.provenance() == p@.provenance
+    &&& input.rest->0.is_range(p@.addr+24, 32)
+}
+
+/// Combine the original six fields and the writable tail only on the store path.
+proof fn output_tm(p: *mut Tm, tracked input: Input) -> (tracked r: PointsTo<Tm>)
+    requires reads_tm(input.fields, p as *const Tm), writable_tm(p,input),
+    ensures r.ptr() == p,
+{
+    broadcast use {vstd::raw_ptr::group_raw_ptr_axioms, vstd::set_lib::range_set_properties};
+    layouts();
+    let tracked prefix = heap::bytes(input.fields.map, p as *mut i32, 6);
+    let tracked all = prefix.join(input.rest.tracked_unwrap());
+    assert(all.dom() =~= vstd::set_lib::set_int_range(p@.addr as int,p@.addr+56));
+    all.into_typed::<Tm>(p@.addr)
+}
 }
 
 unsafe extern "C" {
     fn __errno_location() -> *mut c_int;
+    #[link_name = "__gmtime_r"]
+    fn unframed_gmtime_r(t: *const c_long, out: *mut Tm) -> *mut Tm;
 }
 fn overflow() {
     // Provided by the velc static runtime.
@@ -604,37 +715,78 @@ static mut SAVED_TM: Tm = Tm {
 };
 static mut SAVED_TEXT: [c_char; 26] = [0; 26];
 
+verus! {
 /// # Safety
-/// The input points to one readable time_t; output to one writable, nonoverlapping tm.
+/// The input points to one readable time_t. A representable time needs a
+/// writable, nonoverlapping tm; overflow does not access out.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __gmtime_r(t: *const c_long, out: *mut Tm) -> *mut Tm {
-    let t = unsafe { t.read() };
+pub unsafe extern "C" fn __gmtime_r(t: *const c_long, out: *mut Tm,
+    Tracked(input): Tracked<&PointsTo<i64>>, Tracked(slot): Tracked<&mut Option<PointsTo<Tm>>>,
+    Tracked(errno): Tracked<&mut Frame>) -> (r: *mut Tm)
+    requires input.ptr() as *const i64 == t, input.is_init(),
+        time_representable(input.value() as int) ==> *old(slot) is Some && old(slot)->0.ptr() == out &&
+            (t@.addr + 8 <= out@.addr || out@.addr + 56 <= t@.addr),
+    ensures if time_representable(input.value() as int) {
+        r == out && *final(slot) is Some && final(slot)->0.ptr() == out && final(slot)->0.is_init() &&
+            utc_fields(final(slot)->0.value(),input.value() as int) && *final(errno) == *old(errno)
+    } else {
+        r@.addr == 0 && *final(slot) == *old(slot) && Frame::wrote(*old(errno),*final(errno),75)
+    },
+    opens_invariants none
+{
+    let t = *ptr_ref(t, Tracked(input));
     let Some(tm) = tm_at(t) else {
-        overflow();
+        set_framed(75, Tracked(errno));
         return null_mut();
     };
-    unsafe { out.write(tm) };
+    ptr_mut_write(out, Tracked(slot.tracked_borrow_mut()), tm);
     out
+}
 }
 
 /// # Safety
 /// The input points to one readable time_t; the static result must not be used concurrently.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gmtime(t: *const c_long) -> *mut Tm {
-    unsafe { __gmtime_r(t, addr_of_mut!(SAVED_TM)) }
+    unsafe { unframed_gmtime_r(t, addr_of_mut!(SAVED_TM)) }
 }
 
+verus! {
 /// # Safety
-/// The input points to one readable and writable C tm.
+/// Only the six calendar fields need initialized values. Success needs writable
+/// storage for the entire tm; overflow leaves it unchanged.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn timegm(tm: *mut Tm) -> c_long {
-    let sec = unsafe { __velc_tm_seconds(tm) };
+pub unsafe extern "C" fn timegm(tm: *mut Tm, Tracked(input): Tracked<&mut Option<Input>>,
+    Tracked(out): Tracked<&mut Tracked<Option<PointsTo<Tm>>>>,
+    Tracked(errno): Tracked<&mut Frame>) -> (r: c_long)
+    requires *old(input) is Some && reads_tm(old(input)->0.fields,tm as *const Tm),
+        time_representable(input_seconds(old(input)->0.fields)) ==> writable_tm(tm,old(input)->0),
+    ensures if time_representable(input_seconds(old(input)->0.fields)) {
+        let slot = final(out)@;
+        &&& r == input_seconds(old(input)->0.fields)
+        &&& *final(input) is None && slot is Some && slot->0.ptr() == tm && slot->0.is_init()
+        &&& utc_fields(slot->0.value(),r as int) && *final(errno) == *old(errno)
+    } else {
+        r == -1 && *final(input) == *old(input) && final(out)@ == old(out)@ &&
+            Frame::wrote(*old(errno),*final(errno),75)
+    },
+    opens_invariants none
+{
+    let sec = unsafe { __velc_tm_seconds(tm, Tracked(&input.tracked_borrow().fields)) };
     let Some(next) = tm_at(sec) else {
-        overflow();
+        set_framed(75, Tracked(errno));
         return -1;
     };
-    unsafe { tm.write(next) };
+    let tracked value = input.tracked_take();
+    let tracked mut slot = output_tm(tm, value);
+    ptr_mut_write(tm, Tracked(&mut slot), next);
+    proof { *out.borrow_mut() = Some(slot); }
     sec
+}
 }
 
 struct DisplayTime {

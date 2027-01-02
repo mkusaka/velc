@@ -110,6 +110,7 @@ crates/velc-cat/src/standalone.rs:fill	common	553cc6f51e04	cat/cat_files
 crates/velc-cat/src/standalone.rs:open_file	common	7c93ba51e612	cat/cat_files	
 crates/velc-cat/src/standalone.rs:region	common	cfacd4c2408e	cat/cat_region	
 crates/velc-cat/src/standalone.rs:status	common	1dbfbc1fb1da	cat/cat_files	
+crates/velc-civil/src/standalone.rs:utc_name	common	1effd57bc368	civil/utc_name	
 crates/velc-cpuclock/src/standalone.rs:convert_elapsed	common	ebb83fcfe079		inlined conversion exercised through difftime in tests/cpuclock/smoke.c and tests/aarch64/gaps/clocks.c
 crates/velc-crypt/src/common.rs:failed	common	254efa50007e	crypt/crypt_answers	
 crates/velc-crypt/src/des.rs:store	common	e916ca85be16	crypt/crypt_block_key	

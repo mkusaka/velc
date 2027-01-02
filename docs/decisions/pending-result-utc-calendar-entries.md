@@ -1,0 +1,7 @@
+# Pending: Carry UTC conversion and errno effects through the C entries
+
+**2027-01-02 · Trial**
+
+Use the existing Gregorian conversion and representable-year bounds for `gmtime_r` and `timegm`. The result covers the actual output record, including UTC offset, zone pointer, weekday and year day. I35 lends a `time_t` and a writable `tm` only on success for `gmtime_r`. For `timegm`, the initialized inputs are just the first six named fields; the ABI offsets are checked and no reference to a fully initialized `tm` is needed. Only on success do those six rights join the output tail and become one structured store. On failure, keep the input and output rights as they were.
+
+The two failure paths pass `EOVERFLOW` to the actual A9 framed errno store. In success a timestamp of `-1` is a valid value, not a reason to write errno. O12 records the pinned immutable UTC literal projection. Neither the old `gmtime` static result wrapper nor local calendar conversion is promoted. Require exact object comparison; reject a changed field load, output pointer, encoded return or errno operand. Native probes distinguish the overflow frame and a real negative-one timestamp.
