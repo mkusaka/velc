@@ -130,7 +130,7 @@ def show(label, r):
     status, out, err, secs = r
     print(f"  {label}: status {status}, {secs:.2f} s")
     for kind, text in (("out", out), ("err", err)):
-        for line in text.decode(errors="replace").splitlines()[:20]:
+        for line in text.decode(errors="replace").splitlines()[:80]:
             print(f"    {kind}| {line[:200]}")
 
 def first_difference(a, b):
