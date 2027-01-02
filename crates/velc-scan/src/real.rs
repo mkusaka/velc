@@ -110,8 +110,10 @@ fn scale_text(e:i32)->(r:(u8,[u8;7]))
     }
     proof {
         if p==0 {
-            assert(ten(7)==10000000) by { reveal_with_fuel(ten,8); }
+            assert(ten(7-p as int)==10000000) by { reveal_with_fuel(ten,8); }
             assert(0<=scale_value(digits@));
+            assert(magnitude==(v as int)*10000000+scale_value(digits@));
+            assert((v as int)*10000000<=SCALE_LIMIT as int);
             assert(v==0);
         }
     }

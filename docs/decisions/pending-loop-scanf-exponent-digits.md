@@ -12,3 +12,6 @@ Keep the wrong-digit proof control live and exercise signed exponents
 with interior zeroes and at or beyond the clamp in the differential
 matrix. Qualify only with native static size, paired timing in both
 layouts, and the scanner verification and behavior gates on both CPUs.
+The initial x86-64 proof (53242806877) did not establish that a fully
+written seven-digit buffer has no remaining quotient. The arithmetic
+at that exit is made explicit; the contract and budget are unchanged.
