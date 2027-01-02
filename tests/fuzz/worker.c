@@ -19,6 +19,7 @@
 static struct shared *S;
 /* hooks.c */
 void fuzz_watch(struct shared *s, int most, unsigned mask);
+void fuzz_rewind(int back);
 unsigned char *fuzz_counters(int kind, size_t *n);
 static unsigned char *counters, *regions;
 static size_t edges, region_bytes;
@@ -253,8 +254,7 @@ int in_child(void (*work)(void), unsigned long *pc, unsigned long *address)
 	int status;
 	if (!report && (report = mmap(0, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0)) == MAP_FAILED) die("fuzz: mmap\n");
 	memset(report, 0, size);
-	/* The hooks of the child move this, and where they write can be left in a register. */
-	unsigned ring = S->ring_at;
+	fuzz_rewind(0);
 	pid_t p = fork();
 	if (p < 0) die("fuzz: fork\n");
 	if (!p) {
@@ -270,9 +270,7 @@ int in_child(void (*work)(void), unsigned long *pc, unsigned long *address)
 	if (region_bytes) memcpy(regions, report->bytes + edges, region_bytes);
 	*pc = report->pc, *address = report->address;
 #ifdef __x86_64__
-	if (report->signal && !report->pc) S->ring_at = ring, *pc = before_zero(work);
-#else
-	(void)ring;
+	if (report->signal && !report->pc) fuzz_rewind(1), *pc = before_zero(work);
 #endif
 	return report->signal ? report->signal : WIFSIGNALED(status) ? WTERMSIG(status) : 0;
 }
