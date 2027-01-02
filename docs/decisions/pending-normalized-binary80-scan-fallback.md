@@ -39,4 +39,10 @@ and narrow `sscanf` alternate in both counts (up to +8.40%/+12.942 ns).
 The extended fallback rows met the joint gate. Give the scanner its
 own checked suffix reader instead of calling the generic exponent
 helper. State the exact digit bounds and signed scale, and reverse the
-sign in the wrong version.
+sign in the wrong version. Revised verify 53298092412 and the wrong
+sign control 53298099173 passed. Pair 53298106341 preserved the same
+behavior, saved 784 B per scanner/layout (text −800, read-only and
+unwind +16) and left 192 B of text savings in `strtold`. The short rows
+recovered, but both alternate narrow `sscanf` rows still failed
+(+8.84%/+10.346 ns and +9.14%/+10.730 ns). Repeat with the relevant
+linked text addresses visible; do not adjust either timing layout.

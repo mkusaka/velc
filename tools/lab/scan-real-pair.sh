@@ -36,5 +36,15 @@ for side in prior candidate; do
     echo "scan-real-pair: $side"
     python3 tests/archive/survey.py "$musl" "$lib" fscanf sscanf strtod strtold wcstod
 done
+status=0
 python3 benches/stdio-calls/run.py --work "$work/timing" --musl "$musl" --paired --rounds 48 \
-    --source benches/scan-real/bench.c prior="$before" candidate="$after"
+    --source benches/scan-real/bench.c prior="$before" candidate="$after" || status=$?
+if [[ $(uname -m) == x86_64 ]]; then
+    for exe in "$work"/timing/{prior,candidate}-{0,20}; do
+        [[ -f $exe ]] || continue
+        echo "scan-real-pair: ${exe##*/} text symbols"
+        nm -S --defined-only --demangle=auto "$exe" | awk \
+            '$NF ~ /^(v?sscanf|__velc_scan_float(80)?)$/ || /conversion_rational|::numeric$/'
+    done
+fi
+exit "$status"
