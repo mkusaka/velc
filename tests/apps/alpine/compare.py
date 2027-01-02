@@ -16,7 +16,21 @@ ROOTFS = {  # alpine-minirootfs-3.25.1 (musl 1.2.6 with Alpine's patches)
 }
 PACKAGES = """bash coreutils grep sed gawk findutils tar xz zstd
     python3 python3-tests perl ruby redis nginx curl openssl git sqlite postgresql18 nodejs gcc g++ musl-dev make
-    git-daemon icu-data-full ruby-libs postgresql18-client""".split()
+    git-daemon linux-headers icu-data-full ruby-libs postgresql18-client""".split()
+SOURCES = {  # the upstream test suites of the installed programs, unpacked in /src
+    "https://busybox.net/downloads/busybox-1.38.0.tar.bz2":
+        "34f9ea6ff8636f2c9241153b9114eefa9e65674a45318ae1ef95bb5f31c53bb2",
+    "https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz":
+        "0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba",
+    "https://ftp.gnu.org/gnu/gawk/gawk-5.3.2.tar.xz":
+        "f8c3486509de705192138b00ef2c00bbbdd0e84c30d5c07d23fc73a9dc4cc9cc",
+    "https://ftp.gnu.org/gnu/grep/grep-3.12.tar.xz":
+        "2649b27c0e90e632eadcd757be06c6e9a4f48d941de51e7c0f83ff76408a07b9",
+    "https://ftp.gnu.org/gnu/sed/sed-4.10.tar.xz":
+        "b8e72182b2ec96a3574e2998c47b7aaa64cc20ce000d8e9ac313cc07cecf28c7",
+    "https://ftp.gnu.org/gnu/coreutils/coreutils-9.11.tar.xz":
+        "394024eda0a5955217ceda9cd1201e65dc8fa3aa29c2951135a49521d57c3cc3",
+}
 ENV = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/tmp/w",
        "LC_ALL": "C.UTF-8", "TZ": "UTC0"}
 TIMEOUT = 60
@@ -69,15 +83,19 @@ def download(work, arch, lock):
             if line:
                 repo, name, want = line.split()
                 packages.append(fetch(f"{MIRROR}/{repo}/{arch}/{name}", work / "dl" / name, want))
-    return tarball, packages
+    sources = [fetch(url, work / url.rsplit("/", 1)[1], want) for url, want in SOURCES.items()]
+    return tarball, packages, sources
 
 def base_root(work, arch, lock):
     root = work / "base"
-    tarball, packages = download(work, arch, lock)
+    tarball, packages, sources = download(work, arch, lock)
     print(f"rootfs {tarball.name} sha256 {digest(tarball)}")
     root.mkdir()
     subprocess.run(["tar", "-xzf", tarball, "--no-same-owner", "-C", root], check=True)
     (root / "pkgs").mkdir()
+    (root / "src").mkdir()
+    for f in sources:
+        subprocess.run(["tar", "-xf", f, "--no-same-owner", "-C", root / "src"], check=True)
     pins = HERE / f"packages-{arch}.lock"
     if lock:
         shutil.copy("/etc/resolv.conf", root / "etc/resolv.conf")
@@ -201,7 +219,7 @@ def main():
         slow = tb > 1.3 * ta + 0.3
         if slow:
             slower.append(f"{name} {ta:.2f} -> {tb:.2f} s")
-        print(f"{verdict:12} {name}  musl {a[0]} {ta:.2f} s, velc {b[0]} {tb:.2f} s{'  SLOWER' if slow else ''}", flush=True)
+        print(f"{verdict:12} {name}  musl {a[0]} {ta:.2f} s, velc {b[0]} {tb:.2f} s{'  SLOWER' if slow else ''}  ({a[1].count(b'\n')} lines)", flush=True)
         if verdict == "DIFFERS" or verdict == "UNSTABLE" and b[:3] not in (a[:3], a2[:3]):
             show(a, b)
             if "ref" in roots:
