@@ -287,13 +287,17 @@ fn stream_setup() {
         (ptr::without_provenance_mut(address), size)
     };
     let valid = (0..=2).contains(&mode);
-    let replace = (0..2).contains(&mode) && !buf.is_null() && size >= 8;
+    let replace = (0..2).contains(&mode) && buf.addr() != 0 && size >= 8;
     kani::assume(!replace || buf.addr().checked_add(size).is_some());
     if replace {
         if want[0] == 0 && want[4] == 0 {
             want[2] = 0;
         }
         want[6] = buf.addr() + 8;
+        kani::assert(
+            crate::buffer::at(buf, 8).addr() == want[6],
+            "setvbuf follows native pointer addition",
+        );
         want[7] = size - 8;
     } else if mode == 2 {
         want[7] = 0;
@@ -320,8 +324,12 @@ fn stream_setup() {
     let at = usize::from(kani::any::<u8>() & 7);
     let actual = crate::buffer::bounded_image::image(unsafe { f.buffer() });
     kani::assert(
-        actual[6] == want[6],
-        "setvbuf selects the offered buffer base",
+        !backed || actual[6] == want[6],
+        "setvbuf selects the real replacement backing",
+    );
+    kani::assert(
+        backed || actual[6] == want[6],
+        "setvbuf selects the address-only replacement backing",
     );
     kani::assert(actual[7] == want[7], "setvbuf selects the offered capacity");
     kani::assert(actual[2] == want[2], "setvbuf keeps the live read floor");
