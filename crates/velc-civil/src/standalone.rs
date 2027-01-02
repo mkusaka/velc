@@ -445,7 +445,7 @@ proof fn year_matches_musl(t:int)
 // The month table stores seconds rather than days in the pinned C source.
 #[inline(always)]
 pub open spec fn musl_month_seconds(m:int,leap:bool)->int {
-    let seconds=if m==0 {0} else if m==1 {2678400} else if m==2 {5097600}
+    let seconds:int=if m==0 {0} else if m==1 {2678400} else if m==2 {5097600}
         else if m==3 {7776000} else if m==4 {10368000} else if m==5 {13046400}
         else if m==6 {15638400} else if m==7 {18316800} else if m==8 {20995200}
         else if m==9 {23587200} else if m==10 {26265600} else {28857600};
