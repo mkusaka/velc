@@ -567,10 +567,10 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::strcat", "strings::strncat", "strings::extended::strlcat",
-      "strings::verified_copy::cat_bound", "strings::verified_copy::cat_fit"
+      "strings::verified_copy::cat_bound", "strings::verified_copy::cat_fit", "strings::extended::shared_lcat_caller"
     ],
     "property": "Exact appended prefix, terminator and unchanged frame; returns the original destination for strcat/strncat or bounded destination length plus full source length for strlcat. No writes when strlcat finds no NUL within capacity.",
-    "trust": "I14 lends the initialized source and exclusive destination as required by each C entry; U3 erases loans. O2/O3/O6/O7 cover address, scalar read/store and rewind; I16 and V6 cover x86-64 masks, V7/V8 cover the AArch64 mask and copy windows.",
+    "trust": "I14 lends the initialized source and a disjoint exclusive destination for appends. When strlcat finds no NUL in the first n bytes, it only borrows shared readable views, allowed to overlap; at n=0 it does not access the destination. U3 erases loans. O2/O3/O6/O7 cover address, scalar read/store and rewind; I16 and V6 cover x86-64 masks, V7/V8 cover the AArch64 mask and copy windows.",
     "remaining": "None for the pinned results and write frames."
   },
   {
