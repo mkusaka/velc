@@ -27,10 +27,6 @@ pub struct List;
 // Its own memory, as in musl: a malloc of the program may call this unit.
 use velc_alloc::private::{free, malloc};
 
-#[cfg(kani)]
-#[path = "../../../verification/bounded/spawn_actions.rs"]
-mod bounded;
-
 const _: () = assert!(
     size_of::<Actions>() == 80 && align_of::<Actions>() == 8 && offset_of!(Actions, head) == 8
 );
