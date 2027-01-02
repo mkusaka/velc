@@ -6,7 +6,7 @@
 //! granted, provided that this notice is preserved.
 //! The source operation order is kept and nothing is contracted.
 use super::bessel0_band as band;
-use crate::arch::fp::{D, hold, opaque64};
+use crate::arch::fp::{D, fpcr, hold, opaque64};
 
 mod c {
     unsafe extern "C" {
@@ -366,22 +366,25 @@ fn poly<const N: usize>(z: D, c: &[D; N]) -> D {
 }
 const ONE: D = D(1.0);
 
-fn ratio<const N: usize>(x: D, r: &[[D; 6]; 4], s: &[[D; N]; 4]) -> D {
-    let k = (band(high(x)) & 3) as usize;
-    let z = ONE / (x * x);
+#[inline(always)]
+fn ratio<const N: usize>(z: D, k: usize, r: &[[D; 6]; 4], s: &[[D; N]; 4]) -> D {
     poly(z, &r[k]) / (ONE + z * poly(z, &s[k]))
 }
-fn pzero(x: D) -> D {
-    ONE + ratio(x, &PR0, &PS0)
-}
-fn qzero(x: D) -> D {
-    (D(-0.125) + ratio(x, &QR0, &QS0)) / x
-}
-fn pone(x: D) -> D {
-    ONE + ratio(x, &PR1, &PS1)
-}
-fn qone(x: D) -> D {
-    (D(0.375) + ratio(x, &QR1, &QS1)) / x
+
+#[inline(always)]
+fn correction<const ORDER_ONE: bool>(x: D, cc: D, ss: D) -> D {
+    let (pr, ps, qr, qs, bias) = if ORDER_ONE {
+        (&PR1, &PS1, &QR1, &QS1, D(0.375))
+    } else {
+        (&PR0, &PS0, &QR0, &QS0, D(-0.125))
+    };
+    let k = (band(high(x)) & 3) as usize;
+    let z = ONE / (x * x);
+    let lead = (ONE + ratio(z, k, pr, ps)) * cc;
+    // The correction band keeps both operations finite and normal.
+    // Repeat them when inexact can trap; otherwise its flag is sticky.
+    let z = if fpcr() & (1 << 12) != 0 { ONE / (x * x) } else { z };
+    lead - ((bias + ratio(z, k, qr, qs)) / x) * ss
 }
 
 // Phase combination for |x| >= 2. The cosine identity avoids cancellation in
@@ -405,7 +408,7 @@ fn common0(ix: u32, x: D, y0: bool) -> D {
             if y0 {
                 ss = -ss;
             }
-            cc = pzero(x) * cc - qzero(x) * ss;
+            cc = correction::<false>(x, cc, ss);
         }
     }
     INVSQRTPI * cc / sqrt(x)
@@ -430,7 +433,7 @@ fn common1(ix: u32, x: D, y1: bool, negative: bool) -> D {
             if y1 {
                 ss = -ss;
             }
-            cc = pone(x) * cc - qone(x) * ss;
+            cc = correction::<true>(x, cc, ss);
         }
     }
     if negative {
