@@ -77,22 +77,31 @@ pub(super) fn bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80,
 /// as decimal digits followed by an optional `e` and signed scale.
 #[inline(never)]
 #[cold]
-pub(super) fn scan_bounded(bytes: &[u8], first: usize, negative: bool) -> (Result80, i32, usize, i32) {
+pub(super) fn scan_bounded(
+    bytes: &[u8],
+    first: usize,
+    negative: bool,
+) -> (Result80, i32, usize, i32) {
     let invalid = (Result80::from_parts(0, 0, false), 22, 0, 0);
     match bytes.get(first..) {
         Some(b"inf") => return (Result80::from_parts(J, 0x7fff, negative), 0, bytes.len(), 0),
         Some(b"nan") => {
-            return (Result80::from_parts(J | (J >> 1), 0x7fff, false), 0, bytes.len(), 0);
+            return (
+                Result80::from_parts(J | (J >> 1), 0x7fff, false),
+                0,
+                bytes.len(),
+                0,
+            );
         }
         None => return invalid,
         _ => {}
     }
-    let (_, last) = crate::exponent_digits(bytes, first);
+    let (_, last) = crate::float_parse::exponent_digits(bytes, first);
     if last == first {
         return invalid;
     }
     let (scale, end) = if bytes.get(last) == Some(&b'e') {
-        let (scale, end) = crate::exp(bytes, last);
+        let (scale, end) = crate::float_parse::exp(bytes, last);
         if end == last {
             return (Result80::from_parts(0, 0, false), 0, 0, 0);
         }

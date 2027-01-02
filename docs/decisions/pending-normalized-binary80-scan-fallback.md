@@ -18,3 +18,8 @@ and timings for narrow and extended conversions in both layouts. Add
 reduced-PC decimal scale, saturated exponent and special-value witnesses
 for string, FILE and wide scanning. The trial does not claim a proof of
 full scanf composition or a measured size saving yet.
+
+The initial x86-64 attribution (53295602345), verification (53295610098)
+and scan80 suite (53295617954) failed. Fix the helper paths to use the
+x86-64 `float_parse` module and format the new function according to the
+crate's lint rules before rerunning.
