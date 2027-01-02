@@ -65,6 +65,15 @@ int main(int argc,char **argv) {
 #else
     (void)argc; (void)argv;
 #endif
+    Sort volatile noop_sort=sort;
+    SortR volatile noop_sort_r=sort_r;
+    Search volatile noop_find=find;
+    noop_sort(NULL,0,SIZE_MAX,NULL);
+    noop_sort_r(NULL,SIZE_MAX,0,NULL,NULL);
+    assert(!noop_find(NULL,NULL,0,SIZE_MAX,NULL));
+    unsigned char self[]={1,2,3,4};
+    assert(find(self+2,self,4,1,compare)==self+2);
+    checks+=4;
     long page=sysconf(_SC_PAGESIZE); assert(page>=4096);
     unsigned char *area=mmap(0,(size_t)page*5,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
     assert(area!=MAP_FAILED);
