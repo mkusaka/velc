@@ -2480,6 +2480,7 @@ ROWS = [
     ("regex", "chars.rs", "class_named", "i < CLASS_NAME_MAX &&", "i <= CLASS_NAME_MAX &&"),
     ("regex", "chars.rs", "class_named", " && i < name.len()", ""),
     ("timezone", "standalone.rs", "rule_local", "low32(days*86400)", "low32(days)"),
+    ("timezone", "standalone.rs", "rule_local", "jan+offset+if l && m>2 {1}else{0}", "jan+offset"),
     ("timezone", "standalone.rs", "target_month_day", "low32(w-first)", "w-first"),
     ("timezone", "standalone.rs", "target_month_day", "low32(lead+7*(n-1))", "lead+7*(n-1)"),
     ("timezone", "standalone.rs", "summer_east", "low32(-west)", "-west"),
@@ -2487,8 +2488,8 @@ ROWS = [
     # The zone is left alone when the date does not fit.
     ("timezone", "standalone.rs", "answer", "out.isdst=", "if !dated {return Err(75);}\n    out.isdst="),
     ("timezone", "standalone.rs", "answer", "out.gmtoff=MaybeUninit::new(now.east);", ""),
-    ("timezone", "standalone.rs", "year_of", "month_start(y,1)*86400>t\n", "month_start(y,1)*86400>t+1\n"),
-    ("timezone", "standalone.rs", "year_of", "month_start(y+1,1)*86400<=t", "month_start(y+1,1)*86400<t"),
+    ("timezone", "standalone.rs", "year_of", "january_start(y)*86400>t\n", "january_start(y)*86400>t+1\n"),
+    ("timezone", "standalone.rs", "year_of", "january_start(y+1)*86400<=t", "january_start(y+1)*86400<t"),
     ("velc-math", "float32.rs", "log_usual", " && x!=0x3f800000", ""),
     ("velc-math", "float32.rs", "exp_usual", "<0x42b00000", "<=0x42b00000"),
     ("velc-math", "exp.rs", "exp2_usual", "<0x03f0_0000_0000_0000", "<0x0400_0000_0000_0001"),

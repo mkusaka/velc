@@ -364,26 +364,86 @@ fn floor_pair(n:i64,d:i64)->(o:(i64,i64))
     }else{(q,r)}
 }
 
+spec fn march_base(y:int)->int {
+    let era=y/400;
+    let part=y%400;
+    era*146097+part*365+part/4-part/100
+}
 spec fn month_first(y:int,m:int)->int {
     let hy=if m<=2 {y-1} else {y};
-    let era=hy/400;
-    let part=hy%400;
     let mp=if m<=2 {m+9} else {m-3};
-    era*146097+part*365+part/4-part/100+(153*mp+2)/5-719468
+    march_base(hy)+(153*mp+2)/5-719468
 }
-fn month_start(y:i64,m:i64)->(o:i64)
-    requires -3_000_000_000<=y<=3_000_000_000,1<=m<=12,
-    ensures o==month_first(y as int,m as int),-1_500_000_000_000<=o<=1_500_000_000_000,
+#[inline(never)]
+fn january_start(y:i64)->(o:i64)
+    requires -3_000_000_000<=y<=3_000_000_000,
+    ensures o==month_first(y as int,1),-1_400_000_000_000<=o<=1_400_000_000_000,
 {
-    let (era,part)=floor_pair(if m<=2 {y-1} else {y},400);
-    let mp=if m<=2 {m+9} else {m-3};
-    let (ord,_)=floor_pair(153*mp+2,5);
+    let (era,part)=floor_pair(y-1,400);
     let (q,_)=floor_pair(part,4);
     let (c,_)=floor_pair(part,100);
-    era*146097+part*365+q-c+ord-719468
+    era*146097+part*365+q-c-719162
 }
 
 spec fn gregorian_leap(y:int)->bool { y%4==0 && (y%100!=0 || y%400==0) }
+
+// The floor divisions count the leap days preceding a March year boundary.
+proof fn march_closed(y:int)
+    ensures march_base(y)==365*y+y/4-y/100+y/400,
+{
+    use vstd::arithmetic::div_mod::*;
+    let e=y/400;
+    let r=y%400;
+    lemma_fundamental_div_mod(y,400);
+    lemma_fundamental_div_mod(r,4);
+    lemma_fundamental_div_mod(r,100);
+    lemma_fundamental_div_mod_converse(y,4,100*e+r/4,r%4);
+    lemma_fundamental_div_mod_converse(y,100,4*e+r/100,r%100);
+}
+
+proof fn leap_day_step(y:int,d:int)
+    requires d>0,
+    ensures y/d-(y-1)/d == if y%d==0 {1int} else {0int},
+{
+    use vstd::arithmetic::div_mod::*;
+    lemma_fundamental_div_mod(y,d);
+    let q=y/d;
+    let r=y%d;
+    if r==0 {
+        assert(y-1==d*(q-1)+(d-1)) by(nonlinear_arith) requires y==d*q,d>0;
+        lemma_fundamental_div_mod_converse(y-1,d,q-1,d-1);
+    } else {
+        lemma_fundamental_div_mod_converse(y-1,d,q,r-1);
+    }
+}
+
+const MONTH_PREFIX:[i64;12]=[0,31,59,90,120,151,181,212,243,273,304,334];
+
+proof fn relative_month(y:int,m:int)
+    requires 1<=m<=12,
+    ensures month_first(y,m)==month_first(y,1)+MONTH_PREFIX@[m-1]
+        + if m>2 && gregorian_leap(y) {1int} else {0int},
+{
+    assert(MONTH_PREFIX@ == seq![0i64,31,59,90,120,151,181,212,243,273,304,334]);
+    if m<=2 {
+        assert(m==1 || m==2);
+    } else {
+        march_closed(y);
+        march_closed(y-1);
+        leap_day_step(y,4);
+        leap_day_step(y,100);
+        leap_day_step(y,400);
+        if y%400==0 {
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod(y,400);
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(y,100,4*(y/400),0);
+        }
+        if y%100==0 {
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod(y,100);
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(y,4,25*(y/100),0);
+        }
+        assert(m==3 || m==4 || m==5 || m==6 || m==7 || m==8 || m==9 || m==10 || m==11 || m==12);
+    }
+}
 fn leap(y:i64)->(o:bool)
     requires -3_000_000_000<=y<=3_000_000_000,
     ensures o==gregorian_leap(y as int),
@@ -465,21 +525,26 @@ spec fn local_transition(y:int,r:Rule)->int {
     };
     first*86400+wrapped(days*86400)+r.seconds as int
 }
-fn rule_local(y:i64,r:Rule)->(o:i64)
+fn rule_local(Ghost(y):Ghost<i64>,r:Rule,jan:i64,l:bool)->(o:i64)
     requires -3_000_000_000<=y<=3_000_000_000,rule_ok(r),
+        jan==month_first(y as int,1),-1_400_000_000_000<=jan<=1_400_000_000_000,
+        l==gregorian_leap(y as int),
     ensures o==local_transition(y as int,r),
         -140_000_000_000_000_000<=o<=140_000_000_000_000_000,
 {
     hide(wrapped);
-    let l=leap(y);
     let (first,days)=if r.kind==2 {
         let m=if (1..=12).contains(&r.first) {r.first} else {1};
-        let first=month_start(y,m);
+        let i=(m-1) as usize;
+        let offset=MONTH_PREFIX.as_slice().get(i).copied().unwrap_or(0);
+        assert(0<=offset<=334);
+        proof { relative_month(y as int,m as int); }
+        let first=jan+offset+if l && m>2 {1}else{0};
         let w=compat_weekday(first);
         (first,target_month_day(w,r.weekday,r.nth,month_length(m,l)))
     }else{
         let n=if r.kind==1 && (!l || r.first<60) {r.first-1} else {r.first};
-        (month_start(y,1),n)
+        (jan,n)
     };
     first*86400+low32(days*86400)+r.seconds
 }
@@ -502,8 +567,10 @@ fn selected(t:i64,y:i64,z:Tz,local:bool)->(o:(bool,i64))
         west_ok(o.1 as int),
 {
     if !z.daylight {return (false,-z.west);}
-    let start=rule_local(y,z.start)+if local {0}else{z.west};
-    let end=rule_local(y,z.end)+if local {0}else{z.dst_west};
+    let jan=january_start(y);
+    let l=leap(y);
+    let start=rule_local(Ghost(y),z.start,jan,l)+if local {0}else{z.west};
+    let end=rule_local(Ghost(y),z.end,jan,l)+if local {0}else{z.dst_west};
     let d=if start<end {start<=t && t<end} else {t<end||t>=start};
     assert(d==dst_at(t as int,start as int,end as int));
     (d,if d {summer_east(z.dst_west)} else {-z.west})
@@ -519,13 +586,13 @@ fn year_of(t:i64)->(y:i64)
 {
     let (q,_)=floor_pair(t,31556952);
     let mut y=1970+q;
-    while y>-2_500_000_000 && month_start(y,1)*86400>t
+    while y>-2_500_000_000 && january_start(y)*86400>t
         invariant -2_500_000_000<=y<=2_500_000_000,
         ensures -2_500_000_000<=y<=2_500_000_000,
             y>-2_500_000_000 ==> month_first(y as int,1)*86400<=t,
         decreases y+2_500_000_000,
     { y-=1; }
-    while y<2_500_000_000 && month_start(y+1,1)*86400<=t
+    while y<2_500_000_000 && january_start(y+1)*86400<=t
         invariant -2_500_000_000<=y<=2_500_000_000,
             y>-2_500_000_000 ==> month_first(y as int,1)*86400<=t,
         ensures -2_500_000_000<=y<=2_500_000_000,
@@ -549,7 +616,7 @@ fn transition_year(t:i64,y:i64)->(o:i64)
     let abs_t=if t<0 {-t} else {t};
     let (q,_)=floor_pair(abs_t,31556952);
     let guess=1970+if t<0 {-q} else {q};
-    if t==month_start(y,1)*86400 && guess<y {y-1}else{y}
+    if t==january_start(y)*86400 && guess<y {y-1}else{y}
 }
 
 /// The year whose rules are used. The reference hands it on as an int that counts from 1900,

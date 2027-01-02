@@ -1,0 +1,17 @@
+# Try sharing the January base of timezone transitions
+
+**2027-01-02 · Trial in progress**
+
+The native localtime maps (53268130481 and 53271794568) attribute
+1,161/1,112 text bytes to `rule_local` on x86-64/AArch64, before the
+calendar work in its caller. Compute January and the leap flag once
+per rule pair. The two monthly rules use fixed month offsets from the
+same January. The year search and year-boundary correction call the
+same January body rather than inlining more copies of the arithmetic.
+Keep mapping, tzset globals, signed weekday and wrapped day semantics.
+
+The contracts still state the March-based Gregorian formula. Prove
+January-relative offsets and preserve the existing transition/year
+controls, adding a wrong post-February leap offset and a leap-February
+runtime case. Measure numeric size and date lookup speed before
+adoption; this uses no new C hook or trusted body.

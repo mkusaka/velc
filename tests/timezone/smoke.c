@@ -18,7 +18,7 @@ static const char *zones[]={
     "STD2DST1:30,M3.2.1/-1:30,M10.5.6/27:42:11",
     "STD-4DST-6,J60/0,J300/23:59:59",
     "STD0DST,59,299", "STD0DST,60,300", "STD8DST8:30,J31,J335",
-    "STD0DST-1,M1.1.0/12,M12.5.6/12",
+    "STD0DST-1,M1.1.0/12,M12.5.6/12", "STD0DST-1,M2.5.0/0,M3.1.0/0",
     "STD-13DST-14,M9.5.0/6,M4.1.0/3",
     "STD0DST,0/0,365/24", "STD0DST,0/-1,1/3", "STD0DST,364/24,2/1",
     "STD-1DST-2,0/0,365/24", "STD1DST-1,J1/0,J365/24",
@@ -86,6 +86,7 @@ static void unusual(void){
 int main(int argc,char **argv){
     if(argc>1 && !strcmp(argv[1],"bad")){unusual();return 33;}
     const time_t special[]={LLONG_MIN,LLONG_MAX,-2208988800LL,-1,0,1,946684800,951782400,
+        951609599,951609600,951609601,952210799,952210800,952210801,
         1704067200,1710053999,1710054000,1710054001,1730613599,1730613600,1730613601,
         2135912400,2147483647,2147483648LL};
     for(unsigned i=0;i<sizeof zones/sizeof zones[0];i++){
