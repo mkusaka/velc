@@ -3930,7 +3930,7 @@
       "strings::wide::wcschr",
       "strings::wide::wcsrchr",
       "strings::wide::forward",
-      "strings::wide::search_last",
+      "strings::wide::search_key",
       "strings::wide::find",
       "strings::wide::ptr",
       "strings::wide::read_key",

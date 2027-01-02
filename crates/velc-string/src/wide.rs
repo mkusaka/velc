@@ -368,41 +368,60 @@ unsafe fn search<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&E
         i+=1;
     }
 }
-// Keep the substring route on its existing read kernel.
+// Keep the last key's address in the loop instead of reconstructing it at exit.
 #[inline(always)]
-fn search_last(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:Option<usize>)
+fn search_key<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:*mut i32)
     requires ma.shows(p,a),z(a,usize::MAX)
-    ensures searched(a,key,true,r)
+    ensures exists|found:Option<usize>| #[trigger] placed_at(p,r,found)&&searched(a,key,REVERSE,found)
 {
+    broadcast use vstd::layout::layout_of_primitives;
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
     let mut i=0usize;
-    let mut last=None::<usize>;
+    let mut q=p as *mut i32;
+    let mut last=core::ptr::null_mut::<i32>();
+    let ghost mut index=None::<usize>;
+    proof { assert(q == place(p as *mut i32,0)); }
     loop
         invariant ma.shows(p,a),z(a,usize::MAX),i<=a.len(),prefix(a,i as int),
-            match last {
-                Some(j)=>j<i&&a[j as int]==key&&prefix(a,j as int)
+            q==place(p as *mut i32,i as int),placed_at(p,last,index),
+            match index {
+                Some(j)=>REVERSE&&j<i&&a[j as int]==key&&prefix(a,j as int)
                     && forall|k:int| j<k<i ==> #[trigger] a[k]!=key,
                 None=>forall|k:int|0<=k<i ==> #[trigger] a[k]!=key,
             }
         decreases a.len()-i
     {
-        proof{if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
-        let c=read_key(p,i,Tracked(ma),Ghost(a));
+        proof {
+            if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}
+            ma.place_of();
+            inside_array(p,i,ma.image().len() as int);
+            assert(q@.addr==p@.addr+4*i);
+            assert(placed_at(p,q,Some(i)));
+        }
+        let c=load_at(q,Ghost(p),Ghost(i as int),Tracked(ma),Ghost(a));
         if c==key{
-            if c==0{return Some(i);}
-            last=Some(i);
+            if !REVERSE||c==0 {
+                proof { assert(searched(a,key,REVERSE,Some(i))); }
+                return q;
+            }
+            last=q;
+            proof { index=Some(i); }
         }
         if c==0{
-            proof{
-                if let Some(j)=last {assert(forall|k:int| j<k<=i ==> #[trigger] a[k]!=key);}
-                else {assert(forall|k:int| 0<=k<=i ==> #[trigger] a[k]!=key);}
+            proof {
+                if let Some(j)=index { assert(forall|k:int| j<k<=i ==> #[trigger] a[k]!=key); }
+                else { assert(forall|k:int| 0<=k<=i ==> #[trigger] a[k]!=key); }
+                assert(searched(a,key,REVERSE,index));
             }
             return last;
         }
-        proof{
-            if let Some(j)=last {assert(forall|k:int| j<k<i+1 ==> #[trigger] a[k]!=key);}
+        proof {
+            if let Some(j)=index { assert(forall|k:int| j<k<i+1 ==> #[trigger] a[k]!=key); }
             assert(prefix(a,i+1));
         }
+        q=q.with_addr(q.addr()+4);
         i+=1;
+        proof { assert(q==place(p as *mut i32,i as int)); }
     }
 }
 #[inline(always)]
@@ -410,12 +429,11 @@ unsafe fn find<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&Ext
     requires ma.shows(p,a),z(a,usize::MAX)
     ensures exists|found:Option<usize>| #[trigger] placed_at(p,r,found)&&searched(a,key,REVERSE,found)
 {
+    if REVERSE || cfg!(target_arch="aarch64") {
+        return search_key::<REVERSE>(p,key,Tracked(ma),Ghost(a));
+    }
     proof{ma.place_of();}
-    let found=if REVERSE {
-        search_last(p,key,Tracked(ma),Ghost(a))
-    }else if cfg!(target_arch="x86_64"){
-        forward::<3>(p,key,Tracked(ma),Ghost(a))
-    }else{forward::<1>(p,key,Tracked(ma),Ghost(a))};
+    let found=forward::<3>(p,key,Tracked(ma),Ghost(a));
     match found{
         Some(i)=>{
             proof{inside_array(p,i,ma.image().len() as int);}
