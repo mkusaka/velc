@@ -18,11 +18,11 @@ A negative descriptor does not admit a successful F_GETFD reply in the
 fchown oracle. Neither oracle promises actual procfs access.
 
 C11 `thrd_sleep` forwards to the native nanosleep cancellation point and
-maps interruption separately without changing errno. The modeled gate
-observes the request before it writes any remainder prefix on interruption
-or copy failure. Include null, identical and partly overlapping pointers,
-uninitialized remainder and initialized canaries. `thrd_yield` ignores the
-raw scheduler's reply. No actual scheduling or cancellation is proved.
+maps interruption separately without changing errno. Observe a request byte
+before modeling a remainder prefix on interruption or copy failure. Check a
+symbolically selected byte in aligned byte storage with null, identical and
+partly overlapping pointers and uninitialized or canary output. `thrd_yield`
+ignores the raw reply. No actual scheduling or cancellation is proved.
 
 Check musl's legacy mknod adapters with a live input device word. The
 break wrappers reject any change and only query with a zero increment.
@@ -55,5 +55,6 @@ on the variable decimal power and division in the oracle. Compute the
 same digits by successive division by ten, as in the pinned C routine.
 Do not increase the depth, omit descriptor values or drop the controls.
 Trial 53244833471 passed fchmod after renaming a binding that shadowed
-Verus `real`. Trial 53261620873 hit memcmp unwind; compare request scalars.
-Assembly 53261632100 stopped at rustfmt; format all affected harnesses.
+Verus `real`. Trial 53261620873 hit memcmp unwind; 53263361340 disagreed
+on mixed-width memory. Sample a byte in one aligned image, without unfolding
+a copy. Assembly 53261632100 stopped at rustfmt; format all harnesses.

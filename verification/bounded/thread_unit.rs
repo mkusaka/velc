@@ -167,10 +167,14 @@ fn cleanup_record() {
     }
 }
 
-static mut SLEEP_INPUT: Option<[u64; 2]> = None;
-static mut SLEEP_BYTES: [u8; 16] = [0; 16];
+#[repr(align(8))]
+struct SleepRoom([MaybeUninit<u8>; 64]);
+
+static mut SLEEP_INPUT: Option<u8> = None;
+static mut SLEEP_INPUT_AT: usize = 0;
+static mut SLEEP_OUTPUT_AT: Option<usize> = None;
 static mut SLEEP_PREFIX: usize = 0;
-static mut SLEEP_WRITTEN: usize = 0;
+static mut SLEEP_WRITTEN: Option<u8> = None;
 
 unsafe fn sleep_kernel(
     n: usize,
@@ -183,15 +187,21 @@ unsafe fn sleep_kernel(
 ) -> usize {
     unsafe {
         let raw = calls::kernel(n, a, b, c, d, e, f);
-        SLEEP_INPUT = Some(ptr::with_exposed_provenance::<[u64; 2]>(a).read());
-        if b != 0 && matches!(raw as isize, -4 | -14) {
-            let bytes = SLEEP_BYTES;
-            SLEEP_WRITTEN = SLEEP_PREFIX;
-            ptr::copy_nonoverlapping(
-                bytes.as_ptr(),
-                ptr::with_exposed_provenance_mut::<u8>(b),
-                SLEEP_PREFIX,
-            );
+        SLEEP_INPUT = Some(
+            ptr::with_exposed_provenance::<u8>(a)
+                .add(SLEEP_INPUT_AT)
+                .read(),
+        );
+        if b != 0
+            && matches!(raw as isize, -4 | -14)
+            && let Some(at) = SLEEP_OUTPUT_AT
+            && at < SLEEP_PREFIX
+        {
+            let byte = kani::any();
+            ptr::with_exposed_provenance_mut::<u8>(b)
+                .add(at)
+                .write(byte);
+            SLEEP_WRITTEN = Some(byte);
         }
         raw
     }
@@ -211,32 +221,47 @@ point!(sleep_kernel);
 #[kani::stub(velc_thread::cancel::syscall_cp, point)]
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn c11_sleep() {
-    let (before, initialized, place): (i32, bool, u8) = kani::any();
-    let old: [u64; 8] = kani::any();
-    let mut init = old;
-    let mut empty = [MaybeUninit::<u64>::uninit(); 8];
-    empty[0].write(old[0]);
-    empty[2].write(old[2]);
-    empty[3].write(old[3]);
-    empty[7].write(old[7]);
-    let room = if initialized {
-        init.as_mut_ptr()
-    } else {
-        empty.as_mut_ptr().cast()
-    };
-    let request: *const Timespec = room.wrapping_add(2).cast();
+    let (before, initialized, place, index, input_at, old, front, back): (
+        i32,
+        bool,
+        u8,
+        u8,
+        u8,
+        u8,
+        u8,
+        u8,
+    ) = kani::any();
+    let at = usize::from(index & 63);
+    let input_at = usize::from(input_at & 15);
+    let input: [u8; 16] = kani::any();
+    let mut frame = SleepRoom([MaybeUninit::uninit(); 64]);
+    let room = frame.0.as_mut_ptr().cast::<u8>();
+    let request: *const Timespec = room.wrapping_add(16).cast();
     let slot = match place & 7 {
         0 => None,
-        1 => Some(1),
-        2 => Some(2),
-        3 => Some(3),
-        _ => Some(5),
+        1 => Some(8),
+        2 => Some(16),
+        3 => Some(24),
+        _ => Some(40),
     };
     let left: *mut Timespec = slot.map_or(ptr::null_mut(), |i| room.wrapping_add(i).cast());
-    let bytes: [u8; 16] = kani::any();
+    let in_request = (16..32).contains(&at);
+    let original = match at {
+        0 => front,
+        63 => back,
+        16..=31 => input[at - 16],
+        _ => old,
+    };
     calls::frame_raw_errno(before);
     unsafe {
-        SLEEP_BYTES = bytes;
+        room.add(16).cast::<[u8; 16]>().write(input);
+        room.write(front);
+        room.add(63).write(back);
+        if initialized && !in_request {
+            room.add(at).write(original);
+        }
+        SLEEP_INPUT_AT = input_at;
+        SLEEP_OUTPUT_AT = slot.and_then(|start| at.checked_sub(start));
         SLEEP_PREFIX = usize::from(kani::any::<u8>() % 17);
     }
     let outcome = unsafe { thrd_sleep(request, left) };
@@ -253,20 +278,16 @@ fn c11_sleep() {
         "thrd_sleep maps interruption separately",
     );
     unsafe {
-        let input = SLEEP_INPUT.unwrap();
-        assert!(input[0] == old[2] && input[1] == old[3]);
-        let at = usize::from(kani::any::<u8>() & 63);
-        let offset = slot
-            .and_then(|i| at.checked_sub(i * 8))
-            .filter(|i| *i < SLEEP_WRITTEN);
-        if let Some(i) = offset {
+        assert!(SLEEP_INPUT == Some(input[input_at]));
+        if let Some(byte) = SLEEP_WRITTEN {
             kani::assert(
-                room.cast::<u8>().add(at).read() == bytes[i],
+                room.add(at).read() == byte,
                 "thrd_sleep leaves the kernel remainder unchanged",
             );
-        } else if initialized || matches!(at / 8, 0 | 2 | 3 | 7) {
-            assert!(room.cast::<u8>().add(at).read() == old[at / 8].to_ne_bytes()[at % 8]);
+        } else if initialized || in_request || at == 0 || at == 63 {
+            assert!(room.add(at).read() == original);
         }
+        assert!(room.read() == front && room.add(63).read() == back);
         assert!(calls::ERRNO == before);
     }
 }
