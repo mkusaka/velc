@@ -13,3 +13,9 @@ copy can pull in the full public `memcpy` closure. Keep locale lookup,
 publication, the caller's ownership contract and the allocator unchanged.
 Check native setlocale behavior and name bounds before paired timing.
 No new trust or public ABI change is intended.
+
+X86-64 trial 53347357227 removed the large local body but retained the
+2,041-byte `memcpy`; the default and alternate links grew by 1,128 and
+1,127 file-backed bytes. Test two fixed-size endpoint windows instead:
+for a length in `[width, 2*width)` they cover the complete name and
+write identical bytes where they overlap. Keep the zeroed suffix.
