@@ -244,7 +244,10 @@ POST_ONLY = [
      "stop_mask(p, p, Ghost(a), Ghost(a), Ghost(i),\n        Tracked(ma.read(a, av)), Ghost(av), Tracked(ma.read(a, av)), Ghost(av))"),
     ("core", EXTENT, "element", "ptr_add(p, i)", "ptr_add(p, 0)"),
     ("core", "velc-string/src/length.rs", "observe",
-     "ptr_add(s as *mut u8, i)", "ptr_add(s as *mut u8, 0)"),
+     "ptr_add(s as *mut u8, i) };\n    let ghost origin = scan_origin(*mv, s, view);\n    proof { assert(scan_lanes(*mv, s, view, origin)); }\n"
+     "    let tracked cell = mv.tracked_borrow(origin + i);\n    proof { assert(*cell == mv[origin+i]); }",
+     "ptr_add(s as *mut u8, 0) };\n    let ghost origin = scan_origin(*mv, s, view);\n    proof { assert(scan_lanes(*mv, s, view, origin)); }\n"
+     "    let tracked cell = mv.tracked_borrow(origin + 0);\n    proof { assert(*cell == mv[origin+0]); }"),
     ("velc-base", "raw.rs", "errno_pointer", "tc.addr() + checks::ERRNO_OFFSET",
      "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
     *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")

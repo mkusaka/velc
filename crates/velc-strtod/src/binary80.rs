@@ -724,35 +724,37 @@ fn decimal_text80(bytes: &[u8], strict: bool, i: usize, neg: bool) -> (Result80,
     convert_nonhex80(bytes, strict)
 }
 
-pub(super) fn convert_source80(
+/// `Err` is the answer of `native_hex80`: the end pointer needs nothing more here.
+/// # Safety
+/// As `native_hex80`.
+pub(super) unsafe fn convert_source80(
     bytes: &(impl Units + ?Sized),
-    strict: bool,
-    #[cfg_attr(velc_fp_exact_ieee, allow(unused_variables))] out: super::End,
-) -> (Result80, i32, usize, i32) {
+    #[cfg(not(velc_fp_exact_ieee))] out: super::End,
+    #[cfg(not(velc_fp_exact_ieee))] hex: *mut NativeHex80,
+) -> Result<(Result80, i32, usize, i32), Result80> {
     #[cfg(not(velc_fp_exact_ieee))]
     {
         // The compact decimal front refuses 0x. Keep it before the wide hex probe.
-        if let Some(done) = ring::compact(bytes.compact_source(), strict) {
-            return done;
+        if let Some(done) = ring::compact(bytes.compact_source(), false) {
+            return Ok(done);
         }
-        convert_source80_slow(bytes, strict, out)
+        unsafe { convert_source80_slow(bytes, out, hex) }
     }
     #[cfg(velc_fp_exact_ieee)]
-    convert_nonhex80(bytes, strict)
+    Ok(convert_nonhex80(bytes, false))
 }
 
 #[cfg(not(velc_fp_exact_ieee))]
 #[inline(never)]
-fn convert_source80_slow(
+unsafe fn convert_source80_slow(
     bytes: &(impl Units + ?Sized),
-    strict: bool,
     out: super::End,
-) -> (Result80, i32, usize, i32) {
+    hex: *mut NativeHex80,
+) -> Result<(Result80, i32, usize, i32), Result80> {
     if let Some((p, negative)) = super::hex::start(bytes) {
-        let (r, used) = super::hex::read(bytes, p, negative, strict, 64, true, out);
-        return (r, 0, used, 0);
+        return Err(unsafe { native_hex80(bytes, p, negative, out, hex) });
     }
-    ring::bounded(bytes, strict)
+    Ok(ring::bounded(bytes, false))
 }
 
 fn convert_nonhex80(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80, i32, usize, i32) {
@@ -1058,8 +1060,8 @@ fn number_or_special<const W: usize>(
 #[repr(C)]
 pub struct NativeHex80 {
     plan: super::hex::Plan,
-    end: *mut c_char,
-    end_slot: *mut *mut c_char,
+    end: usize,
+    end_slot: *mut usize,
     negative: bool,
 }
 
@@ -1095,7 +1097,12 @@ pub unsafe extern "C" fn __velc_strtold80(
     let (i, neg) = fast_start(a);
     #[cfg(not(velc_fp_exact_ieee))]
     if super::hex::prefixed(a, i) {
-        return unsafe { native_hex80(a, i + 2, neg, s, end, hex) };
+        let out = super::End {
+            slot: end.cast(),
+            base: s as usize,
+            unit: 1,
+        };
+        return unsafe { native_hex80(a, i + 2, neg, out, hex) };
     }
     let (r, e, k, flags) = decimal_text80(a, false, i, neg);
     if flags != 0 {
@@ -1116,25 +1123,28 @@ pub unsafe extern "C" fn __velc_strtold80(
     r
 }
 
+/// Gives the plan to the assembly entry, which returns ST0 of the stage, or stores the end
+/// pointer and returns a zero.
+/// # Safety
+/// `out.slot` is null or the caller's slot; `hex` is the record of the assembly entry.
 #[cfg(not(velc_fp_exact_ieee))]
 #[inline(never)]
 unsafe fn native_hex80(
-    a: &[u8],
+    a: &(impl Units + ?Sized),
     start: usize,
     negative: bool,
-    s: *const c_char,
-    end: *mut *mut c_char,
+    out: super::End,
     hex: *mut NativeHex80,
 ) -> Result80 {
     let (plan, k) = super::hex::plan(a, start, false);
-    let at = s.wrapping_add(k).cast_mut();
+    let at = out.base.wrapping_add(k.wrapping_mul(out.unit));
     if let Some(plan) = plan {
         // The caller completes the x87 stage before it stores the end pointer.
         unsafe {
             hex.write(NativeHex80 {
                 plan,
                 end: at,
-                end_slot: end,
+                end_slot: out.slot,
                 negative,
             });
         }
@@ -1143,9 +1153,9 @@ unsafe fn native_hex80(
             se: 1 << 31,
         };
     }
-    if !end.is_null() {
+    if !out.slot.is_null() {
         unsafe {
-            end.write(at);
+            out.slot.write(at);
         }
     }
     Result80::from_parts(0, 0, negative)

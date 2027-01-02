@@ -7,6 +7,8 @@ use super::{
     binary80::{Result80, convert_source80},
     conversion, digit, feraiseexcept, lower,
 };
+#[cfg(not(velc_fp_exact_ieee))]
+use super::binary80::NativeHex80;
 use vstd::prelude::*;
 
 verus! {
@@ -176,11 +178,28 @@ pub unsafe extern "C" fn wcstof(s: *const i32, p: *mut *mut i32) -> f32 {
 }
 /// # Safety
 /// See wcstod. Private ST0 bridge returns two integer ABI registers.
+/// In the default build `hex` is the writable record of the assembly caller, as in `__velc_strtold80`.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn __velc_wcstold80(s: *const i32, p: *mut *mut i32) -> Result80 {
+pub unsafe extern "C" fn __velc_wcstold80(
+    s: *const i32,
+    p: *mut *mut i32,
+    #[cfg(not(velc_fp_exact_ieee))] hex: *mut NativeHex80,
+) -> Result80 {
     let all = unsafe { view(s) };
     let (trimmed, skip) = trim(all);
-    let (bits, e, used, flags) = convert_source80(trimmed, false, wide_end(trimmed, p));
+    let done = unsafe {
+        convert_source80(
+            trimmed,
+            #[cfg(not(velc_fp_exact_ieee))]
+            wide_end(trimmed, p),
+            #[cfg(not(velc_fp_exact_ieee))]
+            hex,
+        )
+    };
+    let (bits, e, used, flags) = match done {
+        Ok(done) => done,
+        Err(bits) => return bits,
+    };
     if flags != 0 {
         unsafe {
             feraiseexcept(flags);

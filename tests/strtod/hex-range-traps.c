@@ -17,7 +17,19 @@ static void trapped(int signo, siginfo_t *inf, void *context) {
 static volatile float f;
 static volatile double d;
 static volatile long double l;
-struct ends { char *narrow; wchar_t *wide; };
+struct ends { char *narrow; wchar_t *wide; int returned; };
+/* Note that a long double entry came back before anything waits for a pending x87 exception. */
+static long double marked(void *entry, const void *text, void *end, int *returned) {
+    long double value;
+    __asm__ volatile("mov %%rsp,%%r12\n\tsub $128,%%rsp\n\tand $-16,%%rsp\n\tcall *%%rbx\n\t"
+        "mov %%r12,%%rsp\n\tmovl $1,%[mark]\n\tfstpt %[value]"
+        : [value]"=m"(value), [mark]"=m"(*returned), "+D"(text), "+S"(end)
+        : "b"(entry)
+        : "rax","rcx","rdx","r8","r9","r10","r11","r12","xmm0","xmm1","xmm2","xmm3","xmm4","xmm5","xmm6","xmm7",
+          "xmm8","xmm9","xmm10","xmm11","xmm12","xmm13","xmm14","xmm15",
+          "st","st(1)","st(2)","st(3)","st(4)","st(5)","st(6)","st(7)","memory","cc");
+    return value;
+}
 int main(void) {
     static const char *const inputs[]={
         "0x1.2", "0x1.abcdefgh", "-0x1.abcdef123456789123", "0x1ffffff0f",
@@ -53,10 +65,10 @@ int main(void) {
                 switch(op) {
                 case 0: f=strtof(inputs[i],&shared->narrow); break;
                 case 1: d=strtod(inputs[i],&shared->narrow); break;
-                case 2: l=strtold(inputs[i],&shared->narrow); break;
+                case 2: l=marked((void*)strtold,inputs[i],&shared->narrow,&shared->returned); break;
                 case 3: f=wcstof(wide,&shared->wide); break;
                 case 4: d=wcstod(wide,&shared->wide); break;
-                case 5: l=wcstold(wide,&shared->wide); break;
+                case 5: l=marked((void*)wcstold,wide,&shared->wide,&shared->returned); break;
                 }
                 __asm__ volatile("fwait; fnstcw %0; fnstsw %1; stmxcsr %2":"=m"(after),"=am"(status),"=m"(mx));
                 if(after!=cw||error_class()>1) _exit(251);
@@ -74,7 +86,7 @@ int main(void) {
                 if(used<3||used>32) return 6;
             }
             if(WEXITSTATUS(s)<128&&used<0) return 7;
-            printf("%u %u %u %u %u %x %d\n",i,p,m,e,op,WEXITSTATUS(s),used);
+            printf("%u %u %u %u %u %x %d %d\n",i,p,m,e,op,WEXITSTATUS(s),used,ends.returned);
         }
     }
     return munmap(shared,sizeof *shared)!=0;
