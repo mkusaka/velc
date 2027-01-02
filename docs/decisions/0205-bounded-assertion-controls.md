@@ -52,4 +52,6 @@ reaches that assertion. The other rand48 checks exercise draws through
 the returned saved buffer and preserve the parameter words. Both native
 subtraction models cover negative zero on exact cancellation. These
 checks set the state first, so a wrong initial state of a process would
-pass. `seed48` and the six draws are therefore listed as limited.
+pass. Step 125 therefore listed `seed48` and the six draws as limited;
+step 126 adds the first call of a process and a wrong initial increment,
+and lists them as complete again.
