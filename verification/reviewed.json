@@ -4963,7 +4963,7 @@
     "sha256": "0317e30857a59bd56f453fd62e526ae4a6d80b8e3c0260d1525295e02fa5f4b2"
   },
   "docs/compatibility-and-measurement.md": {
-    "sha256": "ff78df58a530c2b6cbe5f00bb0c99797278170b84743dc96e92b13f1176071f2"
+    "sha256": "ae24f342f9193e3286e391fe9d59d0355151385fcec115a3dbb792336c9d26c2"
   },
   "docs/release-criteria.md": {
     "sha256": "3cfe0f59416ff5651cc0d251d3e1ac82ec0c81f9df930372f59c0018e6269296"
@@ -9587,7 +9587,7 @@
     "sha256": "01f72154203fbe0703e7087be49a89e0cce92039c981081d8225e34df345018b"
   },
   "verification/asm/check.sh": {
-    "sha256": "a85df30a03765b118be816c0766d96a1583dc87d4ab38400bd2379214360e34d"
+    "sha256": "1b6295b431d17206fc5b68ed4aebc31bcd77d056be8fe687388892a8ac101bf8"
   },
   "verification/asm/clone_raw.py": {
     "sha256": "14b099dbc188dc30cecd06eeffff6faa05533e37f72cc0baadfdd8c17358ceef"
@@ -9729,6 +9729,9 @@
   },
   "verification/asm/wctype_aliases.py": {
     "sha256": "4a837b3ca8fc6e4ebebd6507c08a1f78c6f87c6e1836ff79bf40ee99861e9329"
+  },
+  "verification/asm/zero_forward.py": {
+    "sha256": "47d390ce16c1b6c372f6937b05feee1b3058e591df086200fd400449f0cb18d0"
   },
   "verification/atomics.py": {
     "sha256": "cf8b92e4385f8a6c8b9693d168f97677f2adb0adfe4e29d9e6aa7f1f7a4e5bed"
@@ -10113,7 +10116,7 @@
     "sha256": "16b3bcd45fcc5387126be81a420254cbd3497b550db1a9ac9a150915ee9dcb3a"
   },
   "verification/coverage.json": {
-    "sha256": "2d1902e73169919ea217df6a651ac97fef3bf975f5b8c1ae015af1f6559cccd7"
+    "sha256": "28c27642325b43b4174b80a13cbc91aff5ab3cb119ce23ba5a9b369e27f0bcc6"
   },
   "verification/coverage.py": {
     "sha256": "ff6201b1d9d805b8e4ba75bc1164b837049a1ee5b909ae0817d52950b3d63724"
@@ -10194,7 +10197,7 @@
     "sha256": "7494449fb5603d2558262910d60d5e70ff34716b0fd66a1a733c171a012d465b"
   },
   "verification/proof_map.py": {
-    "sha256": "478d8381752daebdbe62ca99ab91b7401512f780dfc18edc412a8e88a860c096"
+    "sha256": "5284079bc069fe58beef3b8d6aba313666b5cab3db23910f36c90acea844c6d9"
   },
   "verification/real-math/README.md": {
     "sha256": "ba4ee0cb06bec722def11432214eda7606a9f9eabca7e5e875e38e4420c70e17"
