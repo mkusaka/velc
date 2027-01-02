@@ -24,7 +24,7 @@ const EXACT_STEPS: i32 = 2;
 const FIVE27: u64 = 7_450_580_596_923_828_125;
 
 /// Normalized exact powers `5^i`. Keep the shifts together to avoid per-entry padding.
-static FINE: ([u128; STEP as usize], [u8; STEP as usize]) = {
+const fn fine_table() -> ([u128; STEP as usize], [u8; STEP as usize]) {
     let mut shifts = [0; STEP as usize];
     let mut table = [0; STEP as usize];
     let (mut p, mut i) = (1u128, 0);
@@ -36,6 +36,41 @@ static FINE: ([u128; STEP as usize], [u8; STEP as usize]) = {
         i += 1;
     }
     (table, shifts)
+}
+
+#[cfg(target_arch = "aarch64")]
+static FINE: ([u128; STEP as usize], [u8; STEP as usize]) = fine_table();
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+const fn fine_power(small: &[u64; 28], i: usize) -> Option<u128> {
+    if i < small.len() {
+        Some(small[i] as u128)
+    } else if i < STEP as usize {
+        Some(small[i - 27] as u128 * FIVE27 as u128)
+    } else {
+        None
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+static FINE: ([u64; 28], [u8; STEP as usize]) = {
+    let (original, shifts) = fine_table();
+    let mut small = [0; 28];
+    let mut i = 0;
+    while i < small.len() {
+        small[i] = (original[i] >> shifts[i]) as u64;
+        i += 1;
+    }
+    i = 0;
+    while i < STEP as usize {
+        let power = fine_power(&small, i).unwrap();
+        assert!(power & 1 == 1);
+        assert!(power == original[i] >> shifts[i]);
+        assert!(power << shifts[i] == original[i]);
+        i += 1;
+    }
+    (small, shifts)
 };
 
 /// 5^(55 j) = m * 2^-shift with bit 255 of m set and the rest cut off. Limbs
@@ -310,8 +345,11 @@ fn parts(
     let q = q as i32;
     let j = q.div_euclid(STEP);
     let index = q.rem_euclid(STEP) as usize;
+    #[cfg(target_arch = "aarch64")]
     let fine = *FINE.0.get(index)?;
     let up = u32::from(*FINE.1.get(index)?);
+    #[cfg(target_arch = "x86_64")]
+    let fine = fine_power(&FINE.0, index)? << (up & 127);
     let zeros = w.leading_zeros();
     let product = wide(w << (zeros & 127), fine);
     let mut scale = q + shift as i32 - zeros as i32 - up as i32;
@@ -655,9 +693,13 @@ mod bounded;
 /// Whether `x * 2^k` is `w / 10^q` for some k.
 #[inline(never)]
 fn is_ratio(x: u128, w: u128, q: i32) -> bool {
-    let Some(fine) = FINE.0.get(q as usize) else {
+    let odd = |v: u128| v >> (v.trailing_zeros() & 127);
+    #[cfg(target_arch = "aarch64")]
+    let fine = FINE.0.get(q as usize).map(|&p| odd(p));
+    #[cfg(target_arch = "x86_64")]
+    let fine = fine_power(&FINE.0, q as usize);
+    let Some(fine) = fine else {
         return false;
     };
-    let odd = |v: u128| v >> (v.trailing_zeros() & 127);
-    wide(odd(x), odd(*fine)) == (odd(w), 0)
+    wide(odd(x), fine) == (odd(w), 0)
 }
