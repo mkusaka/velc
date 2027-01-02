@@ -2879,11 +2879,12 @@
       "civil::legacy_month",
       "civil::legacy_year",
       "civil::fits_int32",
-      "civil::epoch_day"
+      "civil::epoch_day",
+      "civil::year_matches_musl"
     ],
-    "property": "Normalized month and Gregorian January epoch, leap flag, and checked reference signed-int year domain.",
-    "trust": "Pinned C ABI assumptions and optional writable leap pointer.",
-    "remaining": "Undefined reference inputs are excluded; no compatibility claim for out-of-domain calls."
+    "property": "Exact pinned month table in seconds, and January seconds and leap flag in both branches of musl's year helper. The checked int domain also bounds the reference's signed long long intermediates. Outside the C-defined domain, preserve Velc's zero disposition without a leap write.",
+    "trust": "Both LP64 native C ABIs use 32-bit int and arithmetic right shift for the signed shift in the pinned year helper. The non-null leap slot on the defined route is writable (I1/U3).",
+    "remaining": "No musl result is claimed outside its signed-arithmetic or array bounds."
   },
   {
     "symbols": [
