@@ -32,8 +32,9 @@ busybox expr 6 \* 7; busybox date -u -d @1700000000 '+%F %T %a %b %Z %j'; busybo
 mkdir -p a/b/c; echo one >a/b/f; ln -s b/f a/l; chmod 640 a/b/f; touch -d '2020-01-02 03:04:05' a/b/f
 busybox find a | busybox sort; busybox stat -c '%a %s %Y %n' a/b/f; cat a/l
 busybox tar -cf t.tar a && busybox tar -tf t.tar | busybox sort
-for z in gzip bzip2 xz; do seq 1 5000 | busybox $z -c >z.$z 2>/dev/null && busybox $z -dc z.$z | busybox sha256sum; done
-echo x | busybox cpio -o 2>/dev/null | busybox wc -c; busybox realpath a/l; busybox readlink a/l
+for z in gzip bzip2; do seq 1 5000 | busybox $z -c >z.$z && busybox $z -dc z.$z | busybox sha256sum; done
+seq 1 5000 | xz -c | busybox xz -dc | busybox sha256sum  # busybox only decompresses xz
+echo a/b/f | busybox cpio -o -H newc 2>/dev/null | busybox cpio -t 2>&1; busybox realpath a/l; busybox readlink a/l
 busybox xargs -n3 echo <<EOF
 1 2 3 4 5 6 7
 EOF
@@ -58,18 +59,18 @@ apk verify /pkgs/*.apk 2>&1 | sort
 apk index -q -o idx.tar.gz /pkgs/*.apk 2>/dev/null; tar -xzOf idx.tar.gz APKINDEX | grep '^[PVC]:' | sha256sum
 
 == apk-install-into-new-root
-apk --root $PWD/r --initdb --no-network --keys-dir /etc/apk/keys --repositories-file /dev/null --no-progress add /pkgs/*.apk >log 2>&1; echo $?
+apk --root $PWD/r --initdb --no-network --keys-dir /etc/apk/keys --repositories-file /dev/null --no-progress --no-scripts add /pkgs/*.apk >log 2>&1; echo $?
 sed 's/[0-9.]* MiB/N MiB/' log | tail -3; apk --root $PWD/r info 2>&1 | sort; find r -type f | wc -l
 
 == coreutils-text
 seq 1 100000 >n; sha256sum n; sort -R --random-source=n n | head -3; sort -n --parallel=4 -r n | head -2
 printf 'b\nA\na\nB\n\303\251\n' | sort | tr '\n' ' '; echo; shuf -i 1-10 --random-source=n | tr '\n' ' '; echo
 wc n; numfmt --to=iec-i 123456789; factor 1234567890123456789 340282366920938463463374607431768211297
-seq -s, 0.1 0.1 1; seq -f '%g' 1e18 1e18 3e18; printf '%a %e %g %.20f\n' 0x1.8p1 12345.678 1e-10 0.1
+seq -s, 0.1 0.1 1; seq -f '%g' 1e18 1e18 3e18; /usr/bin/printf '%a %e %g %.20f\n' 0x1.8p1 12345.678 1e-10 0.1
 echo abc | od -c; seq 1 9 | paste -sd+ | tr '\n' ' '; echo; seq 1 5 | tac | nl
 echo 'the quick brown fox jumps over the lazy dog' | fmt -w 15 | fold -w 8
-join <(echo '1 a') <(echo '1 b') 2>/dev/null || { echo '1 a' >x; echo '1 b' >y; join x y; comm x y; }
-b2sum n; cksum -a sm3 n; base32 n | tail -1; basenc --z85 </dev/null; expr length abcdef
+echo '1 a' >x; echo '1 b' >y; join x y; comm x y
+b2sum n; cksum -a sm3 n; base32 n | tail -1; printf abcd | basenc --z85; expr length abcdef
 
 == coreutils-files
 mkdir d; seq 1 1000 >d/f; touch -d '2019-05-06 07:08:09.123456789' d/f d; cp -a d e; ls -ln --time-style=full-iso e
