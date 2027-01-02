@@ -8,8 +8,12 @@ cfg(kani) only. Kani checks every value of the inputs within the harness's
 loop and size bounds. Native threads and assembly are outside this scope.
 DIR of --vstd is the source of vstd at the pinned Verus commit; its macro removes the
 contracts. Each wrong version in ROWS must fail.
+
+ci.yml runs the default selection in parts: BOUNDED_PART=K/N takes every Nth harness,
+from the Kth, with its wrong versions.
 """
 import argparse
+import collections
 import concurrent.futures as futures
 import os
 import pathlib
@@ -18,6 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
@@ -84,6 +89,8 @@ HARNESSES = {
 }
 # These need 2 to 20 minutes each and run only if they are named.
 LONG = {"quad": "add_far add_apart add_near scale"}
+# Started first: it alone takes a good part of a job.
+SLOW = ("termios::pty_name_r",)
 # This allowlist is also the proof map's source of x86-64 attribution.
 X86 = {
     "accounts": HARNESSES["accounts"],
@@ -974,6 +981,33 @@ def check_anchors():
             raise SystemExit(f"{unit}::{harness} {file}: stale bounded row: {error}") from None
 
 
+def part_of(names, part):
+    k, n = map(int, part.split("/"))
+    if not 0 <= k < n:
+        raise SystemExit(f"no part {part}")
+    return names[k::n]
+
+
+def wrong_of(controls, names):
+    return [i for i, row in enumerate(controls) if f"{row[0]}::{row[4]}" in names]
+
+
+def check_parts(workflow):
+    """The parts of each bounded job of ci.yml have every harness and wrong version exactly once."""
+    for arch, controls in (("aarch64", ROWS), ("x86_64", ROWS + X86_ROWS)):
+        job = re.search(rf"^  {arch}-bounded:\n((?:    .*\n|\n)*)", workflow, re.M)
+        parts = job and re.search(r"^        part: \[(.+)\]$", job[1], re.M)
+        if not parts or "BOUNDED_PART: ${{ matrix.part }}" not in job[1]:
+            raise SystemExit(f"ci.yml: {arch}-bounded has no parts")
+        names = [f"{u}::{h}" for u, hs in native_harnesses(arch).items() for h in hs.split()]
+        ran = collections.Counter()
+        for part in parts[1].split(", "):
+            chosen = part_of(names, part)
+            ran.update(chosen + wrong_of(controls, chosen))
+        if ran != collections.Counter(names + wrong_of(controls, names)):
+            raise SystemExit(f"ci.yml: the parts of {arch}-bounded do not run each check once")
+
+
 def assertion_refused(log, expected):
     """An exact failed property at the stated harness file, even if other checks failed."""
     stem, assertion = expected
@@ -998,6 +1032,7 @@ def main():
     if (platform.system(), platform.machine()) != ("Linux", args.arch):
         cli.error(f"--arch {args.arch} needs a native Linux runner")
     check_anchors()
+    check_parts((ROOT / ".github/workflows/ci.yml").read_text())
     for arch, rows in (("aarch64", ROWS), ("x86_64", X86_ROWS)):
         for unit, _, _, _, harness, _ in rows:
             if not enabled(arch, unit, harness):
@@ -1019,6 +1054,8 @@ def main():
             cli.error(f"{name} is not listed for {args.arch}")
     if not names:
         cli.error(f"no harnesses selected for {args.arch}")
+    if not (args.harnesses or args.long):
+        names = part_of(names, os.environ.get("BOUNDED_PART") or "0/1")
 
     def good(name):
         unit, harness = name.split("::", 1)
@@ -1065,11 +1102,18 @@ def main():
                   and assertion_refused(log, expected))
         return row, None if code > 0 and failed else f"expected assertion {expected}: " + log[-1000:]
 
+    def timed(check, item):
+        start = time.monotonic()
+        result = check(item)
+        # What the next division into parts is made from.
+        print(f"TIME {int(time.monotonic() - start)} s {check.__name__} {result[0] if check is good else item}", flush=True)
+        return result
+
     bad = 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
-        checks = [pool.submit(good, n) for n in names]
+        checks = [pool.submit(timed, good, n) for n in sorted(names, key=lambda n: n not in SLOW)]
         # With names, the wrong versions of these harnesses.
-        checks += [pool.submit(wrong, i) for i, row in enumerate(controls) if not args.long and f"{row[0]}::{row[4]}" in names]
+        checks += [pool.submit(timed, wrong, i) for i in wrong_of(controls, names) if not args.long]
         for check in checks:
             what, problem = check.result()
             if problem is not None:
