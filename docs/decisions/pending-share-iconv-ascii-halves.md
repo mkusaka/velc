@@ -27,4 +27,9 @@ path already does. It writes complete output units in the same order,
 then publishes the four cursor slots on success or partial failure.
 The active cursor slots remain distinct from each other and the data.
 An overlap control checks that the next byte is not overwritten during
-this direct conversion.
+this direct conversion. The x86-64 pair 53268533927 saved 6,512 B in
+both layouts and passed behavior. Dense two-byte output on the alternate
+layout with an extra thread remained above both limits (+6.54%/+1.034 ns).
+
+Try storing each complete one-, two-, or three-byte character as one
+fixed-size unit. The checked capacity and overlap rule remain unchanged.

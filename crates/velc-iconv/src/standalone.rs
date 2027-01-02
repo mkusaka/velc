@@ -769,12 +769,10 @@ unsafe fn direct_utf8(
         }
         // The complete character fits. Never write a partial sequence on E2BIG.
         unsafe {
-            dst.write(b[0]);
-            if n >= 2 {
-                dst.add(1).write(b[1]);
-            }
-            if n == 3 {
-                dst.add(2).write(b[2]);
+            match n {
+                1 => dst.write(b[0]),
+                2 => dst.cast::<[u8; 2]>().write([b[0], b[1]]),
+                _ => dst.cast::<[u8; 3]>().write([b[0], b[1], b[2]]),
             }
             p = p.add(1);
             dst = dst.add(n);
