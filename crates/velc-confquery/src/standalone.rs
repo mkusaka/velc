@@ -4,6 +4,11 @@ use caller::{Room, head};
 use core::ffi::c_char;
 use velc_base::errno::{Frame, set_errno, set_framed};
 use vstd::prelude::*;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/confquery.rs"]
+mod bounded;
+
 #[repr(C)]
 struct Limit {
     cur: u64,

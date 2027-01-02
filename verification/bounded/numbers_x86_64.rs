@@ -8,6 +8,7 @@ pub const lseek: usize = 8;
 pub const mmap: usize = 9;
 pub const mprotect: usize = 10;
 pub const munmap: usize = 11;
+pub const brk: usize = 12;
 pub const rt_sigprocmask: usize = 14;
 pub const ioctl: usize = 16;
 pub const pread64: usize = 17;
