@@ -2,7 +2,7 @@
 //! See ../NOTICE.md for the original work and redistribution terms.
 #[cfg(verus_keep_ghost)]
 use crate::caller::layouts;
-use crate::caller::{Room, Text, head, limited};
+use crate::caller::{Room, Text, head, limited, tail, tail_mut};
 #[cfg(verus_keep_ghost)]
 use crate::common::result;
 use crate::common::{Line, failed};
@@ -18,6 +18,18 @@ fn padding_position(length: u64) -> (r: (usize, bool))
 {
     let slot = (length % 64) as usize;
     (slot, slot >= 56)
+}
+
+/// Copy only up to the next compression boundary.
+#[inline(always)]
+fn feed_span(left: usize, slot: usize) -> (r: (usize,bool))
+    requires 0 < left, slot < 64,
+    ensures 0 < r.0 <= left, slot + r.0 <= 64,
+        r.0 == if left < 64 - slot { left } else { 64 - slot },
+        r.1 == (slot + r.0 == 64),
+{
+    let room = 64 - slot;
+    if left < room { (left, false) } else { (room, true) }
 }
 
 struct Digest {
@@ -87,11 +99,16 @@ impl Digest {
     }
 
     fn feed(&mut self, data: &[u8]) {
-        for byte in data {
+        let mut data = data;
+        while !data.is_empty()
+            decreases data.len(),
+        {
             let slot = (self.len % 64) as usize;
-            self.buf[slot] = *byte;
-            self.len = self.len.wrapping_add(1);
-            if slot == 63 {
+            let (n, full) = feed_span(data.len(), slot);
+            tail_mut(&mut self.buf, slot).split_at_mut(n).0.copy_from_slice(head(data, n));
+            data = tail(data, n);
+            self.len = self.len.wrapping_add(n as u64);
+            if full {
                 Self::block(&mut self.h, &self.buf);
             }
         }
