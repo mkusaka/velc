@@ -12,3 +12,8 @@ Check tagged matches and back references, not only match existence.
 Measure both layouts: a call on tagged parallel matches may pay for
 sharing even when rare in a particular input. Keep the existing empty
 range fast path and reject a reproducible cost beyond the speed gate.
+
+Native x86-64 LAND 128 baseline 53241748513 and trial 53249736246:
+448 executable bytes saved in each layout, with read-only, writable, BSS
+and unwind sizes unchanged. Both provider witnesses ran. Source-only
+attribution kept all 3,314 proof-map rows identical, including assumptions.

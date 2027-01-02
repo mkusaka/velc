@@ -15,6 +15,7 @@
 #   suites core-object-pair BASE  compare core objects at BASE and HEAD on the native CPU
 #   suites static-fixtures NAME...  x86-64: run named groups of tests/static.sh
 #   suites static-survey           report native file-backed bytes in two static layouts
+#   suites regex-pair BASE         compare regex behavior and speed with BASE
 #   script COMMAND     a command with the tools but without a library, such as tests/syncfs/negative.sh
 #   command COMMAND    a command after a build, with MUSL and SDK set
 #
@@ -34,8 +35,11 @@ assembly_ledger() {
     python3 tools/ledger/ledger.py
 }
 
-if [[ $task == suites && ${1:-} == core-object-pair ]]; then
-    exec bash tools/lab/core-object-pair.sh "${@:2}"
+if [[ $task == suites ]]; then
+    case ${1:-} in
+        core-object-pair) exec bash tools/lab/core-object-pair.sh "${@:2}" ;;
+        regex-pair) exec bash tools/lab/regex-pair.sh "${@:2}" ;;
+    esac
 fi
 
 if [[ $(uname -sm) == 'Linux aarch64' ]]; then
