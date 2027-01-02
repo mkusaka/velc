@@ -160,7 +160,11 @@ def run(root, case):
     shutil.rmtree(root / "tmp/w", ignore_errors=True)
     (root / "tmp/w").mkdir()
     (root / "tmp/case").write_text("cd /tmp/w\n" + script)
-    return chroot(root, ["/bin/" + shell, "/tmp/case"], timeout, user)
+    status, out, err, secs = chroot(root, ["/bin/" + shell, "/tmp/case"], timeout, user)
+    # Lines "info ..." are measurements: shown, not compared.
+    lines = out.split(b"\n")
+    info = [l.decode(errors="replace") for l in lines if l.startswith(b"info ")]
+    return status, b"\n".join(l for l in lines if not l.startswith(b"info ")), err, secs, info
 
 def show(a, b):
     """Both statuses and what differs in the two streams."""
@@ -220,6 +224,9 @@ def main():
         if slow:
             slower.append(f"{name} {ta:.2f} -> {tb:.2f} s")
         print(f"{verdict:12} {name}  musl {a[0]} {ta:.2f} s, velc {b[0]} {tb:.2f} s{'  SLOWER' if slow else ''}  ({a[1].count(b'\n')} lines)", flush=True)
+        for side, r in (("musl", a), ("velc", b)):
+            for line in r[4]:
+                print(f"    {side} {line}")
         if verdict == "DIFFERS" or verdict == "UNSTABLE" and b[:3] not in (a[:3], a2[:3]):
             show(a, b)
             if "ref" in roots:
