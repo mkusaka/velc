@@ -93,21 +93,13 @@ pub(crate) unsafe fn key_mask<const ZERO: bool>(p: *const u8, key: u8) -> u64 {
 }
 
 verus! {
-pub(crate) open spec fn borrowed_lanes(m: Map<int, vstd::raw_ptr::PointsTo<u8>>, s: *const u8, view: Seq<u8>, from: int) -> bool {
-    forall |k: int| 0 <= k < view.len() ==> #[trigger] m.dom().contains(from+k) &&
-        m[from+k].ptr()@.addr == s@.addr + k && m[from+k].ptr()@.provenance == s@.provenance &&
-        m[from+k].is_init() && m[from+k].value() == #[trigger] view[k]
-}
-
 #[verifier::external_body]
 #[inline(always)]
 pub(crate) unsafe fn borrowed_key_mask<const ZERO: bool>(p: *const u8, key: u8,
-    Ghost(s): Ghost<*const u8>, Ghost(first): Ghost<int>,
-    Tracked(m): Tracked<&Map<int, vstd::raw_ptr::PointsTo<u8>>>, Ghost(view): Ghost<Seq<u8>>) -> (mask: u64)
-    requires p@.addr % 16 == 0, p@.addr == s@.addr + first, p@.provenance == s@.provenance,
-        0 < view.len(), -16 < first < view.len(), exists |from: int| #[trigger] borrowed_lanes(*m, s, view, from),
-    ensures forall |j: int| 0 <= j < 16 && 0 <= first + j < view.len() ==>
-        #[trigger] byte_mark(mask, j) == (view[first + j] == key || (ZERO && view[first + j] == 0)),
+    Ghost(lane): Ghost<int>, Tracked(m): Tracked<&crate::key_read::KeyRead<'_>>) -> (mask: u64)
+    requires p@.addr % 16 == 0, 0 <= lane < 16, m.key_reads(p@.addr + lane),
+    ensures forall |j: int| 0 <= j < 16 && m.key_reads(p@.addr + j) ==>
+        #[trigger] byte_mark(mask, j) == (m.key_value(p@.addr + j) == key || (ZERO && m.key_value(p@.addr + j) == 0)),
 {
     key_mask_body!(p, key, ZERO)
 }

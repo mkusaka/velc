@@ -27,7 +27,7 @@ pub(crate) open spec fn scan_right(m: Rights, p: *const u8, view: Seq<u8>) -> bo
     &&& exists |from: int| #[trigger] scan_lanes(m, p, view, from)
 }
 
-spec fn scan_origin(m: Rights, p: *const u8, view: Seq<u8>) -> int {
+pub(super) spec fn scan_origin(m: Rights, p: *const u8, view: Seq<u8>) -> int {
     choose |from: int| #[trigger] scan_lanes(m, p, view, from)
 }
 
@@ -121,23 +121,26 @@ pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, 
     let mask = unsafe { super::block::quiet_mask::<KEYED>(block, key, Ghost(s), Ghost(i as int - left as int), Tracked(mv), Ghost(view)) };
     #[cfg(target_arch = "x86_64")]
     let mask = {
+        let ghost from = scan_origin(*mv, s, view);
+        let tracked loan = crate::key_read::KeyRead::String { bytes: mv, from, base: s, view };
+        let ghost first = i - left;
+        let ghost lane = if first < 0 { -first } else { 0 };
         proof {
             crate::caller::layouts();
-            let from = scan_origin(*mv, s, view);
             assert(scan_lanes(*mv, s, view, from));
-            assert forall |k: int| 0 <= k < view.len() implies #[trigger] mv.dom().contains(from+k) &&
-                mv[from+k].ptr()@.addr == s@.addr + k && mv[from+k].ptr()@.provenance == s@.provenance &&
-                mv[from+k].is_init() && mv[from+k].value() == #[trigger] view[k] by {
-                assert(mv.dom().contains(from+k));
+            assert(mv.dom().contains(from + (first + lane)));
+            assert(loan.key_reads(block@.addr + lane));
+            assert forall |j: int| 0 <= j < 16 && 0 <= first + j < view.len() implies
+                #[trigger] loan.key_reads(block@.addr + j) by {
+                assert(mv.dom().contains(from + (first + j)));
             }
-            assert(crate::lanes::borrowed_lanes(*mv, s, view, from));
         }
         // SAFETY: the aligned load includes a byte of the borrowed view.
         unsafe {
             if KEYED {
-                crate::lanes::borrowed_key_mask::<true>(block, key, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
+                crate::lanes::borrowed_key_mask::<true>(block, key, Ghost(lane), Tracked(&loan))
             } else {
-                crate::lanes::borrowed_key_mask::<false>(block, 0, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
+                crate::lanes::borrowed_key_mask::<false>(block, 0, Ghost(lane), Tracked(&loan))
             }
         }
     };
