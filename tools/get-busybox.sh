@@ -7,7 +7,7 @@ refs=${VELC_REFS:-"$root/.refs"}
 mkdir -p "$refs"
 cd "$refs"
 if ! test -d busybox-1.37.0; then
-    git clone --branch 1_37_0 --depth 1 https://git.busybox.net/busybox busybox-1.37.0
+    git clone --branch 1_37_0 --depth 1 https://github.com/vda-linux/busybox_mirror busybox-1.37.0
 fi
 cd busybox-1.37.0
 rev=be7d1b7b1701d225379bc1665487ed0871b592a5
