@@ -571,7 +571,11 @@
     ],
     "property": "Exact appended prefix, terminator and unchanged frame; returns the original destination for strcat/strncat or bounded destination length plus full source length for strlcat. No writes when strlcat finds no NUL within capacity.",
     "trust": "I14 lends the initialized source and exclusive destination as required by each C entry; U3 erases loans. O2/O3/O6/O7 cover address, scalar read/store and rewind; I16 and V6 cover x86-64 masks, V7/V8 cover the AArch64 mask and copy windows.",
-    "remaining": "None for the pinned results and write frames."
+    "remaining": "None for the pinned results and write frames.",
+    "termination_scope": {
+      "strncat": "caller scope does not establish shared prefix reads with disjoint copied ranges",
+      "strlcat": "caller scope requires a writable destination even for the bounded no-write case"
+    }
   },
   {
     "symbols": [
@@ -581,7 +585,10 @@
     "anchors": ["strings::extended::strlcpy", "strings::verified_copy::copy_fit"],
     "property": "Exact source length, truncated payload and trailing NUL when capacity is nonzero; no write at zero capacity and untouched bytes beyond the written prefix.",
     "trust": "I14 lends disjoint source and destination storage; U3 erases loans. O2/O3/O6/O7 cover scalar accesses and rewind, I16 and V6 cover the x86-64 mask, V7/V8 cover AArch64 mask and copy windows.",
-    "remaining": "None for the pinned result and write frame."
+    "remaining": "None for the pinned result and write frame.",
+    "termination_scope": {
+      "strlcpy": "caller scope does not establish read access through the untouched destination tail"
+    }
   },
   {
     "symbols": ["strxfrm"],

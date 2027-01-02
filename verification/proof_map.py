@@ -21,10 +21,10 @@ or `not proven`, with what is missing, or `not applicable`, with the reason.
                the targets. A stubbed kernel, cancellation gate or assembly instruction
                is a premise, not part of the result proved by the harness.
   termination  Verus proves it if all code that the function reaches is verified, so that
-               every loop and recursion has a measure. `By form` is ordinary Rust or
-               assembly without a loop, a circle of calls, a function of the program or a system
-               call. If verified functions with loops take part, it says so: their measure
-               holds if the code that calls them keeps the contract, which nobody checks.
+               every loop and recursion has a measure. `By form` is not a whole-route Verus
+               proof. It can combine measured Verus loops, straight-line ordinary Rust or
+               assembly, and a separately checked bound for a source-pinned native loop.
+               A caller-scope gap keeps a row partial even after its loop bounds are known.
                That a system call or a function of the program returns is nowhere
                assumed, so a function that has one is `partly` at best.
 
@@ -61,6 +61,7 @@ sys.path[:0] = [str(ROOT / "tools/ledger"), str(ROOT / "verification")]
 import bounded  # noqa: E402
 import contracts  # noqa: E402
 import ledger  # noqa: E402
+from asm import string_pad  # noqa: E402
 from rust_text import block_end, mask  # noqa: E402
 
 TABLE = "docs/porting/proof-map.tsv"
@@ -541,7 +542,9 @@ class Everything:
         self.entries = collections.defaultdict(list)
         for row in entries:
             self.entries[row["function"], row["arch"]].append(row)
-        self.left = result_notes(json.loads((ROOT / "verification/coverage.json").read_text()))
+        groups = json.loads((ROOT / "verification/coverage.json").read_text())
+        self.left = result_notes(groups)
+        self.termination_scope = {name: note for group in groups for name, note in group.get("termination_scope", {}).items()}
 
     def function(self, key):
         return self.source.facts[key[0]]["functions"][key[1]]
@@ -792,8 +795,8 @@ class Everything:
         return found
 
     def endings(self, nodes, edges, arch):
-        """What may keep a function from its end."""
-        endless, loops, system, callback, around = set(), set(), set(), set(), set()
+        """What may keep a function from its end, and the checked native bounds."""
+        endless, loops, system, callback, around, native = set(), set(), set(), set(), set(), set()
         for node in nodes:
             key = node[1]
             f = self.function(key)
@@ -820,12 +823,21 @@ class Everything:
                     if SYSTEM.search(text):
                         system.add(f["path"])
                     elif AGAIN.search(text):
+                        if (key[0] == str(string_pad.SOURCE.relative_to(ROOT)) and f["path"] == "pad_at"
+                                and "V4" in self.named(key, arch)):
+                            try:
+                                string_pad.check_source(self.source.text[key[0]])
+                            except ValueError:
+                                pass  # A changed template has no checked bound.
+                            else:
+                                native.add(f["path"])
+                                continue
                         loops.add(f["path"])
         # A circle of calls needs a measure; Verus asks for one if all of it is verified.
         for circle in circles(edges):
             if not all(self.verified(key) for _, key in circle):
                 around |= {self.function(key)["path"] for _, key in circle}
-        return endless, loops, system, callback, around
+        return endless, loops, system, callback, around, native
 
     def verdicts(self, symbol, arch):
         entries = self.entries.get((symbol, arch))
@@ -889,7 +901,7 @@ class Everything:
         else:
             result = f"{NOT}: no contract about it"
 
-        endless, loops, system, callback, around = self.endings(nodes, edges, arch)
+        endless, loops, system, callback, around, native = self.endings(nodes, edges, arch)
         marks = self.marks(symbol, arch, entry)
         if "!pointer-call" in marks:
             used.add(CALLBACK_SCOPE)
@@ -902,6 +914,8 @@ class Everything:
                                 (system, "a system call returns:"), (lost, "no source found for")):
                 if texts:
                     lacks.append(f"{what} {named(texts)}")
+            if symbol in self.termination_scope:
+                lacks.append(self.termination_scope[symbol])
             ends = self.verdict(lacks, helped or not (assembly or loops or around or lost))
             # The objects know better than a search for names.
             if ends == PROVEN and marks:
@@ -910,6 +924,8 @@ class Everything:
                 measured = {self.function(key)["path"] for _, key in nodes
                             if self.verified(key) and {"loop", "while", "for"} & set(self.function(key)["mentions"])}
                 ends = f"{FORM}, not by Verus" + (f"; by Verus only the loops of {named(measured)}" if measured else "")
+                if native:
+                    ends += f"; checked native bound: {named(native)}"
             if symbol == "mbsnrtowcs" and arch == "aarch64" and kind(ends) in (FORM, PROVEN):
                 ends = f"{PARTLY}: the shipped C entry has no direct termination evidence"
         if symbol in NATIVE_MEMORY:
@@ -1387,6 +1403,20 @@ def wrong():
     bounded.COMPLETE = saved
     marked = [{**r, "code names": "!system-call"} if r["function"] == "abs" else r for r in rows]
     refused("an object with a system call that the source does not show", lambda: verdict("abs", 3, rows=marked))
+    padding = str(string_pad.SOURCE.relative_to(ROOT))
+    for arch in ledger.ARCHES:
+        if "checked native bound: pad_at" not in right.verdicts("strcpy", arch)[3]:
+            raise SystemExit(f"--test: strcpy on {arch} lost its checked padding bound")
+        for name in ("strncat", "strlcat", "strlcpy"):
+            if not right.verdicts(name, arch)[3].startswith(f"{PARTLY}: caller scope"):
+                raise SystemExit(f"--test: {name} on {arch} is missing the caller-scope hold")
+    original_padding = right.source.text[padding]
+    try:
+        right.source.text[padding] = original_padding.replace('"subs {n}, {n}, #1"', '"subs {n}, {n}, #0"')
+        if "a loop without a measure: pad_at" not in right.verdicts("strcpy", "aarch64")[3]:
+            raise SystemExit("--test: a padding loop with a stalled count was credited")
+    finally:
+        right.source.text[padding] = original_padding
     original_places = right.places
     try:
         for number, missing in (("U3", "U3"), ("I14", "a caller-object premise (group I)")):
@@ -1404,7 +1434,7 @@ def wrong():
     finally:
         right.places = original_places
         right.named.cache_clear()
-    print(f"{len(cases)} wrong inputs lose the verdict, 5 are refused; bounded results stay on their targets")
+    print(f"{len(cases) + 1} wrong inputs lose the verdict, 5 are refused; bounded results stay on their targets")
 
 
 def main():
