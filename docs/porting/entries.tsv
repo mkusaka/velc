@@ -1846,7 +1846,7 @@ getline	x86_64	stdio	code	-	!pointer-call velc_lock::threads::MODE velc_stdio::s
 getloadavg	aarch64	makeshim	code	-	!system-call __errno_location
 getloadavg	x86_64	makeshim	code	-	!system-call __errno_location
 getlogin	aarch64	makeshim	code	-	getenv
-getlogin	x86_64	makeshim	code	-	getenv
+getlogin	x86_64	makeshim	code	-	getenv velc_makeshim::getlogin::NAME
 getlogin_r	aarch64	accounts	code	-	getenv memcpy strlen
 getlogin_r	x86_64	accounts	code	-	getenv memcpy strlen
 getmntent	aarch64	mntent	code	-	!system-call free velc_lock::sleeping::wait velc_mntent::SCRATCH velc_mntent::parse

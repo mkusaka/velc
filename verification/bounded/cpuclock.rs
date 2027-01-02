@@ -15,7 +15,9 @@ fn answer(n: usize, id: i32, out: &mut Time) -> usize {
         kani::assert(previous.is_none(), "CPU clock makes one native call");
         REQUEST = Some((n, id));
         let (status, s, n) = REPLY;
-        *out = Time { s, n };
+        if status == 0 {
+            *out = Time { s, n };
+        }
         status
     }
 }

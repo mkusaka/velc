@@ -49,7 +49,8 @@ use crate::checks::{Timespec, Timeval, Utimbuf};
 use core::ffi::c_char;
 
 static mut STAMP_CALL: Option<(i32, usize, usize, i32, Option<[i64; 4]>)> = None;
-static mut STAMP_REPLY: (i32, i32) = (0, 0);
+static mut STAMP_REPLY: Option<i32> = None;
+static mut STAMP_BEFORE: i32 = 0;
 
 unsafe extern "C" fn stamp_reply(
     fd: i32,
@@ -66,9 +67,13 @@ unsafe extern "C" fn stamp_reply(
             Some(times.cast::<[i64; 4]>().read())
         };
         STAMP_CALL = Some((fd, path.addr(), times.addr(), flags, words));
-        let (result, errno) = STAMP_REPLY;
-        calls::ERRNO = errno;
-        result
+        assert!(calls::ERRNO == STAMP_BEFORE);
+        if let Some(errno) = STAMP_REPLY {
+            calls::ERRNO = errno;
+            -1
+        } else {
+            0
+        }
     }
 }
 
@@ -78,7 +83,8 @@ unsafe extern "C" fn stamp_reply(
 fn date_wrappers() {
     use calls::Argument;
     let path: *const c_char = Argument::free();
-    let (fd, result, before, after): (i32, i32, i32, i32) = kani::any();
+    let (fd, before): (i32, i32) = kani::any();
+    let reply = calls::possible_errno();
     let (a, b, c, d): (i64, i64, i64, i64) = kani::any();
     let op = kani::any::<u8>() % 6;
     let have_time: bool = kani::any();
@@ -102,7 +108,8 @@ fn date_wrappers() {
     };
     let actual = unsafe {
         calls::ERRNO = before;
-        STAMP_REPLY = (result, after);
+        STAMP_REPLY = reply;
+        STAMP_BEFORE = before;
         match op {
             0 => futimens(fd, ts),
             1 => futimes(fd, tv),
@@ -142,5 +149,6 @@ fn date_wrappers() {
         None => !have_time,
     };
     kani::assert(exact, "timestamp wrapper forwards both timespecs");
-    assert!(actual == result && unsafe { calls::ERRNO } == after);
+    assert!(actual == if reply.is_some() { -1 } else { 0 });
+    assert!(unsafe { calls::ERRNO } == reply.unwrap_or(before));
 }

@@ -53,16 +53,25 @@ fn size() {
 
 static mut TRANSFER: Option<(bool, i32, usize, usize)> = None;
 static mut IO_RESULT: isize = 0;
-static mut IO_ERRNO: i32 = 0;
+static mut IO_ERRNO: Option<i32> = None;
+static mut IO_BEFORE: i32 = 0;
 static mut IO_WORD: u64 = 0;
+static mut IO_AT: usize = 0;
 
 unsafe extern "C" fn read_word(fd: i32, out: *mut c_void, n: usize) -> isize {
     unsafe {
         let previous = TRANSFER;
         kani::assert(previous.is_none(), "eventfd makes one I/O call");
         TRANSFER = Some((false, fd, out.addr(), n));
-        out.cast::<u64>().write(IO_WORD);
-        calls::ERRNO = IO_ERRNO;
+        assert!(calls::ERRNO == IO_BEFORE);
+        if let Some(errno) = IO_ERRNO {
+            calls::ERRNO = errno;
+            return -1;
+        }
+        let at = IO_AT;
+        if at < IO_RESULT as usize {
+            out.cast::<u8>().add(at).write(IO_WORD.to_le_bytes()[at]);
+        }
         IO_RESULT
     }
 }
@@ -76,8 +85,13 @@ unsafe extern "C" fn write_word(fd: i32, input: *const c_void, n: usize) -> isiz
             input.cast::<u64>().read() == IO_WORD,
             "eventfd write operands",
         );
-        calls::ERRNO = IO_ERRNO;
-        IO_RESULT
+        assert!(calls::ERRNO == IO_BEFORE);
+        if let Some(errno) = IO_ERRNO {
+            calls::ERRNO = errno;
+            -1
+        } else {
+            IO_RESULT
+        }
     }
 }
 
@@ -86,13 +100,22 @@ unsafe extern "C" fn write_word(fd: i32, input: *const c_void, n: usize) -> isiz
 #[kani::stub(super::write, write_word)]
 fn word_io() {
     // musl linux/eventfd_{read,write}.c call the same interposable C I/O entry.
-    let (fd, value, received, count, before, after): (i32, u64, u64, isize, i32, i32) = kani::any();
-    let mut words: [u64; 3] = kani::any();
-    let old = words;
+    let (fd, value, received, before): (i32, u64, u64, i32) = kani::any();
+    let count = kani::any::<u8>() % 9;
+    let error = calls::possible_errno();
+    let old: [u64; 3] = kani::any();
+    let mut words = old.map(core::mem::MaybeUninit::new);
+    let initialized: bool = kani::any();
+    if !initialized {
+        words[1] = core::mem::MaybeUninit::uninit();
+    }
+    let at = usize::from(kani::any::<u8>() & 7);
     unsafe {
         calls::ERRNO = before;
-        IO_ERRNO = after;
-        IO_RESULT = count;
+        IO_BEFORE = before;
+        IO_ERRNO = error;
+        IO_RESULT = count as isize;
+        IO_AT = at;
         let result = if kani::any() {
             IO_WORD = value;
             let result = eventfd_write(fd, value);
@@ -103,22 +126,32 @@ fn word_io() {
                 write && actual_fd == fd && n == 8,
                 "eventfd write route and extent",
             );
-            assert!(words[1] == old[1]);
+            if initialized {
+                assert!(words[1].assume_init() == old[1]);
+            }
             result
         } else {
             IO_WORD = received;
-            let out = words.as_mut_ptr().add(1);
+            let out = words[1].as_mut_ptr();
             let result = eventfd_read(fd, out);
             let actual = TRANSFER;
             kani::assert(
                 actual == Some((false, fd, out.addr(), 8)),
                 "eventfd read operands",
             );
-            assert!(words[1] == received);
+            let wrote = error.is_none() && at < count as usize;
+            if wrote || initialized {
+                let expected = if wrote { received } else { old[1] };
+                assert!(out.cast::<u8>().add(at).read() == expected.to_le_bytes()[at]);
+            }
             result
         };
-        assert!(result == if count == 8 { 0 } else { -1 });
-        assert!(calls::ERRNO == after && words[0] == old[0] && words[2] == old[2]);
+        assert!(result == if error.is_none() && count == 8 { 0 } else { -1 });
+        assert!(
+            calls::ERRNO == error.unwrap_or(before)
+                && words[0].assume_init() == old[0]
+                && words[2].assume_init() == old[2]
+        );
     }
 }
 
