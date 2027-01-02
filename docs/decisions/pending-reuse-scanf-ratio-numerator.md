@@ -14,3 +14,9 @@ unchanged. This does not outline the numeric fallback, share the binary80
 ring, or change the compact admission. Measure the five floating roots
 and qualify native rounding, flags, end position and speed in both
 layouts. No new trust, ABI change or AArch64 code change intended.
+
+X86-64 attribution 53337401010 grew `fscanf`, `sscanf`, `strtod` and
+`wcstod` by 96 text bytes in each layout; `strtold` was unchanged.
+The full proof-map rows were identical. This version copies a shifted
+numerator back over itself; try keeping the shifted destination only
+on that path, borrowing the existing numerator on the other path.
