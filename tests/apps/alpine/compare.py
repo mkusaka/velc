@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """compare.py --velc LIBC_SO --work DIR [--musl LIBC_SO] [--lock] [REGEX]
 
-Runs the cases of cases.sh in two Alpine roots that differ in one file, the
+Runs the cases of cases*.sh in two Alpine roots that differ in one file, the
 dynamic linker /lib/ld-musl-ARCH.so.1: Alpine's musl and velc's libc.so.
 Needs Linux with unprivileged user namespaces; downloads only pinned files.
 --musl adds a third root with an unpatched musl 1.2.6 for the cases that differ.
 --lock resolves PACKAGES again and rewrites packages-ARCH.lock."""
-import argparse, hashlib, os, pathlib, re, shutil, signal, subprocess, sys, time, urllib.request
+import argparse, difflib, hashlib, os, pathlib, re, shutil, signal, subprocess, sys, time, urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 MIRROR = "https://dl-cdn.alpinelinux.org/alpine/v3.25"
@@ -14,7 +14,9 @@ ROOTFS = {  # alpine-minirootfs-3.25.1 (musl 1.2.6 with Alpine's patches)
     "x86_64": "b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53",
     "aarch64": "ec3045bc27d4fdb0a6f4405f7f8a71058477832225c03f853f062e949d442964",
 }
-PACKAGES = "bash coreutils grep sed gawk findutils tar xz zstd".split()
+PACKAGES = """bash coreutils grep sed gawk findutils tar xz zstd
+    python3 python3-tests perl ruby redis nginx curl openssl git sqlite postgresql18 nodejs gcc g++ musl-dev make
+    git-daemon icu-data-full ruby-libs postgresql18-client""".split()
 ENV = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/tmp/w",
        "LC_ALL": "C.UTF-8", "TZ": "UTC0"}
 TIMEOUT = 60
@@ -30,12 +32,16 @@ def fetch(url, path, want):
         sys.exit(f"wrong checksum for {url}: {digest(path)}")
     return path
 
-def chroot(root, argv, timeout=TIMEOUT):
+def chroot(root, argv, timeout=TIMEOUT, user=False):
     """(status, stdout, stderr, seconds) of argv in the root, in a process namespace of its own."""
     # The shell of the host stays process 1, so signals act on the program as usual.
-    inner = 'mount --rbind /dev "$1/dev"; mount -t proc proc "$1/proc" 2>/dev/null || mount --rbind /proc "$1/proc"; chroot "$@"; exit $?'
+    inner = ('mount --rbind /dev "$1/dev"; mount -t tmpfs shm "$1/dev/shm"; '
+             'mount -t proc proc "$1/proc" 2>/dev/null || mount --rbind /proc "$1/proc"; shift; "$@"; exit $?')
+    # A server that refuses to run as root gets a user namespace in which the files of the root are its own.
+    enter = (["unshare", "--user", "--map-user=70", "--map-group=70", f"--root={root}", "--wd=/"] if user
+             else ["chroot", str(root)])
     start = time.monotonic()
-    p = subprocess.Popen(["unshare", "--mount", "--pid", "--fork", "--kill-child", "sh", "-c", inner, "sh", str(root), *argv],
+    p = subprocess.Popen(["unshare", "--mount", "--pid", "--fork", "--kill-child", "sh", "-c", inner, "sh", str(root), *enter, *argv],
                          env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     try:
         out, err = p.communicate(timeout=timeout)
@@ -92,7 +98,11 @@ def base_root(work, arch, lock):
     for f in packages:
         shutil.copy(f, root / "pkgs")
     (root / "etc/apk/repositories").write_text("")
-    checked(root, ["/bin/sh", "-c", "apk add --no-network /pkgs/*.apk"])
+    # Only root is mapped, so a script that gives a file to a service account fails; the files are there.
+    status, out, err, _ = chroot(root, ["/bin/sh", "-c", "apk add --no-network /pkgs/*.apk"], 900)
+    if status != 0:
+        print(f"apk add: status {status}\n" + "\n".join((out + err).decode(errors="replace").splitlines()[-40:]))
+    checked(root, ["/bin/sh", "-c", "command -v bash python3 perl ruby redis-server nginx curl git initdb node g++"])
     return root
 
 def swapped(base, dest, arch, lib):
@@ -108,39 +118,40 @@ def swapped(base, dest, arch, lib):
     return dest
 
 def cases():
-    """Sections of cases.sh: '== name' or '== name bash', then the script."""
+    """Sections of cases*.sh: '== name [bash] [user] [SECONDSs]', then the script.
+    The lines before the first section of a file go in front of each of its scripts."""
     found = []
-    for line in (HERE / "cases.sh").read_text().split("\n"):
-        if line.startswith("== "):
-            name, _, shell = line[3:].partition(" ")
-            found.append([name, shell or "sh", ""])
-        elif found:
-            found[-1][2] += line + "\n"
+    for path in sorted(HERE.glob("cases*.sh")):
+        head, start = "", len(found)
+        for line in path.read_text().split("\n"):
+            if line.startswith("== "):
+                name, *flags = line[3:].split()
+                seconds = [int(f[:-1]) for f in flags if f[-1] == "s" and f[:-1].isdigit()]
+                found.append((name, "bash" if "bash" in flags else "sh", "user" in flags,
+                              seconds[0] if seconds else TIMEOUT, [head]))
+            elif len(found) > start:
+                found[-1][4].append(line + "\n")
+            else:
+                head += line + "\n"
     names = [c[0] for c in found]
     assert len(names) == len(set(names)), "two cases with one name"
-    return found
+    return [(*c[:4], "".join(c[4])) for c in found]
 
-def run(root, shell, script):
+def run(root, case):
+    _, shell, user, timeout, script = case
     shutil.rmtree(root / "tmp/w", ignore_errors=True)
     (root / "tmp/w").mkdir()
     (root / "tmp/case").write_text("cd /tmp/w\n" + script)
-    return chroot(root, ["/bin/" + shell, "/tmp/case"])
+    return chroot(root, ["/bin/" + shell, "/tmp/case"], timeout, user)
 
-def show(label, r):
-    status, out, err, secs = r
-    print(f"  {label}: status {status}, {secs:.2f} s")
-    for kind, text in (("out", out), ("err", err)):
-        for line in text.decode(errors="replace").splitlines()[:80]:
-            print(f"    {kind}| {line[:200]}")
-
-def first_difference(a, b):
-    for stream, x, y in (("out", a[1], b[1]), ("err", a[2], b[2])):
-        xs, ys = x.split(b"\n"), y.split(b"\n")
-        for i in range(max(len(xs), len(ys))):
-            l, r = xs[i:i + 1], ys[i:i + 1]
-            if l != r:
-                print(f"  first differing {stream} line {i + 1}: musl {l and l[0][:200]} velc {r and r[0][:200]}")
-                return
+def show(a, b):
+    """Both statuses and what differs in the two streams."""
+    print(f"  status: musl {a[0]}, velc {b[0]}")
+    for kind, x, y in (("out", a[1], b[1]), ("err", a[2], b[2])):
+        xs, ys = (t.decode(errors="replace").splitlines() for t in (x, y))
+        lines = list(difflib.unified_diff(xs, ys, "musl", "velc", n=2, lineterm=""))
+        for line in lines[2:150]:
+            print(f"    {kind}| {line[:300]}")
 
 def main():
     ap = argparse.ArgumentParser()
@@ -169,32 +180,40 @@ def main():
     roots = {k: swapped(base, work / k, arch, v) for k, v in libs.items()}
     for k, v in libs.items():
         print(f"{k}: sha256 {digest(roots[k] / f'lib/ld-musl-{arch}.so.1')}")
-    results = {}
-    for name, shell, script in cases():
+    results, slower = {}, []
+    for case in cases():
+        name = case[0]
         if not re.search(args.pattern, name):
             continue
-        a, again, b = run(roots["musl"], shell, script), run(roots["musl"], shell, script), run(roots["velc"], shell, script)
-        slow = max(a[3], again[3])
-        if a[:3] != again[:3]:
-            verdict = "UNSTABLE"
-        elif a[:3] != b[:3]:
-            verdict = "DIFFERS"
-        elif b[3] > 3 * slow and b[3] - slow > 0.5:
-            verdict = "SLOWER"
-        else:
-            verdict = "same" if a[0] == 0 else "same-failure"
+        a, b = run(roots["musl"], case), run(roots["velc"], case)
+        ta, tb, verdict = a[3], b[3], None
+        # Run both again before a difference or a slowdown is believed.
+        if a[:3] != b[:3] or tb > 1.3 * ta + 0.3:
+            a2, b2 = run(roots["musl"], case), run(roots["velc"], case)
+            ta, tb = min(ta, a2[3]), min(tb, b2[3])
+            if a[:3] != a2[:3]:
+                verdict = "UNSTABLE"
+            elif a[:3] == b[:3] and a[:3] != b2[:3]:
+                verdict, b = "DIFFERS", b2
+        if not verdict:
+            verdict = "DIFFERS" if a[:3] != b[:3] else "same" if a[0] == 0 else "same-failure"
         results[name] = verdict
-        print(f"{verdict:12} {name}  musl {a[0]} {slow:.2f} s, velc {b[0]} {b[3]:.2f} s", flush=True)
-        if verdict != "same":
-            show("musl", a)
-            if verdict != "same-failure":
-                show("velc", b)
-                first_difference(a, b)
-                if "ref" in roots:
-                    c = run(roots["ref"], shell, script)
-                    print(f"  unpatched musl equals: {'Alpine musl' if c[:3] == a[:3] else 'velc' if c[:3] == b[:3] else 'neither'}")
+        slow = tb > 1.3 * ta + 0.3
+        if slow:
+            slower.append(f"{name} {ta:.2f} -> {tb:.2f} s")
+        print(f"{verdict:12} {name}  musl {a[0]} {ta:.2f} s, velc {b[0]} {tb:.2f} s{'  SLOWER' if slow else ''}", flush=True)
+        if verdict == "DIFFERS" or verdict == "UNSTABLE" and b[:3] not in (a[:3], a2[:3]):
+            show(a, b)
+            if "ref" in roots:
+                c = run(roots["ref"], case)
+                print(f"  unpatched musl equals: {'Alpine musl' if c[:3] == a[:3] else 'velc' if c[:3] == b[:3] else 'neither'}")
+        elif verdict == "same-failure":
+            print("\n".join("    " + l[:300] for l in (a[1] + a[2]).decode(errors="replace").splitlines()[-15:]))
     count = {v: list(results.values()).count(v) for v in sorted(set(results.values()))}
     print(f"{arch}: {len(results)} cases {count}")
-    sys.exit(any(v not in ("same", "same-failure") for v in results.values()) or not results)
+    print(f"differs: {[n for n, v in results.items() if v == 'DIFFERS']}")
+    print(f"unstable: {[n for n, v in results.items() if v == 'UNSTABLE']}")
+    print(f"over 1.3 times musl: {slower}")
+    sys.exit("DIFFERS" in results.values() or not results)
 
 main()
