@@ -17,9 +17,9 @@ pub(crate) type Rights = Map<int, vstd::raw_ptr::PointsTo<u8>>;
 verus! {
 pub(crate) open spec fn scan_lanes(m: Rights, p: *const u8, view: Seq<u8>, from: int) -> bool {
     &&& 0 <= from
-    &&& forall|i: int| #![trigger m.dom().contains(from+i)] #![trigger m[from+i]]
-        0 <= i < view.len() ==> m.dom().contains(from+i) &&
-        m[from+i].ptr() == place(p as *mut u8, i) && m[from+i].is_init() && m[from+i].value() == #[trigger] view[i]
+    &&& forall|j: int| #![trigger m.dom().contains(j)] #![trigger m[j]]
+        from <= j < from + view.len() ==> m.dom().contains(j) &&
+        m[j].ptr() == place(p as *mut u8, j-from) && m[j].is_init() && m[j].value() == view[j-from]
 }
 
 pub(crate) open spec fn scan_right(m: Rights, p: *const u8, view: Seq<u8>) -> bool {
@@ -27,8 +27,19 @@ pub(crate) open spec fn scan_right(m: Rights, p: *const u8, view: Seq<u8>) -> bo
     &&& exists |from: int| #[trigger] scan_lanes(m, p, view, from)
 }
 
-spec fn scan_origin(m: Rights, p: *const u8, view: Seq<u8>) -> int {
+pub(super) open spec fn scan_origin(m: Rights, p: *const u8, view: Seq<u8>) -> int {
     choose |from: int| #[trigger] scan_lanes(m, p, view, from)
+}
+
+pub(super) proof fn scan_cell(m: Rights, p: *const u8, view: Seq<u8>, from: int, i: int)
+    requires scan_lanes(m, p, view, from), 0 <= i < view.len(), p@.addr + view.len() <= usize::MAX,
+    ensures m.dom().contains(from+i), m[from+i].ptr()@.addr == p@.addr + i,
+        m[from+i].ptr()@.provenance == p@.provenance, m[from+i].is_init(), m[from+i].value() == view[i],
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    crate::caller::layouts();
+    assert(m.dom().contains(from+i));
+    assert(m[from+i].ptr() == place(p as *mut u8, i));
 }
 
 pub(crate) open spec fn covers(view: Seq<u8>, limit: usize) -> bool {
@@ -121,23 +132,26 @@ pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, 
     let mask = unsafe { super::block::quiet_mask::<KEYED>(block, key, Ghost(s), Ghost(i as int - left as int), Tracked(mv), Ghost(view)) };
     #[cfg(target_arch = "x86_64")]
     let mask = {
+        let ghost from = scan_origin(*mv, s, view);
+        let tracked loan = crate::key_read::KeyRead::String { bytes: mv, from, base: s, view };
+        let ghost first = i - left;
+        let ghost lane = if first < 0 { -first } else { 0 };
         proof {
             crate::caller::layouts();
-            let from = scan_origin(*mv, s, view);
             assert(scan_lanes(*mv, s, view, from));
-            assert forall |k: int| 0 <= k < view.len() implies #[trigger] mv.dom().contains(from+k) &&
-                mv[from+k].ptr()@.addr == s@.addr + k && mv[from+k].ptr()@.provenance == s@.provenance &&
-                mv[from+k].is_init() && mv[from+k].value() == #[trigger] view[k] by {
-                assert(mv.dom().contains(from+k));
+            scan_cell(*mv, s, view, from, first + lane);
+            assert(loan.key_reads(block@.addr + lane));
+            assert forall |j: int| 0 <= j < 16 && 0 <= first + j < view.len() implies
+                #[trigger] loan.key_reads(block@.addr + j) by {
+                scan_cell(*mv, s, view, from, first + j);
             }
-            assert(crate::lanes::borrowed_lanes(*mv, s, view, from));
         }
         // SAFETY: the aligned load includes a byte of the borrowed view.
         unsafe {
             if KEYED {
-                crate::lanes::borrowed_key_mask::<true>(block, key, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
+                crate::lanes::borrowed_key_mask::<true>(block, key, Ghost(lane), Tracked(&loan))
             } else {
-                crate::lanes::borrowed_key_mask::<false>(block, 0, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
+                crate::lanes::borrowed_key_mask::<false>(block, 0, Ghost(lane), Tracked(&loan))
             }
         }
     };

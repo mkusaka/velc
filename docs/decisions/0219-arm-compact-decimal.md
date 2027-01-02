@@ -1,4 +1,6 @@
-# Use a compact binary128 decimal workspace for moderate exponents
+# 0219: Use a compact binary128 decimal workspace for moderate exponents
+
+**2027-01-02 · Adopted**
 
 The step 126 survey (53213285028) measured the Arm `snprintf("%.18Lf",
 0.125L)` row at 289/290 ns versus musl 254/260. Velc reserved and cleared

@@ -55,7 +55,8 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-string/src/compatibility.rs": "index rindex strcoll strcoll_l strxfrm strxfrm_l strverscmp",
     "crates/velc-string/src/extended.rs": "memmem strcasestr strstr strlcpy strlcat",
     "crates/velc-string/src/wide.rs": "wcslen wcscmp wcsncmp wcschr wcsrchr wcsnlen wcscoll wcscoll_l wcsxfrm wcsxfrm_l",
-    "crates/velc-mem/src/extra.rs": "memchr",
+    "crates/velc-mem/src/extra.rs": "memchr memrchr",
+    "crates/velc-sort/src/lib.rs": "bsearch qsort __qsort_r",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-c/src/fenv_x86_entry.rs": "fesetenv",
     "crates/velc-cpuclock/src/standalone.rs": "difftime",
@@ -178,7 +179,7 @@ OPAQUE_TYPES = {"crates/velc-aio/src/standalone.rs": "pub struct Aiocb",
                 "crates/velc-lock/src/seen.rs": ("pub tracked struct Eyes", "pub tracked struct Hand"),
                 "crates/velc-wait/src/gate.rs": "pub(super) tracked struct Promise",
                 "crates/velc-wait/src/queue.rs": "pub struct Root",
-                "crates/velc-mem/src/lib.rs": "tracked struct Memory",
+                "crates/velc-ffi/src/key_read.rs": "pub(crate) tracked struct Memory",
                 "crates/velc-ldso/src/mapping.rs": "pub tracked struct Space",
                 "crates/velc-ldso/src/audit.rs": "pub tracked struct Memory",
                 "crates/velc-ldso/src/shelf.rs": "pub tracked struct Block",
@@ -490,7 +491,7 @@ def inspect(path, data):
                 name = decl[1]
                 if (section[1] if section else "") != (name if name in ("index", "strcoll", "wcscoll") else ""):
                     raise ValueError(f"unexpected scan section in {path}: {name}")
-                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "strxfrm_l", "stpcpy", "stpncpy", "wcscoll_l", "wcsxfrm_l") else "no_mangle"
+                attr = f'export_name = "__{name}"' if name in ("strchrnul", "strcoll_l", "strxfrm_l", "stpcpy", "stpncpy", "memrchr", "wcscoll_l", "wcsxfrm_l") else "no_mangle"
                 if first.strip() != f"#[cfg_attr(not(test), unsafe({attr}))]":
                     raise ValueError(f"unexpected scan marking in {path}: {name}")
             elif first.strip() not in {

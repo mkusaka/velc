@@ -96,7 +96,8 @@ __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __f
 cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
-strchr strchrnul index strspn strcspn strpbrk
+strchr strchrnul index strrchr rindex strspn strcspn strpbrk
+memchr memrchr bsearch qsort
 strcat strncat strlcpy strlcat strcpy stpcpy strncpy stpncpy
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
@@ -128,7 +129,7 @@ wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 # Arm conjugation and rand_r retain their complete Kani results.
-WHOLE_X86 = {"conj", "conjf", "rand_r", "rindex", "strrchr"}
+WHOLE_X86 = {"conj", "conjf", "rand_r"}
 ID = re.compile(r"\b[A-Z]\d+\b")
 CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and
@@ -928,13 +929,14 @@ class Everything:
                     ends += f"; checked native bound: {named(native)}"
             if symbol == "mbsnrtowcs" and arch == "aarch64" and kind(ends) in (FORM, PROVEN):
                 ends = f"{PARTLY}: the shipped C entry has no direct termination evidence"
-        if arch == "aarch64" and symbol in quad_leaf_termination.LEAVES:
+        if arch == "aarch64" and symbol in quad_leaf_termination.PREMISES:
             if owner != "quad" or entry["kind"] != "code" or entry["code names"] != "-":
                 raise SystemExit(f"{symbol} on {arch}: native leaf entry or call scope changed")
-            if (symbol, "crates/velc-quad/src/abi.rs", arch) not in self.places.get("V9", ()):
-                raise SystemExit(f"{symbol} on {arch}: native return bound must disclose V9")
+            premise = quad_leaf_termination.PREMISES[symbol]
+            if (symbol, "crates/velc-quad/src/abi.rs", arch) not in self.places.get(premise, ()):
+                raise SystemExit(f"{symbol} on {arch}: native return bound must disclose {premise}")
             ends = NATIVE
-            used.add("V9")
+            used.add(premise)
         if symbol in NATIVE_MEMORY:
             if owner != "core" or entry["kind"] != "code" or marks & {"!system-call", "!pointer-call"}:
                 raise SystemExit(f"{symbol} on {arch}: native proof entry or call scope changed")
@@ -1228,13 +1230,28 @@ def check_result_slice_premises(right):
             _, safety, result, ends, assumptions = right.verdicts(name, arch)
             if (result, ends) != (NATIVE, NATIVE) or safety == NATIVE or not need <= set(assumptions.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks its scoped native verdict or premises")
-    for name in quad_leaf_termination.LEAVES:
+    for name, premise in quad_leaf_termination.PREMISES.items():
         _, safety, result, ends, assumptions = right.verdicts(name, "aarch64")
-        if safety == NATIVE or kind(result) not in (COMPLETE, LIMITS) or ends != NATIVE or "V9" not in assumptions.split():
+        if safety == NATIVE or kind(result) not in (COMPLETE, LIMITS) or ends != NATIVE or premise not in assumptions.split():
             raise SystemExit(f"--test: {name} lost its termination-only native evidence")
-        if "V9" in right.verdicts(name, "x86_64")[4].split():
+        if premise in right.verdicts(name, "x86_64")[4].split():
             raise SystemExit(f"--test: {name} on x86-64 received the Arm leaf premise")
     for arch in ledger.ARCHES:
+        for name, extra in (("bsearch", set()), ("qsort", {"O10", "O11"})):
+            _, safety, result, ends, used = right.verdicts(name, arch)
+            if (safety, result) != (PROVEN, PROVEN) or kind(ends) != PARTLY or not (
+                    extra | {"I18", "I19", "U3", "U8"}) <= set(used.split()):
+                raise SystemExit(f"--test: {name} on {arch} lacks the conditional callback result")
+        for name in ("memchr", "memrchr"):
+            _, safety, result, _, used = right.verdicts(name, arch)
+            need = {"I15", "I16", "O8", "O9", "V9" if arch == "aarch64" else "V6"}
+            if (safety, result) != (PROVEN, PROVEN) or not need <= set(used.split()):
+                raise SystemExit(f"--test: {name} on {arch} lacks the scoped key-search proof")
+        if arch == "aarch64":
+            for name in ("strrchr", "rindex"):
+                _, safety, result, _, used = right.verdicts(name, arch)
+                if (safety, result) != (PROVEN, PROVEN) or not {"I14", "V9"} <= set(used.split()):
+                    raise SystemExit(f"--test: {name} lost its checked reverse-window result")
         need = {"V7", "V8"} if arch == "aarch64" else {"V6"}
         for name in ("strcat", "strncat", "strlcpy", "strlcat", "strcpy", "stpcpy"):
             _, safety, result, _, used = right.verdicts(name, arch)

@@ -54,6 +54,6 @@ end pointer was stored after the output cast, and `wcstold` passed its result
 through memory, so the trap came before the return. The stage now stores the
 pointer before the cast, and `wcstold` shares the entry of `strtold`. The
 trap fixture compares the slot and a mark set right after the return; a stage
-without the store differs (53225576099).
+without the store (53225576099) and the earlier `wcstold` (53234252412) differ.
 
 [assumptions]: ../assumptions.md

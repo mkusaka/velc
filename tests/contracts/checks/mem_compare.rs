@@ -104,6 +104,12 @@ check!(aligned_key, 20000, |d| {
     let left = (src as usize + p) % 16;
     let byte = if d.bool() { *src.add(d.size(0, n - 1)) } else { d.byte() };
     let mask = key_marks(&c, p, left, byte);
+    let address = search_block(src, p, left);
+    ensure!(address == src.wrapping_add(p).wrapping_sub(left));
+    #[cfg(target_arch = "x86_64")]
+    ensure!(mask == crate::lanes::borrowed_key_mask::<false>(address, byte, ghost(), tracked()));
+    #[cfg(target_arch = "aarch64")]
+    ensure!(mask == arm_key_mask(address, byte, ghost(), tracked()));
     for j in 0..16 {
         let i = (p + j).wrapping_sub(left);
         let marked = if cfg!(target_arch = "aarch64") { mask >> (4 * j) & 0xf != 0 } else { mask >> j & 1 != 0 };
@@ -115,5 +121,7 @@ check!(aligned_key, 20000, |d| {
 check!(group_without, 20000, |d| {
     let (c, p) = window(d, 16);
     let byte = if d.bool() { *c.src.add(p + d.size(0, 15)) } else { d.byte() };
-    ensure!(group_absent(&c, p, byte) == (p..p + 16).all(|i| *c.src.add(i) != byte));
+    let mask = arm_key_mask(c.src.add(p), byte, ghost(), tracked());
+    ensure!(group_absent(&c, p, byte) == (mask == 0));
+    ensure!((p..p + 16).all(|i| (mask >> (4 * (i - p)) & 0xf != 0) == (*c.src.add(i) == byte)));
 });

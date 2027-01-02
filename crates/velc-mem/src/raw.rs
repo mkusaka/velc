@@ -113,18 +113,22 @@ pub(super) unsafe fn set_rep(dst: *mut u8, n: usize, value: u8) {
     }
 }
 
-/// Read exactly one byte as observed by the machine. Indeterminate C padding
-/// may yield any byte; no reference to that padding is constructed.
+macro_rules! sample_byte {
+    ($p:expr) => {{
+        // Write a full register to avoid a partial-register dependency.
+        let value: u32;
+        core::arch::asm!("movzx {b:e}, byte ptr [{p}]", b = out(reg) value, p = in(reg) $p,
+                         options(nostack, readonly, preserves_flags));
+        value as u8
+    }};
+}
+pub(super) use sample_byte;
+
+/// Read the observed byte, without constructing a Rust reference to C padding.
 #[inline(always)]
 pub(super) unsafe fn byte(p: *const u8) -> u8 {
-    // Write a full register so consecutive byte probes have no partial-register dependency.
-    let value: u32;
     // SAFETY: the caller has checked there is one byte remaining.
-    unsafe {
-        asm!("movzx {b:e}, byte ptr [{p}]", b = out(reg) value, p = in(reg) p,
-             options(nostack, readonly, preserves_flags));
-    }
-    value as u8
+    unsafe { sample_byte!(p) }
 }
 
 #[inline(always)]

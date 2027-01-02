@@ -32,6 +32,8 @@ int main(void)
                 if (strchr(s, c) != first || index(s, c) != first ||
                     strchrnul(s, c) != (first ? first : s + n) ||
                     strrchr(s, c) != last || rindex(s, c) != last) return 1;
+                if (memchr(s, c, n + 1) != first || memrchr(s, c, n + 1) != last ||
+                    memrchr(s, c, 0) || (first && memchr(s, c, (size_t)page) != first)) return 6;
                 char set[] = { (char)c, 0 };
                 if (n && set[0] && (c & 1)) {
                     char pair[] = { set[0], s[0], 0 };
@@ -56,6 +58,9 @@ int main(void)
     locale_t loc = newlocale(LC_ALL_MASK, "C", 0);
     if (!loc) return 2;
     volatile size_t max = SIZE_MAX;
+    void *(*volatile forward)(const void *, int, size_t) = memchr;
+    void *(*volatile reverse)(const void *, int, size_t) = memrchr;
+    if (forward(NULL, 'a', 0) || reverse(NULL, 'a', 0) || forward(s, 'a', max) != s) return 7;
     if (strspn(s, s + 1) != 0 || strcspn(s, s + 1) != 1 || strpbrk(s, s + 1) != s + 1 ||
         strcmp(s, s + 1) >= 0 || strncmp(s, s + 1, max) >= 0 ||
         strcoll(s, s + 1) >= 0 || strcoll_l(s, s + 1, loc) >= 0 || strverscmp(s, s + 1) >= 0) return 5;

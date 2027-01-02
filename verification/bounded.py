@@ -419,7 +419,7 @@ ROWS = [
     ("execpath", "standalone.rs", "unsafe { old.write(temp.assume_init()) };",
      "unsafe { let got = temp.assume_init(); old.write(Rlimit { cur: got.max, max: got.cur }); };",
      "resource_limits", ("execpath", "resource limit result, frame and errno")),
-    ("makeshim", "standalone.rs", r'getenv(b"LOGNAME\0".as_ptr().cast())', r'getenv(b"GOGNAME\0".as_ptr().cast())',
+    ("makeshim", "standalone.rs", 'getenv(c"LOGNAME".as_ptr())', 'getenv(c"GOGNAME".as_ptr())',
      "login_name", ("makeshim", "getlogin asks for LOGNAME")),
     ("makeshim", "standalone.rs", "static mut TTY: [c_char; 32] = [0; 32];",
      "static mut TTY: [c_char; 32] = [1; 32];", "tty_name", ("makeshim", "ttyname buffer before its call")),
