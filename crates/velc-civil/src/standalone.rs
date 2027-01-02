@@ -359,6 +359,7 @@ proof fn january_step(y:int)
 
 // The two branches and leap flag of musl's __year_to_secs. On both native
 // reference compilers the signed right shift in the fast branch rounds down.
+#[inline(always)]
 pub open spec fn musl_year_leap(t:int)->int {
     let r=(t-100)%400;
     let s=r%100;
@@ -366,6 +367,7 @@ pub open spec fn musl_year_leap(t:int)->int {
     else if r==0 || (s!=0 && s%4==0) {1} else {0}
 }
 
+#[inline(always)]
 pub open spec fn musl_year_seconds(t:int)->int {
     let x=t-100;
     let r=x%400;
@@ -378,8 +380,10 @@ pub open spec fn musl_year_seconds(t:int)->int {
 }
 
 // Signed long long operations after the int leap count is formed.
+#[inline(always)]
 pub open spec fn int64(x:int)->bool { i64::MIN<=x<=i64::MAX }
 
+#[inline(always)]
 pub open spec fn musl_year_defined(t:int)->bool {
     if 2<=t<=138 { true } else {
         let x=t-100;
@@ -439,6 +443,7 @@ proof fn year_matches_musl(t:int)
 }
 
 // The month table stores seconds rather than days in the pinned C source.
+#[inline(always)]
 pub open spec fn musl_month_seconds(m:int,leap:bool)->int {
     let seconds=if m==0 {0} else if m==1 {2678400} else if m==2 {5097600}
         else if m==3 {7776000} else if m==4 {10368000} else if m==5 {13046400}
