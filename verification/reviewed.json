@@ -7431,6 +7431,9 @@
   "tests/pointer-return/check.sh": {
     "sha256": "04012d81c78a8a16becbf0d43f983461d93d3faecc2876256c8f24dfcf8e2492"
   },
+  "tests/pointer-return/forward-frame.c": {
+    "sha256": "b0a6afe4ad898e20992a933ce9f2d6223d9340ff5a7c759c41bf887dd2e7a313"
+  },
   "tests/pointer-return/matrix.c": {
     "sha256": "c758dc4ee5d4fe674c36295c4a567b60952b0e7d42ac792d9c1bfa0ddb288137"
   },
@@ -9584,13 +9587,16 @@
     "sha256": "01f72154203fbe0703e7087be49a89e0cce92039c981081d8225e34df345018b"
   },
   "verification/asm/check.sh": {
-    "sha256": "0bd84c2f6cbd0e47c2417931557927cefa68dfc7a3ac82de00a4e76130d145cb"
+    "sha256": "a85df30a03765b118be816c0766d96a1583dc87d4ab38400bd2379214360e34d"
   },
   "verification/asm/clone_raw.py": {
     "sha256": "14b099dbc188dc30cecd06eeffff6faa05533e37f72cc0baadfdd8c17358ceef"
   },
   "verification/asm/copy_bulk.py": {
     "sha256": "337e0053a52a54463e4d8f395bfc0e32e3cadda2eef6508bb552bf46cbc3e17b"
+  },
+  "verification/asm/copy_forward.py": {
+    "sha256": "ca2939fed5a3e11c894e4eef8ae90f11b9a971870f60eb40c27357d73005e6dc"
   },
   "verification/asm/ctype_aliases.py": {
     "sha256": "c96c5b5648068914226123d09e852f2d79306ac2d9c704525a1aebadbf8667e9"
@@ -9605,7 +9611,7 @@
     "sha256": "085f2f0b4bfab4637266465da764829b105ca7b7c34d3280c2cdfaca5b3a3dee"
   },
   "verification/asm/exit_thunk.py": {
-    "sha256": "d86f16ca9e922d3f2dd3347d86be184b0688e86ffdf7c6e4e5d8b3ddeabc1d8a"
+    "sha256": "54ca17975f8b22920a510710cf498b271320e39cddeed79889ced29450e740e6"
   },
   "verification/asm/fenv.py": {
     "sha256": "7fd4dbb54a856ffb77eb59032306308a1e39bf770bdcf447812cb91c9c47100b"
@@ -10107,7 +10113,7 @@
     "sha256": "16b3bcd45fcc5387126be81a420254cbd3497b550db1a9ac9a150915ee9dcb3a"
   },
   "verification/coverage.json": {
-    "sha256": "fa6b182e41460f4832a923c32019f3d81d9d95b56519e38bd0552d0d65618aa9"
+    "sha256": "2d1902e73169919ea217df6a651ac97fef3bf975f5b8c1ae015af1f6559cccd7"
   },
   "verification/coverage.py": {
     "sha256": "ff6201b1d9d805b8e4ba75bc1164b837049a1ee5b909ae0817d52950b3d63724"
@@ -10188,7 +10194,7 @@
     "sha256": "7494449fb5603d2558262910d60d5e70ff34716b0fd66a1a733c171a012d465b"
   },
   "verification/proof_map.py": {
-    "sha256": "3e6e748ff5cff1ba61ecbeb5222903438385b2643134eea4cc5860bec39fb341"
+    "sha256": "478d8381752daebdbe62ca99ab91b7401512f780dfc18edc412a8e88a860c096"
   },
   "verification/real-math/README.md": {
     "sha256": "ba4ee0cb06bec722def11432214eda7606a9f9eabca7e5e875e38e4420c70e17"
