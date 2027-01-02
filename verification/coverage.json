@@ -184,12 +184,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "stdio::streams::__fmodeflags",
       "stdio::output_bounds::raw_mode_flags",
       "stdio::output_bounds::build_mode"
     ],
-    "property": "Scans all bytes up to the first NUL, folds plus/exclusive/close-on-exec presence including the first byte, and computes Linux flags by leading-byte class.",
-    "trust": "That the C caller gives a mode that ends is trusted, once at the entry; read-only guarded fixtures check actual accesses.",
-    "remaining": "Connect the raw C pointer provenance and source memory view to the logical byte sequence."
+    "property": "Reads the caller's mode through its first NUL, folds plus/exclusive/close-on-exec presence including the first byte, and returns the exact Linux flags. The remaining length decreases on each scan step.",
+    "trust": "I1 lends the initialized bytes through the first NUL at the actual C pointer and U3 erases the loan. Read-only guard-page fixtures check the native access and errno frame.",
+    "remaining": "No claim about the file opened or the enclosing freopen operation."
   },
   {
     "symbols": [
