@@ -451,7 +451,7 @@ fn decode(bytes: [u8; 4], avail: usize, from: u8) -> Result<(u32, usize), i32> {
     if from == UTF8 {
         return decode_utf8(bytes, avail);
     }
-    let [a, b, c, d] = bytes;
+    let a = bytes[0];
     if from == LATIN1 {
         return Ok((a as u32, 1));
     }
@@ -477,25 +477,35 @@ fn decode(bytes: [u8; 4], avail: usize, from: u8) -> Result<(u32, usize), i32> {
         };
         return if scalar(c) { Ok((c, 4)) } else { Err(84) };
     }
+    decode_16(bytes, avail, matches!(from, U16LE | UCSLE), matches!(from, UCSLE | UCSBE))
+}
+
+verus! {
+#[inline(always)]
+fn decode_16(bytes: [u8; 4], avail: usize, little: bool, ucs: bool) -> (r: Result<(u32, usize), i32>)
+    ensures match r {
+        Ok((c,n)) => scalar_spec(c) && n<=avail && (n==2 || n==4),
+        Err(e) => e==22 || e==84,
+    },
+{
     if avail < 2 {
         return Err(22);
     }
-    let little = matches!(from, U16LE | UCSLE);
-    let hi = word16(a, b, little);
+    let hi = word16(bytes[0], bytes[1], little);
     if scalar(hi) {
         return Ok((hi, 2));
     }
-    if matches!(from, UCSLE | UCSBE) || hi >= 0xdc00 {
+    if ucs || hi >= 0xdc00 {
         return Err(84);
     }
     if avail < 4 {
         return Err(22);
     }
-    let lo = word16(c, d, little);
-    if !(0xdc00..=0xdfff).contains(&lo) {
-        return Err(84);
-    }
+    let lo = word16(bytes[2], bytes[3], little);
+    if lo < 0xdc00 { return Err(84); }
+    if lo > 0xdfff { return Err(84); }
     Ok((pair(hi, lo), 4))
+}
 }
 /// The cell of a character in JIS X 0208.
 fn jis_cell(c: u32) -> Option<(usize, usize)> {
@@ -578,27 +588,9 @@ fn encode_short(c: u32, to: u8) -> ([u8; 4], usize, bool) {
         WCHAR | U32LE => (c.to_le_bytes(), 4, false),
         U32 | U32BE => (c.to_be_bytes(), 4, false),
         U16 | U16BE | U16LE | UCS | UCSBE | UCSLE => {
-            let little = matches!(to, U16LE | UCSLE);
-            let bytes = |v: u32| {
-                if little {
-                    (v as u16).to_le_bytes()
-                } else {
-                    (v as u16).to_be_bytes()
-                }
-            };
-            if matches!(to, UCS | UCSBE | UCSLE) || c <= 65535 {
-                let [a, b] = bytes(if matches!(to, UCS | UCSBE | UCSLE) {
-                    ucs_scalar(c)
-                } else {
-                    c
-                });
-                ([a, b, 0, 0], 2, false)
-            } else {
-                let (hi, lo) = split_pair(c);
-                let [a, b] = bytes(hi);
-                let [e, f] = bytes(lo);
-                ([a, b, e, f], 4, false)
-            }
+            let c = if matches!(to, UCS | UCSBE | UCSLE) { ucs_scalar(c) } else { c };
+            let (bytes, n) = encode_16(c, matches!(to, U16LE | UCSLE));
+            (bytes, n, false)
         }
         _ => {
             // Not every page has the ASCII characters in their places.
@@ -616,9 +608,47 @@ fn encode_short(c: u32, to: u8) -> ([u8; 4], usize, bool) {
     }
 }
 
+verus! {
+open spec fn utf16_word_value(a:u8,b:u8,little:bool)->int {
+    if little { b as int*256+a as int } else { a as int*256+b as int }
+}
+#[inline(always)]
+fn bytes16(v:u32,little:bool)->(r:[u8;2])
+    requires v<=65535,
+    ensures utf16_word_value(r[0],r[1],little)==v,
+{
+    let hi = (v / 256) as u8;
+    let lo = (v % 256) as u8;
+    proof { vstd::arithmetic::div_mod::lemma_fundamental_div_mod(v as int,256); }
+    if little { [lo, hi] } else { [hi, lo] }
+}
+#[inline(always)]
+fn encode_16(c:u32,little:bool)->(r:([u8;4],usize))
+    requires scalar_spec(c),
+    ensures r.1==if c<=65535 {2usize} else {4usize},
+        r.1==2 ==> utf16_word_value(r.0[0],r.0[1],little)==c,
+        r.1==4 ==> {
+            let hi=utf16_word_value(r.0[0],r.0[1],little);
+            let lo=utf16_word_value(r.0[2],r.0[3],little);
+            0xd800<=hi<=0xdbff && 0xdc00<=lo<=0xdfff && c as int==0x10000+(hi-0xd800)*1024+lo-0xdc00
+        },
+{
+    if c <= 65535 {
+        let [a,b] = bytes16(c,little);
+        ([a,b,0,0],2)
+    } else {
+        let (hi,lo) = split_pair(c);
+        let [a,b] = bytes16(hi,little);
+        let [e,f] = bytes16(lo,little);
+        ([a,b,e,f],4)
+    }
+}
+}
+
 #[unsafe(no_mangle)]
 /// # Safety
-/// Valid descriptor, exclusive state, valid outer pointer slots, readable/writable buffers.
+/// Valid descriptor, exclusive state, initialized outer cursor slots as required by
+/// the C restrict-qualified interface, and readable/writable data buffers.
 /// Active source and destination may only overlap when committed output does not overwrite
 /// still-unconsumed input.
 pub unsafe extern "C" fn iconv(
@@ -670,7 +700,86 @@ pub unsafe extern "C" fn iconv(
             }
         }
     }
+    if cd.addr() & 1 != 0 && !output.is_null() && !ol.is_null() {
+        let from = (cd.addr() >> 8) as u8;
+        let to = ((cd.addr() >> 1) & 127) as u8;
+        if from == UTF8 && matches!(to, U16LE | U16BE | U16) {
+            return unsafe { unicode::<true>(input, il, output, ol, to == U16LE) };
+        }
+        if to == UTF8 && matches!(from, U16LE | U16BE) {
+            return unsafe { unicode::<false>(input, il, output, ol, from == U16LE) };
+        }
+    }
     unsafe { convert(cd, input, il, output, ol) }
+}
+
+/// # Safety
+/// The same active buffers and cursor slots as `iconv`; both output slots
+/// are non-null. The input is non-empty on entry.
+#[inline(never)]
+unsafe fn unicode<const TO_UTF16: bool>(
+    input: *mut *mut c_char,
+    il: *mut usize,
+    output: *mut *mut c_char,
+    ol: *mut usize,
+    little: bool,
+) -> usize {
+    let mut p = unsafe { input.read() }.cast::<u8>();
+    let mut dst = unsafe { output.read() }.cast::<u8>();
+    let mut left = unsafe { il.read() };
+    let mut room = unsafe { ol.read() };
+    let original = left;
+    let error = loop {
+        let avail = left.min(4);
+        // The source length is explicit. Copy only bytes in that range and
+        // load them before writing, including when the data buffers overlap.
+        let bytes = unsafe {
+            match avail {
+                1 => [p.read(), 0, 0, 0],
+                2 => [p.read(), p.add(1).read(), 0, 0],
+                3 => [p.read(), p.add(1).read(), p.add(2).read(), 0],
+                _ => p.cast::<[u8; 4]>().read_unaligned(),
+            }
+        };
+        let (c, used) = match if TO_UTF16 {
+            decode_utf8(bytes, avail)
+        } else {
+            decode_16(bytes, avail, little, false)
+        } {
+            Ok(item) => item,
+            Err(e) => break e,
+        };
+        let (b, n) = if TO_UTF16 { encode_16(c, little) } else { encode_u8(c) };
+        let Some((next_left, next_room)) = budget(left, used, room, n) else {
+            break 7;
+        };
+        if dst.is_null() {
+            break 7;
+        }
+        // Decode first to retain error precedence; commit only a whole scalar.
+        unsafe {
+            match n {
+                1 => dst.write(b[0]),
+                2 => dst.cast::<[u8; 2]>().write_unaligned([b[0], b[1]]),
+                3 => dst.cast::<[u8; 3]>().write_unaligned([b[0], b[1], b[2]]),
+                _ => dst.cast::<[u8; 4]>().write_unaligned(b),
+            }
+            p = p.add(used);
+            dst = dst.add(n);
+        }
+        left = next_left;
+        room = next_room;
+        if left == 0 { break 0; }
+    };
+    if left != original {
+        unsafe {
+            input.write(p.cast());
+            il.write(left);
+            output.write(dst.cast());
+            ol.write(room);
+        }
+    }
+    if error == 0 { 0 } else { errs(error) }
 }
 
 /// # Safety
