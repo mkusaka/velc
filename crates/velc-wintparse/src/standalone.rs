@@ -16,7 +16,7 @@ type CodeUnit = i32;
 const _: () = {
     assert!(size_of::<Ghost<Seq<CodeUnit>>>() == 0);
     assert!(size_of::<Tracked<&Cells<CodeUnit>>>() == 0);
-    assert!(size_of::<Tracked<&mut Option<Cells<*mut CodeUnit>>>>() == 0);
+    assert!(size_of::<Tracked<&mut Tracked<Option<Cells<*mut CodeUnit>>>>>() == 0);
     assert!(size_of::<Tracked<&mut Frame>>() == 0);
 };
 
@@ -201,17 +201,17 @@ unsafe fn store_end(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize)->(out:Tracke
         assert(i.wrapping_mul(4) as int==4*i);
         assert(end as int==s@.addr+4*i);
     }
-    let mut slot=unsafe{lend(d,1)};
-    put(d,0,(s as *mut CodeUnit).with_addr(end),Ghost(1),Tracked(slot.borrow_mut()));
-    slot
+    let Tracked(mut slot)=unsafe{lend(d,1)};
+    put(d,0,(s as *mut CodeUnit).with_addr(end),Ghost(1),Tracked(&mut slot));
+    Tracked(slot)
 }
 
 #[inline(never)]
 unsafe fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(value:u64)
-    requires given(s,end,raw,*cells),
-    ensures converted(s,end,raw,*cells,base,SIGNED,value,*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Tracked<Option<Cells<*mut CodeUnit>>>>,Tracked(frame):Tracked<&mut Frame>)->(value:u64)
+    requires given(s,end,raw,*cells), old(slot)@ is None,
+    ensures converted(s,end,raw,*cells,base,SIGNED,value,final(slot)@,*old(frame),*final(frame)),
     opens_invariants none
 {
     let start=skip(s,Ghost(raw),Tracked(cells));
@@ -223,16 +223,15 @@ unsafe fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,ba
         assert(i<raw.len());
         end_pointer_is_cell(s,*cells,raw.len() as int,i);
     }
-    proof {*slot=None;}
     if end.addr()!=0 {
         let offset=finish(start,Ghost(raw.len() as int),parsed.end);
         // SAFETY: the caller permits the end store after the last read.
         let Tracked(written)=unsafe{store_end(s,end,offset)};
-        proof {*slot=Some(written);}
+        proof {*slot.borrow_mut()=Some(written);}
     }
-    assert(end_effect(s,end,i,*slot));
+    assert(end_effect(s,end,i,slot@));
     if parsed.err!=0 {set_framed(parsed.err,Tracked(frame));}
-    assert(converted(s,end,raw,*cells,base,SIGNED,parsed.value,*slot,*old(frame),*frame));
+    assert(converted(s,end,raw,*cells,base,SIGNED,parsed.value,slot@,*old(frame),*frame));
     parsed.value
 }
 
@@ -247,9 +246,9 @@ unsafe fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,ba
 /// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstol(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_long)
-    requires given(s,end,raw,*cells),
-    ensures converted(s,end,raw,*cells,base,true,r as u64,*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Tracked<Option<Cells<*mut CodeUnit>>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_long)
+    requires given(s,end,raw,*cells), old(slot)@ is None,
+    ensures converted(s,end,raw,*cells,base,true,r as u64,final(slot)@,*old(frame),*final(frame)),
     opens_invariants none
 {
     let value=unsafe{convert::<true>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))};
@@ -266,9 +265,9 @@ pub unsafe extern "C" fn wcstol(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_
 /// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstoll(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_longlong)
-    requires given(s,end,raw,*cells),
-    ensures converted(s,end,raw,*cells,base,true,r as u64,*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Tracked<Option<Cells<*mut CodeUnit>>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_longlong)
+    requires given(s,end,raw,*cells), old(slot)@ is None,
+    ensures converted(s,end,raw,*cells,base,true,r as u64,final(slot)@,*old(frame),*final(frame)),
     opens_invariants none
 {
     let value=unsafe{convert::<true>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))};
@@ -285,9 +284,9 @@ pub unsafe extern "C" fn wcstoll(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c
 /// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstoimax(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:i64)
-    requires given(s,end,raw,*cells),
-    ensures converted(s,end,raw,*cells,base,true,r as u64,*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Tracked<Option<Cells<*mut CodeUnit>>>>,Tracked(frame):Tracked<&mut Frame>)->(r:i64)
+    requires given(s,end,raw,*cells), old(slot)@ is None,
+    ensures converted(s,end,raw,*cells,base,true,r as u64,final(slot)@,*old(frame),*final(frame)),
     opens_invariants none
 {
     let value=unsafe{convert::<true>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))};
@@ -304,9 +303,9 @@ pub unsafe extern "C" fn wcstoimax(s:*const CodeUnit,end:*mut *mut CodeUnit,base
 /// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstoul(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_ulong)
-    requires given(s,end,raw,*cells),
-    ensures converted(s,end,raw,*cells,base,false,r,*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Tracked<Option<Cells<*mut CodeUnit>>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_ulong)
+    requires given(s,end,raw,*cells), old(slot)@ is None,
+    ensures converted(s,end,raw,*cells,base,false,r,final(slot)@,*old(frame),*final(frame)),
     opens_invariants none
 {
     unsafe{convert::<false>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))}
@@ -321,9 +320,9 @@ pub unsafe extern "C" fn wcstoul(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c
 /// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstoull(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_ulonglong)
-    requires given(s,end,raw,*cells),
-    ensures converted(s,end,raw,*cells,base,false,r,*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Tracked<Option<Cells<*mut CodeUnit>>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_ulonglong)
+    requires given(s,end,raw,*cells), old(slot)@ is None,
+    ensures converted(s,end,raw,*cells,base,false,r,final(slot)@,*old(frame),*final(frame)),
     opens_invariants none
 {
     unsafe{convert::<false>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))}
@@ -338,9 +337,9 @@ pub unsafe extern "C" fn wcstoull(s:*const CodeUnit,end:*mut *mut CodeUnit,base:
 /// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstoumax(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:u64)
-    requires given(s,end,raw,*cells),
-    ensures converted(s,end,raw,*cells,base,false,r,*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Tracked<Option<Cells<*mut CodeUnit>>>>,Tracked(frame):Tracked<&mut Frame>)->(r:u64)
+    requires given(s,end,raw,*cells), old(slot)@ is None,
+    ensures converted(s,end,raw,*cells,base,false,r,final(slot)@,*old(frame),*final(frame)),
     opens_invariants none
 {
     unsafe{convert::<false>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))}
