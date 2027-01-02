@@ -126,6 +126,20 @@ static int tokenizer(void){
     }
     return 0;
 }
+static int bounded_length(void){
+    size_t (*volatile scan)(const wchar_t *,size_t)=wcsnlen;
+    if(scan(NULL,0)||scan(srcend,0))return 18;
+    for(size_t n=1;n<=65;n++){
+        wchar_t *s=srcend-n;
+        for(size_t j=0;j<n;j++)s[j]=(wchar_t)(UINT32_C(0x80000001)+j);
+        if(scan(s,n)!=n||scan(s,n/2)!=n/2)return 19;
+        s[n-1]=0;
+        if(scan(s,SIZE_MAX)!=n-1)return 20;
+        s[0]=0;
+        if(scan(s,n)!=0)return 21;
+    }
+    return 0;
+}
 int main(void){
     enum { P=4096 };
     char *map=mmap(0,8*P,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
@@ -133,5 +147,6 @@ int main(void){
     for(unsigned k=1;k<8;k+=2)if(mprotect(map+k*P,P,PROT_NONE))return 2;
     srcend=(wchar_t *)(map+P);setend=(wchar_t *)(map+3*P);dstend=(wchar_t *)(map+5*P);
     save=(wchar_t **)(map+7*P)-1;
-    int r=cat_spans();return r?r:tokenizer();
+    int r=bounded_length();if(r)return r;
+    r=cat_spans();return r?r:tokenizer();
 }
