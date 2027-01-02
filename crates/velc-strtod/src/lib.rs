@@ -3672,17 +3672,15 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     } else {
         let quant = e.max(f.emin) - f.frac as i32;
         let shift = a.scale as i32 - quant;
-        let mut rem = if shift >= 0 {
-            a.n.shift(shift)
+        // The conversion no longer needs the numerator after forming the quotient.
+        if shift >= 0 {
+            a.n = a.n.shift(shift);
         } else {
-            a.n.clone()
-        };
-        if shift < 0 {
             d = d.shift(-shift);
         }
-        let q = rem.div_small_quot(&d);
-        let inexact = rem.n != 0 || a.sticky;
-        let mut two = rem.shift(1);
+        let q = a.n.div_small_quot(&d);
+        let inexact = a.n.n != 0 || a.sticky;
+        let mut two = a.n.shift(1);
         let cmp = two.cmp(&d);
         let x87_tie =
             MUSL_COMPAT && q <= 1 && decimal_guard(&mut two, &d, a.negative, mode, q, cmp);
