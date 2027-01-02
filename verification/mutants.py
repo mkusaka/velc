@@ -83,6 +83,8 @@ A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q
 FRAME_BYPASS = ("confquery", "standalone.rs", "path_query", "Some(r) => r,",
                 "Some(r) => { set_errno(22); r },")
 ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH,
+                ("wintparse", "standalone.rs", "convert", "set_framed(parsed.err,Tracked(frame))", "set_framed(parsed.err ^ 1,Tracked(frame))"),
+                ("wintparse", "standalone.rs", "convert", "if parsed.err!=0 {set_framed(parsed.err,Tracked(frame));}", "if parsed.err!=0 {set_framed(parsed.err,Tracked(frame));} else {set_framed(91,Tracked(frame));}"),
                 ("civil", "standalone.rs", "timegm", "let r = sec;", "let r = sec.wrapping_add(1);"),
                ("intparse", "standalone.rs", "convert", "store_end(s, end, r.end,", "store_end(s, end, r.end ^ 1,"),
                ("intparse", "standalone.rs", "convert", "report(r.err, r.value,", "report(r.err ^ 1, r.value,"),
@@ -1625,7 +1627,6 @@ ROWS = [
     ("wintparse", "standalone.rs", "characters", "Seq::new((k-i+1) as nat", "Seq::new((k-i) as nat"),
     ("wintparse", "standalone.rs", "characters", "characters(view,i,k+1)", "characters(view,i+1,k+1)"),
     ("wintparse", "standalone.rs", "associate_projected", "s.addr()+i*size_of::<CodeUnit>()", "s.addr()+i"),
-    ("wintparse", "standalone.rs", "convert", "set_framed(parsed.err,Tracked(frame))", "set_framed(parsed.err ^ 1,Tracked(frame))"),
     ("velc-thread", "jump.rs", "mask_address", "wrapping_add(offset)\n}", "wrapping_sub(offset)\n}"),
     ("velc-math", "invhyper.rs", "acosh_route", "else if h<c && (!f || !neg) {1}", "else if h<c {1}"),
     ("velc-math", "hyper.rs", "tanh_route", "else if h>c {3}", "else if h>c {4}"),

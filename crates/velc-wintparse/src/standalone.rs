@@ -227,10 +227,10 @@ fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_in
 
 // Distinct link sections prevent LLVM from merging C entry addresses.
 // The actual scanner stays shared through the signed/unsigned helper.
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.wcstol")]
-#[allow(improper_ctypes_definitions)]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
@@ -246,10 +246,10 @@ pub unsafe extern "C" fn wcstol(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_
     value as c_long
 }
 
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.wcstoll")]
-#[allow(improper_ctypes_definitions)]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
@@ -265,10 +265,10 @@ pub unsafe extern "C" fn wcstoll(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c
     value as c_longlong
 }
 
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.wcstoimax")]
-#[allow(improper_ctypes_definitions)]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
@@ -284,10 +284,10 @@ pub unsafe extern "C" fn wcstoimax(s:*const CodeUnit,end:*mut *mut CodeUnit,base
     value as i64
 }
 
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.wcstoul")]
-#[allow(improper_ctypes_definitions)]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
@@ -301,10 +301,10 @@ pub unsafe extern "C" fn wcstoul(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c
     convert::<false>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))
 }
 
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.wcstoull")]
-#[allow(improper_ctypes_definitions)]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
@@ -318,10 +318,10 @@ pub unsafe extern "C" fn wcstoull(s:*const CodeUnit,end:*mut *mut CodeUnit,base:
     convert::<false>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))
 }
 
+#[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".text.velc.wcstoumax")]
-#[allow(improper_ctypes_definitions)]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
 /// if non-null, an aligned, writable, non-overlapping end pointer.
