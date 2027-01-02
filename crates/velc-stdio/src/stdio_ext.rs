@@ -13,9 +13,9 @@ use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref};
 mod bounded;
 
 verus! {
-pub(super) const FLAG_OFFSET: usize = 16;
-pub(super) const LINE_OFFSET: usize = 36;
-pub(super) const BUFFER_OFFSET: usize = 40;
+pub(crate) const FLAG_OFFSET: usize = 16;
+pub(crate) const LINE_OFFSET: usize = 36;
+pub(crate) const BUFFER_OFFSET: usize = 40;
 const FRONT_OFFSET: usize = 40;
 const END_OFFSET: usize = 48;
 const NO_READ: u32 = 4;
@@ -334,7 +334,7 @@ unsafe extern "C" fn setbuffer(p: *const u8, buf: *mut u8, size: usize,
         final(flags).value() == old(flags).value() | F_SVB,
         config_result(old(buffer).value(), final(buffer).value(), buf, size, if buf@.addr == 0 { 2 } else { 0 }),
 {
-    unsafe { setvbuf(p, buf, if buf.is_null() { 2 } else { 0 }, size, Tracked(flags), Tracked(line), Tracked(buffer)) };
+    unsafe { setvbuf(p, buf, if buf.addr() == 0 { 2 } else { 0 }, size, Tracked(flags), Tracked(line), Tracked(buffer)) };
 }
 }
 

@@ -71,9 +71,9 @@ const F_ERR: u32 = 32;
 const F_APP: u32 = 128;
 verus! {
 /// setvbuf was called, so stdout keeps its line mode.
-const F_SVB: u32 = 64;
-const BUFSIZ: usize = 1024;
-const NEWLINE: i32 = b'\n' as i32;
+pub(super) const F_SVB: u32 = 64;
+pub(super) const BUFSIZ: usize = 1024;
+pub(super) const NEWLINE: i32 = b'\n' as i32;
 }
 
 // The byte-entry trace is not an argument in the C ABI (U3).
@@ -991,7 +991,7 @@ pub(super) open spec fn config_result(old: Buffer, new: Buffer, buf: *mut u8, si
 #[allow(improper_ctypes_definitions)] // Erased FILE loans (U3).
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn setvbuf(
+pub(super) unsafe extern "C" fn setvbuf(
     stream: *const u8,
     buf: *mut u8,
     mode: c_int,
@@ -1011,7 +1011,7 @@ pub unsafe extern "C" fn setvbuf(
     let lp = stream.with_addr(stream.addr() + LINE_OFFSET) as *mut i32;
     ptr_mut_write(lp, Tracked(line), -1);
     let b = ptr_mut_ref(stream.with_addr(stream.addr() + BUFFER_OFFSET) as *mut Buffer, Tracked(buffer));
-    let Some((replace, cap, line_mode)) = buffer_plan(mode, !buf.is_null(), size, Buffer::capacity(b)) else {
+    let Some((replace, cap, line_mode)) = buffer_plan(mode, buf.addr() != 0, size, Buffer::capacity(b)) else {
         return -1;
     };
     if replace {
@@ -1034,7 +1034,7 @@ pub unsafe extern "C" fn setvbuf(
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn setbuf(stream: *const u8, buf: *mut u8,
+pub(super) unsafe extern "C" fn setbuf(stream: *const u8, buf: *mut u8,
     Tracked(flags): Tracked<&mut PointsTo<u32>>,
     Tracked(line): Tracked<&mut PointsTo<i32>>,
     Tracked(buffer): Tracked<&mut PointsTo<Buffer>>,
@@ -1046,7 +1046,7 @@ pub unsafe extern "C" fn setbuf(stream: *const u8, buf: *mut u8,
         final(flags).value() == old(flags).value() | F_SVB,
         config_result(old(buffer).value(), final(buffer).value(), buf, BUFSIZ, if buf@.addr == 0 { 2 } else { 0 }),
 {
-    unsafe { setvbuf(stream, buf, if buf.is_null() { 2 } else { 0 }, BUFSIZ, Tracked(flags), Tracked(line), Tracked(buffer)) };
+    unsafe { setvbuf(stream, buf, if buf.addr() == 0 { 2 } else { 0 }, BUFSIZ, Tracked(flags), Tracked(line), Tracked(buffer)) };
 }
 }
 
