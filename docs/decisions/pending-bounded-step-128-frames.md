@@ -28,8 +28,11 @@ Trial 53252228275 passed the stdio and short-item controls. Kani 0.69
 panicked on `TerminatorKind::InlineAsm` in its initialization pass for the
 x86-64 filesystem and signal routes. Do not count compilation as a refusal.
 For the filesystem-view proof alone, stage a fail-closed replacement of the
-already stubbed x86-64 instruction; keep the initialization check on both
-CPUs. Trial 53253327320 rejected the staged assignment's bare `cfg` and
+already stubbed native instruction; keep the initialization check on both
+CPUs and run the actual Arm number translation. Trial 53255648566 found the
+same inline-assembly panic in the previously unstaged Arm gate dependency.
+Use a separate build target for each staged Arm package to avoid reusing
+an unstaged dependency. Trial 53253327320 rejected the assignment's bare `cfg` and
 exhausted the unwind in signal-frame `memcmp`; use a block and compare an
 arbitrary selected word without increasing a bound. Trial 53254433205 then
 passed the other 12 harnesses but refused initialization tracking through

@@ -692,20 +692,26 @@ def wrong_source(root, unit, file):
 # Kani 0.69's initialization pass cannot lower a local inline-asm terminator
 # even when the containing function is stubbed. This leaf is already stubbed
 # by filesystem_view. Fail closed if the native instruction changes or runs.
-FSSTAT_ASM = '''asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
- lateout("rcx")_,lateout("r11")_,options(nostack));'''
+FSSTAT_ASM = {
+    "x86_64": ("fsstat", "standalone.rs", "r", '''asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
+ lateout("rcx")_,lateout("r11")_,options(nostack));'''),
+    "aarch64": ("base", "arch/syscall.rs", "out", '''asm!("svc 0", in("x8") number, inlateout("x0") a => out, in("x1") b,
+             in("x2") c, in("x3") d, in("x4") e, in("x5") f, options(nostack));'''),
+}
 
 
-def stage_fsstat_instruction(root):
-    source = wrong_source(root, "fsstat", "standalone.rs")
+def stage_fsstat_instruction(root, arch):
+    unit, file, result, instruction = FSSTAT_ASM[arch]
+    source = wrong_source(root, unit, file)
     text = source.read_text()
-    at = unique_anchor(text, FSSTAT_ASM)
-    source.write_text(text[:at] + '{ r = unreachable!("the filesystem_view harness must stub raw"); }'
-                      + text[at + len(FSSTAT_ASM):])
+    at = unique_anchor(text, instruction)
+    refused = '{ ' + result + ' = unreachable!("filesystem_view must stub the native instruction"); }'
+    source.write_text(text[:at] + refused + text[at + len(instruction):])
 
 
 def check_anchors():
-    unique_anchor(wrong_source(ROOT, "fsstat", "standalone.rs").read_text(), FSSTAT_ASM)
+    for unit, file, _, instruction in FSSTAT_ASM.values():
+        unique_anchor(wrong_source(ROOT, unit, file).read_text(), instruction)
     for unit, file, right, _, harness, _ in ROWS + X86_ROWS:
         source = wrong_source(ROOT, unit, file)
         try:
@@ -764,13 +770,15 @@ def main():
         unit, harness = name.split("::", 1)
         place = out / name.replace("::", "-")
         tree = ROOT
-        if name == "fsstat::filesystem_view" and args.arch == "x86_64":
+        if name == "fsstat::filesystem_view":
             for part in ("crates", "verification/bounded"):
-                shutil.copytree(ROOT / part, place / part, dirs_exist_ok=True)
-            stage_fsstat_instruction(place)
+                shutil.rmtree(place / part, ignore_errors=True)
+                shutil.copytree(ROOT / part, place / part)
+            stage_fsstat_instruction(place, args.arch)
             tree = place
         crate(place, tree / "crates", unit, vstd)
-        code, log = command(kani, place, out / "target", harness)
+        target = place / "target" if tree == place and args.arch == "aarch64" else out / "target"
+        code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         done = "Complete - 1 successfully verified harnesses, 0 failures, 1 total." in log
         return name, None if code == 0 and done else log[-1500:]
@@ -790,12 +798,13 @@ def main():
         except ValueError as error:
             return row, f"stale row: {error}"
         source.write_text(text[:start] + bad + text[start + len(right):])
-        if unit == "fsstat" and harness == "filesystem_view" and args.arch == "x86_64":
-            stage_fsstat_instruction(place)
+        staged = unit == "fsstat" and harness == "filesystem_view"
+        if staged:
+            stage_fsstat_instruction(place, args.arch)
         crate(place, place / "crates", unit, vstd)
         # A changed dependency has the same package name as the original. Cargo can
         # reuse the original artifact when the copied sources have older timestamps.
-        target = place / "target" if ".." in pathlib.Path(file).parts else out / "target"
+        target = place / "target" if (staged and args.arch == "aarch64") or ".." in pathlib.Path(file).parts else out / "target"
         code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         failed = ("0 successfully verified harnesses, 1 failures, 1 total" in log
