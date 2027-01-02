@@ -11,6 +11,7 @@ pub(crate) fn image(Lock { owner, depth }: &Lock) -> (u32, u64) {
 }
 
 mod bounded {
+    use super::super::{CallSeat, Held, Lock, Marked, Share};
     use velc_lock::seen::Hand;
     use vstd::prelude::Tracked;
 
@@ -22,7 +23,18 @@ mod bounded {
         STATUS_TID
     }
 
+    fn unexpected_contention(
+        _: &Lock,
+        _: u32,
+        _: Tracked<&Marked>,
+        _: Tracked<Share>,
+        _: Tracked<CallSeat>,
+    ) -> Tracked<Held> {
+        panic!("stdio status must not reach contention on the admitted routes")
+    }
+
     #[kani::proof]
+    #[kani::stub(super::super::Lock::contended, unexpected_contention)]
     #[kani::stub(super::super::cached_tid, status_tid)]
     #[kani::stub(crate::streams::__errno_location, crate::streams::status_errno)]
     fn status_entries() {
