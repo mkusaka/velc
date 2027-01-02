@@ -3507,6 +3507,8 @@ fn exact_overflow(a: &Num, precision: u32) -> bool {
 // For scanf without a destination. musl gives a whole number of at most eight
 // digits and at most nine places back as it is, not rounded to the 24 bits of
 // float; the zeros at the end are no digits. For double it is exact anyway.
+#[cold]
+#[inline(never)]
 fn whole_and_short(a: &Num) -> bool {
     let places = a.scale.saturating_add(a.digits as i64);
     if a.hex || a.sticky || !(1..=9).contains(&places) {
