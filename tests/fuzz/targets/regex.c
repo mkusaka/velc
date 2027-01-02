@@ -88,7 +88,12 @@ static int refers_without_end(const unsigned char *p, size_t n, int cflags)
  *   \(\(\2*\)*a\)*              5 / 10      0.0003 / 0.3  never
  *   \(\(\2*\)*a\)**             5 / 7       0.08 / 16     never
  *   \(\(\2*\)*a\)***            4 / 5       0.09 / 2.9    never
- *   \(\2\(\|\)\|\w\)**\1*      5 / 7       0.01 / 2.4    never from 2 characters on */
+ *   \(\2\(\|\)\|\w\)**\1*      5 / 7       0.01 / 2.4    never from 2 characters on
+ * With a limit of 3 GB and 40 seconds, x86-64; musl gives REG_ESPACE after 2 to 3 seconds, already
+ * for 1 character:
+ *   \(\(\2\)\(.*\)\(.*\)\)*      2 / 3       0.007 / never
+ *   \(\(\2\|\)*\(.*\)\(.*\)a\)*  2 / 3       0.004 / never
+ *   \(\(\2\).*\(\)\|\w\(\2\)a\)***  1 / 3    2.1 / never */
 static size_t changes_itself(const unsigned char *p, size_t n, int cflags)
 {
 	int extended = !!(cflags & REG_EXTENDED), early = 0, repeats = 0, references = 0;
@@ -97,13 +102,16 @@ static size_t changes_itself(const unsigned char *p, size_t n, int cflags)
 	for (size_t i = 0; i < n; i++) {
 		int plain = p[i] != '\\' || i + 1 == n;
 		i += !plain;
-		repeats += p[i] == '*' ? plain : (p[i] == '+' || p[i] == '{') && plain == extended;
+		repeats += p[i] == '*' ? plain : p[i] && strchr("+?{", p[i]) && plain == extended;
 		if (p[i] == '(' && plain == extended && depth < 200) open[depth++] = ++groups;
 		if (p[i] == ')' && plain == extended && depth) closed[open[--depth]] = 1;
 		if (!plain && p[i] >= '1' && p[i] <= '9') references++, early |= !closed[p[i] - '0'];
 	}
 	if (!early || !repeats) return 24;
-	return repeats > 6 ? 3 : repeats > 4 ? 4 : repeats > 2 || references > 1 ? 5 : 10;
+	/* Copies multiply what changes. Seconds on x86-64 in velc / musl for \1\(a\{0,\}\)\{N\}: N = 16 takes
+	 * 0.22 / 0.12 for 10 characters, N = 66 23 / 11 for 6, and N = 200 36 / 18 for 4. The bound is coarse:
+	 * \1\(a\)\{16\} ends at once in both and gets the empty subject too. */
+	return repeats > 3 || copies(p, n) > 15 * n ? 0 : repeats > 2 ? 2 : references > 1 ? 5 : 10;
 }
 /* With REG_ICASE a range has a transition for each letter in it, so one that goes to a character
  * above 127 has more than a thousand, and each step looks at all of them. Seconds as above for

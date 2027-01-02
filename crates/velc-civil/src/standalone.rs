@@ -234,7 +234,7 @@ fn epoch_day(y:i64,m:i64,d:i64)-> (o:i64)
 
 #[inline(always)]
 pub open spec fn leap_spec(y:int)->bool {y%4==0 && (y%100!=0 || y%400==0)}
-// Model the pinned x86-64 legacy helper’s signed int intermediates.
+// Both native C ABIs have the same signed int intermediates.
 #[inline(always)]
 pub open spec fn int32(x:int)->bool { i32::MIN<=x<=i32::MAX }
 #[inline(always)]
@@ -355,6 +355,101 @@ proof fn january_step(y:int)
         lemma_fundamental_div_mod(y,100);
         lemma_fundamental_div_mod_converse(y,4,25*(y/100),0);
     }
+}
+
+// The two branches and leap flag of musl's __year_to_secs. On both native
+// reference compilers the signed right shift in the fast branch rounds down.
+#[inline(always)]
+pub open spec fn musl_year_leap(t:int)->int {
+    let r=(t-100)%400;
+    let s=r%100;
+    if 2<=t<=138 { if (t-68)%4==0 {1} else {0} }
+    else if r==0 || (s!=0 && s%4==0) {1} else {0}
+}
+
+#[inline(always)]
+pub open spec fn musl_year_seconds(t:int)->int {
+    let x=t-100;
+    let r=x%400;
+    let leap=musl_year_leap(t);
+    if 2<=t<=138 {
+        (t-70)*31536000+((t-68)/4-leap)*86400
+    } else {
+        x*31536000+(97*(x/400)+24*(r/100)-leap+(r%100)/4)*86400+946684800+86400
+    }
+}
+
+// Signed long long operations after the int leap count is formed.
+#[inline(always)]
+pub open spec fn int64(x:int)->bool { i64::MIN<=x<=i64::MAX }
+
+#[inline(always)]
+pub open spec fn musl_year_defined(t:int)->bool {
+    if 2<=t<=138 { true } else {
+        let x=t-100;
+        let c=x/400;
+        let r=x%400;
+        let a=97*c;
+        let b=a+24*(r/100);
+        let d=b-musl_year_leap(t);
+        let leap_days=d+(r%100)/4;
+        let seconds=x*31536000;
+        &&& int64(x) && int64(seconds) && int32(c)
+        &&& int32(a) && int32(b) && int32(d) && int32(leap_days)
+        &&& int64(seconds+leap_days*86400)
+        &&& int64(seconds+leap_days*86400+946684800)
+        &&& int64(musl_year_seconds(t))
+    }
+}
+
+proof fn year_matches_musl(t:int)
+    ensures
+        legacy_year_domain(t)==musl_year_defined(t),
+        musl_year_seconds(t)==january(t+1900)*86400,
+        musl_year_leap(t)==if leap_spec(t+1900) {1int} else {0int},
+{
+    use vstd::arithmetic::div_mod::*;
+    let y=t+1900;
+    january_closed(y);
+    division_step(y,4); division_step(y,100); division_step(y,400);
+    if 2<=t<=138 {
+        let a=t-68;
+        lemma_fundamental_div_mod(a,4);
+        lemma_fundamental_div_mod_converse(y,4,492+a/4,a%4);
+        if y<2000 {
+            lemma_fundamental_div_mod_converse(y,100,19,y-1900);
+            lemma_fundamental_div_mod_converse(y,400,4,y-1600);
+        } else {
+            lemma_fundamental_div_mod_converse(y,100,20,y-2000);
+            lemma_fundamental_div_mod_converse(y,400,5,y-2000);
+        }
+    } else {
+        let x=t-100;
+        let c=x/400;
+        let r=x%400;
+        let s=r%100;
+        lemma_fundamental_div_mod(x,400);
+        lemma_fundamental_div_mod(r,100);
+        lemma_fundamental_div_mod(s,4);
+        lemma_fundamental_div_mod_converse(y,400,5+c,r);
+        lemma_fundamental_div_mod_converse(y,100,20+4*c+r/100,s);
+        lemma_fundamental_div_mod_converse(y,4,500+100*c+25*(r/100)+s/4,s%4);
+        if legacy_year_domain(t) {
+            assert(int32(97*c));
+            assert(-23_000_000<c<23_000_000);
+            assert(-9_200_000_000<x<9_200_000_000);
+        }
+    }
+}
+
+// The month table stores seconds rather than days in the pinned C source.
+#[inline(always)]
+pub open spec fn musl_month_seconds(m:int,leap:bool)->int {
+    let seconds:int=if m==0 {0} else if m==1 {2678400} else if m==2 {5097600}
+        else if m==3 {7776000} else if m==4 {10368000} else if m==5 {13046400}
+        else if m==6 {15638400} else if m==7 {18316800} else if m==8 {20995200}
+        else if m==9 {23587200} else if m==10 {26265600} else {28857600};
+    seconds + if leap && m>=2 {86400int} else {0int}
 }
 
 proof fn january_order(min:int,max:int)
@@ -540,7 +635,7 @@ verus! {
 #[unsafe(no_mangle)]
 pub extern "C" fn __month_to_secs(month: c_int, is_leap: c_int) -> (r: c_int)
     ensures r as int == if 0 <= month < 12 {
-        (common_prefix(month as int) + if is_leap != 0 && month >= 2 { 1int } else { 0int }) * 86400
+        musl_month_seconds(month as int, is_leap != 0)
     } else { 0int },
 {
     legacy_month(month, is_leap)
@@ -554,17 +649,18 @@ pub extern "C" fn __month_to_secs(month: c_int, is_leap: c_int) -> (r: c_int)
 pub unsafe extern "C" fn __year_to_secs(year: i64, is_leap: *mut c_int,
     Tracked(slot): Tracked<&mut Option<PointsTo<i32>>>,
 ) -> (r: i64)
-    requires legacy_year_domain(year as int) && is_leap@.addr != 0 ==>
+    requires musl_year_defined(year as int) && is_leap@.addr != 0 ==>
         *old(slot) is Some && old(slot)->0.ptr() == is_leap,
-    ensures r == if legacy_year_domain(year as int) {
-            gregorian_epoch(year as int + 1900, 1, 1) * 86400
+    ensures r == if musl_year_defined(year as int) {
+            musl_year_seconds(year as int)
         } else { 0int },
-        if legacy_year_domain(year as int) && is_leap@.addr != 0 {
+        if musl_year_defined(year as int) && is_leap@.addr != 0 {
             &&& *final(slot) is Some && final(slot)->0.ptr() == is_leap
             &&& final(slot)->0.is_init()
-            &&& final(slot)->0.value() == if leap_spec(year as int + 1900) { 1i32 } else { 0i32 }
+            &&& final(slot)->0.value() == musl_year_leap(year as int)
         } else { *final(slot) == *old(slot) },
 {
+    proof { year_matches_musl(year as int); }
     match legacy_year(year) {
         None => 0,
         Some((seconds, leap)) => {

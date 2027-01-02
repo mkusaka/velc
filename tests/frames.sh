@@ -12,7 +12,26 @@ if [[ ! -f $archive ]]; then archive=$lib/libc.a; fi
 out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
 cc=$musl/bin/musl-gcc
-for name in strings/token-frame strings/substring-guard strings/append-frame strings/copy-pad strings/key-mask civil/frame; do
+# One name in a line, so that parallel additions merge.
+names=(
+    strings/token-frame
+    strings/zero-frame
+    strings/substring-guard
+    strings/append-frame
+    strings/copy-pad
+    strings/key-mask
+    wide/bounded-length
+    pointer-return/forward-frame
+    civil/frame
+    search/queue-frame
+    wire/read-frame
+    stdio-ext/config-frame
+    stdio-ext/status-frame
+    strings/bcmp-frame
+    math-edges/nan-frame
+    exit-registry/finalize-frame
+)
+for name in "${names[@]}"; do
     d=$out/${name//\//-}
     mkdir "$d"
     "$cc" -std=gnu11 -O2 -fPIC -fno-builtin -Wall -Wextra -Werror -c "$here/$name.c" -o "$d/test.o"

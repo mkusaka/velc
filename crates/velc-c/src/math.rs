@@ -118,13 +118,17 @@ pub extern "C" fn scalblnf(x: f32, n: i64) -> (r: f32)
 verus! {
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn nan(tag: *const c_char) -> f64 {
-    scale::nan(tag)
+pub extern "C" fn nan(tag: *const c_char) -> (r: f64)
+    ensures f64_to_bits(r) == 0x7ff8_0000_0000_0000,
+{
+    velc_math::representation::decode_binary64(scale::nan(tag))
 }
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub extern "C" fn nanf(tag: *const c_char) -> f32 {
-    scale::nanf(tag)
+pub extern "C" fn nanf(tag: *const c_char) -> (r: f32)
+    ensures f32_to_bits(r) == 0x7fc0_0000,
+{
+    velc_math::representation::decode_binary32(scale::nanf(tag))
 }
 }
 

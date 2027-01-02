@@ -75,7 +75,9 @@ NATIVE = "proven on emitted bytes"
 VERDICTS = (PROVEN, NATIVE, COMPLETE, FORM, LIMITS, PARTLY, NOT, NONE)
 # Only entries with a full emitted-route result and a checked measure in the
 # assembly gate. These independent proofs do not promote the Rust safety verdict.
+NATIVE_ZERO_FORWARD = {"bzero", "explicit_bzero"}
 NATIVE_MEMORY = {"strlen", "memcmp", "memcpy", "memmove", "memset"}
+NATIVE_COPY_FORWARD = {"bcopy": "memmove", "mempcpy": "memcpy"}
 ENTRY, OTHER, TRUST, CODE = "the entry is ordinary Rust", "ordinary Rust:", "trusted without a named assumption", "assembly of"
 # Functions whose contract was read and found to state everything that C says of the
 # result. The script only checks that the function is verified and has an `ensures`.
@@ -87,7 +89,7 @@ __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l
 isalnum_l isalpha_l isblank_l iscntrl_l isdigit_l isgraph_l islower_l isprint_l ispunct_l isspace_l isupper_l isxdigit_l tolower_l toupper_l
 abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
 __signbit __signbitf finite finitef
-ns_put16 ns_put32
+ns_get16 ns_get32 ns_put16 ns_put32
 __sched_cpucount
 htons ntohs htonl ntohl inet_lnaof inet_netof inet_makeaddr
 gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
@@ -128,6 +130,7 @@ iswprint_l iswpunct_l iswspace_l iswupper_l iswxdigit_l
 towlower towupper towctrans __towlower_l __towupper_l __towctrans_l towlower_l towupper_l towctrans_l
 wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
+nan nanf wcwidth wcswidth wcsnlen insque remque __month_to_secs __year_to_secs
 """.split())
 # Arm conjugation and rand_r retain their complete Kani results.
 WHOLE_X86 = {"conj", "conjf", "rand_r"}
@@ -945,11 +948,30 @@ class Everything:
                 raise SystemExit(f"{symbol} on {arch}: native return bound must disclose {premise}")
             ends = NATIVE
             used.add(premise)
+        if symbol == "bcmp":
+            if (owner != "core" or entry["kind"] != "code" or entry["code names"] != "memcmp"
+                    or "!system-call" in marks or not {"I15", "V3", "V16"} <= used):
+                raise SystemExit(f"{symbol} on {arch}: native comparison forwarding scope changed")
+            result, ends = NATIVE, NATIVE
+        if symbol == "__cxa_finalize":
+            if owner != "runtime" or entry["kind"] != "code" or entry["code names"] != "-" or "V13" not in used:
+                raise SystemExit(f"{symbol} on {arch}: native no-op entry or premise changed")
+            result = NATIVE
+        if symbol in NATIVE_ZERO_FORWARD:
+            if (owner != "core" or entry["kind"] != "code" or entry["code names"] != "memset"
+                    or "!system-call" in marks or not {"I15", "V3", "V15"} <= used):
+                raise SystemExit(f"{symbol} on {arch}: native zero forwarding scope changed")
+            result, ends = NATIVE, NATIVE
         if symbol in NATIVE_MEMORY:
             if owner != "core" or entry["kind"] != "code" or marks & {"!system-call", "!pointer-call"}:
                 raise SystemExit(f"{symbol} on {arch}: native proof entry or call scope changed")
             if "V3" not in used:
                 raise SystemExit(f"{symbol} on {arch}: native proof must disclose V3")
+            result, ends = NATIVE, NATIVE
+        if symbol in NATIVE_COPY_FORWARD:
+            if (owner != "core" or entry["kind"] != "code" or entry["code names"] != NATIVE_COPY_FORWARD[symbol]
+                    or "!system-call" in marks or not {"I15", "V3", "V14"} <= used):
+                raise SystemExit(f"{symbol} on {arch}: native copy forwarding scope changed")
             result, ends = NATIVE, NATIVE
         return entry["unit"], safety, result, ends, " ".join(sorted(used, key=lambda n: (n[0], int(n[1:])))) or "-"
 
@@ -1194,7 +1216,7 @@ def wrong_decomposition(right):
 
 
 def check_result_slice_premises(right):
-    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp cfgetispeed cfgetospeed cfmakeraw __fmodeflags".split()
+    borrowed = "a64l ns_get16 ns_get32 ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp cfgetispeed cfgetospeed cfmakeraw __fmodeflags".split()
     descriptors = [f"{prefix}{stem}{suffix}" for stem in ("wctype", "wctrans")
                    for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
     case = [f"{prefix}{stem}{suffix}" for stem in ("towlower", "towupper", "towctrans")
@@ -1226,6 +1248,14 @@ def check_result_slice_premises(right):
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):
                     raise SystemExit(f"--test: {name} on {arch} needs full result and premises {wanted}, got {safety}; {result}; {assumptions}")
     for arch in ledger.ARCHES:
+        _, safety, result, ends, assumptions = right.verdicts("bcmp", arch)
+        need = {"I15", "V3", "V16"} | ({"I17"} if arch == "x86_64" else set())
+        if kind(safety) != PARTLY or (result, ends) != (NATIVE, NATIVE) or not need <= set(assumptions.split()):
+            raise SystemExit(f"--test: bcmp on {arch} lost its native forwarding scope")
+        for name, premise in (("wcwidth", "-"), ("wcswidth", "I14 U3")):
+            wanted = ("core", PROVEN, PROVEN, PROVEN, premise)
+            if (got := right.verdicts(name, arch)) != wanted:
+                raise SystemExit(f"--test: {name} on {arch}: expected {wanted}, got {got}")
         if right.verdicts("__fmodeflags", arch)[3] != PROVEN:
             raise SystemExit(f"--test: __fmodeflags on {arch} lost its checked scan measure")
         mask = "O4 U3 V1" if arch == "aarch64" else "U3 V2"
@@ -1234,6 +1264,10 @@ def check_result_slice_premises(right):
             _, safety, result, _, assumptions = right.verdicts(name, arch)
             if (safety, result, assumptions) != (PROVEN, PROVEN, expected):
                 raise SystemExit(f"--test: {name} on {arch} lacks its checked result or exact view premises")
+        for name in NATIVE_ZERO_FORWARD:
+            _, safety, result, ends, assumptions = right.verdicts(name, arch)
+            if kind(safety) != PARTLY or (result, ends) != (NATIVE, NATIVE) or not {"I15", "V3", "V15"} <= set(assumptions.split()):
+                raise SystemExit(f"--test: {name} on {arch} lost its native zeroing scope")
         for name in NATIVE_MEMORY:
             need = {"V3", "I14", "I16"} if name == "strlen" else {"V3", "I15"}
             if arch == "x86_64" and name in {"memcmp", "memcpy", "memmove"}:
@@ -1241,6 +1275,12 @@ def check_result_slice_premises(right):
             _, safety, result, ends, assumptions = right.verdicts(name, arch)
             if (result, ends) != (NATIVE, NATIVE) or safety == NATIVE or not need <= set(assumptions.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks its scoped native verdict or premises")
+    for arch in ledger.ARCHES:
+        for name in NATIVE_COPY_FORWARD:
+            _, safety, result, ends, assumptions = right.verdicts(name, arch)
+            need = {"I15", "V3", "V14"} | ({"I17"} if arch == "x86_64" else set())
+            if kind(safety) != PARTLY or (result, ends) != (NATIVE, NATIVE) or not need <= set(assumptions.split()):
+                raise SystemExit(f"--test: {name} on {arch} lost its native forwarding scope")
     for name, premise in quad_leaf_termination.PREMISES.items():
         _, safety, result, ends, assumptions = right.verdicts(name, "aarch64")
         if safety == NATIVE or kind(result) not in (COMPLETE, LIMITS) or ends != NATIVE or premise not in assumptions.split():
@@ -1427,9 +1467,6 @@ def wrong():
     for name in ("widen", "widen_part"):
         if ("crates/velc-mb/src/wide16_aarch64.rs", name) not in callees or ("crates/velc-mb/src/lib.rs", name) in callees:
             raise SystemExit(f"--test: run_inner does not resolve wide16::{name} to its declared module")
-    # The AArch64 half of a function with a call for each machine leads nowhere on x86-64.
-    if kind(got := right.verdicts("thrd_yield", "x86_64")[2]) != NOT:
-        raise SystemExit(f"--test: thrd_yield has no contract, but is {got}")
     for text, want in (("{ #[cfg(target_arch = \"x86_64\")] { a(1); } b(2) }", "{  b(2) }"), ("#[cfg(not(target_arch = \"aarch64\"))] let x = [a(1); 2]; b(x)", " b(x)"),
                        ("{ #[cfg(target_arch = \"x86_64\")] a(1) }", "{ }"), ("#[cfg(target_arch = \"aarch64\")] a(1); b(2)",) * 2,
                        ('if cfg!(target_arch = "x86_64") { x86() } else { arm() }', '{ arm() }'),
@@ -1459,7 +1496,10 @@ def wrong():
             return
         raise SystemExit(f"--test: accepted {what}")
     for arch in ledger.ARCHES:
-        for name in ("aio_error", "getpid"):
+        _, safety, result, termination, premises = right.verdicts("__cxa_finalize", arch)
+        if (safety, result, termination, premises) != (PROVEN, NATIVE, PROVEN, "V13"):
+            raise SystemExit(f"--test: __cxa_finalize on {arch} lost its native frame or verified return")
+        for name in ("aio_error", "getpid", "thrd_yield"):
             if kind(right.verdicts(name, arch)[2]) != COMPLETE:
                 raise SystemExit(f"--test: {name} lost its bounded result on {arch}")
         expected = COMPLETE if arch == "aarch64" else LIMITS
@@ -1468,10 +1508,15 @@ def wrong():
     saved_x86 = bounded.X86
     try:
         bounded.X86 = {unit: names for unit, names in saved_x86.items() if unit != "aio"}
+        bounded.X86["thread_unit"] = " ".join(h for h in saved_x86["thread_unit"].split() if h != "c11_yield")
         right.harness_kinds.cache_clear()
         if (kind(right.verdicts("aio_error", "aarch64")[2]) != COMPLETE
                 or kind(right.verdicts("aio_error", "x86_64")[2]) in (COMPLETE, LIMITS)):
             raise SystemExit("--test: an AArch64-only harness credited x86-64 aio_error")
+        # Without its native harness the AArch64 call must not provide an x86-64 result.
+        yield_kinds = tuple(kind(right.verdicts("thrd_yield", arch)[2]) for arch in ("aarch64", "x86_64"))
+        if yield_kinds != (COMPLETE, NOT):
+            raise SystemExit(f"--test: thrd_yield must have only the AArch64 verdict: {yield_kinds}")
     finally:
         bounded.X86 = saved_x86
         right.harness_kinds.cache_clear()

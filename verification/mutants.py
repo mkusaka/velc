@@ -135,6 +135,13 @@ GMTIME_ADDRESS = ("civil", "standalone.rs", "__gmtime_r", "ptr_mut_write(out,", 
 ARM_SUBSTRING_KEYS = ("core", STRING + "verified_find.rs", "both_marks", "both_key_mask(p,q,first,last,", "both_key_mask(p,q,last,last,")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", STRING + "wide.rs", "wcsnlen", "    let ghost view = if n == 0", "    if n == 0 { return 1; }\n    let ghost view = if n == 0"),
+    ("core", STRING + "wide.rs", "wcsnlen", "unsafe { length(s, n, Tracked(words), Ghost(view)) }", "(unsafe { length(s, n, Tracked(words), Ghost(view)) }) ^ 1"),
+    ("search", "standalone.rs", "insque", "insert_after(q, k, item), ring),", "insert_after(q, k+1, item), ring),"),
+    ("search", "standalone.rs", "remque", "without(q, k), ring),", "without(q, k+1), ring),"),
+    ("civil", "standalone.rs", "__month_to_secs", "musl_month_seconds(month as int, is_leap != 0)", "musl_month_seconds(month as int, is_leap != 0) + 86400int"),
+    ("civil", "standalone.rs", "__year_to_secs", "musl_year_seconds(year as int)", "musl_year_seconds(year as int) + 86400int"),
+    ("core", STRING + "width.rs", "wcwidth", "}\n    r\n}", "}\n    r ^ 1\n}"),
     ("core", "velc-sort/src/lib.rs", "bsearch",
      "unsafe {search_array(key as *const u8,base as *const Raw,n,size,cmp,cells,answers) as P}",
      "let hit = unsafe {search_array(key as *const u8,base as *const Raw,n,size,cmp,cells,answers) as P}; hit.with_addr(hit.addr() ^ 1)"),
@@ -264,6 +271,8 @@ POST_ONLY = [
     ("intparse", "standalone.rs", "a64l", "\n    w as i32 as i64\n", "\n    w as i64\n"),
     ("velc-bytes", "wmem.rs", "wmemchr", "source.addr() + i * 4", "source.addr() + i * 0"),
     ("velc-bytes", "wmem.rs", "wmemcmp", "cmp(a, b, n, Tracked(words))", "cmp(b, a, n, Tracked(words))"),
+    ("net_unit", "wire.rs", "ns_get16", "load16(p, Tracked(input))", "load16(p, Tracked(input)) ^ 1"),
+    ("net_unit", "wire.rs", "ns_get32", "load32(p, Tracked(input))", "load32(p, Tracked(input)) ^ 0x80000000"),
     ("net_unit", "wire.rs", "ns_put16", "Tracked(out), [a, b]", "Tracked(out), [b, a]"),
     ("net_unit", "wire.rs", "ns_put32", "Tracked(out), [a, b, c, d]", "Tracked(out), [a, b, d, c]"),
     *(("net_unit", "ip.rs", name, f"checks::swap{width}(x)", f"checks::swap{width}(x ^ 1)")
@@ -1140,6 +1149,10 @@ ROWS = [
                 assert(0x80000001u32 & 0x7fffffff == 1 && 1u32 & 0x7fffffff == 1) by (bit_vector);
                 assert(sound(room(c), inv.constant().initial));
             }"""),
+    ("stdio", "streams.rs", "setvbuf", "unsafe { Buffer::replace(b, start, cap) };", "Buffer::unbuffered(b);"),
+    ("stdio", "streams.rs", "setvbuf", "ptr_mut_write(fp, Tracked(flags), bits | F_SVB)", "ptr_mut_write(fp, Tracked(flags), bits ^ F_SVB)"),
+    ("stdio", "streams.rs", "setvbuf", "if line_mode {", "if mode == 1 {"),
+    ("stdio", "stdio_ext.rs", "setlinebuf", "setvbuf(p, ptr::null_mut(), 1, 0,", "setvbuf(p, ptr::null_mut(), 0, 0,"),
     ("stdio", "streams.rs", "__fmodeflags", "Text::known(mode,", "Text::known(mode.with_addr(mode.addr() ^ 1),"),
     ("stdio", "streams.rs", "__fmodeflags", "\n    plan.flags\n}", "\n    plan.flags ^ 1\n}"),
     ("stdio", "output_bounds.rs", "build_mode", "ModePlan{access,", "ModePlan{access:access & WR,"),
@@ -1587,11 +1600,13 @@ ROWS = [
     ("stdio", "wide_streams.rs", "encode_piece", "if wc==0 {return Some((used,true));}", ""),
     ("stdio", "wide_streams.rs", "write_wide", "if n==0 {return 0;}", ""),
     ("stdio", "wide_streams.rs", "add", " || text.len()>1024-self.used", ""),
-    ("stdio", "wide_streams.rs", "next", "if window.len()<4 {window.len()} else {4}", "window.len()"),
-    ("stdio", "wide_streams.rs", "next", "if window.len()<4 {window.len()} else {4}", "4"),
-    ("stdio", "wide_streams.rs", "next", "if n!=0 {", "{"),
-    ("stdio", "wide_streams.rs", "next", "f.unread(c as u8);", "f.unread(c as u8);f.unread(c as u8);"),
-    ("stdio", "wide_streams.rs", "next", "if c<0 {", "if c<-1 {"),
+    ("stdio", "wide_streams.rs", "widen_line_ascii", "if b>=128 {return (i,false);}", ""),
+    ("stdio", "wide_streams.rs", "widen_line_ascii", "if b==10 {return (i,true);}", ""),
+    ("stdio", "wide_streams.rs", "next_oriented", "if window.len()<4 {window.len()} else {4}", "window.len()"),
+    ("stdio", "wide_streams.rs", "next_oriented", "if window.len()<4 {window.len()} else {4}", "4"),
+    ("stdio", "wide_streams.rs", "next_oriented", "if n!=0 {", "{"),
+    ("stdio", "wide_streams.rs", "next_oriented", "f.unread(c as u8);", "f.unread(c as u8);f.unread(c as u8);"),
+    ("stdio", "wide_streams.rs", "next_oriented", "if c<0 {", "if c<-1 {"),
     ("stdio", "compat_cvt.rs", "give", "text.len()+1)}", "text.len())}"),
     ("stdio", "compat_cvt.rs", "report", "to.set(0,point);", "to.set(1,point);"),
     ("strtod", "scaled.rs", "increment", "\n    if mode==0 {above || tie && odd}", "\n    if mode==0 {above || tie}"),
@@ -2518,6 +2533,7 @@ ROWS = [
     ("core", STRING + "wide.rs", "wcsxfrm_l", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,Tracked(&mut *dest))", "write(d,payload,1,Tracked(&mut *dest))"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,Tracked(&mut *dest));", "write(d,payload,0,Tracked(&mut *dest));\n        if len + 1 < cap { write(d,len+1,0,Tracked(&mut *dest)); }"),
+    ("core", STRING + "width.rs", "span", "            return -1;", "            return narrowing(total);"),
     ("core", STRING + "width.rs", "wcswidth", "columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a))", "columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a)) ^ 1"),
     ("core", STRING + "width.rs", "wcswidth", "if n == 0 { return 0; }", "if n == 0 { return 1; }"),
     ("core", STRING + "lib.rs", "strcpy", "\n    d\n", "\n    s as *mut c_char\n"),
@@ -3264,7 +3280,7 @@ spec"""),
     ("net_unit", "wire_names.rs", "usable", "if space>254 {254}", "if space>255 {255}"),
     ("net_unit", "wire_names.rs", "message", "if end.addr()>begin.addr() {end.addr()-begin.addr()} else {0}", "end.addr().wrapping_sub(begin.addr())"),
     ("net_unit", "wire.rs", "ns_put16", "ptr_mut_write(p as *mut [u8; 2]", "ptr_mut_write(p.with_addr(p.addr() ^ 1) as *mut [u8; 2]"),
-    ("net_unit", "wire.rs", "load32", "bytes(p, 4)", "bytes(p, 3)"),
+    ("net_unit", "wire.rs", "load32", "*at(s, 3)", "*at(s, 4)"),
     ("net_unit", "wire_comp.rs", "compress", "requires 0<src@.addr<usize::MAX,", "requires src@.addr!=0,"),
     ("net_unit", "wire_comp.rs", "compress", "if s.len()>253 {return -1;}", "if s.len()>254 {return -1;}"),
     ("net_unit", "wire_comp.rs", "compress", "if space<=0 {return -1;}", "if space<0 {return -1;}"),
@@ -3544,7 +3560,7 @@ spec"""),
     ("ldso", "tables.rs", "own", "self.other & 3 == 3 && self.shndx", "self.other & 3 != 3 && self.shndx"),
     ("ldso", "tables.rs", "own", "protected && self.kind()", "self.kind()"),
     ("ldso", "tables.rs", "own", "self.bind() == 0 ||", "self.bind() == 1 ||"),
-    ("core", STRING + "wide.rs", "wcsnlen", "length(s, n, Tracked(ma)", "length(ptr(s, 1), n, Tracked(ma)"),
+    ("core", STRING + "wide.rs", "wcsnlen", "length(s, n, Tracked(words)", "length(ptr(s, 1), n, Tracked(words)"),
     ("core", STRING + "wide.rs", "wcsrchr", "find::<true>(s, c, Tracked(ma)", "find::<true>(ptr(s, 1), c, Tracked(ma)"),
 ]
 # Code that only exists on x86-64.
@@ -3901,7 +3917,12 @@ X86_ENV = [
     ("velc-c", "fenv_x86_entry.rs", "fesetenv", "\n    r\n", "\n    r ^ 1\n"),
 ]
 X86_THREAD_SELF = ("thread_unit", "standalone.rs", "__velc_self/2", "\n    current_record()\n", "\n    core::ptr::null_mut()\n")
-POST_ONLY += [X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *ARM_SELECTION,
+SCALAR_NAN = [
+    ("velc-c", "math.rs", "nan", "decode_binary64(scale::nan(tag))", "decode_binary64(scale::nan(tag) ^ 1)"),
+    ("velc-c", "math.rs", "nanf", "decode_binary32(scale::nanf(tag))", "decode_binary32(scale::nanf(tag) ^ 1)"),
+]
+ROWS += SCALAR_NAN
+POST_ONLY += [*SCALAR_NAN, X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *ARM_SELECTION,
               *X86_INTEGER, *ARM_SCALING, *X86_ENV, X86_THREAD_SELF, *X86_SELECTION]
 if platform.machine() in ("aarch64", "arm64"):
     ROWS += AARCH64_ROWS + ARM_INTEGER + ARM_SELECTION + ARM_SCALING

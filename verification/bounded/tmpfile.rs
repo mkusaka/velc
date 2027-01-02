@@ -18,13 +18,18 @@ calls! { memory_descriptor, native => model, crate::__errno_location:
 
 static mut PROC_NAME: Option<(usize, u32)> = None;
 static mut NAME_IMAGE: [u8; 25] = [0; 25];
+static mut NAME_BYTES: usize = 0;
 
 unsafe extern "C" fn proc_name(out: *mut c_char, fd: u32) {
     unsafe {
         let previous = PROC_NAME;
         assert!(previous.is_none());
         PROC_NAME = Some((out.addr(), fd));
-        out.cast::<[u8; 25]>().write(NAME_IMAGE);
+        assert!(calls::ERRNO == calls::BEFORE);
+        let mut image = NAME_IMAGE;
+        let len = NAME_BYTES;
+        image[len - 1] = 0;
+        ptr::copy_nonoverlapping(image.as_ptr(), out.cast(), len);
     }
 }
 
@@ -43,7 +48,13 @@ unsafe fn chdir_kernel(
             let name = core::ptr::with_exposed_provenance::<u8>(a);
             let (built, _) = PROC_NAME.unwrap();
             kani::assert(
-                a == built && name.add(at).read() == NAME_IMAGE[at],
+                a == built
+                    && name.add(at).read()
+                        == if at + 1 < NAME_BYTES {
+                            NAME_IMAGE[at]
+                        } else {
+                            0
+                        },
                 "fchdir forwards the procfd path unchanged",
             );
         }
@@ -73,6 +84,8 @@ fn directory_descriptor() {
         calls::BEFORE = errno;
         calls::ERRNO = errno;
         NAME_IMAGE = kani::any();
+        // /proc/self/fd/, one to ten decimal digits, and a terminator.
+        NAME_BYTES = 16 + usize::from(kani::any::<u8>() % 10);
     }
     let result = fchdir(fd);
     let [number, first, ..] = unsafe { calls::CALLS[0] };

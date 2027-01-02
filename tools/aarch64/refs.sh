@@ -60,7 +60,7 @@ if [[ $mode == all ]]; then bounded & kani_pid=$!; fi
 pinned musl https://github.com/ifduyue/musl.git 9fa28ece75d8a2191de7c5bb53bed224c5947417 & a=$!
 pinned libc-test https://github.com/bytecodealliance/libc-test.git 18e28496adee3d84fefdda6efcb9c5b8996a2398 & b=$!
 pinned apps/lua-5.4.7 https://github.com/lua/lua.git 1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3 & c=$!
-pinned apps/busybox-1.37.0 https://git.busybox.net/busybox be7d1b7b1701d225379bc1665487ed0871b592a5 & d=$!
+pinned apps/busybox-1.37.0 https://github.com/vda-linux/busybox_mirror be7d1b7b1701d225379bc1665487ed0871b592a5 & d=$!
 archive apps/make.tgz https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz \
     dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3 & e=$!
 archive apps/sq.zip https://sqlite.org/2025/sqlite-amalgamation-3500400.zip \

@@ -10,19 +10,19 @@ use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref};
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/stdio.rs"]
-mod bounded;
+pub(super) mod bounded;
 
 verus! {
-const FLAG_OFFSET: usize = 16;
-const LINE_OFFSET: usize = 36;
-const BUFFER_OFFSET: usize = 40;
+pub(crate) const FLAG_OFFSET: usize = 16;
+pub(crate) const LINE_OFFSET: usize = 36;
+pub(crate) const BUFFER_OFFSET: usize = 40;
 const FRONT_OFFSET: usize = 40;
 const END_OFFSET: usize = 48;
 const NO_READ: u32 = 4;
 const NO_WRITE: u32 = 8;
 const ERROR_BIT: u32 = 32;
 
-spec fn field_at<T>(p: *const u8, off: usize, field: &PointsTo<T>) -> bool {
+pub(crate) open spec fn field_at<T>(p: *const u8, off: usize, field: &PointsTo<T>) -> bool {
     p@.addr + off <= usize::MAX && field.is_init() &&
         field.ptr() == p.with_addr((p@.addr + off) as usize) as *mut T
 }
@@ -297,13 +297,45 @@ pub extern "C" fn __fsetlocking(_stream: *const u8, _mode: i32) -> (r: i32)
 extern "C" fn _flushlbf() {
     unsafe { fflush(ptr::null()) };
 }
+verus! {
+/// # Safety
+/// The caller serializes the live FILE as for setvbuf. No replacement storage is used.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn setlinebuf(p: *const c_void) {
-    unsafe { setvbuf(p, ptr::null_mut(), 1, 0) };
+unsafe extern "C" fn setlinebuf(p: *const u8,
+    Tracked(flags): Tracked<&mut PointsTo<u32>>,
+    Tracked(line): Tracked<&mut PointsTo<i32>>,
+    Tracked(buffer): Tracked<&mut PointsTo<Buffer>>,
+)
+    requires config_fields(p, old(flags), old(line), old(buffer)),
+    ensures config_fields(p, final(flags), final(line), final(buffer)),
+        final(line).value() == if old(buffer).value()@.capacity > 0 { NEWLINE } else { -1i32 },
+        final(flags).value() == old(flags).value() | F_SVB,
+        final(buffer).value() == old(buffer).value(),
+{
+    unsafe { setvbuf(p, ptr::null_mut(), 1, 0, Tracked(flags), Tracked(line), Tracked(buffer)) };
 }
+
+/// # Safety
+/// The live FILE and any replacement storage are as for setvbuf.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn setbuffer(p: *const c_void, buf: *mut u8, size: usize) {
-    unsafe { setvbuf(p, buf, if buf.is_null() { 2 } else { 0 }, size) };
+unsafe extern "C" fn setbuffer(p: *const u8, buf: *mut u8, size: usize,
+    Tracked(flags): Tracked<&mut PointsTo<u32>>,
+    Tracked(line): Tracked<&mut PointsTo<i32>>,
+    Tracked(buffer): Tracked<&mut PointsTo<Buffer>>,
+)
+    requires config_fields(p, old(flags), old(line), old(buffer)),
+        config_storage(old(buffer).value(), buf, size, 0),
+    ensures config_fields(p, final(flags), final(line), final(buffer)),
+        final(line).value() == -1,
+        final(flags).value() == old(flags).value() | F_SVB,
+        config_result(old(buffer).value(), final(buffer).value(), buf, size, if buf@.addr == 0 { 2 } else { 0 }),
+{
+    unsafe { setvbuf(p, buf, if buf.addr() == 0 { 2 } else { 0 }, size, Tracked(flags), Tracked(line), Tracked(buffer)) };
+}
 }
 
 /// The line is in the buffer, or in storage of the stream if it was not

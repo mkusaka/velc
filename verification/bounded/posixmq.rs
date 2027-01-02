@@ -25,3 +25,34 @@ calls! { all, native => model, crate::__errno_location, velc_thread::cancel::sys
     point mq_timedreceive(d, m, n, p, t) => mq_timedreceive [d, m, n, p, t];
     point mq_receive(d, m, n, p) => mq_timedreceive [d, m, n, p, 0];
 }
+
+// musl src/mq/mq_unlink.c examines only the first byte and remaps EPERM.
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(native, model)]
+#[kani::stub(crate::__errno_location, calls::errno)]
+fn unlink_name() {
+    let (first, next, before): (u8, u8, i32) = kani::any();
+    let mut name = [first, next, 0];
+    let p = name.as_mut_ptr().cast::<c_char>().cast_const();
+    calls::frame_raw_errno(before);
+    let result = unsafe { mq_unlink(p) };
+    calls::one_request(
+        "call",
+        numbers::mq_unlink,
+        &[p.addr() + usize::from(first == b'/')],
+    );
+    let answer = unsafe { calls::ANSWERS[0] };
+    kani::assume(answer == 0 || calls::failed(answer));
+    assert!(result == if answer == 0 { 0 } else { -1 });
+    let want = match answer as isize {
+        0 => before,
+        -1 => 13,
+        error => -error as i32,
+    };
+    kani::assert(
+        unsafe { calls::ERRNO } == want,
+        "mq_unlink maps EPERM to EACCES",
+    );
+    assert!(name[0] == first && name[1] == next && name[2] == 0);
+}

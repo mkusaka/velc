@@ -267,3 +267,64 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0251 Check native stdio adapter results](0251-bounded-stdio-results.md) | Adopted | Ten small stdio names are checked completely by Kani. |
 | 2027-01-02 | [0252 Check native signal mask and single-call adapters](0252-bounded-signal-adapters.md) | Adopted | Seven signal and mask adapters are checked completely by Kani. |
 | 2027-01-02 | [0253 Check native filesystem view and directory-descriptor results](0253-bounded-filesystem-views.md) | Adopted | Three filesystem and descriptor wrappers are checked completely by Kani. |
+| 2027-01-02 | [0254 Check partial-item reads and untouched native outputs](0254-bounded-frames.md) | Adopted | Kani compares short reads of `getw`, every live stream member and uninitialized results. |
+| 2027-01-02 | [0255 Keep the current Arm AVL repair layout](0255-arm-avl-repair-layout.md) | Trial not adopted | Two Arm `tsearch` layouts gained nothing over the present tree repair. |
+| 2027-01-02 | [0256 Hold the Arm Bessel setup trials](0256-arm-bessel-shared-setup.md) | Trial not adopted | Shared Arm Bessel setup saved less than 15 ns on the ranked rows. |
+| 2027-01-02 | [0257 Buffer legacy crypt input up to each block boundary](0257-crypt-block-buffering.md) | Adopted | Legacy crypt buffers input to each block boundary and is faster than musl on both CPUs. |
+| 2027-01-02 | [0258 Widen the buffered ASCII prefix of a wide line](0258-fgetws-buffered-ascii.md) | Adopted | `fgetws` widens a buffered ASCII prefix at once. |
+| 2027-01-02 | [0259 Give fixed UTF-8 and UTF-16 conversions a Unicode loop](0259-iconv-fixed-unicode.md) | Adopted | Fixed UTF-8 and UTF-16 conversions have a loop of their own. |
+| 2027-01-02 | [0260 Keep the seven-digit scanf exponent emitter](0260-loop-scanf-exponent-digits.md) | Trial not adopted | A digit loop for scanf exponents saved 48 bytes in one root and cost 16 in another. |
+| 2027-01-02 | [0261 Keep printf decimal limb conversion inline](0261-outline-printf-limb-text.md) | Trial not adopted | Outlining the printf limb text made both roots larger. |
+| 2027-01-02 | [0262 Keep normalized x86-64 exact decimal powers in the table](0262-pack-x86-fine-decimal-powers.md) | Trial not adopted | Rebuilding normalized x86-64 powers saved about 600 bytes and lost speed. |
+| 2027-01-02 | [0263 Keep x86-64 decimal multiplier words together](0263-pack-x86-decimal-table-words.md) | Trial not adopted | Packing the zero low words of the x86-64 powers saved about 200 bytes and lost speed. |
+| 2027-01-02 | [0264 Bind FILE buffer-window entries to the actual fields](0264-result-stdio-buffer-entries.md) | Adopted | Five stream window entries are proved on the actual fields. |
+| 2027-01-02 | [0265 Try sharing regex tag writes between the matching engines](0265-share-regex-tag-writes.md) | Trial not adopted | Sharing regex tag writes on both CPUs lost speed on x86-64. |
+| 2027-01-02 | [0266 Try sharing regex tag writes only on AArch64](0266-share-arm-regex-tag-writes.md) | Adopted | Arm alone shares the regex tag writes and saves 332 bytes. |
+| 2027-01-02 | [0267 Do not use variable-length iconv page suffixes on x86-64](0267-trim-iconv-identity-prefixes.md) | Trial not adopted | Variable-length iconv page suffixes saved 7,840 bytes and lost speed. |
+| 2027-01-02 | [0268 Try sharing the ASCII half of legacy iconv pages](0268-share-iconv-ascii-halves.md) | Adopted | Legacy iconv pages share their ASCII half, about 6.5 KB smaller and faster. |
+| 2027-01-02 | [0269 Keep the separate narrow decimal scanf fallback](0269-share-narrow-scan-ring.md) | Trial not adopted | One decimal ring for the narrow scanner saved 1.3 KB and lost speed. |
+| 2027-01-02 | [0270 Keep sequential and positional printf execution separate](0270-share-printf-execution.md) | Trial not adopted | Sequential and positional printf keep separate execution. |
+| 2027-01-02 | [0271 Keep the scanf refill continuation inline](0271-share-scanf-refill-first.md) | Trial not adopted | A shared scanf refill made `fscanf` larger. |
+| 2027-01-02 | [0272 Keep typed buffer growth inline on x86-64](0272-share-typed-buffer-growth.md) | Trial not adopted | Typed buffer growth stays inline on x86-64. |
+| 2027-01-02 | [0273 Verify FILE buffer configuration](0273-stdio-buffer-configuration.md) | Adopted | `setvbuf` and its three adapters are proved on the actual fields. |
+| 2027-01-02 | [0274 Prove the executing stdio mode parser entry](0274-stdio-mode-entry.md) | Adopted | `__fmodeflags` is proved for every terminated mode string. |
+| 2027-01-02 | [0275 Keep the binary80 tangent polynomial temporaries on the x87 stack](0275-tan80-resident-polynomial.md) | Adopted | The binary80 tangent keeps its temporaries on the x87 stack. |
+| 2027-01-02 | [0276 Check native spawn descriptor actions and C11 scheduling results](0276-bounded-spawn-descriptors-c11.md) | Adopted | 21 descriptor, spawn action, query and C11 names are checked completely by Kani. |
+| 2027-01-02 | [0277 Keep the narrow scanf text bridge](0277-carry-narrow-scanf-scale.md) | Trial, not adopted | saves 1.1 KB on x86-64, but 22 of 112 timing rows fail |
+| 2027-01-02 | [0278 Try sharing the January base of timezone transitions](0278-share-timezone-january-base.md) | Adopted | `localtime` is 680 B smaller on x86-64 and 480 B on AArch64, all timing rows pass |
+| 2027-01-02 | [0279 Keep the raw errno recorder compatible with initialization checking](0279-bounded-errno-recorder.md) | Adopted | an initialized pair instead of an `Option`, which Kani cannot track beside uninitialized output |
+| 2027-01-02 | [0280 Drop unused wide-character palette entries](0280-trim-wide-case-palettes.md) | Adopted | 540 B less in every program with wide-character case tables, all timing rows pass |
+| 2027-01-02 | [0281 Check the native FILE status entries and their frames](0281-stdio-status-frame.md) | Adopted | `feof`, `ferror`, `clearerr` and `fileno` with their uncontended locks; contention stays open |
+| 2027-01-02 | [0282 Check native leaf adapters and timer handles](0282-bounded-batch-two-leaves.md) | Adopted | 19 more names per CPU checked completely by Kani |
+| 2027-01-02 | [0283 Verify the binary32 and binary64 NaN entries](0283-scalar-nan-entry-contracts.md) | Adopted | the two entries are proven to return musl's words, objects unchanged |
+| 2027-01-02 | [0284 Native legacy capacity and PTY names](0284-bounded-legacy-capacity-pty.md) | Adopted | the four processor and page counts, `ptsname` and `ptsname_r` checked completely by Kani |
+| 2027-01-02 | [0285 Native locale selection and release adapters](0285-bounded-locale-lifetimes.md) | Adopted | `uselocale`, `freelocale` and `duplocale` checked up to the allocator |
+| 2027-01-02 | [0286 Native number adapters](0286-bounded-number-adapters.md) | Adopted | `difftime`, `l64a` and `reallocarray` checked completely by Kani |
+| 2027-01-02 | [0287 Native stdio position adapters](0287-bounded-stdio-positioning.md) | Adopted | `fseek`, `ftell`, `fgetpos` and `fsetpos` hand over the exact operands and errno |
+| 2027-01-02 | [0288 Native setvbuf buffer setup](0288-bounded-stdio-setup.md) | Trial not adopted | Kani's pointer addition does not carry into the object bits; velc agrees with musl; harness withdrawn, `setvbuf` not promoted |
+| 2027-01-02 | [0289 Check the no-op C++ finalizer entry](0289-cxa-finalize-frame.md) | Adopted | `__cxa_finalize` is one return instruction in the archive and the owned interpreter |
+| 2027-01-02 | [0290 Bind the scalar column width to musl's unsigned tests](0290-scalar-column-width.md) | Adopted | `wcwidth` is proven for every word, including negative ones, objects unchanged |
+| 2027-01-02 | [0291 Prove the bound and result of wcswidth](0291-bounded-column-width.md) | Adopted | `wcswidth` is proven at its C entry; a sum above `INT_MAX` stays -1 |
+| 2027-01-02 | [0292 Compute address policy and scope together](0292-share-resolver-address-policy.md) | Adopted | `getaddrinfo` scans each address once for policy and scope: 432 B less on x86-64, 332 to 336 B on AArch64 |
+| 2027-01-02 | [0293 Keep the resolver's existing canonical and domain copies](0293-share-resolver-canonical-copy.md) | Trial not adopted | one shared copy of the canonical name: 88 B more on x86-64 |
+| 2027-01-02 | [0294 Keep the binary80 scanner's bounded text fallback](0294-normalized-binary80-scan-fallback.md) | Trial not adopted | a smaller text fallback for binary80 in `fscanf`; the bounded parser stays |
+| 2027-01-02 | [0295 Keep the full-width wide-character endpoints](0295-plane-local-wide-endpoints.md) | Trial not adopted | 16-bit endpoints per Unicode plane: 3,088 B less, but 28 of 44 rows slower on x86-64 |
+| 2027-01-02 | [0296 Preserve queue order through insque and remque](0296-queue-order.md) | Adopted | `insque` and `remque` keep the order of linear and circular queues, objects unchanged |
+| 2027-01-02 | [0297 Match the pinned calendar arithmetic at both archive entries](0297-pinned-calendar-arithmetic.md) | Adopted | `__month_to_secs` and `__year_to_secs` are proven against the branches of musl, objects unchanged |
+| 2027-01-02 | [0298 Refuse the wide key-search trials](0298-refuse-wide-key-search-trials.md) | Rejected | proven routes for `wcschr` and `wcsrchr` were up to 39 % slower on short scans |
+| 2027-01-02 | [0299 Prove the bounded wide length at the C entry](0299-bounded-wide-length.md) | Adopted | `wcsnlen` is proven to return the first NUL or the bound; a zero bound reads nothing |
+| 2027-01-02 | [0300 Use an exact ratio proposal for the short binary80 cut](0300-propose-x86-binary80-ratio.md) | Adopted | a direct quotient proposes the binary80 result on x86-64: `fscanf` and `sscanf` 968 B less, `strtold` 2,744 B |
+| 2027-01-02 | [0301 Try omitting empty JIS and Korean iconv rows](0301-omit-empty-iconv-rows.md) | Trial not adopted | tables without empty JIS and Korean rows: up to 1,688 B less on x86-64, but conversions up to 22.7 % slower |
+| 2027-01-02 | [0302 Keep resolver TCP send setup inlined](0302-share-resolver-tcp-send.md) | Trial not adopted | one shared DNS-over-TCP send body: 340 to 360 B more on AArch64, at most 40 B less on x86-64 |
+| 2027-01-03 | [0303 Run the bounded checks in parts](0303-split-bounded-jobs.md) | Adopted | the Kani jobs of CI run in parts: AArch64 50 to about 21 minutes, x86-64 25 to about 16 |
+| 2027-01-02 | [0304 Share concatenation and alternation node construction on x86-64](0304-share-regex-ast-join.md) | Adopted | one body joins the nodes of an expression on x86-64: 1,872 B less; AArch64 keeps the inlined form |
+| 2027-01-03 | [0305 Shorten the step of the back reference matcher](0305-regex-backtrack-speed.md) | Adopted with refusals | fewer state lookups: long back references 3 to 7 % faster, still about twice the time of musl |
+| 2027-01-03 | [0306 Prove the network-order integer reads at their C entries](0306-wire-integer-reads.md) | Adopted | `ns_get16` and `ns_get32` have a complete result proof at the C entry on both CPUs; objects unchanged |
+| 2027-01-03 | [0307 Check the emitted bcopy and mempcpy forwarding](0307-native-copy-forwarding.md) | Adopted | the emitted `bcopy` and `mempcpy` are checked as forwarding to the proven copies: complete result on both CPUs, objects unchanged |
+| 2027-01-02 | [0308 Pack iconv alias records](0308-pack-iconv-aliases.md) | Adopted | names of iconv sets are kept inline with their length: about 1.4 KB less on both CPUs, late names open 25 to 33 % faster |
+| 2027-01-02 | [0309 Keep the separate narrow floating quotient workspace](0309-reuse-scanf-ratio-numerator.md) | Trial not adopted | reusing the numerator of the narrow quotient saves only 32 B on x86-64 |
+| 2027-01-02 | [0310 Keep the scanf decimal window reader inline](0310-share-scanf-decimal-window.md) | Trial not adopted | one body for the decimal window of scanf saves up to 352 B, but 12 and 18 of 68 timing rows fail |
+| 2027-01-03 | [0311 Check the shipped zeroing wrappers](0311-native-zero-forwarding.md) | Adopted | the emitted `bzero` and `explicit_bzero` are checked as zero fills by the proven `memset`: complete result on both CPUs, objects unchanged |
+| 2027-01-03 | [0312 Run Alpine's packages on velc against musl](0312-real-packages.md) | Adopted | unmodified Alpine binaries run on velc and on musl and are compared: 21 first cases equal on both CPUs; weekly, outside the landing run |
+| 2027-01-03 | [0313 Check the emitted bcmp tail transfer](0313-native-bcmp-forwarding.md) | Adopted | the emitted `bcmp` is checked as a tail transfer to the proven `memcmp`: complete result on both CPUs, objects unchanged |
+| 2027-01-03 | [0314 The loader fuzzer reported a damaged object's own death as velc's](0314-loader-fuzz-abort.md) | Adopted | the 16 loader findings were deaths of the damaged object itself; the worker checks that by single steps before it reports |

@@ -600,3 +600,7 @@ pub extern "C" fn l64a(x: c_long) -> (r: *mut c_char)
     l64a_buffer_address()
 }
 }
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/intparse.rs"]
+mod bounded;

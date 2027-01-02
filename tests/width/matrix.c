@@ -36,6 +36,8 @@ int main(void){
                 if(!observation(p*65536+j))return 5;
         for(unsigned i=0;i<65536;i++)if(!observation(next()))return 6;
         if(!row((wchar_t *)mem,0) || !row(end,0))return 7;
+        errno=97;
+        if(wcswidth(NULL,0)!=0 || errno!=97)return 7;
         *begin=L'\0';
         if(!row(begin,SIZE_MAX))return 8;
         for(size_t j=1;j<=128;j++){

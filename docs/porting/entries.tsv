@@ -1595,10 +1595,10 @@ fgetwc	aarch64	stdio	code	-	!pointer-call __velc_stream_enter __velc_stream_leav
 fgetwc	x86_64	stdio	code	-	!pointer-call __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next
 fgetwc_unlocked	aarch64	stdio	code	__fgetwc_unlocked getwc_unlocked	!pointer-call velc_stdio::streams::wide_streams::next
 fgetwc_unlocked	x86_64	stdio	code	__fgetwc_unlocked getwc_unlocked	!pointer-call velc_stdio::streams::wide_streams::next
-fgetws	aarch64	stdio	code	fgetws_unlocked	!pointer-call __errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next
-fgetws	x86_64	stdio	code	fgetws_unlocked	!pointer-call __errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next
-fgetws_unlocked	aarch64	stdio	code	fgetws	!pointer-call __errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next
-fgetws_unlocked	x86_64	stdio	code	fgetws	!pointer-call __errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::wide_streams::next
+fgetws	aarch64	stdio	code	fgetws_unlocked	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_stream_enter __velc_stream_leave __velc_stream_mb_decode velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::underflow
+fgetws	x86_64	stdio	code	fgetws_unlocked	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_stream_enter __velc_stream_leave __velc_stream_mb_decode velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::underflow
+fgetws_unlocked	aarch64	stdio	code	fgetws	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_stream_enter __velc_stream_leave __velc_stream_mb_decode velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::underflow
+fgetws_unlocked	x86_64	stdio	code	fgetws	!pointer-call __ctype_get_mb_cur_max __errno_location __velc_stream_enter __velc_stream_leave __velc_stream_mb_decode velc_lock::threads::MODE velc_stdio::stream_lock::SHARED velc_stdio::streams::underflow
 fgetxattr	aarch64	xattr	code	-	!system-call __errno_location
 fgetxattr	x86_64	xattr	code	-	!system-call __errno_location
 fileno	aarch64	stdio	code	fileno_unlocked	__errno_location __velc_stream_enter __velc_stream_leave velc_lock::threads::MODE velc_stdio::stream_lock::SHARED
@@ -2009,8 +2009,8 @@ hypotf	aarch64	core	code	-	-
 hypotf	x86_64	core	code	-	-
 hypotl	aarch64	quad	code	-	velc_quad::basic::hypot
 hypotl	x86_64	hypot80	code	-	__fpclassifyl sqrtl velc_hypot80::rank80
-iconv	aarch64	iconv	code	-	__errno_location velc_iconv::convert velc_iconv::pages::PAGES velc_iconv::unicode::<false:bool> velc_iconv::unicode::<true:bool>
-iconv	x86_64	iconv	code	-	__errno_location velc_iconv::convert velc_iconv::pages::PAGES velc_iconv::unicode::<false:bool> velc_iconv::unicode::<true:bool>
+iconv	aarch64	iconv	code	-	__errno_location velc_iconv::convert velc_iconv::pages::IBM1047 velc_iconv::pages::PAGES velc_iconv::unicode::<false:bool> velc_iconv::unicode::<true:bool>
+iconv	x86_64	iconv	code	-	__errno_location velc_iconv::convert velc_iconv::pages::IBM1047 velc_iconv::pages::PAGES velc_iconv::unicode::<false:bool> velc_iconv::unicode::<true:bool>
 iconv_close	aarch64	iconv	code	-	__errno_location free
 iconv_close	x86_64	iconv	code	-	__errno_location free
 iconv_open	aarch64	iconv	code	-	__errno_location malloc strlen velc_iconv::kind
@@ -2998,7 +2998,7 @@ recvmmsg	x86_64	msg	code	-	!pointer-call !system-call __errno_location __velc_ca
 recvmsg	aarch64	msg	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 recvmsg	x86_64	msg	code	-	!pointer-call !system-call __errno_location __velc_cancel_exit __velc_cp_gate
 regcomp	aarch64	regex	code	-	!pointer-call <velc_regex::ast::Ast>::cat <velc_regex::ast::Ast>::iter <velc_regex::ast::Ast>::literal <velc_regex::expand::Expander>::copy <velc_regex::parse::Parser>::atom <velc_regex::positions::EmptyPath>::find <velc_regex::positions::Positions>::copy <velc_regex::tnfa::Tnfa>::connect core::ptr::drop_glue::<velc_regex::positions::EmptyPath> core::ptr::drop_glue::<velc_regex::positions::Positions> core::ptr::drop_glue::<velc_regex::tags::Layout> core::ptr::drop_glue::<velc_regex::tnfa::Tnfa> free malloc memcpy memset realloc strlen velc_regex::tags::run
-regcomp	x86_64	regex	code	-	!pointer-call <velc_regex::ast::Ast>::cat <velc_regex::ast::Ast>::iter <velc_regex::ast::Ast>::literal <velc_regex::expand::Expander>::copy <velc_regex::parse::Parser>::atom <velc_regex::positions::EmptyPath>::find <velc_regex::positions::Positions>::copy <velc_regex::tnfa::Tnfa>::connect core::ptr::drop_glue::<velc_regex::positions::EmptyPath> core::ptr::drop_glue::<velc_regex::positions::Positions> core::ptr::drop_glue::<velc_regex::tags::Layout> core::ptr::drop_glue::<velc_regex::tnfa::Tnfa> free malloc memcpy memset realloc strlen velc_regex::tags::run
+regcomp	x86_64	regex	code	-	!pointer-call <velc_regex::ast::Ast>::iter <velc_regex::ast::Ast>::join <velc_regex::ast::Ast>::literal <velc_regex::expand::Expander>::copy <velc_regex::parse::Parser>::atom <velc_regex::positions::EmptyPath>::find <velc_regex::positions::Positions>::copy <velc_regex::tnfa::Tnfa>::connect core::ptr::drop_glue::<velc_regex::positions::EmptyPath> core::ptr::drop_glue::<velc_regex::positions::Positions> core::ptr::drop_glue::<velc_regex::tags::Layout> core::ptr::drop_glue::<velc_regex::tnfa::Tnfa> free malloc memcpy memset realloc strlen velc_regex::tags::run
 regerror	aarch64	regex	code	-	__velc_lctrans strlen
 regerror	x86_64	regex	code	-	__velc_lctrans strlen
 regexec	aarch64	regex	code	-	!pointer-call __ctype_get_mb_cur_max free velc_regex::search

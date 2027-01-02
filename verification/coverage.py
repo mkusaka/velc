@@ -113,7 +113,7 @@ EXPORTED = {"velc::strings::compatibility::strcoll_l": "__strcoll_l", "velc::str
 STDIO_EXT_MODULE = "velc_stdio::streams::stdio_ext"
 STDIO_EXT_ADAPTERS = ("__fsetlocking", "__freadable", "__fwritable", "__flbf", "__fbufsize",
                       "__fpending", "__freadahead", "__freading", "__fwriting",
-                      "__freadptr", "__freadptrinc", "__fseterr", "__fpurge")
+                      "__freadptr", "__freadptrinc", "__fseterr", "__fpurge", "setbuffer", "setlinebuf")
 
 
 def validate(known):
@@ -171,7 +171,7 @@ def validate(known):
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
             # The stream entries themselves; any aliases are checked in the ELF.
-            if symbol in ("fgetc", "fputc", "getc", "getc_unlocked", "putc", "__fmodeflags") and f"velc_stdio::streams::{symbol}" in known:
+            if symbol in ("fgetc", "fputc", "getc", "getc_unlocked", "putc", "__fmodeflags", "setvbuf", "setbuf") and f"velc_stdio::streams::{symbol}" in known:
                 direct.append(f"velc_stdio::streams::{symbol}")
             symbols[symbol] = {
                 "surfaces": surfaces, "classification": group["classification"],
@@ -202,6 +202,7 @@ def main():
                            ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),
                            ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc"),
                            ("velc_stdio::streams", "__fmodeflags"), ("velc_avl", "tsearch"),
+                           ("velc_stdio::streams", "setvbuf"), ("velc_stdio::streams", "setbuf"),
                            *((STDIO_EXT_MODULE, symbol) for symbol in STDIO_EXT_ADAPTERS)):
         check(symbols[symbol]["named_adapter_in_verus"] == [f"{module}::{symbol}"], f"no verified adapter named for {symbol}")
     for name, symbol in EXPORTED.items():

@@ -17,6 +17,47 @@ use {crate::arch::native_syscall as native, calls::kernel as model};
 point!(crate::arch::syscall);
 #[cfg(target_arch = "x86_64")]
 point!(calls::kernel);
+static mut CONF: Option<i32> = None;
+static mut CONF_REPLY: (i64, i32, i32) = (0, 0, 0);
+
+extern "C" fn conf_reply(name: i32) -> i64 {
+    unsafe {
+        let prior = CONF;
+        let (result, before, after) = CONF_REPLY;
+        kani::assert(
+            prior.is_none() && calls::ERRNO == before,
+            "legacy capacity delegate sees caller errno",
+        );
+        CONF = Some(name);
+        calls::ERRNO = after;
+        result
+    }
+}
+
+// musl 1.2.6 src/conf/legacy.c and the selector values in include/unistd.h.
+#[kani::proof]
+#[kani::stub(super::sysconf, conf_reply)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn legacy_capacity() {
+    let (value, before, after, which): (i64, i32, i32, u8) = kani::any();
+    unsafe {
+        CONF_REPLY = (value, before, after);
+        calls::ERRNO = before;
+    }
+    let (got, name, expected) = match which & 3 {
+        0 => (i64::from(get_nprocs_conf()), 83, i64::from(value as i32)),
+        1 => (i64::from(get_nprocs()), 84, i64::from(value as i32)),
+        2 => (get_phys_pages(), 85, value),
+        _ => (get_avphys_pages(), 86, value),
+    };
+    let query = unsafe { CONF };
+    kani::assert(
+        query == Some(name),
+        "legacy capacity selects the matching sysconf query",
+    );
+    assert!(got == expected && unsafe { calls::ERRNO } == after);
+}
+
 static mut WAITS: usize = 0;
 /// In place of the wait for the threads that use shared memory.
 fn no_users(_: Tracked<crate::seen::Comer>) -> Tracked<crate::vm::guests::Empty> {

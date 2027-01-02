@@ -21,6 +21,10 @@ static const struct {
     {"repeated-tags", "^(a*)(a*)$", "aaaaaaaaaaaaaaaa", REG_EXTENDED, 1},
     {"backref", "^\\(ab\\)\\1$", "abab", 0, 1},
     {"backref-miss", "^\\(ab\\)\\1$", "abac", 0, 0},
+    /* Long searches with choices: short and long tag rows. */
+    {"backref-repeat", "\\1\\(a\\{0,\\}\\)\\{66\\}", "aa", 0, 1},
+    {"backref-groups",
+     "\\(a*\\)\\(a*\\)\\(a*\\)\\(a*\\)\\(a*\\)\\(a*\\)\\(a*\\)\\(a*\\)\\1x", "aaaaaa", 0, 0},
     {"utf8-class", "^([[:alpha:]]+)([[:digit:]]+)$", "éé12", REG_EXTENDED, 1},
     {"compile-simple", "ab", "ab", REG_EXTENDED | REG_NOSUB, 1},
     {"compile-join", "^((ab|ac){2,4}|[xy]z)$", "abac", REG_EXTENDED, 1},
