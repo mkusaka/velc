@@ -24,3 +24,10 @@ did not link: the 128-bit division needs `__udivti3`, absent from the
 standalone archive. Use the existing binary80 decimal workspace's
 unsigned word divider and its unchanged nonzero divisor and register
 premises, then test the actual closure.
+
+X86-64 attribution 53321600921 saved 968 B in each `fscanf` and
+`sscanf` layout, and 2,744/2,752 B in `strtold`; `strtod` and `wcstod`
+were unchanged. `normal_cut80` is 945 B in either scanner layout.
+Verify 53321607560 passed. Restore the native floating-input harness,
+include the corrected-binade witness under all x87 PC/RC settings,
+and pair both scanner and public `strtold` cases before adoption.
