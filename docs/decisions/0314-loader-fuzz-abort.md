@@ -32,7 +32,10 @@ reported the worker does the load again in a traced child, one instruction at a
 time, and drops the death if the child runs an instruction outside of libc.so,
 the worker and the vDSO. A loader that dies before it gets there is reported.
 
-Blind: a loader error that shows only after the code of a damaged object ran.
+Blind: a loader error that shows only after the code of a damaged object ran, and
+a wrong jump of the loader itself to an address outside of libc.so, because that
+looks the same. Only 3 of the 16 findings had saved files to decode; the cause of
+the others is taken to be the same.
 
 Rejected: excusing every pc 0 (blind to a null call of the loader); reading the
 word at the top of the stack (blind to a jump to 0, no help for `strlen`);
