@@ -1,11 +1,15 @@
 //! Checked critical factorization. Arithmetic is over indices, so no sentinel
 //! -1 pointer or out-of-bounds read is needed, even for the empty pattern.
 #![allow(clippy::too_many_arguments)] // FFI spans and ghost views are independent.
-use crate::extent::Extent;
+use crate::extent::{read_element, Extent};
+#[cfg(verus_keep_ghost)]
+use crate::key_read::KeyRead;
 #[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use crate::lanes::byte_mark;
 #[cfg(target_arch = "aarch64")]
 use crate::lanes::first_byte;
+#[cfg(target_arch = "aarch64")]
+use core::arch::asm;
 use vstd::prelude::*;
 #[path = "wide_two_way.rs"]
 mod wide_two_way;
@@ -318,24 +322,54 @@ spec fn orient(v:Seq<int>, reverse:bool) -> Seq<int> {
     if reverse { Seq::new(v.len(), |i:int| 255-v[i]) } else { v }
 }
 
-/// Byte `i`.
-///
-/// Trusted: one byte load, whose addressing the compiler cannot change.
-#[verifier::external_body]
+proof fn byte_loan(tracked m:&Extent<u8>, s:*const u8, raw:Seq<u8>) -> (tracked loan:KeyRead<'_>)
+    requires m.shows_read(s, raw),
+    ensures s@.addr+raw.len()<=usize::MAX,
+        match loan { KeyRead::String { base, .. } => base == s, _ => false },
+        forall |i:int| 0<=i<raw.len() ==> #[trigger] loan.key_reads(s@.addr+i) &&
+            loan.key_value(s@.addr+i)==raw[i],
+{
+    crate::caller::layouts();
+    let tracked bytes = m.read(s, raw);
+    let from = super::length::scan_origin(*bytes, s, raw);
+    let tracked loan = KeyRead::String { bytes, from, base:s, view:raw };
+    assert(super::length::scan_lanes(*bytes, s, raw, from));
+    assert forall |i:int| 0<=i<raw.len() implies #[trigger] loan.key_reads(s@.addr+i) by {
+        super::length::scan_cell(*bytes, s, raw, from, i);
+    }
+    loan
+}
+
+#[inline(always)]
+fn byte_at(s:*const u8, i:usize, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (p:*const u8)
+    requires mn.shows_read(s, raw), i < raw.len()
+    ensures p@.addr == s@.addr + i, p@.provenance == s@.provenance
+{
+    let p = read_element(s, i, Tracked(mn), Ghost(raw)) as *const u8;
+    proof {
+        mn.read_window(s, raw);
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        crate::caller::layouts();
+    }
+    p
+}
+
+/// Byte `i`, read at the checked address by the native byte probe.
 #[inline(always)]
 unsafe fn observe(s:*const u8, i:usize, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (b:u8)
-    requires mn.shows(s, raw), i < raw.len()
+    requires mn.shows_read(s, raw), i < raw.len()
     ensures b == raw[i as int]
 {
-    // SAFETY: the right to read the bytes of raw, and i is one of them.
-    unsafe { crate::memory::sample(s.add(i)) }
+    let p = byte_at(s, i, Tracked(mn), Ghost(raw));
+    let tracked loan = byte_loan(mn, s, raw);
+    unsafe { crate::memory::sample(p, Tracked(&loan)) }
 }
 
 #[inline(always)]
 #[allow(clippy::manual_range_contains)]
 unsafe fn symbol(s:*const u8, i:usize, fold:bool, rev:bool,
                  Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (r:u8)
-    requires mn.shows(s, raw), i < raw.len()
+    requires mn.shows_read(s, raw), i < raw.len()
     ensures
         r as int == orient(text(raw,fold),rev)[i as int],
         !rev ==> (r==0 <==> raw[i as int]==0)
@@ -355,7 +389,7 @@ struct Counted<T> {
 #[inline(always)]
 unsafe fn critical(s:*const u8, m:usize, fold:bool, rev:bool,
                    Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (out:Counted<(usize,usize)>)
-    requires mn.shows(s, raw), m == raw.len(), m > 0
+    requires mn.shows_read(s, raw), m == raw.len(), m > 0
     ensures factor(orient(text(raw,fold),rev),out.value.0 as int,out.value.1 as int),
             0 <= out.pairs@ <= 2*(m as int)
 {
@@ -375,7 +409,7 @@ unsafe fn critical(s:*const u8, m:usize, fold:bool, rev:bool,
     // Advance the read index directly across equal runs, including period boundaries.
     let mut next=j;
     while next<m
-        invariant mn.shows(s, raw),
+        invariant mn.shows_read(s, raw),
             m == raw.len(), m>0, v==orient(text(raw,fold),rev),
             active(v,k as int,j as int,r as int,p as int),next==j+r,
             0<=pairs<=k+j+r-1
@@ -419,7 +453,7 @@ unsafe fn critical(s:*const u8, m:usize, fold:bool, rev:bool,
 #[inline(never)]
 unsafe fn fold_critical(s:*const u8, m:usize, rev:bool,
                         Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (out:Counted<(usize,usize)>)
-    requires mn.shows(s, raw), m == raw.len(), m > 0
+    requires mn.shows_read(s, raw), m == raw.len(), m > 0
     ensures factor(orient(text(raw,true),rev),out.value.0 as int,out.value.1 as int),
             0 <= out.pairs@ <= 2*(m as int)
 {
@@ -446,7 +480,7 @@ spec fn chosen(v:Seq<int>, w:Pivot) -> bool {
 }
 #[inline(always)]
 unsafe fn choose_pivot(s:*const u8, m:usize, fold:bool, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (w:Pivot)
-    requires mn.shows(s, raw), m==raw.len(), m>0
+    requires mn.shows_read(s, raw), m==raw.len(), m>0
     ensures chosen(text(raw,fold),w), 0 <= w.pairs@ <= 4*(m as int)
 {
     let (fwd,back)=if fold {
@@ -720,7 +754,7 @@ spec fn agreed(a:Seq<int>,b:Seq<int>,i:int,j:int,n:int) -> bool {
 unsafe fn agree(a:*const u8,i:usize,b:*const u8,j:usize,n:usize,
                 Tracked(ma):Tracked<&Extent<u8>>, Ghost(av):Ghost<Seq<u8>>,
                 Tracked(mb):Tracked<&Extent<u8>>, Ghost(bv):Ghost<Seq<u8>>) -> (r:Counted<usize>)
-    requires ma.shows(a, av), mb.shows(b, bv), i+n<=av.len()<=usize::MAX, j+n<=bv.len()<=usize::MAX
+    requires ma.shows_read(a, av), mb.shows_read(b, bv), i+n<=av.len()<=usize::MAX, j+n<=bv.len()<=usize::MAX
     ensures r.value<=n, agreed(text(av,true),text(bv,true),i as int,j as int,r.value as int),
         r.value<n ==> text(av,true)[i+r.value]!=text(bv,true)[j+r.value],
         r.pairs@ == (r.value as int) + (if r.value<n { 1int } else { 0int })
@@ -728,7 +762,7 @@ unsafe fn agree(a:*const u8,i:usize,b:*const u8,j:usize,n:usize,
     let mut t=0usize;
     let ghost mut pairs=0int;
     while t<n
-        invariant ma.shows(a, av), mb.shows(b, bv), t<=n, pairs==t,
+        invariant ma.shows_read(a, av), mb.shows_read(b, bv), t<=n, pairs==t,
             i+n<=av.len()<=usize::MAX, j+n<=bv.len()<=usize::MAX,
             agreed(text(av,true),text(bv,true),i as int,j as int,t as int)
         decreases n-t
@@ -756,7 +790,7 @@ fn far_step(m:usize,k:usize,p:usize) -> (r:usize)
 #[inline(always)]
 unsafe fn plan_step(needle:*const u8,m:usize,fold:bool,w:&Pivot,
                     Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (pair:Counted<(usize,bool)>)
-    requires mn.shows(needle, raw), m==raw.len(), chosen(text(raw,fold),*w)
+    requires mn.shows_read(needle, raw), m==raw.len(), chosen(text(raw,fold),*w)
     ensures step_ok(text(raw,fold),*w,pair.value.0 as int),
             pair.value.1 == full(text(raw,fold),*w), 0 <= pair.pairs@ <= w.k
 {
@@ -777,7 +811,7 @@ unsafe fn plan_step(needle:*const u8,m:usize,fold:bool,w:&Pivot,
     let mut t=0usize;
     let ghost mut pairs=0int;
     while t<w.k
-        invariant mn.shows(needle, raw), t<=w.k, m==raw.len(), v==text(raw,fold), chosen(v,*w),
+        invariant mn.shows_read(needle, raw), t<=w.k, m==raw.len(), v==text(raw,fold), chosen(v,*w),
             same(v,0,w.p as int,t as int), pairs==t
         decreases w.k-t
     {
@@ -807,14 +841,14 @@ spec fn ztext(h:Seq<int>) -> bool {
 #[inline(always)]
 unsafe fn grow(s:*const u8,start:usize,end:usize,fold:bool,
                Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (r:Option<usize>)
-    requires mn.shows(s, raw), ztext(text(raw,fold)), start<raw.len()
+    requires mn.shows_read(s, raw), ztext(text(raw,fold)), start<raw.len()
     ensures
         r.is_some() ==> r.unwrap()<raw.len() && r.unwrap()>=end,
         r.is_none() ==> end>=raw.len()
 {
     let mut j=start;
     while j<end
-        invariant mn.shows(s, raw), j<raw.len(), ztext(text(raw,fold))
+        invariant mn.shows_read(s, raw), j<raw.len(), ztext(text(raw,fold))
         decreases end-j
     {
         let b=unsafe { symbol(s,j,fold,false,Tracked(mn), Ghost(raw)) };
@@ -829,7 +863,7 @@ unsafe fn grow(s:*const u8,start:usize,end:usize,fold:bool,
 #[inline(always)]
 unsafe fn right(hay:*const u8, needle:*const u8, pos:usize, m:usize, fold:bool,
                 k:usize,memo:usize,Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>,Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (r:Counted<usize>)
-    requires mh.shows(hay, hraw), mn.shows(needle, raw),
+    requires mh.shows_read(hay, hraw), mn.shows_read(needle, raw),
         m==raw.len(), k<m, memo<=m, pos+m<=hraw.len()<=usize::MAX,
         section(text(hraw,fold),text(raw,fold),pos as int,0,memo as int)
     ensures
@@ -860,7 +894,7 @@ unsafe fn right(hay:*const u8, needle:*const u8, pos:usize, m:usize, fold:bool,
     let ghost start=j as int;
     let ghost mut pairs=0int;
     while j<m
-        invariant mh.shows(hay, hraw), mn.shows(needle, raw),
+        invariant mh.shows_read(hay, hraw), mn.shows_read(needle, raw),
             h==text(hraw,fold), v==text(raw,fold), k<=j<=m, m==raw.len(),
             pos+m<=hraw.len()<=usize::MAX, section(h,v,pos as int,k as int,j as int),
             start==(if memo>k { memo as int } else { k as int }), start<=j, pairs==j-start
@@ -879,7 +913,7 @@ unsafe fn right(hay:*const u8, needle:*const u8, pos:usize, m:usize, fold:bool,
 #[inline(always)]
 unsafe fn left(hay:*const u8, needle:*const u8, pos:usize, _m:usize,fold:bool,
                k:usize,memo:usize,Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>,Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (r:Counted<bool>)
-    requires mh.shows(hay, hraw), mn.shows(needle, raw),
+    requires mh.shows_read(hay, hraw), mn.shows_read(needle, raw),
         _m==raw.len(), k<_m, memo<=_m, pos+_m<=hraw.len()<=usize::MAX,
         section(text(hraw,fold),text(raw,fold),pos as int,0,memo as int),
         section(text(hraw,fold),text(raw,fold),pos as int,k as int,_m as int)
@@ -910,7 +944,7 @@ unsafe fn left(hay:*const u8, needle:*const u8, pos:usize, _m:usize,fold:bool,
     let mut j=k;
     let ghost mut pairs=0int;
     while j>memo
-        invariant mh.shows(hay, hraw), mn.shows(needle, raw),
+        invariant mh.shows_read(hay, hraw), mn.shows_read(needle, raw),
             h==text(hraw,fold), v==text(raw,fold), j<=k<_m, _m==raw.len(),
             pos+_m<=hraw.len()<=usize::MAX, section(h,v,pos as int,j as int,_m as int),
             section(h,v,pos as int,0,memo as int), pairs==k-j, pairs>=0,
@@ -982,7 +1016,7 @@ proof fn match_charge(m:int,k:int,memo:int,step:int,periodic:bool)
 unsafe fn skip_starts(hay:*const u8, needle:*const u8, pos:usize, m:usize, n:usize, known:usize,
                       fold:bool, binary:bool, Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>)
     -> (r:(usize,usize))
-    requires mh.shows(hay, hraw), mn.shows(needle, raw),
+    requires mh.shows_read(hay, hraw), mn.shows_read(needle, raw),
         m==raw.len(), m>0, pos<=hraw.len()<=usize::MAX, excluded(text(hraw,fold),text(raw,fold),pos as int),
         binary ==> n==hraw.len(), !binary ==> ztext(text(hraw,fold)) && known<hraw.len()
     ensures
@@ -993,20 +1027,66 @@ unsafe fn skip_starts(hay:*const u8, needle:*const u8, pos:usize, m:usize, n:usi
     (pos,known)
 }
 
-/// At which of 16 starts the first and the last byte of the needle are equal.
-///
-/// Trusted: the mask of the machine. Both groups are inside the haystack.
+/// Which of the 16 candidate starts match both keys in the actual borrowed windows.
 #[cfg(target_arch = "aarch64")]
 #[verifier::external_body]
 #[inline(always)]
+unsafe fn both_key_mask(p:*const u8,q:*const u8,first:u8,last:u8,
+                        Tracked(m):Tracked<&crate::key_read::KeyRead<'_>>) -> (mask:u64)
+    requires match *m {
+        KeyRead::String { base, .. } => p@.provenance == base@.provenance && q@.provenance == base@.provenance,
+        _ => false,
+    },
+        forall |j:int| 0<=j<16 ==> #[trigger] m.key_reads(p@.addr+j),
+        forall |j:int| 0<=j<16 ==> #[trigger] m.key_reads(q@.addr+j),
+    ensures forall |j:int| 0<=j<16 ==>
+        #[trigger] byte_mark(mask,j)==(m.key_value(p@.addr+j)==first && m.key_value(q@.addr+j)==last)
+{
+    let mask: u64;
+    // SAFETY: both 16-byte windows are borrowed and readable.
+    unsafe {
+        asm!("dup v2.16b, {a:w}", "dup v3.16b, {b:w}", "ldr q0, [{p}]", "ldr q1, [{q}]",
+             "cmeq v0.16b, v0.16b, v2.16b", "cmeq v1.16b, v1.16b, v3.16b", "and v0.16b, v0.16b, v1.16b",
+             "shrn v0.8b, v0.8h, #4", "fmov {m}, d0",
+             p = in(reg) p, q = in(reg) q, a = in(reg) u32::from(first), b = in(reg) u32::from(last),
+             m = lateout(reg) mask, out("v0") _, out("v1") _, out("v2") _, out("v3") _,
+             options(nostack, readonly, preserves_flags));
+    }
+    mask
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
 unsafe fn both_marks(hay:*const u8, pos:usize, gap:usize, first:u8, last:u8,
                      Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>) -> (mask:u64)
-    requires mh.shows(hay,hraw), pos+gap+16<=hraw.len()
+    requires mh.shows_read(hay,hraw), pos+gap+16<=hraw.len()
     ensures forall |j:int| 0<=j<16 ==>
         #[trigger] byte_mark(mask,j)==(hraw[pos+j]==first && hraw[pos+j+gap]==last)
 {
-    // SAFETY: the precondition.
-    unsafe { super::block::both_mask(hay.add(pos),hay.add(pos+gap),first,last) }
+    let tracked loan = byte_loan(mh,hay,hraw);
+    proof { assert(pos as int + (gap as int) < hraw.len() <= usize::MAX); }
+    let end = pos + gap;
+    let p = byte_at(hay,pos,Tracked(mh),Ghost(hraw));
+    let q = byte_at(hay,end,Tracked(mh),Ghost(hraw));
+    proof {
+        assert forall |j:int| 0<=j<16 implies #[trigger] loan.key_reads(p@.addr+j) by {
+            assert(loan.key_reads(hay@.addr+(pos as int+j)));
+        }
+        assert forall |j:int| 0<=j<16 implies #[trigger] loan.key_reads(q@.addr+j) by {
+            assert(loan.key_reads(hay@.addr+(end as int+j)));
+        }
+    }
+    let mask = unsafe { both_key_mask(p,q,first,last,Tracked(&loan)) };
+    proof {
+        assert forall |j:int| 0<=j<16 implies
+            #[trigger] byte_mark(mask,j)==(hraw[pos+j]==first && hraw[pos+j+gap]==last) by {
+            assert(loan.key_reads(hay@.addr+(pos as int+j)));
+            assert(loan.key_reads(hay@.addr+(end as int+j)));
+            assert(loan.key_value(p@.addr+j)==hraw[pos as int+j]);
+            assert(loan.key_value(q@.addr+j)==hraw[end as int+j]);
+        }
+    }
+    mask
 }
 
 /// The earliest of 16 starts where both bytes are equal, or 16.
@@ -1014,7 +1094,7 @@ unsafe fn both_marks(hay:*const u8, pos:usize, gap:usize, first:u8, last:u8,
 #[inline(always)]
 unsafe fn starts16(hay:*const u8, pos:usize, gap:usize, first:u8, last:u8,
                    Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>) -> (r:usize)
-    requires mh.shows(hay,hraw), pos+gap+16<=hraw.len()
+    requires mh.shows_read(hay,hraw), pos+gap+16<=hraw.len()
     ensures r<=16,
         forall |i:int| pos<=i<pos+r ==> #[trigger] hraw[i]!=first || hraw[i+gap]!=last
 {
@@ -1033,7 +1113,7 @@ unsafe fn starts16(hay:*const u8, pos:usize, gap:usize, first:u8, last:u8,
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn look(s:*const u8, known:usize, want:usize, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (r:usize)
-    requires mn.shows(s, raw), ztext(text(raw,false)), known<raw.len()<=usize::MAX
+    requires mn.shows_read(s, raw), ztext(text(raw,false)), known<raw.len()<=usize::MAX
     ensures known<=r<raw.len()
 {
     if known>=want { return known; }
@@ -1051,7 +1131,7 @@ unsafe fn look(s:*const u8, known:usize, want:usize, Tracked(mn):Tracked<&Extent
 unsafe fn skip_starts(hay:*const u8, needle:*const u8, pos:usize, m:usize, n:usize, known:usize,
                       fold:bool, binary:bool, Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>)
     -> (r:(usize,usize))
-    requires mh.shows(hay, hraw), mn.shows(needle, raw),
+    requires mh.shows_read(hay, hraw), mn.shows_read(needle, raw),
         m==raw.len(), m>0, pos<=hraw.len()<=usize::MAX, excluded(text(hraw,fold),text(raw,fold),pos as int),
         binary ==> n==hraw.len(), !binary ==> ztext(text(hraw,fold)) && known<hraw.len()
     ensures
@@ -1066,7 +1146,7 @@ unsafe fn skip_starts(hay:*const u8, needle:*const u8, pos:usize, m:usize, n:usi
     let mut at=pos;
     let mut seen=known;
     loop
-        invariant mh.shows(hay, hraw), mn.shows(needle, raw),
+        invariant mh.shows_read(hay, hraw), mn.shows_read(needle, raw),
             !fold, h==text(hraw,fold), v==text(raw,fold), m==raw.len(), m>0,
             first==raw[0], last==raw[m-1],
             pos<=at<=hraw.len()<=usize::MAX, excluded(h,v,at as int),
@@ -1101,7 +1181,7 @@ unsafe fn skip_starts(hay:*const u8, needle:*const u8, pos:usize, m:usize, n:usi
 #[inline(always)]
 unsafe fn first_start(hay:*const u8, needle:*const u8, gap:usize, n:usize, fold:bool, binary:bool,
                       Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (r:usize)
-    requires mh.shows(hay, hraw), mn.shows(needle, raw), gap<raw.len(), binary ==> n==hraw.len(),
+    requires mh.shows_read(hay, hraw), mn.shows_read(needle, raw), gap<raw.len(), binary ==> n==hraw.len(),
         !binary ==> ztext(text(hraw,fold)) && hraw.len()<=usize::MAX
     ensures r<=hraw.len(), excluded(text(hraw,fold),text(raw,fold),r as int), !binary ==> r<hraw.len(),
         !binary && !fold && gap==0 ==> hraw[r as int]==0 || hraw[r as int]==raw[0]
@@ -1189,7 +1269,7 @@ proof fn window_eq(x:u32,y:u32,mask:u32,a:Seq<u8>,b:Seq<u8>,p:int)
 unsafe fn short_string(hay:*const u8,needle:*const u8,m:usize,
     Tracked(mh):Tracked<&Extent<u8>>,Ghost(a):Ghost<Seq<u8>>,
     Tracked(mn):Tracked<&Extent<u8>>,Ghost(b):Ghost<Seq<u8>>) -> (r:Counted<Option<usize>>)
-    requires mh.shows(hay,a),mn.shows(needle,b),1<=m<=4,m==b.len(),a.len()<=usize::MAX,
+    requires mh.shows_read(hay,a),mn.shows_read(needle,b),1<=m<=4,m==b.len(),a.len()<=usize::MAX,
         ztext(text(a,false)),clean(text(b,false))
     ensures answer(text(a,false),text(b,false),r.value),0<=r.pairs@<=a.len()
 {
@@ -1209,7 +1289,7 @@ unsafe fn short_string(hay:*const u8,needle:*const u8,m:usize,
     let mut y=0u32;
     let mut i=0usize;
     while i<m-1
-        invariant mh.shows(hay,a),mn.shows(needle,b),2<=m<=4,m==b.len(),a.len()<=usize::MAX,
+        invariant mh.shows_read(hay,a),mn.shows_read(needle,b),2<=m<=4,m==b.len(),a.len()<=usize::MAX,
             h==text(a,false),v==text(b,false),ztext(h),clean(v),excluded(h,v,start as int),
             i<m,start+i<a.len(),suffix(x,a,start+i,i as int),suffix(y,b,i as int,i as int)
         decreases m-i
@@ -1230,7 +1310,7 @@ unsafe fn short_string(hay:*const u8,needle:*const u8,m:usize,
     let mask=if m==2 {0xffffu32} else if m==3 {0xffffffu32} else {0xffffffffu32};
     let mut pos=start;
     loop
-        invariant mh.shows(hay,a),2<=m<=4,m==b.len(),a.len()<=usize::MAX,
+        invariant mh.shows_read(hay,a),2<=m<=4,m==b.len(),a.len()<=usize::MAX,
             h==text(a,false),v==text(b,false),ztext(h),clean(v),excluded(h,v,pos as int),
             start<=pos,pos+m<=a.len(),suffix(x,a,pos+m-1,m-1),suffix(y,b,m as int,m as int),
             mask==if m==2 {0xffffu32} else if m==3 {0xffffffu32} else {0xffffffffu32}
@@ -1255,7 +1335,7 @@ unsafe fn short_string(hay:*const u8,needle:*const u8,m:usize,
 #[inline(always)]
 unsafe fn matches(hay:*const u8, needle:*const u8, n:usize, m:usize, fold:bool, binary:bool,
                   Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>,Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (r:Counted<Option<usize>>)
-    requires mh.shows(hay, hraw), mn.shows(needle, raw),
+    requires !binary || (m>0 && m<=n) ==> mh.shows_read(hay, hraw) && mn.shows_read(needle, raw),
         m==raw.len(), hraw.len()<=usize::MAX,
         binary ==> n==hraw.len(),
         !binary ==> ztext(text(hraw,fold)) && clean(text(raw,fold))
@@ -1293,7 +1373,7 @@ unsafe fn matches(hay:*const u8, needle:*const u8, n:usize, m:usize, fold:bool, 
     let ghost mut work=0int;
     let mut memo=0usize;
     loop
-        invariant mh.shows(hay, hraw), mn.shows(needle, raw),
+        invariant mh.shows_read(hay, hraw), mn.shows_read(needle, raw),
             h==text(hraw,fold), v==text(raw,fold), m==raw.len(), m>0,
             hraw.len()<=usize::MAX,
             binary ==> n==hraw.len() && n>=m,
@@ -1375,7 +1455,7 @@ unsafe fn matches(hay:*const u8, needle:*const u8, n:usize, m:usize, fold:bool, 
 unsafe fn long_string(hay:*const u8,needle:*const u8,m:usize,
     Tracked(mh):Tracked<&Extent<u8>>,Ghost(a):Ghost<Seq<u8>>,
     Tracked(mn):Tracked<&Extent<u8>>,Ghost(b):Ghost<Seq<u8>>) -> (r:Counted<Option<usize>>)
-    requires mh.shows(hay,a),mn.shows(needle,b),m>4,m==b.len(),a.len()<=usize::MAX,
+    requires mh.shows_read(hay,a),mn.shows_read(needle,b),m>4,m==b.len(),a.len()<=usize::MAX,
         ztext(text(a,false)),clean(text(b,false))
     ensures answer(text(a,false),text(b,false),r.value),0<=r.pairs@<=3*(a.len() as int)+5*(b.len() as int)
 {
@@ -1393,12 +1473,12 @@ pub(super) open spec fn payload(raw:Seq<u8>,binary:bool) -> Seq<u8> {
 /// The first byte was nonzero. Five means the Two-Way search is needed.
 #[inline(always)]
 unsafe fn short_length(needle:*const u8,Tracked(mn):Tracked<&Extent<u8>>,Ghost(raw):Ghost<Seq<u8>>) -> (r:usize)
-    requires mn.shows(needle,raw),zview(raw),raw[0]!=0
+    requires mn.shows_read(needle,raw),zview(raw),raw[0]!=0
     ensures 1<=r<=5, r<=4 ==> r==raw.len()-1, r==5 ==> r<raw.len()
 {
     let mut i=1usize;
     while i<=4
-        invariant mn.shows(needle,raw),zview(raw),1<=i<raw.len(),i<=5
+        invariant mn.shows_read(needle,raw),zview(raw),1<=i<raw.len(),i<=5
         decreases 5-i
     {
         if unsafe { observe(needle,i,Tracked(mn),Ghost(raw)) }==0 { return i; }
@@ -1415,7 +1495,7 @@ unsafe fn short_length(needle:*const u8,Tracked(mn):Tracked<&Extent<u8>>,Ghost(r
 pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
                           fold:bool, binary:bool, Tracked(mh):Tracked<&Extent<u8>>, Ghost(hraw):Ghost<Seq<u8>>, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>)
     -> (result:super::verified_scan::ByPointer)
-    requires mh.shows(hay, hraw), mn.shows(needle, raw),
+    requires !binary || (bound>0 && bound<=n) ==> mh.shows_read(hay, hraw) && mn.shows_read(needle, raw),
         hraw.len()<=usize::MAX, raw.len()<=usize::MAX,
         binary ==> n==hraw.len() && bound==raw.len(),
         !binary ==> zview(hraw) && zview(raw)
@@ -1462,6 +1542,12 @@ pub(super) unsafe fn find(hay:*const u8, needle:*const u8, n:usize, bound:usize,
         }
         len
     };
+    proof {
+        if !binary {
+            mn.read_prefix(needle,raw,(raw.len()-1) as nat);
+            assert(content =~= raw.take((raw.len()-1) as int));
+        }
+    }
     let result=if !binary && !fold {
         if m<=4 {
             unsafe { short_string(hay,needle,m,Tracked(mh),Ghost(hraw),Tracked(mn),Ghost(content)) }

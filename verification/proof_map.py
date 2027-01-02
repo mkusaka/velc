@@ -97,7 +97,7 @@ cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
 strchr strchrnul index strrchr rindex strspn strcspn strpbrk
-memchr memrchr bsearch qsort
+memchr memrchr bsearch qsort strstr strcasestr
 strcat strncat strlcpy strlcat strcpy stpcpy strncpy stpncpy
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
@@ -760,7 +760,10 @@ class Everything:
             borrows = (any("&" in t and not ERASED_ARG.match(t) for t in args)
                        or any(re.match(r"\*\s*(?:const|mut)\b", t) and re.search(rf"\b{re.escape(arg)}\b", requires)
                               for arg, t in f["parameters"]))
-            if borrows and not any(n.startswith("I") for n in named):
+            if f["path"] in ("bsearch", "qsort", "__qsort_r"):
+                if "I18" not in named:
+                    missing.append("I18")
+            elif borrows and not any(n.startswith("I") and n != "I19" for n in named):
                 missing.append("a caller-object premise (group I)")
             if missing:
                 raise SystemExit(f"{symbol} on {arch}: {f['path']} lacks {' and '.join(missing)} for its erased C arguments")
@@ -1237,6 +1240,13 @@ def check_result_slice_premises(right):
         if premise in right.verdicts(name, "x86_64")[4].split():
             raise SystemExit(f"--test: {name} on x86-64 received the Arm leaf premise")
     for arch in ledger.ARCHES:
+        for name in ("strstr", "strcasestr"):
+            _, safety, result, _, used = right.verdicts(name, arch)
+            need = {"I14", "O2", "O9", "U3"} | ({"V12"} if arch == "aarch64" else set())
+            if (safety, result) != (PROVEN, PROVEN) or not need <= set(used.split()):
+                raise SystemExit(f"--test: {name} on {arch} lacks the checked text-search result")
+        if right.verdicts("memmem", arch)[2] == PROVEN:
+            raise SystemExit(f"--test: memmem on {arch} still excludes indeterminate padding")
         for name, extra in (("bsearch", set()), ("qsort", {"O10", "O11"})):
             _, safety, result, ends, used = right.verdicts(name, arch)
             if (safety, result) != (PROVEN, PROVEN) or kind(ends) != PARTLY or not (
@@ -1325,6 +1335,26 @@ def wrong():
     wrong_attribution(rows, right)
     wrong_decomposition(right)
     check_result_slice_premises(right)
+    # Remove the entry loan alone; callback leaves still name I18 and the result may still name I19.
+    loans = right.places["I18"]
+    try:
+        for name in ("bsearch", "qsort", "__qsort_r"):
+            entry_loan = (name, "crates/velc-sort/src/lib.rs", "")
+            if entry_loan not in loans:
+                raise SystemExit(f"--test: missing I18 control premise for {name}")
+            right.places["I18"] = loans - {entry_loan}
+            right.named.cache_clear()
+            for arch in ledger.ARCHES:
+                try:
+                    right.verdicts(name, arch)
+                except SystemExit as failure:
+                    if str(failure) != f"{name} on {arch}: {name} lacks I18 for its erased C arguments":
+                        raise
+                else:
+                    raise SystemExit(f"--test: {name} on {arch} accepted a missing entry-local I18 loan")
+    finally:
+        right.places["I18"] = loans
+        right.named.cache_clear()
     check_float_text_premises(right, rows)
     for arch in ledger.ARCHES:
         for name in ("fgetc", "exit", "fork", "bsearch"):
@@ -1439,11 +1469,12 @@ def wrong():
     refused("an object with a system call that the source does not show", lambda: verdict("abs", 3, rows=marked))
     padding = str(string_pad.SOURCE.relative_to(ROOT))
     for arch in ledger.ARCHES:
-        if "checked native bound: pad_at" not in right.verdicts("strcpy", arch)[3]:
-            raise SystemExit(f"--test: strcpy on {arch} lost its checked padding bound")
-        for name in ("strncat", "strlcat", "strlcpy"):
-            if not right.verdicts(name, arch)[3].startswith(f"{PARTLY}: caller scope"):
-                raise SystemExit(f"--test: {name} on {arch} is missing the caller-scope hold")
+        for name in ("strcpy", "strlcat", "strlcpy"):
+            ends = right.verdicts(name, arch)[3]
+            if kind(ends) != FORM or "checked native bound: pad_at" not in ends:
+                raise SystemExit(f"--test: {name} on {arch} lost its checked padding bound or gained a scope hold")
+        if not right.verdicts("strncat", arch)[3].startswith(f"{PARTLY}: caller scope"):
+            raise SystemExit(f"--test: strncat on {arch} is missing the shared-prefix scope hold")
     original_padding = right.source.text[padding]
     try:
         right.source.text[padding] = original_padding.replace('"subs {n}, {n}, #1"', '"subs {n}, {n}, #0"')

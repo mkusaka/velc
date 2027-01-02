@@ -130,6 +130,7 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # Expose the NUL to the scan without lending the writable append window.
 LCAT_WRITE_LOAN = ("core", STRING + "extended.rs", "shared_lcat_caller", "let cap = 2;", "let cap = 3;")
+ARM_SUBSTRING_KEYS = ("core", STRING + "verified_find.rs", "both_marks", "both_key_mask(p,q,first,last,", "both_key_mask(p,q,last,last,")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     ("core", "velc-sort/src/lib.rs", "bsearch",
@@ -1724,7 +1725,7 @@ ROWS = [
     ("scan", "real.rs", "long", "let mut i=text.len-kept;", "let mut i=text.len-kept-1;"),
     ("scan", "real.rs", "lex", "keep_digit(kept,DIGITS)", "keep_digit(kept,DIGITS+4)"),
     ("scan", "real.rs", "lex", "while i<7&&digits[i]==48", "while digits[i]==48"),
-    ("scan", "real.rs", "spell", "if n<N {*b=c.get();}", "if n<=N {*b=c.get();n+=1;}"),
+    ("scan", "real.rs", "spell", "if n<len {*b=c.get();}", "if n<=len {*b=c.get();n+=1;}"),
     # The path of glob keeps its zero, and the pattern is read up to its end.
     # The path without room for the zero, a cut that stays, a frame that keeps its
     # old neighbour, is lost or freed twice, and a length of another frame.
@@ -2196,7 +2197,8 @@ ROWS = [
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(prev))).next = next;", "tracked_borrow_mut(prev))).prev = next;"),
     ("intparse", "standalone.rs", "a64l", "s as *const u8, i, Ghost", "s as *const u8, i + 1, Ghost"),
     ("wctype", "standalone.rs", "unpack", "(prev >> 8) + 1", "prev >> 8"),
-    ("wctype", "standalone.rs", "unpack", "properties[(end & 255) as usize]", "properties[(end & 127) as usize]"),
+    ("wctype", "standalone.rs", "unpack", "table.codes[(end & 255) as usize]", "table.codes[(end & 127) as usize]"),
+    ("wctype", "standalone.rs", "unpack", "mask as u32, lower, upper", "mask as u32, upper, lower"),
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
     ("wctype", "fnlocale.rs", "at", "i < p.len()", "i <= p.len()"),
     ("wctype", "fnlocale.rs", "class_word", "at(p, base + 2), 0]", "at(p, base + 1), 0]"),
@@ -2585,6 +2587,7 @@ spec"""),
     ("core", STRING + "extended.rs", "memmem", "false, true, Tracked(mh)", "false, false, Tracked(mh)"),
     ("core", STRING + "extended.rs", "strstr", "false, false, Tracked(mh)", "true, false, Tracked(mh)"),
     ("core", STRING + "extended.rs", "strcasestr", "true, false, Tracked(mh)", "false, false, Tracked(mh)"),
+    ("core", STRING + "verified_find.rs", "observe", "byte_at(s, i,", "byte_at(s, 0,"),
     ("core", STRING + "verified_find.rs", "first_start", "        r\n    }", "        r+1\n    }"),
     ("core", STRING + "verified_find.rs", "short_length", "while i<=4", "while i<=3"),
     ("core", STRING + "verified_find.rs", "find", "if short<=4 { short }", "if short<=5 { short }"),
@@ -3716,6 +3719,7 @@ AARCH64_ROWS = [
     ("core", STRING + "wide.rs", "zero_marks", "zero_words(block, Ghost(p)",
      "zero_words(block.with_addr(block.addr() | 4), Ghost(p)"),
     ARM_RECORD_HEAD,
+    ARM_SUBSTRING_KEYS,
     ("mb", "lib.rs", "three", "if pair&0xc0c0!=0x8080 {return None;}",
      "if pair&0xc0c0!=0x8080 && !(128<=b&&192<=c) {return None;}"),
     ("velc-math", "hyper.rs", "tanh_route", "return if h>c { if h>d {4} else {3} }", "return if h>c { if h>d {4} else {4} }"),

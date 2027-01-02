@@ -284,11 +284,17 @@ pub unsafe extern "C" fn memcmp(a: *const c_void, b: *const c_void, n: usize) ->
 #[cfg(test)]
 mod tests;
 
-// Raw observations do not construct a Rust u8 reference over potentially
-// uninitialized bytes of a foreign object representation.
+verus! {
+/// Read the exact observed byte without constructing a Rust reference.
+#[verifier::external_body]
 #[inline(always)]
-pub(crate) unsafe fn sample(p: *const u8) -> u8 {
-    unsafe { raw::byte(p) }
+pub(crate) unsafe fn sample(p: *const u8, Tracked(m): Tracked<&crate::key_read::KeyRead<'_>>) -> (b: u8)
+    requires m.key_reads(p@.addr as int),
+    ensures b == m.key_value(p@.addr as int),
+{
+    // SAFETY: the actual address has a byte loan.
+    unsafe { raw::sample_byte!(p) }
+}
 }
 #[cfg(target_arch = "aarch64")]
 pub(crate) use compare::arm_key_mask;

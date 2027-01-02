@@ -124,13 +124,6 @@ macro_rules! sample_byte {
 }
 pub(super) use sample_byte;
 
-/// Read the observed byte, without constructing a Rust reference to C padding.
-#[inline(always)]
-pub(super) unsafe fn byte(p: *const u8) -> u8 {
-    // SAFETY: the caller has checked there is one byte remaining.
-    unsafe { sample_byte!(p) }
-}
-
 #[inline(always)]
 pub(super) unsafe fn odd16(a: *const u8, b: *const u8) -> u16 {
     let equal: u32;

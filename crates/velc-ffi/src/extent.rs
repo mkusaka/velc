@@ -154,6 +154,18 @@ impl<T> Extent<T> {
         }
     }
 
+    pub(crate) proof fn read_prefix(tracked &self, p: *const T, view: Seq<T>, n: nat)
+        requires self.shows_read(p, view), n <= view.len(),
+        ensures self.shows_read(p, view.take(n as int)),
+    {
+        let k = self.read_origin(p);
+        let prefix = view.take(n as int);
+        assert forall |i: int| 0 <= i < prefix.len() implies
+            self.image()[k+i] == Some(#[trigger] prefix[i]) by {
+            assert(prefix[i] == view[i]);
+        }
+    }
+
     /// Only an array without elements can be at address zero, or unaligned.
     pub(crate) proof fn place_of(tracked &self)
         ensures

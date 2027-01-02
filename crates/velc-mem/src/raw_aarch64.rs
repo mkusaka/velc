@@ -186,13 +186,6 @@ macro_rules! sample_byte {
 }
 pub(super) use sample_byte;
 
-/// Read the observed byte, without constructing a Rust reference to C padding.
-#[inline(always)]
-pub(super) unsafe fn byte(p: *const u8) -> u8 {
-    // SAFETY: the caller has checked there is one byte remaining.
-    unsafe { sample_byte!(p) }
-}
-
 macro_rules! odd {
     ($name:ident, $load:literal, $r:literal, $ty:ty) => {
         /// The bytes of two words combined with XOR, the first one in the lowest bits.
