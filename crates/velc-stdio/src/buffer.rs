@@ -111,8 +111,12 @@ pub struct Buffer {
     bytes: Tracked<Bytes>,
 }
 
-pub(super) const READ_POS_OFFSET: usize = core::mem::offset_of!(Buffer, c) + core::mem::offset_of!(Cursors, rpos);
-pub(super) const READ_END_OFFSET: usize = core::mem::offset_of!(Buffer, c) + core::mem::offset_of!(Cursors, rend);
+pub(super) const READ_POS_OFFSET: usize = 0;
+pub(super) const READ_END_OFFSET: usize = 8;
+const _: () = assert!(
+    READ_POS_OFFSET == core::mem::offset_of!(Buffer, c) + core::mem::offset_of!(Cursors, rpos)
+        && READ_END_OFFSET == core::mem::offset_of!(Buffer, c) + core::mem::offset_of!(Cursors, rend)
+);
 
 /// What a stream sees of its buffer.
 #[cfg(verus_keep_ghost)]
