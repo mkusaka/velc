@@ -317,6 +317,17 @@ unsafe extern "C" fn setlinebuf(p: *const u8,
     unsafe { setvbuf(p, ptr::null_mut(), 1, 0, Tracked(flags), Tracked(line), Tracked(buffer)) };
 }
 
+// Keep the original thin-pointer test in the emitted setbuffer (O13).
+#[verifier::external_body]
+#[inline(always)]
+fn null_storage(buf: *mut u8) -> (r: bool)
+    ensures r == (buf@.addr == 0),
+    opens_invariants none
+    no_unwind
+{
+    buf.is_null()
+}
+
 /// # Safety
 /// The live FILE and any replacement storage are as for setvbuf.
 #[allow(improper_ctypes_definitions)]
@@ -334,7 +345,7 @@ unsafe extern "C" fn setbuffer(p: *const u8, buf: *mut u8, size: usize,
         final(flags).value() == old(flags).value() | F_SVB,
         config_result(old(buffer).value(), final(buffer).value(), buf, size, if buf@.addr == 0 { 2 } else { 0 }),
 {
-    unsafe { setvbuf(p, buf, if buf.addr() == 0 { 2 } else { 0 }, size, Tracked(flags), Tracked(line), Tracked(buffer)) };
+    unsafe { setvbuf(p, buf, if null_storage(buf) { 2 } else { 0 }, size, Tracked(flags), Tracked(line), Tracked(buffer)) };
 }
 }
 

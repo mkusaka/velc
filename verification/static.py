@@ -515,6 +515,7 @@ trust = {
     ("stdio", "wide_positional"): {"has_dollar"},
     ("stdio", "output_bounds"): {"ExFile"},
     ("stdio", "streams"): {"file_lock"},
+    ("stdio", "stdio_ext"): {"null_storage"},  # O13: thin pointer null test
     ("stdio", "stream_lock"): {"cached_tid", "kernel_tid"},
     # A literal, errno, the statics of functions that C calls not reentrant, and the units of the other methods.
     ("crypt", "common"): {"failed"},
