@@ -1,6 +1,6 @@
-# Try packing iconv alias records
+# Pack iconv alias records
 
-**2027-01-02 · Trial in progress**
+**2027-01-02 · Adopted**
 
 Keep the built-in and page aliases in their existing lookup order, but
 store each spelling, its actual length and its set ID inline. The 81
@@ -33,3 +33,22 @@ separator still go through the unchanged spelling comparison. Prove
 that skipping can never hide a first match. The first prefilter verify
 job (53341683352) stopped at Clippy's `get_first` lint. Check for an
 empty input before reading its first byte; leave the contract intact.
+
+Final x86-64 pair 53342672247 saves 1,384 B per layout and passes all
+40 joint rows. Only reverse conversion in the alternate layout misses
+the ns cap (up to +1.97%/+2.738 ns). Early open is within both caps;
+late Windows-1252 and IBM1047 opens improve by 30–31% and 26–27%.
+The static and owned-PIE checks plus 220 corpus inputs pass with the
+existing exclusions. Verify 53342665669, assembly 53342687767 and the
+three wrong versions in 53342682177 passed.
+
+Final Arm pair 53343068734 saves 1,408 B per layout and passes all 40
+joint rows. Default single-thread reverse is the sole ns-only miss
+(+1.37%/+1.540 ns). Early opens meet both caps; late Windows-1252 and
+IBM1047 opens improve by 32–33% and 25–27%. The static/owned-PIE checks,
+841 charset records and 220 corpus inputs pass. Verify 53343075245
+and assembly 53344133855 passed. Both targets lose 1,944 B of writable
+alias records and gain 496/480 B of read-only data and 64/56 B of text.
+All 3,314 proof-map rows are identical; no C ABI, trust or contract
+input changed. Runtime and harness are identical to the tested tree;
+independent full landing CI is separate.
