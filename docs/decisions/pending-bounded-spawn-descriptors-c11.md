@@ -7,8 +7,7 @@ allocation size, published node, links and neighboring fields. The entry
 only touches the head and its previous node; the older chain is opaque
 and can have any length. Init accepts untouched head storage. A failed
 allocation writes errno and leaves the list unchanged; success preserves
-incoming errno. Check both neighboring allocation canaries. Do not infer
-the destroy result or effects from a finite list.
+it. Check both neighboring canaries. Do not infer arbitrary destruction.
 
 The `fchmod` and `fchown` oracles check the direct syscall and the EBADF
 probe/fallback. `fchmod` checks the unchanged terminated prefix and unused suffix from

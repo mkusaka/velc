@@ -219,6 +219,7 @@ HARMLESS = {
     ("dirfd", "io::descriptor_mode"): "acyclic native and procfd paths, zero/error statuses and all nonnegative F_GETFD replies",
     ("fsmeta", "descriptor_owner"): "acyclic native and procfd paths; F_GETFD on a negative descriptor cannot succeed",
     ("thread_unit", "c11_sleep"): "Linux nanosleep returns zero or a negative errno",
+    ("thread_unit", "cleanup_record"): "a callable C cleanup pointer is non-null; all such address words are modeled",
     ("thread_meta", "current_cpu"): "Linux getcpu returns zero or a negative errno",
     **{("stdio", f"streams::stdio_ext::{h}"): "well-formed native cursor address image; no buffer bytes are accessed"
        for h in ("unread_window", "discard_windows", "set_error_bit")},
