@@ -27,7 +27,7 @@ pub(crate) open spec fn scan_right(m: Rights, p: *const u8, view: Seq<u8>) -> bo
     &&& exists |from: int| #[trigger] scan_lanes(m, p, view, from)
 }
 
-pub(super) spec fn scan_origin(m: Rights, p: *const u8, view: Seq<u8>) -> int {
+pub(super) open spec fn scan_origin(m: Rights, p: *const u8, view: Seq<u8>) -> int {
     choose |from: int| #[trigger] scan_lanes(m, p, view, from)
 }
 

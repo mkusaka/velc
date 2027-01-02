@@ -23,8 +23,12 @@ separate. On the integration base, a string witness also carries the ghost
 index of its first cell so the common SSE2 mask still accepts two starts in
 one shared owner. Native cases include zero-length null memory searches and
 an early match with a `SIZE_MAX` bound; reverse search has no oversized-range
-claim. The first x86 run verified the core but refused the unassigned
-shared file. The first Arm run also required explicit quantifier proofs
+claim. The step 127 integration first omitted the visibility of the shared
+specification body; expose it to the other string scanner without changing
+any runtime code. The x86 full verifier build also encountered an inherited
+Clippy refusal in the unrelated makeshim unit. Verify core, stdio, and
+wintparse separately rather than changing that unit. The first pre-merge
+x86 run verified the core but refused the unassigned shared file. The first Arm run also required explicit quantifier proofs
 mapping the zero mask back to the indices of the borrowed window. ELF identity is required for `memrchr` in the archive, owned DSO,
 and hosted x86-64 DSO. Do not promote the entries until the exact native
 runs pass, including whole-object comparisons with the validated base.
