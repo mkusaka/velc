@@ -303,13 +303,13 @@ verus! {
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn setlinebuf(p: *const c_void,
+unsafe extern "C" fn setlinebuf(p: *const u8,
     Tracked(flags): Tracked<&mut PointsTo<u32>>,
     Tracked(line): Tracked<&mut PointsTo<i32>>,
     Tracked(buffer): Tracked<&mut PointsTo<Buffer>>,
 )
-    requires config_fields(p as *const u8, old(flags), old(line), old(buffer)),
-    ensures config_fields(p as *const u8, final(flags), final(line), final(buffer)),
+    requires config_fields(p, old(flags), old(line), old(buffer)),
+    ensures config_fields(p, final(flags), final(line), final(buffer)),
         final(line).value() == NEWLINE,
         final(flags).value() == old(flags).value() | F_SVB,
         final(buffer).value() == old(buffer).value(),
@@ -322,14 +322,14 @@ unsafe extern "C" fn setlinebuf(p: *const c_void,
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn setbuffer(p: *const c_void, buf: *mut u8, size: usize,
+unsafe extern "C" fn setbuffer(p: *const u8, buf: *mut u8, size: usize,
     Tracked(flags): Tracked<&mut PointsTo<u32>>,
     Tracked(line): Tracked<&mut PointsTo<i32>>,
     Tracked(buffer): Tracked<&mut PointsTo<Buffer>>,
 )
-    requires config_fields(p as *const u8, old(flags), old(line), old(buffer)),
+    requires config_fields(p, old(flags), old(line), old(buffer)),
         config_storage(old(buffer).value(), buf, size, 0),
-    ensures config_fields(p as *const u8, final(flags), final(line), final(buffer)),
+    ensures config_fields(p, final(flags), final(line), final(buffer)),
         final(line).value() == -1,
         final(flags).value() == old(flags).value() | F_SVB,
         config_result(old(buffer).value(), final(buffer).value(), buf, size, if buf@.addr == 0 { 2 } else { 0 }),

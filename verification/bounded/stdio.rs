@@ -89,7 +89,11 @@ fn native_words() {
 static mut BUFFER_CALL: Option<(usize, usize, i32, usize)> = None;
 
 #[allow(improper_ctypes_definitions)]
-unsafe extern "C" fn configure(file: *const c_void, buf: *mut u8, mode: i32, len: usize,
+unsafe extern "C" fn configure(
+    file: *const u8,
+    buf: *mut u8,
+    mode: i32,
+    len: usize,
     _: Tracked<&mut PointsTo<u32>>,
     _: Tracked<&mut PointsTo<i32>>,
     _: Tracked<&mut PointsTo<Buffer>>,
@@ -108,7 +112,7 @@ unsafe extern "C" fn configure(file: *const c_void, buf: *mut u8, mode: i32, len
 #[kani::stub(super::super::__errno_location, calls::errno)]
 fn buffer_config() {
     use calls::Argument;
-    let file: *const c_void = Argument::free();
+    let file: *const u8 = Argument::free();
     let buf: *mut u8 = if kani::any() {
         ptr::null_mut()
     } else {
@@ -120,15 +124,33 @@ fn buffer_config() {
         BEFORE = before;
         let (addr, mode, size) = match kani::any::<u8>() {
             0 => {
-                setbuf(file, buf, Tracked::assume_new(), Tracked::assume_new(), Tracked::assume_new());
+                setbuf(
+                    file,
+                    buf,
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                );
                 (buf.addr(), if buf.is_null() { 2 } else { 0 }, 1024)
             }
             1 => {
-                setbuffer(file, buf, len, Tracked::assume_new(), Tracked::assume_new(), Tracked::assume_new());
+                setbuffer(
+                    file,
+                    buf,
+                    len,
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                );
                 (buf.addr(), if buf.is_null() { 2 } else { 0 }, len)
             }
             _ => {
-                setlinebuf(file, Tracked::assume_new(), Tracked::assume_new(), Tracked::assume_new());
+                setlinebuf(
+                    file,
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                    Tracked::assume_new(),
+                );
                 (0, 1, 0)
             }
         };

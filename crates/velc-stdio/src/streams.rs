@@ -992,7 +992,7 @@ pub(super) open spec fn config_result(old: Buffer, new: Buffer, buf: *mut u8, si
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn setvbuf(
-    stream: *const c_void,
+    stream: *const u8,
     buf: *mut u8,
     mode: c_int,
     size: usize,
@@ -1000,9 +1000,9 @@ pub unsafe extern "C" fn setvbuf(
     Tracked(line): Tracked<&mut PointsTo<i32>>,
     Tracked(buffer): Tracked<&mut PointsTo<Buffer>>,
 ) -> (r: c_int)
-    requires config_fields(stream as *const u8, old(flags), old(line), old(buffer)),
+    requires config_fields(stream, old(flags), old(line), old(buffer)),
         config_storage(old(buffer).value(), buf, size, mode),
-    ensures config_fields(stream as *const u8, final(flags), final(line), final(buffer)),
+    ensures config_fields(stream, final(flags), final(line), final(buffer)),
         r == if 0 <= mode <= 2 { 0i32 } else { -1i32 },
         final(line).value() == if mode == 1 { NEWLINE } else { -1i32 },
         final(flags).value() == if r == 0 { old(flags).value() | F_SVB } else { old(flags).value() },
@@ -1034,14 +1034,14 @@ pub unsafe extern "C" fn setvbuf(
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn setbuf(stream: *const c_void, buf: *mut u8,
+pub unsafe extern "C" fn setbuf(stream: *const u8, buf: *mut u8,
     Tracked(flags): Tracked<&mut PointsTo<u32>>,
     Tracked(line): Tracked<&mut PointsTo<i32>>,
     Tracked(buffer): Tracked<&mut PointsTo<Buffer>>,
 )
-    requires config_fields(stream as *const u8, old(flags), old(line), old(buffer)),
+    requires config_fields(stream, old(flags), old(line), old(buffer)),
         config_storage(old(buffer).value(), buf, BUFSIZ, 0),
-    ensures config_fields(stream as *const u8, final(flags), final(line), final(buffer)),
+    ensures config_fields(stream, final(flags), final(line), final(buffer)),
         final(line).value() == -1,
         final(flags).value() == old(flags).value() | F_SVB,
         config_result(old(buffer).value(), final(buffer).value(), buf, BUFSIZ, if buf@.addr == 0 { 2 } else { 0 }),
