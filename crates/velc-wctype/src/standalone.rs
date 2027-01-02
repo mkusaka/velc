@@ -14,13 +14,15 @@ unsafe extern "C" {
 #[cfg(not(verus_keep_ghost))]
 const _: () = {
     let ends = table::ENDS;
-    let properties = table::PROPERTIES;
     let mut next = 0u32;
     let mut i = 0;
     while i < ends.len() {
         let word = ends[i];
         let hi = word >> 8;
-        let (mask, lower, upper) = properties[(word & 255) as usize];
+        let slot = (word & 255) as usize;
+        let (mask, l, u) = table::CODES[slot];
+        let lower = table::DELTAS[l as usize];
+        let upper = table::DELTAS[u as usize];
         assert!(next <= hi && hi <= 0x10ffff);
         assert!(mask <= 0x0fff);
         assert!(0 <= next as i64 + lower as i64 && hi as i64 + lower as i64 <= 0x10ffff);
@@ -36,17 +38,23 @@ type Row = (u32, u32, u32, i32, i32);
 type Properties = (u32, i32, i32);
 
 // Adjacent rows need only their last code point. The low byte selects the
-// mask and case deltas shared by all intervals with the same properties.
+// mask and two indices into the shared case-delta palette.
 struct Table {
     ends: [u32; table::ENDS.len()],
-    properties: [Properties; 256],
+    codes: [(u16, u8, u8); 256],
+    deltas: [i32; 256],
+}
+
+#[verifier::opaque]
+spec fn encodes(table: &Table, t: Seq<Row>) -> bool {
+    t == rows(table.ends@, decoded(table.codes@, table.deltas@))
 }
 
 exec static PACKED: Table
-    ensures rows(PACKED.ends@, PACKED.properties@) == packed_rows(),
+    ensures encodes(&PACKED, packed_rows()),
 {
-    reveal(packed_rows);
-    Table { ends: table::ENDS, properties: table::PROPERTIES }
+    proof { reveal(encodes); reveal(packed_rows); }
+    Table { ends: table::ENDS, codes: table::CODES, deltas: table::DELTAS }
 }
 
 spec fn class_bit(tag: usize) -> u32 {
@@ -130,21 +138,6 @@ proof fn certificate_order(t:Seq<Row>)
         row_before(t,i,j);
     }
 }
-proof fn no_scalar_gap(t:Seq<Row>,k:int,c:u32)
-    requires certificate(t),0<=k<=t.len(),c<=0x10ffff,
-        forall|j:int| 0<=j<k ==> (#[trigger] t[j]).1<c,
-        forall|j:int| k<=j<t.len() ==> c<(#[trigger] t[j]).0,
-    ensures false
-{
-    if k==0 {
-        assert(c<t[0].0);
-    } else if k==t.len() {
-        assert(t[k-1].1<c);
-    } else {
-        assert(t[k-1].1<c && c<t[k].0);
-        assert(t[k].0 as int==t[k-1].1 as int+1);
-    }
-}
 spec fn ordered(t:Seq<Row>)->bool {
     &&& forall|i:int| 0<=i<t.len() ==> (#[trigger] t[i]).0 <= t[i].1
     &&& forall|i:int,j:int| 0<=i<j<t.len() ==> (#[trigger] t[i]).1 < (#[trigger] t[j]).0
@@ -158,8 +151,16 @@ spec fn rows(ends: Seq<u32>, properties: Seq<Properties>) -> Seq<Row> {
 }
 
 #[verifier::opaque]
+spec fn decoded(codes: Seq<(u16, u8, u8)>, deltas: Seq<i32>) -> Seq<Properties> {
+    Seq::new(codes.len(), |i: int| {
+        let (mask, l, u) = codes[i];
+        (mask as u32, deltas[l as int], deltas[u as int])
+    })
+}
+
+#[verifier::opaque]
 spec fn packed_rows() -> Seq<Row> {
-    rows(table::ENDS@, table::PROPERTIES@)
+    rows(table::ENDS@, decoded(table::CODES@, table::DELTAS@))
 }
 
 // Whether the whole interval lies in one of the whitespace ranges, or
@@ -178,10 +179,12 @@ spec fn space_overlap(lo: u32, hi: u32) -> bool {
         || 0x3000 <= hi && lo <= 0x3000
 }
 
-spec fn valid_slot(ends: Seq<u32>, properties: Seq<Properties>, i: int) -> bool {
+spec fn valid_slot(ends: Seq<u32>, i: int) -> bool {
     let hi = (ends[i] >> 8) as int;
     let lo = if i == 0 { 0int } else { (ends[i-1] >> 8) as int + 1 };
-    let (mask, lower, upper) = properties[(ends[i] & 255u32) as int];
+    let (mask, l, u) = table::CODES@[(ends[i] & 255u32) as int];
+    let mask = mask as u32;
+    let (lower, upper) = (table::DELTAS@[l as int], table::DELTAS@[u as int]);
     lo <= hi <= 0x10ffff && mask <= 0xfff
         && 0 <= lo + lower as int && hi + lower as int <= 0x10ffff
         && 0 <= lo + upper as int && hi + upper as int <= 0x10ffff
@@ -189,28 +192,28 @@ spec fn valid_slot(ends: Seq<u32>, properties: Seq<Properties>, i: int) -> bool 
             else { !space_overlap(lo as u32, hi as u32) })
 }
 
-spec fn valid_chunk(ends: Seq<u32>, props: Seq<Properties>, lo: int, hi: int) -> bool
+spec fn valid_chunk(ends: Seq<u32>, lo: int, hi: int) -> bool
     decreases hi - lo,
 {
     if hi <= lo {
         true
     } else if hi == lo + 1 {
-        valid_slot(ends, props, lo)
+        valid_slot(ends, lo)
     } else {
         let mid = lo + (hi - lo) / 2;
-        valid_chunk(ends, props, lo, mid) && valid_chunk(ends, props, mid, hi)
+        valid_chunk(ends, lo, mid) && valid_chunk(ends, mid, hi)
     }
 }
 
-proof fn chunk_slot(ends: Seq<u32>, props: Seq<Properties>, lo: int, hi: int, i: int)
-    requires lo <= i < hi, valid_chunk(ends, props, lo, hi),
-    ensures valid_slot(ends, props, i),
+proof fn chunk_slot(ends: Seq<u32>, lo: int, hi: int, i: int)
+    requires lo <= i < hi, valid_chunk(ends, lo, hi),
+    ensures valid_slot(ends, i),
     decreases hi - lo,
 {
     if hi > lo + 1 {
         let mid = lo + (hi - lo) / 2;
-        if i < mid { chunk_slot(ends, props, lo, mid, i); }
-        else { chunk_slot(ends, props, mid, hi, i); }
+        if i < mid { chunk_slot(ends, lo, mid, i); }
+        else { chunk_slot(ends, mid, hi, i); }
     }
 }
 }
@@ -220,16 +223,16 @@ macro_rules! certify_slots {
     ($($check:ident: $lo:literal..$hi:literal),+ $(,)?) => {
         verus! {
         $(proof fn $check()
-            ensures valid_chunk(table::ENDS@, table::PROPERTIES@, $lo, $hi),
-        { assert(valid_chunk(table::ENDS@, table::PROPERTIES@, $lo, $hi)) by(compute_only); })+
+            ensures valid_chunk(table::ENDS@, $lo, $hi),
+        { assert(valid_chunk(table::ENDS@, $lo, $hi)) by(compute_only); })+
 
         proof fn packed_slot(i: int)
             requires 0 <= i < table::ENDS.len(),
-            ensures valid_slot(table::ENDS@, table::PROPERTIES@, i),
+            ensures valid_slot(table::ENDS@, i),
         {
             $(if $lo <= i < $hi {
                 $check();
-                chunk_slot(table::ENDS@, table::PROPERTIES@, $lo, $hi, i);
+                chunk_slot(table::ENDS@, $lo, $hi, i);
                 return;
             })+
             assert(false);
@@ -245,6 +248,22 @@ certify_slots!(
 );
 
 verus! {
+proof fn decoded_row_valid(i: int)
+    requires 0 <= i < packed_rows().len(),
+    ensures row_valid(packed_rows()[i]),
+{
+    reveal(packed_rows);
+    reveal(decoded);
+    packed_slot(i);
+    let e = table::ENDS@;
+    let w = e[i];
+    assert(w & 255u32 <= 255u32) by(bit_vector);
+    if i > 0 {
+        let w = e[i-1];
+        assert(w >> 8 <= 0x00ffffffu32) by(bit_vector);
+    }
+}
+
 proof fn packed_certificate()
     ensures certificate(packed_rows()),
 {
@@ -253,11 +272,7 @@ proof fn packed_certificate()
     let e = table::ENDS@;
     assert(table::ENDS[3178] >> 8 == 0x10ffffu32) by(compute_only);
     assert forall |i: int| 0 <= i < t.len() implies row_valid(#[trigger] t[i]) by {
-        packed_slot(i);
-        if i > 0 {
-            let w = e[i - 1];
-            assert(w >> 8 <= 0x00ffffffu32) by(bit_vector);
-        }
+        decoded_row_valid(i);
     }
     assert forall |i: int| 0 < i < t.len() implies (#[trigger] t[i]).0 as int == t[i-1].1 as int + 1 by {
         let w = e[i - 1];
@@ -266,19 +281,22 @@ proof fn packed_certificate()
 }
 
 #[inline(always)]
-fn unpack(ends: &[u32], properties: &[Properties; 256], i: usize) -> (row: Option<Row>)
-    requires i < ends.len(),
-    ensures row == Some(rows(ends@, properties@)[i as int]),
+fn unpack(table: &Table, i: usize, Ghost(t): Ghost<Seq<Row>>) -> (row: Option<Row>)
+    requires encodes(table, t), i < table.ends.len(),
+    ensures row == Some(t[i as int]),
 {
+    proof { reveal(encodes); reveal(decoded); }
     let lo = if i == 0 { 0 } else {
-        let prev = *ends.get(i-1)?;
+        let prev = *table.ends.get(i-1)?;
         assert(prev >> 8 < u32::MAX) by(bit_vector);
         (prev >> 8) + 1
     };
-    let end = *ends.get(i)?;
+    let end = *table.ends.get(i)?;
     assert(end & 255u32 <= 255u32) by(bit_vector);
-    let (mask, lower, upper) = properties[(end & 255) as usize];
-    Some((lo, end >> 8, mask, lower, upper))
+    let (mask, l, u) = table.codes[(end & 255) as usize];
+    let lower = table.deltas[l as usize];
+    let upper = table.deltas[u as usize];
+    Some((lo, end >> 8, mask as u32, lower, upper))
 }
 
 spec fn found(t: Seq<Row>, c: u32, r: Option<(usize, Row)>) -> bool {
@@ -291,43 +309,82 @@ spec fn found(t: Seq<Row>, c: u32, r: Option<(usize, Row)>) -> bool {
     }
 }
 
-fn find(ends: &[u32], properties: &[Properties; 256], c: u32) -> (r: Option<(usize, Row)>)
- requires certificate(rows(ends@, properties@)),
- ensures found(rows(ends@, properties@), c, r),
+#[inline(always)]
+fn lower(ends: &[u32], c: u32, Ghost(props): Ghost<Seq<Properties>>) -> (r: Option<usize>)
+    requires certificate(rows(ends@, props)),
+    ensures match r {
+        Some(i) => contains(rows(ends@, props), i as int, c),
+        None => c > 0x10ffff,
+    },
 {
- let ghost t = rows(ends@, properties@);
+ let ghost t = rows(ends@, props);
  proof { certificate_order(t); }
  let mut low=0;
  let mut high=ends.len();
  while low<high
  invariant low<=high<=t.len(), certificate(t), ordered(t),
-    t == rows(ends@, properties@), t.len() == ends.len(),
+    t == rows(ends@, props), t.len() == ends.len(),
     forall|j:int| 0<=j<low ==> (#[trigger] t[j]).1 < c,
-    forall|j:int| high<=j<t.len() ==> c < (#[trigger] t[j]).0,
+    forall|j:int| high<=j<t.len() ==> c <= (#[trigger] t[j]).1,
  decreases high-low
  {
     let i=mid(low,high);
-    let row=unpack(ends, properties, i)?;
-    let kind=route(c,row.0,row.1);
-    if kind==0 {
-       assert forall|j:int| i<=j<t.len() implies c < (#[trigger] t[j]).0 by {
-           if i<j {assert(t[i as int].1<t[j].0);}
-       }
-       high=i;
-    } else if kind==2 {
+    let end = *ends.get(i)? >> 8;
+    if route(c, 0, end) == 2 {
        assert forall|j:int| 0<=j<=i implies (#[trigger] t[j]).1<c by {
-           if j<i {assert(t[j].1<t[i as int].0);}
+           if j<i { assert(t[j].1<t[i as int].0); }
        }
        low=advance(i,high);
     } else {
-       assert(row_valid(t[i as int]));
-       return Some((i,row));
+       assert forall|j:int| i<=j<t.len() implies c <= (#[trigger] t[j]).1 by {
+           if i<j { assert(t[i as int].1<t[j].0); }
+       }
+       high=i;
     }
  }
- proof {
-     if c<=0x10ffff {no_scalar_gap(t,low as int,c);}
+ if low == ends.len() {
+     assert(t[t.len() as int-1].1 < c);
+     return None;
  }
- None
+ proof { if low > 0 { assert(t[(low-1) as int].1 < c); } }
+ Some(low)
+}
+
+proof fn encoding_view(table: &Table, t: Seq<Row>) -> (props: Seq<Properties>)
+    requires encodes(table, t),
+    ensures t == rows(table.ends@, props),
+{
+    reveal(encodes);
+    decoded(table.codes@, table.deltas@)
+}
+
+proof fn beyond_unicode(t: Seq<Row>, c: u32)
+    requires certificate(t), c > 0x10ffff,
+    ensures found(t, c, None),
+{
+    assert forall|j:int| 0<=j<t.len() implies !(t[j].0<=c<= (#[trigger] t[j]).1) by {
+        assert(row_valid(t[j]));
+    }
+}
+
+proof fn within_row(t: Seq<Row>, i: usize, row: Row, c: u32)
+    requires certificate(t), contains(t, i as int, c), row == t[i as int],
+    ensures found(t, c, Some((i,row))),
+{ assert(row_valid(t[i as int])); }
+
+fn find(table: &Table, c: u32, Ghost(t): Ghost<Seq<Row>>) -> (r: Option<(usize, Row)>)
+    requires encodes(table, t), certificate(t),
+    ensures found(t, c, r),
+{
+    let ghost props;
+    proof { props = encoding_view(table, t); }
+    let Some(i) = lower(&table.ends, c, Ghost(props)) else {
+        proof { beyond_unicode(t, c); }
+        return None;
+    };
+    let row = unpack(table, i, Ghost(t))?;
+    proof { within_row(t, i, row, c); }
+    Some((i, row))
 }
 
 spec fn contains(t: Seq<Row>, i: int, c: u32) -> bool {
@@ -363,7 +420,7 @@ fn lookup(c: u32) -> (r: Option<Row>)
     ensures r == codepoint_row(c),
 {
     proof { packed_certificate(); }
-    let found = find(&PACKED.ends, &PACKED.properties, c);
+    let found = find(&PACKED, c, Ghost(packed_rows()));
     proof {
         if let Some((i, _)) = found {
             let t = packed_rows();
@@ -411,7 +468,10 @@ proof fn packed_space_row(i: int, c: u32)
 {
     reveal(packed_rows);
     let row = packed_rows()[i];
+    reveal(decoded);
     packed_slot(i);
+    let w = table::ENDS@[i];
+    assert(w & 255u32 <= 255u32) by(bit_vector);
     space_at_point(row.0, row.1, c, row.2 & 512u32 != 0);
 }
 
