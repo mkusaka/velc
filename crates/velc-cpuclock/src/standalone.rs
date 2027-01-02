@@ -190,3 +190,7 @@ pub unsafe extern "C" fn ftime(out: *mut Timeb) -> i32 {
     }
     0
 }
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/cpuclock.rs"]
+mod bounded;

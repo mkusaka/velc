@@ -114,7 +114,7 @@ pub extern "C" fn ttyname(fd: i32) -> *mut c_char {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getlogin() -> *mut c_char {
-    unsafe { getenv(c"LOGNAME".as_ptr()) }
+    unsafe { getenv(b"LOGNAME\0".as_ptr().cast()) }
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn strsignal(n: i32) -> *mut c_char {
@@ -158,3 +158,7 @@ pub unsafe extern "C" fn getloadavg(out: *mut f64, n: i32) -> i32 {
     give(&mut unsafe { Room::new(out, r as usize) }, &loads);
     r
 }
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/makeshim.rs"]
+mod bounded;

@@ -2420,9 +2420,9 @@
     "anchors": [
       "posix::checks::remainder"
     ],
-    "property": "Interrupted whole-second result and success policy.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno.",
-    "remaining": "Relate interruption semantics to the kernel timer model."
+    "property": "Both native harnesses check the requested seconds, aliased nanosleep request and remainder, cancellation routing, errno and the interrupted whole-second result.",
+    "trust": "The model supplies the native status and optional nonnegative interruption remainder.",
+    "remaining": "No proof of timer progress or real cancellation."
   },
   {
     "symbols": [
@@ -2432,9 +2432,9 @@
     "anchors": [
       "posix::checks::subsecond"
     ],
-    "property": "Exact normalized seconds and nanoseconds for all unsigned microsecond inputs.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno.",
-    "remaining": "Relate the requested duration to the actual nanosleep call."
+    "property": "Both native harnesses check normalized seconds and nanoseconds for all unsigned microsecond inputs, both pointer operands, the cancellation route and the nanosleep result and errno.",
+    "trust": "Linux duration and interruption are modeled at the native call.",
+    "remaining": "No proof of timer progress or real cancellation."
   },
   {
     "symbols": [
@@ -2445,9 +2445,9 @@
     "anchors": [
       "posix::checks::previous_alarm"
     ],
-    "property": "Whole-second ceiling, microsecond reconstruction and unsigned wrap for old timers.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno.",
-    "remaining": "Model atomic timer replacement and signal delivery."
+    "property": "Both native harnesses check setitimer routing, the interval/value input and the returned old timer conversion and errno. The musl ualarm comparison is limited to successful setitimer because musl leaves the error-path old timer uninitialized.",
+    "trust": "The model supplies kernel status and a normalized old timer on success.",
+    "remaining": "No proof of atomic timer replacement or signal delivery."
   },
   {
     "symbols": [
@@ -2779,9 +2779,9 @@
       "fsmeta::checks::timeval_pair",
       "fsmeta::checks::time_plan"
     ],
-    "property": "Microsecond range and conversion, signed seconds preservation and timestamp routing.",
-    "trust": "Caller memory and utimensat effects remain external.",
-    "remaining": "Prove timestamp materialization and errno ordering through the syscall adapter."
+    "property": "Both native checks compare timeval conversion, the checked invalid-timeval branches, all utimensat operands, and delegated result and errno.",
+    "trust": "Readable C time records and the interposable utimensat call. Its native fallback has a separate, limited check.",
+    "remaining": "No proof of kernel timestamp changes."
   },
   {
     "symbols": [
@@ -2792,9 +2792,9 @@
     "anchors": [
       "fsmeta::checks::time_plan"
     ],
-    "property": "Descriptor/path selection and flags for actual timestamp requests.",
-    "trust": "External stat storage, C pointers and kernel behavior.",
-    "remaining": "Prove the C time-record association and end-to-end effects."
+    "property": "Both native checks compare descriptor, pathname, flags, null/actual timestamps, and the delegated result and errno.",
+    "trust": "Readable C time records and the interposable utimensat call. Its native fallback has a separate, limited check.",
+    "remaining": "No proof of kernel timestamp changes."
   },
   {
     "symbols": [
@@ -4074,9 +4074,15 @@
     "remaining": "That the candidate is the directory, a slash and the name; it is tested."
   },
   {
+    "symbols": ["getrlimit", "setrlimit"],
+    "classification": "checked-logic",
+    "anchors": ["execpath::linux_errno", "execpath::legacy"],
+    "property": "Both native checks compare prlimit64 and the ENOSYS fallback, all resource-limit words and errno. The legacy setter comparison is limited to one thread.",
+    "trust": "Live limit storage and native zero-or-error kernel replies, not actual resource policy.",
+    "remaining": "No proof of the musl process-wide legacy setter protocol."
+  },
+  {
     "symbols": [
-      "getrlimit",
-      "setrlimit",
       "prlimit",
       "getrusage"
     ],
@@ -8065,7 +8071,7 @@
       "cpuclock::raw_error",
       "cpuclock::cpu_error"
     ],
-    "property": "Verified native modulo pid-clock encoding and ESRCH normalization.",
+    "property": "Both CPUs check PID-clock encoding, the native clock_getres request, ESRCH normalization, unchanged errno and the output on success or its preservation on error.",
     "trust": "Linux clock_getres admission, native ABI and C out-pointer validity.",
     "remaining": "Not a proof of OS clock accounting or hardware instruction semantics."
   },
@@ -9307,7 +9313,7 @@
       "makeshim::ctermid",
       "makeshim::ctermid_bytes"
     ],
-    "property": "Exact nine-byte pinned terminal identifier including its first and only NUL. A non-null caller receives those nine bytes and the unchanged pointer; for null the proof describes the returned byte image.",
+    "property": "Both CPUs compare the exact nine-byte terminal identifier on first use of its static storage and in caller storage, with frame and errno checks for the executing entry.",
     "trust": "C caller supplies nine exclusive writable bytes for the non-null case. For null, the identity, static lifetime and read-only storage of the returned string are trusted.",
     "remaining": "No actual access to a terminal, discovery or kernel claim."
   },
@@ -9333,9 +9339,9 @@
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Native LOGNAME and ttyname_r adapters.",
-    "trust": "Existing native environment/TTY contracts and non-reentrant ttyname storage.",
-    "remaining": "No raw pointer or thread-lifetime proof."
+    "property": "Both native checks compare the LOGNAME query and the single ttyname_r delegate, including ttyname's first buffer image, reuse, result and errno.",
+    "trust": "Interposed environment and TTY calls, and externally serialized use of the ttyname buffer.",
+    "remaining": "No proof of the underlying environment or kernel terminal state."
   },
   {
     "symbols": [
@@ -9754,7 +9760,7 @@
       "thread_meta::nice::plan_priority",
       "thread_meta::nice::denied"
     ],
-    "property": "Actual signed query threshold, overflow-free addition and clamp, exact clamp without a query outside the relevant window, and EACCES to EPERM remapping.",
+    "property": "Both CPUs check when nice queries the old priority, all self-only getpriority and setpriority operands, the clamped result, and EACCES to EPERM remapping.",
     "trust": "Native getpriority/setpriority effects and errno storage. Fixed self-only PRIO_PROCESS/0 arguments and Linux rights enforcement.",
     "remaining": "No model of kernel scheduling, privileged adjustments, or external process targets."
   },
@@ -10200,7 +10206,7 @@
       "thread_meta::pthread_getcpuclockid",
       "thread_meta::thread_cpu_clock"
     ],
-    "property": "thread_cpu_clock proves exact native numeric packing modulo 32 bits. The entry proves a zero return and an initialized output with the thread-clock tag; the native smoke test checks the exact self and other thread IDs.",
+    "property": "Both CPUs check that the native TID snapshot is encoded modulo 32 bits at the public output, with a zero return, unchanged adjacent words and unchanged errno.",
     "trust": "Valid unjoined pthread TCB lifetime, tid snapshot and writable output permissions; task clock owned by kernel.",
     "remaining": "Clock IDs can become stale after thread exit; no lifetime pinning or cross-process clock access claim."
   },
@@ -14342,9 +14348,9 @@
     "anchors": [
       "sysadmin::micro_to_nano"
     ],
-    "property": "Checked steps that this entry uses, directly or through others; each contract is stated at its definition.",
-    "trust": "Pointers, memory, system calls, locks and the composition of the steps.",
-    "remaining": "A contract for the whole function."
+    "property": "Both native C entries check the no-call cases, errno, and the realtime clock selector, normalized timespec and result of the clock_settime call.",
+    "trust": "Valid C input where read and the clock_settime boundary, whose native route is checked separately.",
+    "remaining": "No proof of a system-time change."
   },
   {
     "symbols": [

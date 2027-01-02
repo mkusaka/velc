@@ -142,6 +142,173 @@ flows! { [native = model, crate::posix::__errno_location = calls::errno,
     }
 }
 
+static mut DELAY_REQUEST: Option<(i64, i64)> = None;
+static mut DELAY_LEFT: Option<i64> = None;
+
+unsafe fn delay_kernel(
+    n: usize,
+    req: usize,
+    rem: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+) -> usize {
+    unsafe {
+        let res = calls::kernel(n, req, rem, a, b, c, d);
+        if n == numbers::nanosleep {
+            let time = core::ptr::with_exposed_provenance::<Timespec>(req);
+            DELAY_REQUEST = Some(((*time).sec, (*time).nsec));
+            if res == 4usize.wrapping_neg() && kani::any() {
+                let seconds = (kani::any::<u64>() >> 1) as i64;
+                let nanos = i64::from(kani::any::<u32>() % 1_000_000_000);
+                core::ptr::with_exposed_provenance_mut::<Timespec>(rem).write(Timespec {
+                    sec: seconds,
+                    nsec: nanos,
+                });
+                DELAY_LEFT = Some(seconds);
+            }
+        }
+        res
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+unsafe fn delay_point(
+    n: usize,
+    req: usize,
+    rem: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+) -> usize {
+    unsafe {
+        calls::POINTS += 1;
+        calls::NEXT = true;
+        delay_kernel(n, req, rem, a, b, c, d)
+    }
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, delay_kernel)
+)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(velc_thread::cancel::syscall_cp, point)
+)]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(velc_thread::cancel::syscall_cp, delay_point)
+)]
+#[kani::stub(crate::posix::__errno_location, calls::errno)]
+fn delays() {
+    let (n, before): (u32, i32) = (kani::any(), kani::any());
+    let micro: bool = kani::any();
+    unsafe {
+        calls::ERRNO = before;
+    }
+    let result = if micro { usleep(n) as u32 } else { sleep(n) };
+    let request = if micro {
+        ((n / 1_000_000) as i64, ((n % 1_000_000) * 1000) as i64)
+    } else {
+        (n as i64, 0)
+    };
+    let status = calls::one_call("point", numbers::nanosleep, &[], before) as i32;
+    unsafe {
+        let seen = DELAY_REQUEST;
+        kani::assert(
+            seen == Some(request) && calls::CALLS[0][1] == calls::CALLS[0][2],
+            "delay request and remainder alias",
+        );
+        let remaining = DELAY_LEFT.unwrap_or(request.0) as u32;
+        assert!(
+            result
+                == if micro {
+                    status as u32
+                } else if status == 0 {
+                    0
+                } else {
+                    remaining
+                }
+        );
+    }
+}
+
+static mut TIMER_INPUT: Option<[i64; 4]> = None;
+static mut TIMER_OLD: [i64; 4] = [0; 4];
+
+unsafe fn interval_kernel(
+    n: usize,
+    which: usize,
+    new: usize,
+    old: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+) -> usize {
+    unsafe {
+        let res = calls::kernel(n, which, new, old, a, b, c);
+        kani::assert(new != old, "alarm input and output are disjoint");
+        TIMER_INPUT = Some(core::ptr::with_exposed_provenance::<[i64; 4]>(new).read());
+        if !calls::failed(res) && res as i32 == 0 {
+            core::ptr::with_exposed_provenance_mut::<[i64; 4]>(old).write(TIMER_OLD);
+        }
+        res
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn interval_native(n: usize, which: usize, new: usize, old: usize, a: usize, b: usize) -> usize {
+    unsafe { interval_kernel(n, which, new, old, a, b, 0) }
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, interval_kernel)
+)]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(crate::posix::sys5, interval_native)
+)]
+#[kani::stub(crate::posix::__errno_location, calls::errno)]
+fn alarms() {
+    let (n, interval, before): (u32, u32, i32) = kani::any();
+    let fine: bool = kani::any();
+    let old_sec = (kani::any::<u64>() >> 1) as i64;
+    let old_us = i64::from(kani::any::<u32>() % 1_000_000);
+    unsafe {
+        calls::ERRNO = before;
+        TIMER_OLD = [0, 0, old_sec, old_us];
+    }
+    let result = if fine { ualarm(n, interval) } else { alarm(n) };
+    let expected = if fine {
+        [0, interval as i64, 0, n as i64]
+    } else {
+        [0, 0, n as i64, 0]
+    };
+    let status = calls::one_call("call", numbers::setitimer, &[0], before) as i32;
+    let same = unsafe { TIMER_INPUT }.is_some_and(|[is, iu, vs, vu]| {
+        is == expected[0] && iu == expected[1] && vs == expected[2] && vu == expected[3]
+    });
+    kani::assert(same, "alarm installs the requested timer");
+    let want = match (fine, status) {
+        (false, 0) => (old_sec as u32).wrapping_add(u32::from(old_us != 0)),
+        (true, 0) => (old_sec as u32)
+            .wrapping_mul(1_000_000)
+            .wrapping_add(old_us as u32),
+        (false, _) => 0,
+        // musl does not initialize the old timer on a failing ualarm.
+        (true, _) => u32::MAX,
+    };
+    assert!(result == want);
+}
+
 #[cfg(target_arch = "aarch64")]
 flows! { [native = model, crate::posix::__errno_location = calls::errno]
     file_times {
