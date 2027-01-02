@@ -1,6 +1,6 @@
 # Share the inline scanf keyword loop
 
-**2027-01-02 · Candidate**
+**2027-01-02 · Adopted for handoff**
 
 The [all-source](pending-share-all-scan-special-words.md) and
 [FILE-only](pending-share-file-scan-special-words.md) outline trials
@@ -21,9 +21,13 @@ match (`53229486773`); the measured group uses the pinned musl oracle.
 Local AArch64 Verus verified 125 scan items and its object matched rustc.
 On x86-64 the proof (`53234577819`), archive/object and native comparison
 (`53234578385`), and live wrong-shift control (`53234578058`) passed.
+The native Arm object/ABI and pinned scan gate passed (`53235751267`).
+The real-link surveys also passed (`53235751363`, `53235751678`).
 The mixed-case infinity and NaN payload cases are also in the
 [scanner corpus](../../tests/scan-float/differential.c).
 
 Scope: keyword matching as used by the narrow scanf reader. The proof
 retains the checked length bound and caller item obligations; native
 comparison with pinned musl tests the actual token and lookahead behavior.
+The `lex` annotation is rekeyed to the edited body, with the same C2
+stream-input premise and no new proof allowance.
