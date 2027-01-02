@@ -26,4 +26,8 @@ run the survey row was 1,031/1,124 vs musl 1,195/1,225 ns on Arm and
 482/468 vs 510/517 ns on x86-64. The Arm audit correctly detected the new
 internal call names; update the two affected runtime entry rows. Static
 and owned PIE checks use every scalar in four directions and guarded
-malformed, short, overlapping, and output-limited cases.
+malformed, short, overlapping, and output-limited cases. The first
+exact qualification (53234600926) passed the scoped proof, assembly,
+native fixtures and wrong versions on both CPUs. Its x86 full matrix
+stopped at a pre-existing C string literal lint in `velc-makeshim`; use
+the updated step 127 base carrying the independent fix.
