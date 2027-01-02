@@ -374,8 +374,9 @@ spec fn month_first(y:int,m:int)->int {
     let mp=if m<=2 {m+9} else {m-3};
     march_base(hy)+(153*mp+2)/5-719468
 }
+/// January is the only month computed directly; the others use its offsets.
 #[inline(never)]
-fn january_start(y:i64)->(o:i64)
+fn month_start(y:i64)->(o:i64)
     requires -3_000_000_000<=y<=3_000_000_000,
     ensures o==month_first(y as int,1),-1_400_000_000_000<=o<=1_400_000_000_000,
 {
@@ -569,7 +570,7 @@ fn selected(t:i64,y:i64,z:Tz,local:bool)->(o:(bool,i64))
         west_ok(o.1 as int),
 {
     if !z.daylight {return (false,-z.west);}
-    let jan=january_start(y);
+    let jan=month_start(y);
     let l=leap(y);
     let start=rule_local(Ghost(y),z.start,jan,l)+if local {0}else{z.west};
     let end=rule_local(Ghost(y),z.end,jan,l)+if local {0}else{z.dst_west};
@@ -588,13 +589,13 @@ fn year_of(t:i64)->(y:i64)
 {
     let (q,_)=floor_pair(t,31556952);
     let mut y=1970+q;
-    while y>-2_500_000_000 && january_start(y)*86400>t
+    while y>-2_500_000_000 && month_start(y)*86400>t
         invariant -2_500_000_000<=y<=2_500_000_000,
         ensures -2_500_000_000<=y<=2_500_000_000,
             y>-2_500_000_000 ==> month_first(y as int,1)*86400<=t,
         decreases y+2_500_000_000,
     { y-=1; }
-    while y<2_500_000_000 && january_start(y+1)*86400<=t
+    while y<2_500_000_000 && month_start(y+1)*86400<=t
         invariant -2_500_000_000<=y<=2_500_000_000,
             y>-2_500_000_000 ==> month_first(y as int,1)*86400<=t,
         ensures -2_500_000_000<=y<=2_500_000_000,
@@ -618,7 +619,7 @@ fn transition_year(t:i64,y:i64)->(o:i64)
     let abs_t=if t<0 {-t} else {t};
     let (q,_)=floor_pair(abs_t,31556952);
     let guess=1970+if t<0 {-q} else {q};
-    if t==january_start(y)*86400 && guess<y {y-1}else{y}
+    if t==month_start(y)*86400 && guess<y {y-1}else{y}
 }
 
 /// The year whose rules are used. The reference hands it on as an int that counts from 1900,
