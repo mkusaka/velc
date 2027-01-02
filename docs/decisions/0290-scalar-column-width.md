@@ -1,6 +1,6 @@
-# Pending: Bind the scalar column width to musl's unsigned tests
+# 0290: Bind the scalar column width to musl's unsigned tests
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 `wcwidth` takes a `wchar_t` by value and has no pointer parameters. Compare the exact native 32-bit word as pinned musl does, on x86-64 (signed `wchar_t`) and AArch64 (unsigned). The packed middle band still uses the finite interval data regenerated from the pinned reference. Prove the ASCII mask and the high-word mask and unsigned-subtraction tests equivalent to the executing classifier's ranges, including all high-bit signed encodings. No locale state is read. Keep the classifier and its decreasing binary-search interval unchanged.
 

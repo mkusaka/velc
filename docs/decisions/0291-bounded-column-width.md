@@ -1,6 +1,6 @@
-# Pending: Prove the bound and result of wcswidth
+# 0291: Prove the bound and result of wcswidth
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 The executing C entry takes one unrestricted pointer and a size. A zero size needs no storage. A positive size lends a wide string through its first NUL, or a readable array through the bound; the bound itself can be `SIZE_MAX`. Use the same pinned-musl scalar result as `wcwidth` for each accepted word and the first negative-width word. If no negative width occurred, return the exact sum at the first NUL or bound when representable. For a sum greater than `INT_MAX`, keep -1 (M64; reference signed overflow is undefined). No errno or caller storage is written.
 
