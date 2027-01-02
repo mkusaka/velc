@@ -17,3 +17,10 @@ prior table reproduced the pinned oracle SHA-256 before regenerating
 its two shorter palettes. Run the native oracle and check both
 layouts for file-backed savings and lookup/matching speed before
 adopting. No additional trust is proposed.
+
+The first x86-64 proof (53280713485) stopped in the existing chunk
+certificate because the evaluator did not reduce `spec_slice_len`.
+Use the sequence view's length in the new index check. The first x86-64
+size (53280720595) and regex pair (53280799397) finished successfully;
+read their output before inferring the size or timing deltas. All 3,314
+source-map rows were identical before the proof-only length fix.

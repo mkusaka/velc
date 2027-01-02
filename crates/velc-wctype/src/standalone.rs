@@ -53,8 +53,8 @@ spec fn indices_fit(ends: Seq<u32>, codes: Seq<(u16, u8, u8)>, n: nat, i: int) -
 #[verifier::opaque]
 spec fn encodes(table: &Table, t: Seq<Row>) -> bool {
     &&& t == rows(table.ends@, decoded(table.codes@, table.deltas@))
-    &&& forall |i: int| 0 <= i < table.ends.len()
-        ==> #[trigger] indices_fit(table.ends@, table.codes@, table.deltas.len() as nat, i)
+    &&& forall |i: int| 0 <= i < table.ends@.len()
+        ==> #[trigger] indices_fit(table.ends@, table.codes@, table.deltas@.len(), i)
 }
 
 exec static PACKED: Table
@@ -64,7 +64,7 @@ exec static PACKED: Table
         reveal(encodes);
         reveal(packed_rows);
         assert forall |i: int| 0 <= i < table::ENDS.len()
-            implies #[trigger] indices_fit(table::ENDS@, table::CODES@, table::DELTAS.len() as nat, i) by {
+            implies #[trigger] indices_fit(table::ENDS@, table::CODES@, table::DELTAS@.len(), i) by {
             packed_slot(i);
         }
     }
@@ -199,7 +199,7 @@ spec fn valid_slot(ends: Seq<u32>, i: int) -> bool {
     let (mask, l, u) = table::CODES@[(ends[i] & 255u32) as int];
     let mask = mask as u32;
     let (lower, upper) = (table::DELTAS@[l as int], table::DELTAS@[u as int]);
-    indices_fit(ends, table::CODES@, table::DELTAS.len() as nat, i)
+    indices_fit(ends, table::CODES@, table::DELTAS@.len(), i)
         && lo <= hi <= 0x10ffff && mask <= 0xfff
         && 0 <= lo + lower as int && hi + lower as int <= 0x10ffff
         && 0 <= lo + upper as int && hi + upper as int <= 0x10ffff
@@ -307,7 +307,7 @@ fn unpack(table: &Table, i: usize, Ghost(t): Ghost<Seq<Row>>) -> (row: Option<Ro
         (prev >> 8) + 1
     };
     let end = *table.ends.get(i)?;
-    assert(indices_fit(table.ends@, table.codes@, table.deltas.len() as nat, i as int));
+    assert(indices_fit(table.ends@, table.codes@, table.deltas@.len(), i as int));
     let (mask, l, u) = *table.codes.get((end & 255) as usize)?;
     let lower = *table.deltas.get(l as usize)?;
     let upper = *table.deltas.get(u as usize)?;
