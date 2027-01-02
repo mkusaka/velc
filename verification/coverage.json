@@ -6,6 +6,7 @@
     "classification": "checked-logic",
     "anchors": [
       "cryptmd5::legacy::padding_position",
+      "cryptmd5::legacy::feed_span",
       "cryptmd5::legacy::step",
       "cryptmd5::legacy::formatted",
       "cryptmd5::legacy::crypt",
@@ -13,7 +14,7 @@
       "cryptmd5::common::Line::digits",
       "cryptmd5::common::Line::close"
     ],
-    "property": "Only the string of the setting and at most 30001 bytes of the key are read. For every setting the salt and the refusal are those of a specification of musl's rules. The result is the front with the salt, the digits and the zero, and nothing is written for a refused key or setting.",
+    "property": "Only the string of the setting and at most 30001 bytes of the key are read. For every setting the salt and the refusal are those of a specification of musl's rules. The feed span stops at the current block boundary and requests compression only when the block is full. The result is the front with the salt, the digits and the zero, and nothing is written for a refused key or setting.",
     "trust": "The strings of the C caller end and the result has room (I1). That the arithmetic is that of the hash is tested, not proved: by the self-test in each call and by a comparison with musl.",
     "remaining": "State the hash function itself."
   },
@@ -7626,6 +7627,8 @@
       "iconv::word16",
       "iconv::pair",
       "iconv::split_pair",
+      "iconv::decode_16",
+      "iconv::encode_16",
       "iconv::budget",
       "iconv::direct_source",
       "iconv::single_byte",
@@ -7636,7 +7639,7 @@
       "iconv::bom16",
       "iconv::bom32"
     ],
-    "property": "Actual UTF-8 validity/range and byte composition, scalar and surrogate transforms, verified first matching codepage index, output/substitution, BOM and transactional byte budgets. For direct conversion, the packed descriptor test, single-byte decoding against the supplied page, and exact remaining counts for one complete UTF-8 character.",
+    "property": "Actual UTF-8 validity/range and byte composition, UTF-16 scalar range, consumed byte bounds, endian encoding and surrogate composition, verified first matching codepage index, output/substitution, BOM and transactional byte budgets. For direct conversion, the packed descriptor test, single-byte decoding against the supplied page, and exact remaining counts for one complete UTF-8 character.",
     "trust": "Raw C pointers, descriptor lifetime, committed copy operations and table mapping accuracy; locale-independent standalone scalar adapters.",
     "remaining": "Prove end-to-end raw pointer/sequence mutation and descriptor lifecycle, add non-supported encodings only with appropriate proofs."
   },
