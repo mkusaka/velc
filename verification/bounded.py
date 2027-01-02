@@ -451,6 +451,9 @@ ROWS = [
     ("linux", "locks.rs", "    unsafe { close(fd) }\n}", "    unsafe { close(fd ^ 1) }\n}", "locks::close_flags", ("locks", "posix_close forwards only the descriptor to close")),
     ("stdio", "streams.rs", "fread((&raw mut value).cast(), size_of::<c_int>(), 1, stream)",
      "fread((&raw mut value).cast(), 1, 1, stream)", "streams::stdio_ext::native_words", ("stdio", "stdio native words forward one int and the stream")),
+    ("stdio", "streams.rs", "fread((&raw mut value).cast(), size_of::<c_int>(), 1, stream) } != 0 {",
+     "fread((&raw mut value).cast(), size_of::<c_int>(), 1, stream) } != 0 || value != 0 {",
+     "streams::stdio_ext::native_words", ("stdio", "getw returns EOF for a short item")),
     ("stdio", "streams.rs", "fwrite((&raw const value).cast(), size_of::<c_int>(), 1, stream)",
      "fwrite((&raw const value).cast(), 1, 1, stream)", "streams::stdio_ext::native_words", ("stdio", "stdio native words forward one int and the stream")),
     ("stdio", "stdio_ext.rs", "setvbuf(p, ptr::null_mut(), 1, 0)", "setvbuf(p, ptr::null_mut(), 0, 0)",
@@ -468,6 +471,9 @@ ROWS = [
     ("stdio", "stdio_ext.rs", "ptr_mut_write(at, Tracked(flags), f | ERROR_BIT)",
       "ptr_mut_write(at, Tracked(flags), f | F_EOF)",
      "streams::stdio_ext::set_error_bit", ("stdio", "__fseterr changes only the error bit")),
+    ("stdio", "stdio_ext.rs", "unsafe { file(p) }.raise(F_ERR);",
+     "let f = unsafe { file(p) };\n    f.raise(F_ERR);\n    f.cookie.set(ptr::null_mut());",
+     "streams::stdio_ext::set_error_bit", ("stdio", "stdio metadata frame keeps every live FILE member")),
     ("velc-c", "../../velc-thread/src/mask.rs", "Some(pid) => kill(pid, sig),", "Some(_pid) => kill(pgrp, sig),",
      "signal::group_signal", ("native_signals", "killpg selects the negated group and preserves the signal")),
     ("velc-c", "../../velc-thread/src/mask.rs", "write_word(old, public_word(word(old)))", "write_word(old, word(old))",
@@ -479,6 +485,12 @@ ROWS = [
      "point(130, mask as usize, 7, 0, 0, 0, 0)", "signal::suspend", REGISTER),
     ("velc-c", "../../velc-thread/src/signal.rs", "let min = min_alt_stack(auxv::value(51));", "let min = 0;",
      "signal::alt_stack", ("native_signals", "sigaltstack validates the native minimum before calling Linux")),
+    ("fsstat", "standalone.rs", "if unsafe { fstat_native(fd, &raw mut fs) } < 0 {\n        return -1;",
+     "if unsafe { fstat_native(fd, &raw mut fs) } < 0 {\n        unsafe { out.cast::<u64>().write(0) };\n        return -1;",
+     "filesystem_view", ("fsstat", "statvfs converts every native result word and preserves the caller frame")),
+    ("tmpfile", "standalone.rs", "ret(raw(80, buf.as_ptr() as usize, 0, 0))",
+     "buf[0] ^= 1;\n    ret(raw(80, buf.as_ptr() as usize, 0, 0))", "directory_descriptor",
+     ("tmpfile", "fchdir forwards the procfd path unchanged")),
     ("fsstat", "standalone.rs", "favail:f.ffree,fsid", "favail:f.free,fsid", "filesystem_view",
      ("fsstat", "statvfs converts every native result word and preserves the caller frame")),
     ("tmpfile", "standalone.rs", "let r = raw(81, fd as usize, 0, 0);", "let r = raw(81, (fd ^ 1) as usize, 0, 0);",
@@ -636,8 +648,12 @@ def command(kani, tree, target, harness):
     env = {**os.environ, "PATH": f"{kani}/bin:{os.environ['PATH']}", "CARGO_TARGET_DIR": str(target)}
     module, _, name = harness.rpartition("::")
     path = "::".join(filter(None, (module, "bounded", name)))
+    # Values in these frames may be legally uninitialized on a non-writing route.
+    uninit = ["-Z", "uninit-checks"] if harness in {
+        "filesystem_view", "streams::stdio_ext::unread_window",
+    } else []
     run = subprocess.run([f"{kani}/bin/cargo-kani", "kani", "-Z", "stubbing", "-Z", "unstable-options",
-                          "--ignore-global-asm", "--exact", "--harness", path],
+                          *uninit, "--ignore-global-asm", "--exact", "--harness", path],
                          cwd=tree, env=env, text=True, capture_output=True)
     return run.returncode, run.stdout + run.stderr
 
@@ -675,7 +691,29 @@ def wrong_source(root, unit, file):
     return root / f"crates/velc-{unit.removeprefix('velc-')}/src/{file}"
 
 
+# Kani 0.69's initialization pass cannot lower a local inline-asm terminator
+# even when the containing function is stubbed. This leaf is already stubbed
+# by filesystem_view. Fail closed if the native instruction changes or runs.
+FSSTAT_ASM = {
+    "x86_64": ("fsstat", "standalone.rs", "r", '''asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
+ lateout("rcx")_,lateout("r11")_,options(nostack));'''),
+    "aarch64": ("base", "arch/syscall.rs", "out", '''asm!("svc 0", in("x8") number, inlateout("x0") a => out, in("x1") b,
+             in("x2") c, in("x3") d, in("x4") e, in("x5") f, options(nostack));'''),
+}
+
+
+def stage_fsstat_instruction(root, arch):
+    unit, file, result, instruction = FSSTAT_ASM[arch]
+    source = wrong_source(root, unit, file)
+    text = source.read_text()
+    at = unique_anchor(text, instruction)
+    refused = '{ ' + result + ' = unreachable!("filesystem_view must stub the native instruction"); }'
+    source.write_text(text[:at] + refused + text[at + len(instruction):])
+
+
 def check_anchors():
+    for unit, file, _, instruction in FSSTAT_ASM.values():
+        unique_anchor(wrong_source(ROOT, unit, file).read_text(), instruction)
     for unit, file, right, _, harness, _ in ROWS + X86_ROWS:
         source = wrong_source(ROOT, unit, file)
         try:
@@ -733,8 +771,16 @@ def main():
     def good(name):
         unit, harness = name.split("::", 1)
         place = out / name.replace("::", "-")
-        crate(place, ROOT / "crates", unit, vstd)
-        code, log = command(kani, place, out / "target", harness)
+        tree = ROOT
+        if name == "fsstat::filesystem_view":
+            for part in ("crates", "verification/bounded"):
+                shutil.rmtree(place / part, ignore_errors=True)
+                shutil.copytree(ROOT / part, place / part)
+            stage_fsstat_instruction(place, args.arch)
+            tree = place
+        crate(place, tree / "crates", unit, vstd)
+        target = place / "target" if tree == place and args.arch == "aarch64" else out / "target"
+        code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         done = "Complete - 1 successfully verified harnesses, 0 failures, 1 total." in log
         return name, None if code == 0 and done else log[-1500:]
@@ -754,10 +800,13 @@ def main():
         except ValueError as error:
             return row, f"stale row: {error}"
         source.write_text(text[:start] + bad + text[start + len(right):])
+        staged = unit == "fsstat" and harness == "filesystem_view"
+        if staged:
+            stage_fsstat_instruction(place, args.arch)
         crate(place, place / "crates", unit, vstd)
         # A changed dependency has the same package name as the original. Cargo can
         # reuse the original artifact when the copied sources have older timestamps.
-        target = place / "target" if ".." in pathlib.Path(file).parts else out / "target"
+        target = place / "target" if (staged and args.arch == "aarch64") or ".." in pathlib.Path(file).parts else out / "target"
         code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         failed = ("0 successfully verified harnesses, 1 failures, 1 total" in log

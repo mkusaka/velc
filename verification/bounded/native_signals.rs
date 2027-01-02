@@ -90,7 +90,8 @@ fn change_mask() {
         i32,
         u64,
     ) = kani::any();
-    let source: [u64; 16] = kani::any();
+    let initial_set: [u64; 16] = kani::any();
+    let source = initial_set;
     let at = usize::from(kani::any::<u8>() & 15);
     let original: u64 = kani::any();
     let mut out = [MaybeUninit::uninit(); 16];
@@ -129,7 +130,7 @@ fn change_mask() {
         );
         let (raw, got) = unsafe { (calls::ANSWERS[0], INPUT_MASK) };
         kani::assume(raw == 0 || calls::failed(raw));
-        assert!(got == have_set.then_some(source[0]));
+        assert!(got == have_set.then_some(initial_set[0]));
         raw.wrapping_neg() as i32
     };
     let wrote = error == 0 && have_old;
@@ -152,6 +153,7 @@ fn change_mask() {
                 -1
             }
     );
+    assert!(source[at] == initial_set[at]);
     assert!(unsafe { calls::ERRNO } == if pthread || error == 0 { before } else { error });
 }
 
@@ -233,14 +235,18 @@ fn frame_size(key: usize) -> usize {
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn alt_stack() {
     use calls::Argument;
-    let (has_input, frame, before): (bool, usize, i32) = kani::any();
-    let words: [usize; 3] = kani::any();
+    use core::mem::MaybeUninit;
+    let (has_input, use_room, initialized, frame, before): (bool, bool, bool, usize, i32) = kani::any();
+    let initial: [usize; 3] = kani::any();
+    let words = initial;
     let input = if has_input {
         (&raw const words).cast()
     } else {
         core::ptr::null()
     };
-    let output: *mut AltStack = Argument::free();
+    let old: [usize; 3] = kani::any();
+    let mut room = if initialized { MaybeUninit::new(old) } else { MaybeUninit::uninit() };
+    let output: *mut AltStack = if use_room { room.as_mut_ptr().cast() } else { Argument::free() };
     unsafe {
         SIGNAL_FRAME = frame;
         calls::ERRNO = before;
@@ -251,7 +257,12 @@ fn alt_stack() {
     #[cfg(target_arch = "x86_64")]
     let traditional = 2048;
     let min = (frame.max(traditional - 1024) as u32).wrapping_add(1024) as usize;
-    let (flags, len) = (words[1] as u32, words[2]);
+    let at = usize::from(kani::any::<u8>() % 3);
+    assert!(words[at] == initial[at]);
+    if use_room && initialized {
+        assert!(unsafe { room.assume_init() }[at] == old[at]);
+    }
+    let (flags, len) = (initial[1] as u32, initial[2]);
     let rejection = if !has_input {
         0
     } else if flags & 2 == 0 && len < min {
