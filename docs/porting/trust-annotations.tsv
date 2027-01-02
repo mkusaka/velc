@@ -1183,8 +1183,8 @@ crates/velc-string/src/verified_find.rs:short_string:unsafe-block:65e37b0b87	617
 crates/velc-string/src/verified_find.rs:short_string:unsafe-block:e6e6117de2	6178e66a91	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_find.rs:short_string:unsafe-block:d98cf1d17b	6178e66a91	A	verus: proven here			high	reading	the start is an index up to the terminator
 crates/velc-string/src/verified_find.rs:short_string:unsafe-fn:301260af32	6178e66a91	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_find.rs:observe:unsafe-block:ab81e634d7	2d645bdaa4	A	verus: checks the sampled byte	C caller		high	reading	the exact pointer passed to the native probe denotes the indexed byte
-crates/velc-string/src/verified_find.rs:observe:unsafe-fn:12f4377c1d	2d645bdaa4	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
+crates/velc-string/src/verified_find.rs:observe:unsafe-block:ab81e634d7	e0c9117160	A	verus: checks the sampled byte	C caller		high	reading	the exact pointer passed to the native probe denotes the indexed byte
+crates/velc-string/src/verified_find.rs:observe:unsafe-fn:12f4377c1d	e0c9117160	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/verified_find.rs:plan_step:unsafe-block:1368fc703e	f38a258a92	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_find.rs:plan_step:unsafe-block:e42abce707	f38a258a92	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_find.rs:plan_step:unsafe-fn:1e5f3d2d15	f38a258a92	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
