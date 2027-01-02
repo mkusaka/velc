@@ -14,6 +14,9 @@ fn class(c: u32, tag: usize) -> i32 {
     }
 }
 
+/// `iswspace` compares the points themselves and asks no table.
+const SPACE: usize = 9;
+
 macro_rules! same {
     ($($local:ident $plain:ident)*) => {
         #[kani::proof]
@@ -26,6 +29,10 @@ macro_rules! same {
             $(
                 if chosen == row {
                     let (a, b) = ($local(c, locale), $plain(c));
+                    if row == SPACE {
+                        unsafe { assert!(a == b && COUNT == 0) };
+                        return;
+                    }
                     unsafe { assert!(a == b && COUNT == 2 && ASKED[0].0 == c && ASKED[0].1 == row + 1) };
                     unsafe { assert!(ASKED[0].0 == ASKED[1].0 && ASKED[0].1 == ASKED[1].1) };
                     return;
