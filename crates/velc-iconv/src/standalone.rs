@@ -148,7 +148,7 @@ fn page_char(t:&[u16],a:u8)->(r:u16)
 {
     let i=a as usize;
     let start=page_start(t);
-    if i<start {a as u16} else {t[i-start]}
+    if i<start {a as u16} else {t.get(i-start).copied().unwrap_or(0)}
 }
 #[allow(clippy::question_mark)]
 fn first_byte(t:&[u16],c:u32)->(r:Option<u8>)
