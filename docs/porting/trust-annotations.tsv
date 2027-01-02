@@ -2882,8 +2882,8 @@ crates/velc-stdio/src/stdio_ext.rs:__freadahead:unsafe-fn:5f2501f78e	0679dab11a	
 crates/velc-stdio/src/stdio_ext.rs:_flushlbf:unsafe-block:e425300751	af232f0043	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/stdio_ext.rs:setlinebuf:unsafe-fn:5b7d0b68e8	f56985b92a	D	boundary: C caller; I38 of docs/assumptions.md	C caller		high	reading	lends serialized metadata without any replacement storage
 crates/velc-stdio/src/stdio_ext.rs:setlinebuf:unchecked-attribute:f56985b92a	f56985b92a	D	boundary: linker	none		high	reading	the attribute only names the entry
-crates/velc-stdio/src/stdio_ext.rs:setbuffer:unsafe-fn:78061f2f34	376fd82099	D	boundary: C caller; I38 of docs/assumptions.md	C caller		high	reading	lends the serialized fields and only the replacement storage used
-crates/velc-stdio/src/stdio_ext.rs:setbuffer:unchecked-attribute:376fd82099	376fd82099	D	boundary: linker	none		high	reading	the attribute only names the entry
+crates/velc-stdio/src/stdio_ext.rs:setbuffer:unsafe-fn:78061f2f34	01adc29903	D	boundary: C caller; I38 of docs/assumptions.md	C caller		high	reading	lends the serialized fields and only the replacement storage used
+crates/velc-stdio/src/stdio_ext.rs:setbuffer:unchecked-attribute:01adc29903	01adc29903	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-stdio/src/stdio_ext.rs:fgetln:unsafe-block:e459827b11	cc33c322c8	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/stdio_ext.rs:fgetln:unsafe-block:b8d3005967	cc33c322c8	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/stdio_ext.rs:fgetln:unsafe-block:2b2d8e4e48	cc33c322c8	B	other: reading; the pinned Verus cannot follow the reference out of an UnsafeCell	stream data		high	reading	one borrow, whose bytes are used only by the search, which is proven
