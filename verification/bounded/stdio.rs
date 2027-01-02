@@ -63,7 +63,8 @@ unsafe extern "C" fn write_word(
 fn native_words() {
     use calls::Argument;
     let file: *const c_void = Argument::free();
-    let (write, ok, count, word, before, effect): (bool, bool, u8, i32, i32, Option<i32>) = kani::any();
+    let (write, ok, count, word, before, effect): (bool, bool, u8, i32, i32, Option<i32>) =
+        kani::any();
     let prefix = usize::from(count % 5);
     unsafe {
         ITEMS = usize::from(ok);
@@ -81,7 +82,10 @@ fn native_words() {
         if write {
             assert!(result == if ok { 0 } else { -1 });
         } else {
-            kani::assert(result == if prefix == 4 { word } else { -1 }, "getw returns EOF for a short item");
+            kani::assert(
+                result == if prefix == 4 { word } else { -1 },
+                "getw returns EOF for a short item",
+            );
         }
         assert!(calls::ERRNO == effect.unwrap_or(before));
     }
@@ -174,11 +178,20 @@ fn symbolic_file() -> (File, [usize; 8], u32, Metadata) {
         1 => Encoding::Bytes,
         _ => Encoding::Utf8,
     };
-    let backend = if kani::any() { &DESCRIPTOR } else { &FIRST_WRITE };
+    let backend = if kani::any() {
+        &DESCRIPTOR
+    } else {
+        &FIRST_WRITE
+    };
     let expected = Metadata {
-        lock, cells, encoding, backend,
-        cookie: Argument::free(), next: Argument::free(),
-        next_held: Argument::free(), line: Argument::free(),
+        lock,
+        cells,
+        encoding,
+        backend,
+        cookie: Argument::free(),
+        next: Argument::free(),
+        next_held: Argument::free(),
+        line: Argument::free(),
     };
     let f = File::new(cells[0], flags, backend, window(words));
     crate::stream_lock::bounded_frame::seed(&f.lock, lock);
@@ -195,15 +208,30 @@ fn symbolic_file() -> (File, [usize; 8], u32, Metadata) {
 
 fn frame(f: &File, expected: Metadata, before: i32) {
     // Flags and every buffer word are checked separately by each operation.
-    let File { lock, flags: _, fd, pipe_pid, mode, encoding, line_byte,
-               buffer: _, backend, cookie, next, next_held, line } = f;
+    let File {
+        lock,
+        flags: _,
+        fd,
+        pipe_pid,
+        mode,
+        encoding,
+        line_byte,
+        buffer: _,
+        backend,
+        cookie,
+        next,
+        next_held,
+        line,
+    } = f;
     kani::assert(
         crate::stream_lock::bounded_frame::image(lock) == expected.lock
             && [fd.get(), pipe_pid.get(), mode.get(), line_byte.get()] == expected.cells
             && encoding.get() == expected.encoding
             && ptr::eq(backend.get(), expected.backend)
-            && cookie.get() == expected.cookie && next.get() == expected.next
-            && next_held.get() == expected.next_held && line.get() == expected.line,
+            && cookie.get() == expected.cookie
+            && next.get() == expected.next
+            && next_held.get() == expected.next_held
+            && line.get() == expected.line,
         "stdio metadata frame keeps every live FILE member",
     );
     assert!(unsafe { calls::ERRNO } == before);

@@ -74,7 +74,11 @@ fn filesystem_view() {
     let mut empty = [MaybeUninit::<u64>::uninit(); 16];
     empty[0].write(old[0]);
     empty[15].write(old[15]);
-    let room = if initialized { canaries.as_mut_ptr() } else { empty.as_mut_ptr().cast() };
+    let room = if initialized {
+        canaries.as_mut_ptr()
+    } else {
+        empty.as_mut_ptr().cast()
+    };
     unsafe {
         WRITTEN = input;
         calls::ERRNO = before;
@@ -138,8 +142,10 @@ fn filesystem_view() {
         // On failure the uninitialized destination must never be read.
         true
     };
-    kani::assert(result == status && preserved,
-                 "statvfs converts every native result word and preserves the caller frame");
+    kani::assert(
+        result == status && preserved,
+        "statvfs converts every native result word and preserves the caller frame",
+    );
 }
 
 #[kani::proof]
