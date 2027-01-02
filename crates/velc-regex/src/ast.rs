@@ -92,6 +92,7 @@ impl Ast {
     }
 
     /// Adds a node that is no subexpression and has no attributes yet.
+    #[cfg_attr(target_arch = "x86_64", inline(never))]
     pub fn add(&mut self, kind: Kind, submatches: u32) -> Result<NodeId, i32> {
         let id = u32::try_from(self.nodes.len()).map_err(|_| SPACE)?;
         self.nodes.push(Node {
