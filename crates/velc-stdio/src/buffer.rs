@@ -724,8 +724,13 @@ impl Buffer {
         self.c.wend.addr() - self.c.wpos.addr()
     }
 
+    pub closed spec fn front_ptr(self) -> *mut u8 { self.c.rpos }
+
     /// Where the unread bytes start, for a C program that looks at them.
-    pub fn front(&self) -> *mut u8 {
+    pub fn front(&self) -> (r: *mut u8)
+        ensures r == self.front_ptr(), self@.unread.len() != 0 ==> r@.addr != 0,
+    {
+        proof { use_type_invariant(self); }
         self.c.rpos
     }
 
@@ -753,6 +758,7 @@ impl Buffer {
     pub fn stop_reading(&mut self)
         ensures
             !final(self)@.reading,
+            final(self).front_ptr() == ptr::null_mut::<u8>(),
             final(self)@ == (Contents { reading: false, unread: Seq::empty(), spare: 0, ..old(self)@ }),
         no_unwind
     {
@@ -864,7 +870,8 @@ impl Buffer {
     pub fn skip(&mut self, n: usize)
         ensures ({
             let k = if n < old(self)@.unread.len() { n as int } else { old(self)@.unread.len() as int };
-            final(self)@ == (Contents { unread: old(self)@.unread.skip(k), spare: old(self)@.spare + k, ..old(self)@ })
+            &&& final(self)@ == (Contents { unread: old(self)@.unread.skip(k), spare: old(self)@.spare + k, ..old(self)@ })
+            &&& final(self).front_ptr() == there(old(self).front_ptr(), old(self).front_ptr()@.addr + k)
         }),
         no_unwind
     {

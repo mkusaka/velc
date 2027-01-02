@@ -20,7 +20,7 @@ WIDE.update({f'{name}_l': f'__{name}_l' for name in ('towlower', 'towupper', 'to
 LEGACY = {
     'endutent': 'endutxent', 'setutent': 'setutxent', 'getutent': 'getutxent', 'getutid': 'getutxid',
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
-    'endnetent': 'endhostent', 'setnetent': 'sethostent', 'qsort_r': '__qsort_r',
+    'endnetent': 'endhostent', 'setnetent': 'sethostent', 'qsort_r': '__qsort_r', 'fpurge': '__fpurge',
     **COLLATION, **HOSTED_STRINGS,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
 }

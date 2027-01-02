@@ -1,7 +1,9 @@
 //! Queries of a stream and direct access to its buffer. As in the reference
 //! only fgetln locks: the caller serializes the others.
 use super::*;
-use vstd::raw_ptr::{PointsTo, ptr_ref};
+#[cfg(verus_keep_ghost)]
+use crate::buffer::{Contents, there};
+use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref};
 
 verus! {
 const FLAG_OFFSET: usize = 16;
@@ -9,6 +11,7 @@ const LINE_OFFSET: usize = 36;
 const BUFFER_OFFSET: usize = 40;
 const NO_READ: u32 = 4;
 const NO_WRITE: u32 = 8;
+const ERROR_BIT: u32 = 32;
 
 spec fn field_at<T>(p: *const u8, off: usize, field: &PointsTo<T>) -> bool {
     p@.addr + off <= usize::MAX && field.is_init() &&
@@ -24,7 +27,7 @@ fn read_field<T: Copy>(p: *const u8, off: usize, Tracked(field): Tracked<&Points
 }
 }
 const _: () = assert!(FLAG_OFFSET == core::mem::offset_of!(File, flags));
-const _: () = assert!(NO_READ == F_NORD && NO_WRITE == F_NOWR);
+const _: () = assert!(NO_READ == F_NORD && NO_WRITE == F_NOWR && ERROR_BIT == F_ERR);
 const _: () = assert!(LINE_OFFSET == core::mem::offset_of!(File, line_byte));
 const _: () = assert!(BUFFER_OFFSET == core::mem::offset_of!(File, buffer));
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<u32>>>() == 0);
@@ -170,32 +173,101 @@ unsafe extern "C" fn __freadahead(p: *const u8, Tracked(buffer): Tracked<&Points
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<Buffer>>>() == 0);
 const _: () = assert!(core::mem::size_of::<Tracked<Option<&PointsTo<Buffer>>>>() == 0);
 
-/// The unread bytes in the buffer, valid until the next operation. `size` is
-/// left alone if there are none.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __freadptr(p: *const c_void, size: *mut usize) -> *const u8 {
-    let f = unsafe { file(p) };
-    if f.unread() == 0 {
-        return ptr::null();
-    }
-    unsafe { size.write(f.unread()) };
-    f.front()
+verus! {
+#[inline(always)]
+fn unread_front(f: &Buffer) -> (r: *const u8)
+    ensures r == f.front_ptr() as *const u8, f@.unread.len() != 0 ==> r@.addr != 0,
+{
+    f.front() as *const u8
 }
+
+/// Borrow the unread window until the next operation. An empty window does not touch size.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __freadptr(p: *const u8, out_size: *mut usize, Tracked(buffer): Tracked<&PointsTo<Buffer>>,
+    Tracked(slot): Tracked<&mut Option<PointsTo<usize>>>) -> (r: *const u8)
+    requires field_at(p, BUFFER_OFFSET, buffer), buffer.value()@.unread.len() > 0 ==>
+        *old(slot) is Some && old(slot)->0.ptr() == out_size,
+    ensures if buffer.value()@.unread.len() == 0 {
+        r == ptr::null::<u8>() && *final(slot) == *old(slot)
+    } else {
+        r == buffer.value().front_ptr() as *const u8 && r@.addr != 0 &&
+        *final(slot) is Some && final(slot)->0.ptr() == out_size && final(slot)->0.is_init() &&
+        final(slot)->0.value() == buffer.value()@.unread.len()
+    },
+{
+    let n = borrow_buffer(p, Tracked(buffer)).unread();
+    if n == 0 { return ptr::null(); }
+    ptr_mut_write(out_size, Tracked(slot.tracked_borrow_mut()), n);
+    unread_front(borrow_buffer(p, Tracked(buffer)))
+}
+
+spec fn skipped_window(b: Buffer, a: Buffer, n: usize) -> bool {
+    let k = if n < b@.unread.len() { n as int } else { b@.unread.len() as int };
+    &&& a@ == (Contents { unread: b@.unread.skip(k), spare: b@.spare + k, ..b@ })
+    &&& a.front_ptr() == there(b.front_ptr(), b.front_ptr()@.addr + k)
+}
+
+#[inline(always)]
+fn skip_borrowed_window(f: &mut Buffer, n: usize)
+    ensures skipped_window(*old(f), *final(f), n),
+{
+    f.skip(n);
+}
+
 /// Skip bytes of the window. More than it has only empty it.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __freadptrinc(p: *const c_void, n: usize) {
-    unsafe { file(p) }.skip(n);
+unsafe extern "C" fn __freadptrinc(p: *const u8, n: usize, Tracked(buffer): Tracked<&mut PointsTo<Buffer>>)
+    requires field_at(p, BUFFER_OFFSET, old(buffer)),
+    ensures final(buffer).ptr() == old(buffer).ptr(), final(buffer).is_init(),
+        skipped_window(old(buffer).value(), final(buffer).value(), n),
+{
+    let f = ptr_mut_ref(p.with_addr(p.addr() + BUFFER_OFFSET) as *mut Buffer, Tracked(buffer));
+    skip_borrowed_window(f, n);
 }
+
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __fseterr(p: *const c_void) {
-    unsafe { file(p) }.raise(F_ERR);
+unsafe extern "C" fn __fseterr(p: *const u8, Tracked(flags): Tracked<&mut PointsTo<u32>>)
+    requires field_at(p, FLAG_OFFSET, old(flags)),
+    ensures final(flags).ptr() == old(flags).ptr(), final(flags).is_init(),
+        final(flags).value() == old(flags).value() | ERROR_BIT,
+{
+    let f = read_field(p, FLAG_OFFSET, Tracked(&*flags));
+    let at = p.with_addr(p.addr() + FLAG_OFFSET) as *mut u32;
+    ptr_mut_write(at, Tracked(flags), f | ERROR_BIT);
 }
-#[unsafe(no_mangle)]
-unsafe extern "C" fn __fpurge(p: *const c_void) -> i32 {
-    let f = unsafe { file(p) };
+
+spec fn purged_window(b: Buffer, a: Buffer) -> bool {
+    &&& a@ == (Contents { reading: false, writing: false, unread: Seq::empty(),
+        pending: Seq::empty(), spare: 0, room: 0, ..b@ })
+    &&& a.front_ptr() == ptr::null_mut::<u8>()
+}
+
+#[inline(always)]
+fn purge_borrowed_windows(f: &mut Buffer)
+    ensures purged_window(*old(f), *final(f)),
+{
     f.stop_writing();
     f.stop_reading();
+}
+
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __fpurge(p: *const u8, Tracked(buffer): Tracked<&mut PointsTo<Buffer>>) -> (r: i32)
+    requires field_at(p, BUFFER_OFFSET, old(buffer)),
+    ensures r == 0, final(buffer).ptr() == old(buffer).ptr(), final(buffer).is_init(),
+        purged_window(old(buffer).value(), final(buffer).value()),
+{
+    let f = ptr_mut_ref(p.with_addr(p.addr() + BUFFER_OFFSET) as *mut Buffer, Tracked(buffer));
+    purge_borrowed_windows(f);
     0
+}
 }
 core::arch::global_asm!(".weak fpurge", ".set fpurge,__fpurge");
 verus! {
