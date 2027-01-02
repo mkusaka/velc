@@ -1,6 +1,6 @@
-# Share one caller loan across overlapping string reads
+# 0218: Share one caller loan across overlapping string reads
 
-**Status:** Pending integration.
+**2027-01-01 · Adopted**
 
 **Scope:** Review 126 points 3–5 on AArch64 and x86-64. No change to the native string algorithms or C ABI.
 
