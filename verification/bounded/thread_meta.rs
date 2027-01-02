@@ -81,9 +81,9 @@ fn thread_clock_id() {
     assert!(handle.tid.load(Ordering::Relaxed) == tid);
 }
 
-static mut NICE_GET: Option<(i32, u32)> = None;
-static mut NICE_SET: Option<(i32, u32, i32)> = None;
-static mut NICE_REPLY: (i32, i32, i32, i32) = (0, 0, 0, 0);
+static mut NICE_GET: Option<(i32, u32, i32)> = None;
+static mut NICE_SET: Option<(i32, u32, i32, i32)> = None;
+static mut NICE_REPLY: (i32, Option<i32>, Option<i32>) = (0, None, None);
 
 unsafe extern "C" fn read_priority(which: i32, who: u32) -> i32 {
     unsafe {
@@ -92,10 +92,14 @@ unsafe extern "C" fn read_priority(which: i32, who: u32) -> i32 {
             get.is_none() && set.is_none(),
             "nice reads old priority only before setting it",
         );
-        NICE_GET = Some((which, who));
-        let (result, errno, _, _) = NICE_REPLY;
-        calls::ERRNO = errno;
-        result
+        NICE_GET = Some((which, who, calls::ERRNO));
+        let (result, error, _) = NICE_REPLY;
+        if let Some(errno) = error {
+            calls::ERRNO = errno;
+            -1
+        } else {
+            result
+        }
     }
 }
 
@@ -103,10 +107,13 @@ unsafe extern "C" fn write_priority(which: i32, who: u32, priority: i32) -> i32 
     unsafe {
         let previous = NICE_SET;
         kani::assert(previous.is_none(), "nice sets priority once");
-        NICE_SET = Some((which, who, priority));
-        let (_, _, result, errno) = NICE_REPLY;
-        calls::ERRNO = errno;
-        result
+        NICE_SET = Some((which, who, priority, calls::ERRNO));
+        if let Some(errno) = NICE_REPLY.2 {
+            calls::ERRNO = errno;
+            -1
+        } else {
+            0
+        }
     }
 }
 
@@ -115,27 +122,46 @@ unsafe extern "C" fn write_priority(which: i32, who: u32, priority: i32) -> i32 
 #[kani::stub(crate::nice::setpriority, write_priority)]
 #[kani::stub(crate::nice::__errno_location, calls::errno)]
 fn adjust_nice() {
-    let (inc, current, get_errno, status, set_errno): (i32, i32, i32, i32, i32) = kani::any();
+    let (inc, before): (i32, i32) = kani::any();
+    let current = i32::from(kani::any::<u8>() % 40) - 20;
+    let (get_error, set_error) = (calls::possible_errno(), calls::possible_errno());
     unsafe {
-        NICE_REPLY = (current, get_errno, status, set_errno);
-        calls::ERRNO = kani::any();
+        NICE_REPLY = (current, get_error, set_error);
+        calls::ERRNO = before;
     }
     let r = crate::nice::nice(inc);
     let query = inc > -40 && inc < 40;
-    let sum = inc as i64 + if query { current as i64 } else { 0 };
-    let requested = sum.clamp(-20, 19) as i32;
+    let queried = if get_error.is_some() { -1 } else { current };
+    let requested = (inc + if query { queried } else { 0 }).clamp(-20, 19);
+    let before_set = if query {
+        get_error.unwrap_or(before)
+    } else {
+        before
+    };
     let (get, set) = unsafe { (NICE_GET, NICE_SET) };
     kani::assert(
-        get == query.then_some((0, 0)) && set == Some((0, 0, requested)),
+        get.map(|(which, who, _)| (which, who)) == query.then_some((0, 0))
+            && set.map(|(which, who, prio, _)| (which, who, prio)) == Some((0, 0, requested)),
         "nice query and set arguments",
     );
-    let expected_errno = if status != 0 && set_errno == 13 {
-        1
-    } else {
-        set_errno
+    kani::assert(
+        get.map(|(_, _, errno)| errno) == query.then_some(before),
+        "nice preserves errno at getpriority entry",
+    );
+    kani::assert(
+        set.map(|(_, _, _, errno)| errno) == Some(before_set),
+        "nice preserves errno at setpriority entry",
+    );
+    let expected_errno = match set_error {
+        Some(13) => 1,
+        Some(error) => error,
+        None => before_set,
     };
-    assert!(r == if status == 0 { requested } else { -1 });
-    assert!(unsafe { calls::ERRNO } == expected_errno);
+    assert!(r == if set_error.is_none() { requested } else { -1 });
+    kani::assert(
+        unsafe { calls::ERRNO } == expected_errno,
+        "nice preserves errno after successful setpriority",
+    );
 }
 
 #[cfg(target_arch = "x86_64")]

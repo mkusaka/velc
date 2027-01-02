@@ -17,7 +17,8 @@ calls! { all, native => model, velc_base::errno::__errno_location:
     call setpriority(k, w, p) => setpriority [k, w, p];
 }
 static mut WAIT_ARGS: Option<(i32, usize, i32, usize)> = None;
-static mut WAIT_REPLY: (i32, i32) = (0, 0);
+static mut WAIT_REPLY: (i32, Option<i32>) = (0, None);
+static mut WAIT_BEFORE: i32 = 0;
 
 unsafe extern "C" fn wait_delegate(
     pid: i32,
@@ -29,9 +30,14 @@ unsafe extern "C" fn wait_delegate(
         let previous = WAIT_ARGS;
         kani::assert(previous.is_none(), "wait3 delegates once");
         WAIT_ARGS = Some((pid, status.addr(), options, usage.addr()));
-        let (result, errno) = WAIT_REPLY;
-        calls::ERRNO = errno;
-        result
+        assert!(calls::ERRNO == WAIT_BEFORE);
+        let (result, error) = WAIT_REPLY;
+        if let Some(errno) = error {
+            calls::ERRNO = errno;
+            -1
+        } else {
+            result
+        }
     }
 }
 
@@ -41,17 +47,21 @@ fn wait_any() {
     use calls::Argument;
     let status: *mut i32 = Argument::free();
     let usage: *mut c_void = Argument::free();
-    let (options, before, result, after): (i32, i32, i32, i32) = kani::any();
+    let (options, before): (i32, i32) = kani::any();
+    let result = kani::any::<i32>() & i32::MAX;
+    let error = calls::possible_errno();
     unsafe {
         calls::ERRNO = before;
-        WAIT_REPLY = (result, after);
+        WAIT_BEFORE = before;
+        WAIT_REPLY = (result, error);
         let called = wait3(status, options, usage);
         let request = WAIT_ARGS;
         kani::assert(
             request == Some((-1, status.addr(), options, usage.addr())),
             "wait3 native wait4 operands",
         );
-        assert!(called == result && calls::ERRNO == after);
+        assert!(called == if error.is_some() { -1 } else { result });
+        assert!(calls::ERRNO == error.unwrap_or(before));
     }
 }
 
