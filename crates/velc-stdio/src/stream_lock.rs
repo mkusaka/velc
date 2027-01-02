@@ -7,6 +7,10 @@ use velc_lock::proof::{signed_has as has, view::Transfer};
 use velc_lock::proof::{word::unsigned, *};
 use vstd::{invariant::open_atomic_invariant, prelude::*};
 
+#[cfg(kani)]
+#[path = "../../../verification/bounded/stdio_lock_frame.rs"]
+pub(crate) mod bounded_frame;
+
 kernel_calls! {
     unsigned, AtomicU32, u32;
     wait(a, op, value, _time) if true => {
