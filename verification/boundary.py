@@ -110,7 +110,6 @@ ATTR = re.compile(r"#\s*\[\s*verifier\s*::\s*(\w+)(?:\((\d+)\))?\s*\]")
 RLIMITS = {
     "crates/velc-sort/src/lib.rs": {"sift": 30, "reorder": 30, "bottom_up": 50},
     "crates/velc-net_unit/src/checks.rs": {"ipv4": 20, "ipv6": 20},
-    "crates/velc-strtod/src/ring_words.rs": {"align": 20},
 }
 # Loops that may run forever: the kernel can interrupt every sleep and take
 # nothing of what a stream sends, and other threads can always be faster. Their
