@@ -15,6 +15,7 @@ use crate::{
     matching::{Mode, UNSET, stamp, submatches},
     tnfa::{BACK_REFERENCE, Tnfa},
 };
+use core::cell::Cell;
 
 /// A choice to return to. Its tags are the last row of `Choices::tags`.
 #[derive(Clone, Copy)]
@@ -249,10 +250,12 @@ pub fn run(
                 (state, chosen) = (Some(entry.state), entry.tags);
             } else {
                 let tags = choices.push(entry.state, &mut search)?;
+                let tags = Cell::from_mut(tags).as_slice_of_cells();
                 stamp(tags, entry.tags, &tnfa.tags, search.at.pos);
             }
         }
-        stamp(&mut search.tags, chosen, &tnfa.tags, search.at.pos);
+        let tags = Cell::from_mut(&mut *search.tags).as_slice_of_cells();
+        stamp(tags, chosen, &tnfa.tags, search.at.pos);
 
         loop {
             if let Some(current) = state {
@@ -284,11 +287,13 @@ pub fn run(
                             (state, chosen) = (Some(t.target), t.tags);
                         } else {
                             let tags = choices.push(t.target, &mut search)?;
+                            let tags = Cell::from_mut(tags).as_slice_of_cells();
                             stamp(tags, t.tags, &tnfa.tags, search.at.pos);
                         }
                     }
                     if state.is_some() {
-                        stamp(&mut search.tags, chosen, &tnfa.tags, search.at.pos);
+                        let tags = Cell::from_mut(&mut *search.tags).as_slice_of_cells();
+                        stamp(tags, chosen, &tnfa.tags, search.at.pos);
                     }
                 }
                 continue;

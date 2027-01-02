@@ -9,6 +9,7 @@ use crate::{
         Transition, WORD_EDGE,
     },
 };
+use core::cell::Cell;
 
 /// The offset of a tag that was not passed.
 pub const UNSET: isize = -1;
@@ -74,10 +75,10 @@ impl Mode {
 
 /// Records `pos` for the tags that are kept.
 #[inline(never)]
-pub fn stamp(row: &mut [isize], tags: Range, pool: &[u32], pos: isize) {
+pub fn stamp(row: &[Cell<isize>], tags: Range, pool: &[u32], pos: isize) {
     for &tag in tags.of(pool) {
-        if let Some(offset) = row.get_mut(tag as usize) {
-            *offset = pos;
+        if let Some(offset) = row.get(tag as usize) {
+            offset.set(pos);
         }
     }
 }

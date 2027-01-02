@@ -39,13 +39,8 @@ fn copy(from: Row<'_>, to: Row<'_>) {
 
 #[inline(always)]
 fn stamp(row: Row<'_>, tags: Range, pool: &[u32], pos: isize) {
-    if tags.len == 0 {
-        return;
-    }
-    for &tag in tags.of(pool) {
-        if let Some(offset) = row.get(tag as usize) {
-            offset.set(pos);
-        }
+    if tags.len != 0 {
+        crate::matching::stamp(row, tags, pool, pos);
     }
 }
 
