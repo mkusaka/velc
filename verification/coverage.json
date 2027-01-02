@@ -7002,11 +7002,14 @@
       "wintparse::scanner::prefix",
       "wintparse::scanner::scan",
       "wintparse::finish",
+      "wintparse::end_pointer_is_cell",
+      "wintparse::store_end",
+      "wintparse::convert",
       "base::raw::errno_pointer"
     ],
-    "property": "Verified wide whitespace and byte projection, integer magnitude and maximal digit scan, continued consumption after overflow, end-offset arithmetic, and the linked errno address projection.",
-    "trust": "Readable raw wchar_t input and slice/projection associations, a writable end slot, TLS register meaning (E14/E15), AArch64 record-base subtraction (E16), and the separate errno write permission (A9).",
-    "remaining": "Refine native input provenance and end-slot effects; the checked errno address does not prove the memory write."
+    "property": "The six C entries return the exact wide-scanner LP64 result, store the same-provenance original wide unit in the optional end cell, and write thread errno exactly once for EINVAL or ERANGE and never on success. Whitespace, digit and overflow scans retain their decreases measures.",
+    "trust": "I1/U3 supply the readable wide string and separate optional writable end cell. A9 attaches the framed store to actual errno, with E14/E16 on Arm or E15 on x86-64. The word-to-byte projection follows each target's wchar_t signedness.",
+    "remaining": "The errno TLS leaves are trusted; there is no whole-route Verus termination claim through those leaves."
   },
   {
     "symbols": [

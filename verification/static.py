@@ -311,7 +311,7 @@ units = {
         "checks": ("rename_plan same_directory raw_errno error_raw stat_route statx_legacy statx_device statx_mask sleep_route readlink_len readlink_result "
                    "micros normal_ns current_times valid_or_special subsecond remainder previous_alarm utc_result bounded_field materialize timex_route adjtime_plan adjtime_split"),
     }),
-    "wintparse": (43, {"scanner": "observe space decode digit_in leading prefix sign_bits scan", "":"space to_byte associate skip characters associate_projected finish store_end convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
+    "wintparse": (43, {"scanner": "observe space decode digit_in leading prefix sign_bits scan", "":"space to_byte skip characters associate_projected finish end_pointer_is_cell store_end convert wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax"}),
     "intparse": (55, {
         "scanner": "observe space decode digit_in leading prefix sign_bits scan",
         "": "store_end report a64l l64a a64_digit a64_glyph a64_split a64_join a64_used a64_encode convert simple strtol strtoll strtoimax strtoul strtoull strtoumax atoi atol atoll",

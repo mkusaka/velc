@@ -135,6 +135,9 @@ GMTIME_ADDRESS = ("civil", "standalone.rs", "__gmtime_r", "ptr_mut_write(out,", 
 ARM_SUBSTRING_KEYS = ("core", STRING + "verified_find.rs", "both_marks", "both_key_mask(p,q,first,last,", "both_key_mask(p,q,last,last,")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("wintparse", "standalone.rs", "store_end", ".with_addr(end));", ".with_addr(end.wrapping_add(4)));"),
+    ("wintparse", "standalone.rs", "wcstol", "    value as c_long", "    (value ^ 1) as c_long"),
+    ("wintparse", "standalone.rs", "wcstoul", "Tracked(slot),Tracked(frame))", "Tracked(slot),Tracked(frame)) ^ 1"),
     ("search", "standalone.rs", "insque", "insert_after(q, k, item), ring),", "insert_after(q, k+1, item), ring),"),
     ("search", "standalone.rs", "remque", "without(q, k), ring),", "without(q, k+1), ring),"),
     ("civil", "standalone.rs", "__month_to_secs", "musl_month_seconds(month as int, is_leap != 0)", "musl_month_seconds(month as int, is_leap != 0) + 86400int"),
@@ -1622,7 +1625,7 @@ ROWS = [
     ("wintparse", "standalone.rs", "characters", "Seq::new((k-i+1) as nat", "Seq::new((k-i) as nat"),
     ("wintparse", "standalone.rs", "characters", "characters(view,i,k+1)", "characters(view,i+1,k+1)"),
     ("wintparse", "standalone.rs", "associate_projected", "s.addr()+i*size_of::<CodeUnit>()", "s.addr()+i"),
-    ("wintparse", "standalone.rs", "store_end", "Room::new(d,1)", "Room::new(d,2)"),
+    ("wintparse", "standalone.rs", "convert", "set_framed(parsed.err,Tracked(frame))", "set_framed(parsed.err ^ 1,Tracked(frame))"),
     ("velc-thread", "jump.rs", "mask_address", "wrapping_add(offset)\n}", "wrapping_sub(offset)\n}"),
     ("velc-math", "invhyper.rs", "acosh_route", "else if h<c && (!f || !neg) {1}", "else if h<c {1}"),
     ("velc-math", "hyper.rs", "tanh_route", "else if h>c {3}", "else if h>c {4}"),
