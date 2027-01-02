@@ -41,7 +41,9 @@ spec fn wspace(c:CodeUnit)->bool {
 }
 #[inline(always)]
 #[allow(clippy::manual_range_contains)]
-fn space(c:CodeUnit)->(r:bool) ensures r==wspace(c)
+fn space(c:CodeUnit)->(r:bool)
+    ensures r==wspace(c),
+    opens_invariants none
 {c==32||c>=9&&c<=13||c==0x85||c>=0x2000&&c<=0x2006||
  c>=0x2008&&c<=0x200a||c==0x2028||c==0x2029||c==0x205f||c==0x3000}
 
@@ -84,7 +86,8 @@ spec fn skipped(view:Seq<CodeUnit>,i:int)->bool {
 #[inline(always)]
 fn skip(s:*const CodeUnit,Ghost(view):Ghost<Seq<CodeUnit>>,Tracked(c):Tracked<&Cells<CodeUnit>>)->(i:usize)
     requires read_by(*c,s,view),terminated(view)
-    ensures i<view.len(),skipped(view,i as int),!wspace(view[i as int])
+    ensures i<view.len(),skipped(view,i as int),!wspace(view[i as int]),
+    opens_invariants none
 {
     let mut i=0usize;
     let mut unit = *look(s,i,Ghost(view.len() as int),Tracked(c));
@@ -126,6 +129,7 @@ fn associate_projected<'a>(
 )->(r:(*const CodeUnit,Ghost<Seq<u8>>,Tracked<scanner::Units<'a>>))
     requires read_by(*c,s,view),terminated(view),i<view.len(),
     ensures r.2@.give(r.0,r.1@),scanner::z(r.1@),projected(view,i as int,r.1@),
+    opens_invariants none
 {
     let ghost data=s as *mut CodeUnit;
     let ghost n=view.len() as int;
@@ -137,24 +141,23 @@ fn associate_projected<'a>(
 #[inline(always)]
 fn finish(start:usize,Ghost(n):Ghost<int>,end:usize)->(offset:usize)
     requires start<n<=usize::MAX,end<n-start
-    ensures offset<n,offset==if end==0{0int}else{start as int+end}
+    ensures offset<n,offset==if end==0{0int}else{start as int+end},
+    opens_invariants none
 {if end==0{0}else{start+end}}
 
 spec fn end_at(s:*const CodeUnit,i:usize)->*mut CodeUnit {
-    (s as *mut CodeUnit).with_addr(s@.addr.wrapping_add(i.wrapping_mul(4)))
+    place(s as *mut CodeUnit,i as int)
 }
 
 proof fn end_pointer_is_cell(s:*const CodeUnit,cells:Cells<CodeUnit>,n:int,i:usize)
     requires holds(cells,s as *mut CodeUnit,n), i<n,
-    ensures end_at(s,i)==cells.map[i as int].ptr(),
+    ensures end_at(s,i)==cells.map[i as int].ptr(), s@.addr+4*i<=usize::MAX,
 {
-    broadcast use {vstd::layout::layout_of_primitives, vstd::raw_ptr::group_raw_ptr_axioms};
+    broadcast use vstd::layout::layout_of_primitives;
     let data=s as *mut CodeUnit;
     inside::<CodeUnit>(data@.addr as int,i as int,n);
     assert(caller::width::<CodeUnit>()==4);
     assert(cells.map.dom().contains(i as int));
-    assert(cells.map[i as int].ptr()==place(data,i as int));
-    assert(end_at(s,i)==place(data,i as int));
 }
 
 spec fn end_effect(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize,
@@ -182,11 +185,16 @@ pub closed spec fn converted(s:*const i32,d:*mut *mut i32,raw:Seq<i32>,cells:Cel
 
 #[inline(always)]
 fn store_end(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize,Tracked(slot):Tracked<&mut PointsTo<*mut CodeUnit>>)
-    requires old(slot).ptr()==d,
+    requires old(slot).ptr()==d, s@.addr+4*i<=usize::MAX,
     ensures final(slot).ptr()==d, final(slot).is_init(), final(slot).value()==end_at(s,i),
     opens_invariants none
 {
-    let end=s.addr().wrapping_add(i.wrapping_mul(size_of::<CodeUnit>()));
+    proof {
+        broadcast use vstd::layout::layout_of_primitives;
+        assert(caller::width::<CodeUnit>()==4);
+    }
+    let end=s.addr()+i*size_of::<CodeUnit>();
+    assert(end as int==s@.addr+4*i);
     ptr_mut_write(d,Tracked(slot),(s as *mut CodeUnit).with_addr(end));
 }
 

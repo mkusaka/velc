@@ -1309,6 +1309,10 @@ def check_result_slice_premises(right):
             _, safety, result, _, used = right.verdicts(name, arch)
             if (safety, result, used) != (PROVEN, PROVEN, tls + " U3"):
                 raise SystemExit(f"--test: {name} on {arch} needs the framed errno proof and exact premises")
+        for name in "wcstol wcstoll wcstoimax wcstoul wcstoull wcstoumax".split():
+            _, safety, result, termination, used = right.verdicts(name, arch)
+            if (safety, result, used) != (PROVEN, PROVEN, tls + " I1 U3") or termination == PROVEN:
+                raise SystemExit(f"--test: {name} on {arch} needs a framed result without promoting TLS termination")
         for name in "strtol strtoll strtoimax strtoul strtoull strtoumax".split():
             for spelling in (name, f"__{name}_internal"):
                 _, safety, result, _, used = right.verdicts(spelling, arch)
