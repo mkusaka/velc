@@ -31,18 +31,29 @@ loop over a linked stack with pointers to the transitions; velc's has two
 growable arrays and indices with checks, and no single change in trials
 (runs 53319455264 to 53322589078) removed the rest. Layout moves these
 timings by about 10%. Inlining costs size: x86-64 `regex.o` text 50290 to
-52332 bytes. Without both inlinings the object does not grow, but the gain
-was only 6 to 13% (runs 53320510582, 53321540321).
+52332 bytes.
 
-On AArch64 an inline push gave 10 to 13% (run 53326104385) but made the
-short back reference rows of the paired benchmark 4 to 9% slower and failed
-the gate (run 53323781918), so it stays out of line there. The result is a
-gain of 2 to 6% only (run 53327303665: 2.28 to 2.18 s on the first pattern,
-musl 1.03 s); `regex.o` text grows from 38800 to 38948 bytes.
+On AArch64 an inline push gave 10 to 13% (run 53326104385) but that run of
+the paired benchmark (53323781918, CPU part 0xd0c) failed: short back
+reference rows 4 to 9% slower and `repeated-tags` alternate 7.5% slower, a
+row that does not use this matcher, so the cause is not settled. With the
+push out of line the gain is 2 to 6% (run 53327303665: 2.28 to 2.18 s on
+the first pattern, musl 1.03 s) and `regex.o` text grows from 38800 to
+38948 bytes.
 
-Checks: the paired rows and corpus replay passed on x86-64 (run 53323771962)
-and AArch64 (run 53327298084). Verus passed on both (run 53323790265), on
-the commit before the AArch64 attribute.
+Checks: the paired rows and corpus replay passed on x86-64 (run
+53323771962) and AArch64 (runs 53327298084, on CPU part 0xd49, and
+53328578959, both 0xd49; the final source has no run on 0xd0c). Verus passed on both (run 53328587003). Within the gate,
+`backref-miss` is about 3% slower on both (x86-64 +3.1 ns, AArch64 +6 ns).
 
-A pattern with eight groups and no match stays near 3.7 times. musl stops
-trying later starts there and can lose matches (M100); velc tries them all.
+Size and speed on x86-64 (runs 53320510582, 53321540321), `regex.o` text
+against the base: no inlining -149 bytes and -6 to -13%; inline tag writer
++652 bytes and -12 to -19%; both inline (adopted) +2042 bytes and -23%.
+
+In the profile of the inlined matcher (run 53320510582) about a fifth of the
+samples are the state lookup, a fifth the pop and half the transitions with
+the push.
+
+A pattern with eight groups and no match stays near 3.7 times. The likely
+reason, not measured: velc tries every start, where musl can stop early and
+lose matches (M100).
