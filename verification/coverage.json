@@ -436,10 +436,10 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::strcmp", "strings::strncmp", "strings::compatibility::strcoll", "strings::compatibility::strcoll_l",
-      "strings::verified_scan::compare", "strings::verified_scan::stop_marks"
+      "strings::verified_scan::compare", "strings::verified_scan::stop_marks", "strings::shared_byte_caller"
     ],
     "property": "Returns the exact unsigned-byte difference at the first mismatch or zero, or zero when strncmp exhausts its bound. The pinned collation forwards use that byte order, including the weak locale alias.",
-    "trust": "I14 for stable terminated or bounded views, U3 for erasure, O2/O3 for scalar observations, I16 with V1 and O4 on AArch64 or V2 on x86-64. Native ELF checks strcoll_l against __strcoll_l separately.",
+    "trust": "I14 for stable terminated or bounded views that may share one owner at different starts, U3 for erasure, O2/O3 for scalar observations, I16 with V1 and O4 on AArch64 or V2 on x86-64. Native ELF checks strcoll_l against __strcoll_l separately.",
     "remaining": "None for the pinned C result under these premises. No locale-dependent weights or extra machine-load refinement is claimed."
   },
   {
@@ -492,7 +492,7 @@
       "strings::length::observe"
     ],
     "property": "Returns the length of the maximal initial run of nonzero bytes in the acceptance string, including zero for an empty set.",
-    "trust": "I14 for the stable terminated strings, U3 for erasure, O2/O3 for scalar reads; Arm also reaches the I16/O7/V7 page-local vector path.",
+    "trust": "I14 for the stable terminated strings, including different starts in one owner, U3 for erasure, O2/O3 for scalar reads; Arm also reaches the I16/O7/V7 page-local vector path.",
     "remaining": "None for the pinned accepted-prefix result."
   },
   {
@@ -507,7 +507,7 @@
       "strings::length::observe"
     ],
     "property": "Membership bitmap and length of the maximal prefix excluding all rejected bytes.",
-    "trust": "I14 for the stable terminated string and set, U3 for erasure, O2/O3 for scalar reads, and I16/O7 and V6 on x86-64 or V7 on AArch64 for the page-local zero/key mask.",
+    "trust": "I14 for the stable terminated string and set which may overlap, U3 for erasure, O2/O3 for scalar reads, and I16/O7 and V6 on x86-64 or V7 on AArch64 for the page-local zero/key mask.",
     "remaining": "None for the pinned rejected-prefix result."
   },
   {
@@ -524,7 +524,7 @@
       "strings::length::observe"
     ],
     "property": "First matching byte with source provenance and exact offset, or null at the terminator.",
-    "trust": "I14 for the stable terminated string and set, U3 for erasure, O2/O3 for scalar reads, and I16/O7 and V6 on x86-64 or V7 on AArch64 for the page-local zero/key mask.",
+    "trust": "I14 for the stable terminated string and set which may overlap, U3 for erasure, O2/O3 for scalar reads, and I16/O7 and V6 on x86-64 or V7 on AArch64 for the page-local zero/key mask.",
     "remaining": "None for the pinned first-match or null result."
   },
   {
@@ -627,7 +627,7 @@
     "classification": "checked-logic",
     "anchors": ["strings::compatibility::strverscmp", "strings::verified_scan::compare_versions", "strings::verified_scan::end_digits"],
     "property": "The C entry returns the pinned ordering at the first differing unsigned byte, with the integral digit-run length decision and the leading-zero digit order. Equal terminated inputs return zero.",
-    "trust": "I14 for the two stable terminated inputs, U3 for the erased views and permissions, and O2/O3 for the addressed single-byte observations. No callback or vector-mask premise.",
+    "trust": "I14 for the two stable terminated inputs which may overlap, U3 for the erased views and permissions, and O2/O3 for the addressed single-byte observations. No callback or vector-mask premise.",
     "remaining": "None for the pinned C result under the named premises."
   },
   {
@@ -3837,10 +3837,10 @@
       "strings::wide::order",
       "strings::wide::compare",
       "strings::wide::no_earlier_stop",
-      "extent::element"
+      "extent::read_element", "strings::wide::shared_word_caller"
     ],
     "property": "The signed result equals the order at the first unequal wchar or NUL. Wide words are signed on x86-64 and unsigned on AArch64.",
-    "trust": "Stable initialized wchar_t pairs through the first decision (I14), in-bounds pointer addition (O2), and erasure of the loans (U3). Each native wchar_t is one 32-bit word.",
+    "trust": "Stable initialized wchar_t pairs through the first decision, with overlapping views allowed (I14), in-bounds pointer addition (O2), and erasure of the loans (U3). Each native wchar_t is one 32-bit word.",
     "remaining": "None for the pinned lexical result."
   },
   {
@@ -3854,10 +3854,10 @@
       "strings::wide::order",
       "strings::wide::compare",
       "strings::wide::no_earlier_stop",
-      "extent::element"
+      "extent::read_element"
     ],
     "property": "The signed result equals the order at the unique stopping position (first unequal wchar, NUL, or bound). Wide words are signed on x86-64 and unsigned on AArch64.",
-    "trust": "Stable initialized wchar_t pairs through the first decision, at most n and none for n=0 (I14), in-bounds pointer addition (O2), and erasure of the loans (U3). Each native wchar_t is one 32-bit word.",
+    "trust": "Stable initialized, possibly overlapping wchar_t pairs through the first decision, at most n and none for n=0 (I14), in-bounds pointer addition (O2), and erasure of the loans (U3). Each native wchar_t is one 32-bit word.",
     "remaining": "None for the pinned lexical result."
   },
   {
@@ -8419,7 +8419,7 @@
       "strings::wide::compare",
       "strings::wide::no_earlier_stop",
       "strings::wide::wcscoll",
-      "extent::element"
+      "extent::read_element"
     ],
     "property": "The entry proves the lexical order of the target at the first unequal character or zero, where wchar_t is signed on x86-64 and unsigned on AArch64, using the two initialized prefixes lent by the C caller.",
     "trust": "I14 lends overlapping stable 32-bit wchar_t pairs through the first unequal pair or zero; scalar addresses use in-bounds addition (O2) and loans erase (U3).",
