@@ -17,3 +17,11 @@ native static and owned-PIE comparison, extended to every affected
 EUC-JP and EUC-KR cell and the three JIS reverse encoders, and add
 paired forward and reverse timing witnesses. The host reconstruction
 is not an executing proof. No new trust, ABI or descriptor change.
+
+The first x86-64 pair (53314730600) saved 1,688 B per layout and passed
+static/PIE differential and shipped corpus replay. All four JIS forward
+rows failed the joint gate (worst +22.70%/+13.219 ns). There were five
+additional ns-only misses in reverse JIS and forward Korean.
+Verify 53314714641 passed. Keep one zero JIS row for all seven invalid
+rows so the normal checked cell read handles both valid and invalid
+values without a separate rejection. This retains 188 value bytes.

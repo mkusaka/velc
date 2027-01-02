@@ -10,17 +10,18 @@ pub fn grid(a:u8,b:u8,low:u8,rows:u8,columns:u8)->(r:Option<(usize,usize)>)
 {
     if a>=low && b>=low && a-low<rows && b-low<columns {Some(((a-low) as usize,(b-low) as usize))} else {None}
 }
-/// JIS X 0208 rows 8 through 14 contain no characters.
-pub fn jis_dense(row:usize)->(r:Option<usize>)
-    ensures r==if row>=15 {Some((row-7) as usize)} else if row<8 {Some(row)} else {None},
+/// JIS X 0208 rows 8 through 14 share one zero row.
+#[inline(always)]
+pub fn jis_dense(row:usize)->(r:usize)
+    ensures r==if row>=15 {row-6} else if row>8 {8int} else {row as int},
 {
-    if row>=15 {Some(row-7)} else if row<8 {Some(row)} else {None}
+    if row>=15 {row-6} else if row>8 {8} else {row}
 }
 /// Recover the wire row from the index used in the reverse table.
 pub fn jis_original(row:u8)->(r:usize)
-    ensures r==row as int+if row>=8 {7int}else{0int},
+    ensures r==row as int+if row>8 {6int}else{0int},
 {
-    row as usize+if row>=8 {7}else{0}
+    row as usize+if row>8 {6}else{0}
 }
 /// KS X 1001 rows 12 through 14 and row 40 contain no characters.
 pub fn ksc_dense(row:usize)->(r:Option<usize>)

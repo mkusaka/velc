@@ -377,9 +377,12 @@ fn cell<const W: usize>(table: &[[u16; W]], at: Option<(usize, usize)>) -> Resul
             .map_or(0, |&c| c.into()),
     )
 }
+#[inline(always)]
 fn jis_decode(at: Option<(usize, usize)>) -> Result<u32, i32> {
-    let (row, column) = at.ok_or(84)?;
-    cell(&pages::JIS0208, Some((jis_dense(row).ok_or(84)?, column)))
+    cell(
+        &pages::JIS0208,
+        at.map(|(row, column)| (jis_dense(row), column)),
+    )
 }
 /// The character `n` places after `first`, not counting the ones in `table`.
 fn unlisted<const W: usize>(table: &[[u16; W]], first: u32, n: u32, surrogates: bool) -> u32 {

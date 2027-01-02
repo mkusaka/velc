@@ -73,7 +73,7 @@ def table(name, values, width):
 def omit_rows(values, width, empty):
     assert len(values) % width == 0
     original = [values[i:i + width] for i in range(0, len(values), width)]
-    assert [i for i, row in enumerate(original) if not any(row)] == list(empty)
+    assert all(not any(original[i]) for i in empty)
     dense = [row for i, row in enumerate(original) if i not in empty]
     stored = iter(dense)
     assert [[0] * width if i in empty else next(stored) for i in range(len(original))] == original
@@ -110,10 +110,11 @@ def main():
     out += table("PAGES", [x for p in pages[:-1] for x in p[128:]], 128)
     out += ["#[rustfmt::skip]", "pub(super) static IBM1047: [u16; 256] = [",
             *rows(pages[-1], 4), "];"]
-    out += table("JIS0208", omit_rows(jis, 94, range(8, 15)), 94)
+    assert not any(jis[8 * 94:9 * 94])
+    out += table("JIS0208", omit_rows(jis, 94, range(9, 15)), 94)
     assert all(0 <= at >> 8 < 84 and not 8 <= at >> 8 < 15 and at & 255 < 94 for at in rev)
-    dense_order = [at - 7 * 256 if at >> 8 >= 15 else at for at in rev]
-    assert [at + 7 * 256 if at >> 8 >= 8 else at for at in dense_order] == rev
+    dense_order = [at - 6 * 256 if at >> 8 >= 15 else at for at in rev]
+    assert [at + 6 * 256 if at >> 8 > 8 else at for at in dense_order] == rev
     out += table("GB18030", gb, 190)
     out += table("BIG5", big5, 157)
     out += table("HKSCS", hkscs[:cells], 157)
