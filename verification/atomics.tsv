@@ -114,9 +114,9 @@ velc-mb/src/locale_ext.rs	current	selected()	load	1	Relaxed	-	-	-	-	-	-	-	result
 velc-mb/src/locale_ext.rs	effective_utf	ctype	load	1	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_answers (one category map)	-
 velc-mb/src/locale_ext.rs	__newlocale	DEFAULTS_READY	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mb/src/locale_ext.rs	__newlocale	DEFAULTS_READY	store	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-mb/src/locale_ext.rs	__uselocale	selected()	load	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-mb/src/locale_ext.rs	__uselocale	selected()	swap	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-mb/src/locale_ext.rs	__uselocale	selected()	swap	2	Relaxed	-	-	-	-	-	-	-	-	-
+velc-mb/src/locale_ext.rs	__uselocale	selected()	load	1	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_lifetimes (query keeps selector)	-
+velc-mb/src/locale_ext.rs	__uselocale	selected()	swap	1	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_lifetimes (global selector and old value)	-
+velc-mb/src/locale_ext.rs	__uselocale	selected()	swap	2	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_lifetimes (local selector and old value)	-
 velc-mb/src/locale_map.rs	published	place	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mb/src/locale_map.rs	find	NAMED	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mem/src/lib.rs	remembered	LEVEL	load	1	Relaxed	-	-	-	-	-	-	-	-	-

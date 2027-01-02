@@ -22,6 +22,7 @@ LEGACY = {
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
     'endnetent': 'endhostent', 'setnetent': 'sethostent', 'qsort_r': '__qsort_r',
     'gmtime_r': '__gmtime_r', 'fpurge': '__fpurge', 'fstat': '__fstat', 'fstatat': '__fstatat',
+    '__freelocale': 'freelocale', 'uselocale': '__uselocale',
     **COLLATION, **HOSTED_STRINGS,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
     'pthread_self': '__velc_self', 'thrd_current': '__velc_self',
@@ -81,7 +82,7 @@ def check(path, dynamic, pairs):
     elif pairs is COLLATION:
         wrong = (('strcoll_l', '__wcscoll_l'),)
     elif pairs is LEGACY:
-        wrong = (('endutent', 'getutxent'), ('fstat', '__fstatat'))
+        wrong = (('endutent', 'getutxent'), ('fstat', '__fstatat'), ('uselocale', 'freelocale'))
     for alias, body in wrong:
         if entry(static, alias, pairs) == entry(static, body, pairs):
             raise ValueError(f'wrong alias target accepted: {alias} to {body}')

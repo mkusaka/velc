@@ -82,3 +82,102 @@ fn locale_answers() {
             }
     );
 }
+
+static mut RELEASE: Option<usize> = None;
+static mut RELEASE_ERRNO: (i32, i32) = (0, 0);
+
+unsafe extern "C" fn drop_locale(p: *mut core::ffi::c_void) {
+    unsafe {
+        let previous = RELEASE;
+        let (before, after) = RELEASE_ERRNO;
+        kani::assert(
+            previous.is_none() && calls::ERRNO == before,
+            "freelocale delegate sees caller errno",
+        );
+        RELEASE = Some(p.addr());
+        calls::ERRNO = after;
+    }
+}
+
+fn handle(allow_global: bool) -> (*mut Locale, bool) {
+    match kani::any::<u8>() & 7 {
+        0 => (null_mut(), false),
+        1 => ((&raw const POSIX).cast_mut(), false),
+        2 => ((&raw const UTF8).cast_mut(), false),
+        3 => ((&raw const DEFAULT).cast_mut(), false),
+        4 => ((&raw const DEFAULT_CTYPE).cast_mut(), false),
+        5 if allow_global => (global(), false),
+        _ => {
+            let address: usize = kani::any();
+            kani::assume(address != 0 && address != usize::MAX);
+            kani::assume(
+                address != (&raw const POSIX).addr()
+                    && address != (&raw const UTF8).addr()
+                    && address != (&raw const DEFAULT).addr()
+                    && address != (&raw const DEFAULT_CTYPE).addr(),
+            );
+            (core::ptr::without_provenance_mut(address), true)
+        }
+    }
+}
+
+// musl src/locale/{uselocale,freelocale,newlocale}.c. Only opaque handles are read.
+#[kani::proof]
+#[kani::unwind(6)]
+#[kani::stub(super::record, record_word)]
+#[kani::stub(super::free, drop_locale)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn locale_lifetimes() {
+    let (before, after, release, index, a, b): (i32, i32, bool, u8, usize, usize) = kani::any();
+    let (previous, _) = handle(false);
+    let (arg, allocated) = handle(!release);
+    let at = usize::from(index) % CATEGORIES;
+    let first = core::ptr::without_provenance_mut(a);
+    let second = core::ptr::without_provenance_mut(b);
+    GLOBAL.maps[at].store(first, Ordering::Relaxed);
+    DEFAULT.maps[at].store(second, Ordering::Relaxed);
+    SELECTED.store(previous, Ordering::Relaxed);
+    unsafe {
+        calls::ERRNO = before;
+        RELEASE_ERRNO = (before, after);
+    }
+    if release {
+        kani::assume(!allocated || previous != arg);
+        unsafe { freelocale(arg) };
+        let observed = unsafe { RELEASE };
+        kani::assert(
+            observed == allocated.then_some(arg.addr()),
+            "freelocale releases only allocated handles",
+        );
+        assert!(
+            SELECTED.load(Ordering::Relaxed) == previous
+                && unsafe { calls::ERRNO } == if allocated { after } else { before }
+        );
+    } else {
+        let got = unsafe { __uselocale(arg) };
+        let expected = if arg.is_null() {
+            previous
+        } else if arg == global() {
+            null_mut()
+        } else {
+            arg
+        };
+        kani::assert(
+            SELECTED.load(Ordering::Relaxed) == expected,
+            "uselocale installs the requested locale or leaves the selector alone",
+        );
+        assert!(
+            got == if previous.is_null() {
+                global()
+            } else {
+                previous
+            }
+        );
+        let observed = unsafe { RELEASE };
+        assert!(observed.is_none() && unsafe { calls::ERRNO } == before);
+    }
+    assert!(
+        GLOBAL.maps[at].load(Ordering::Relaxed) == first
+            && DEFAULT.maps[at].load(Ordering::Relaxed) == second
+    );
+}
