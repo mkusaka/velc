@@ -3,14 +3,20 @@
 use core::ffi::{c_char, c_int, c_long};
 use core::mem::MaybeUninit;
 use core::ptr::{addr_of_mut, null_mut};
-use velc_base::{caller::Cells, errno::{Frame, set_framed}};
+use velc_base::{
+    caller::Cells,
+    errno::{set_framed, Frame},
+};
 #[cfg(verus_keep_ghost)]
-use velc_base::{caller::{holds, layouts, valued}, heap};
+use velc_base::{
+    caller::{holds, layouts, valued},
+    heap,
+};
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::PointsToRaw;
 use vstd::{
     prelude::*,
-    raw_ptr::{PointsTo, ptr_mut_write, ptr_ref},
+    raw_ptr::{ptr_mut_write, ptr_ref, PointsTo},
 };
 
 const _: () = assert!(size_of::<Tracked<&mut Option<PointsTo<i32>>>>() == 0);
@@ -621,7 +627,7 @@ fn tm_at(t: i64) -> (r: Option<Tm>)
 
 // The first six members may be initialized independently of the derived fields.
 #[allow(dead_code)]
-pub tracked struct Input {
+tracked struct Input {
     tracked fields: Cells<i32>,
     tracked rest: Option<PointsToRaw>,
 }
@@ -656,7 +662,7 @@ fn field<const I: usize>(p: *const Tm, Tracked(c): Tracked<&Cells<i32>>) -> (r: 
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __velc_tm_seconds(tm: *const Tm, Tracked(c): Tracked<&Cells<i32>>) -> (r: c_long)
+unsafe extern "C" fn __velc_tm_seconds(tm: *const Tm, Tracked(c): Tracked<&Cells<i32>>) -> (r: c_long)
     requires reads_tm(*c,tm),
     ensures r == input_seconds(*c),
     opens_invariants none
@@ -722,7 +728,7 @@ verus! {
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn __gmtime_r(t: *const c_long, out: *mut Tm,
+unsafe extern "C" fn __gmtime_r(t: *const c_long, out: *mut Tm,
     Tracked(input): Tracked<&PointsTo<i64>>, Tracked(slot): Tracked<&mut Option<PointsTo<Tm>>>,
     Tracked(errno): Tracked<&mut Frame>) -> (r: *mut Tm)
     requires input.ptr() as *const i64 == t, input.is_init(),
@@ -760,10 +766,10 @@ verus! {
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn timegm(tm: *mut Tm, Tracked(input): Tracked<&mut Option<Input>>,
+unsafe extern "C" fn timegm(tm: *mut Tm, Tracked(input): Tracked<&mut Option<Input>>,
     Tracked(out): Tracked<&mut Tracked<Option<PointsTo<Tm>>>>,
     Tracked(errno): Tracked<&mut Frame>) -> (r: c_long)
-    requires *old(input) is Some && reads_tm(old(input)->0.fields,tm as *const Tm),
+    requires *old(input) is Some && reads_tm(old(input)->0.fields,tm as *const Tm), old(out)@ is None,
         time_representable(input_seconds(old(input)->0.fields)) ==> writable_tm(tm,old(input)->0),
     ensures if time_representable(input_seconds(old(input)->0.fields)) {
         let slot = final(out)@;

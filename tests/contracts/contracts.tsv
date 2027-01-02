@@ -464,7 +464,7 @@ crates/velc-string/src/length.rs:block_rewind	common	429cfcb6ea3e	core/zero_or_k
 crates/velc-string/src/verified_copy.rs:pad_at	common	27442fd0d5ec	core/zero_tail	
 crates/velc-string/src/verified_copy.rs:put_at	common	3f20bcaa9be6	core/one_store	
 crates/velc-string/src/verified_copy.rs:put_windows	aarch64	40e8f48c525a	core/copy_windows	
-crates/velc-string/src/verified_find.rs:both_key_mask	aarch64	d91980d86769	core/first_and_last	
+crates/velc-string/src/verified_find.rs:both_key_mask	aarch64	0e514835d604	core/first_and_last	
 crates/velc-string/src/wide.rs:move4	aarch64	4f49a8bfe5ee	core/four_words	
 crates/velc-temp/src/entropy.rs:kernel_fill	common	a0a6f1cd011d	temp/kernel_entropy	
 crates/velc-temp/src/tempfile.rs:attempt	common	13c9c4985671	temp/temp_attempt	

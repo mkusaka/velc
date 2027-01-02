@@ -20,7 +20,7 @@ SOURCES = {
     "crates/velc-ffi/src/lanes.rs": "6310a5249380ca1ccd6913ad25e42f7513488bde01655554ec3d3397e323ca15",
 }
 SUBSTRING = "crates/velc-string/src/verified_find.rs"
-SUBSTRING_MASK_SHA = "7d5ebdc03351ea0fca06a48c94e6dfaa520c53d1b05eb425e67b6d0ea6affa68"
+SUBSTRING_MASK_SHA = "60f343e1049c2b71dda563a64f2e4a2043418f292f4476becafc9d9afcd76285"
 Z3 = {
     # The ARM Linux and macOS Z3 binaries in Verus 0.2026.12.27.fb52791.
     "06be7345658204eea8ce892a2fbe7741bd5bbde30d25842b8e395430ec88b94a",

@@ -974,6 +974,8 @@ def check_file(owner, path, prefix, home):
             if owner == "intparse":
                 plain = [name for name in funcs if name in ("a64l", "l64a")]
             funcs = [name for _, _, name in pairs] + plain
+        if owner == "civil":
+            funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*unsafe extern "C" fn (\w+)', source)
         if prefix == "stdio" and path.stem == "stdio_ext":
             funcs += re.findall(r'#\[verifier::assume_unsupported_attributes\]\s*#\[unsafe\(no_mangle\)\]\s*unsafe extern "C" fn (\w+)', source)
         if prefix == "stdio" and path.stem == "streams":

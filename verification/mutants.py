@@ -131,6 +131,7 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
 # Expose the NUL to the scan without lending the writable append window.
 LCAT_WRITE_LOAN = ("core", STRING + "extended.rs", "shared_lcat_caller", "let cap = 2;", "let cap = 3;")
 LENGTH_ADDRESS = ("core", STRING + "length.rs", "observe", "ptr_add(s as *mut u8, i)", "ptr_add(s as *mut u8, 0)")
+GMTIME_ADDRESS = ("civil", "standalone.rs", "__gmtime_r", "ptr_mut_write(out,", "ptr_mut_write(out.with_addr(out.addr() ^ 8),")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     ("core", "velc-sort/src/lib.rs", "bsearch",
@@ -314,8 +315,9 @@ ROWS = [
     FRAME_BYPASS,
     LCAT_WRITE_LOAN,
     LENGTH_ADDRESS,
+    GMTIME_ADDRESS,
     ("civil", "standalone.rs", "__velc_tm_seconds", "field::<5>(tm, Tracked(c))", "field::<4>(tm, Tracked(c))"),
-    ("civil", "standalone.rs", "__gmtime_r", "ptr_mut_write(out,", "ptr_mut_write(out.with_addr(out.addr() ^ 8),"),
+    ("civil", "standalone.rs", "__gmtime_r", "\n    out\n}", "\n    out.with_addr(out.addr() ^ 8)\n}"),
     ("civil", "standalone.rs", "__gmtime_r", "set_framed(75,", "set_framed(22,"),
     ("civil", "standalone.rs", "timegm", "\n    sec\n}", "\n    sec ^ 1\n}"),
     ("civil", "standalone.rs", "timegm", "set_framed(75,", "set_framed(22,"),
@@ -4205,8 +4207,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row == FRAME_BYPASS and not failed_post(run, path, first, last, scratch, "callee may open invariants"):
             return label, "expected the unframed call to violate the invariant mask: " + run.stderr[:300]
-        if row in (LCAT_WRITE_LOAN, LENGTH_ADDRESS) and not failed_post(run, path, first, last, scratch, "precondition"):
-            return label, "expected only the missing append or byte loan precondition to fail: " + run.stderr[:300]
+        if row in (LCAT_WRITE_LOAN, LENGTH_ADDRESS, GMTIME_ADDRESS) and not failed_post(run, path, first, last, scratch, "precondition"):
+            return label, "expected only the missing loan precondition to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
         if row in ASSERT_ONLY and not failed_post(run, path, first, last, scratch, "assertion"):
