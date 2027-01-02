@@ -5321,7 +5321,7 @@
     "sha256": "d855ef8d6648b6c706787cbb4fdc55e3c480db27befcbc71d4421e5b45d2a04b"
   },
   "tests/civil/proof-negative.sh": {
-    "sha256": "8ba24b8f7f5113109de2b00207b0cba03b00375ba954d360d9b52919fcddef07"
+    "sha256": "761d7ddd79e5ba2443424519d0159d4f14e91ba5cce91d1e31087fc8a8d522b2"
   },
   "tests/civil/smoke.c": {
     "sha256": "04d15ba5451aa87bb6085bcf23964b2a28e4c9c876662f12dd3927117e0d0402"
