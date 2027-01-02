@@ -318,8 +318,15 @@ fn stream_setup() {
         assert!(room[pos].assume_init() == old);
     }
     let at = usize::from(kani::any::<u8>() & 7);
+    let actual = crate::buffer::bounded_image::image(unsafe { f.buffer() });
     kani::assert(
-        crate::buffer::bounded_image::image(unsafe { f.buffer() })[at] == want[at],
+        actual[6] == want[6],
+        "setvbuf selects the offered buffer base",
+    );
+    kani::assert(actual[7] == want[7], "setvbuf selects the offered capacity");
+    kani::assert(actual[2] == want[2], "setvbuf keeps the live read floor");
+    kani::assert(
+        actual[at] == want[at],
         "setvbuf keeps live windows and configures only the offered backing",
     );
     kani::assert(

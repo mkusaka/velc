@@ -16,7 +16,10 @@ I/O, or runtime changes are introduced by the trial.
 The first proper selection (53284180579) stopped at a Verus `real` binding
 collision. Later trials required an explicit `u8` pointer type and an
 unsafe block for the owned buffer view. The compile failures and the
-rejected selection are not refusals.
+rejected selection are not refusals. Run 53286665625 passed the other
+five harnesses and all 14 expected refusals but failed the real buffer
+image assertion. Keep that check and distinguish address, capacity and
+read-floor diagnoses.
 
 Keep the proof-map entry unchanged until both native targets pass. Scope
 and trust remain the native toolchain, valid caller storage with exclusive
