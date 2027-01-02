@@ -42,7 +42,7 @@ HARNESSES = {
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
-    "velc-c": "thread_setters thread_getters word_attributes word_getters all float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers",
+    "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers",
     "posix": "all rename_with_flags adjusted_clock waiting file_times",
     "posixmq": "all",
     "postimer": "all",
@@ -132,6 +132,7 @@ COMPLETE = {
         "float_parts": "crealf cimagf conjf cprojf", "double_parts": "creal cimag conj cproj",
         "stdlib::seeds": "srand48 seed48 lcong48", "stdlib::numbers": "rand_r",
         "stdlib::numbers48": "erand48 drand48 nrand48 lrand48 jrand48 mrand48",
+        "signal_sets": "sigemptyset sigfillset sigaddset sigdelset sigismember sigorset sigandset sigisemptyset",
         "thread_setters": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
                           "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize "
                           "pthread_attr_setstacksize pthread_attr_setstack",
@@ -161,6 +162,7 @@ COMPLETE = {
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
 HARMLESS = {
     ("velc-c", "word_attributes"): "about the answer of the kernel, which only setrobust and setprotocol ask for",
+    ("velc-c", "signal_sets"): "representative aligned placements of three sets and an arbitrary observed word",
     ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
     ("thread_sync_extra", "spin"): "about trylock and lock only",
 }
@@ -319,6 +321,13 @@ ROWS = [
      "[0, 0, 0, 0xe66d, 0xdeec, 5, 0]", "stdlib::seeds", ("rng", "first seed48 uses musl's initial image")),
     ("velc-c", "../../velc-os/src/rng.rs", "[0, 0, 0, 0xe66d, 0xdeec, 5, 11]",
      "[0, 0, 0, 0xe66d, 0xdeec, 5, 0]", "stdlib::numbers48", ("rng", "first rand48 draw uses musl's initial image")),
+    ("velc-c", "../../velc-thread/src/mask.rs", "unsafe { write_word(set, app_signals()) };",
+     "unsafe { write_word(set, u64::MAX) };", "signal_sets", ("velc-c", "sigset low word")),
+    ("velc-c", "../../velc-thread/src/mask.rs", "if status_signal(sig) {",
+     "if mutable_signal(sig) {", "signal_sets", ("velc-c", "sigset result and errno")),
+    ("velc-c", "../../velc-thread/src/mask.rs", "unsafe { write_word(set, empty_word()) };",
+     "unsafe { write_word(set, empty_word()); set.cast::<u64>().add(1).write(0); };",
+     "signal_sets", ("velc-c", "sigset preserves other words")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [

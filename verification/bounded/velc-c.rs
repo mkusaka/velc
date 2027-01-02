@@ -399,7 +399,91 @@ macro_rules! parts {
 parts!(float_parts, C32, f32, crealf, cimagf, conjf, cprojf);
 parts!(double_parts, C64, f64, creal, cimag, conj, cproj);
 
-use super::signal::{kill, sigpending};
+use super::signal::{
+    kill, sigaddset, sigandset, sigdelset, sigemptyset, sigfillset, sigisemptyset, sigismember,
+    sigorset, sigpending,
+};
+
+#[kani::proof]
+#[kani::unwind(51)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn signal_sets() {
+    use core::mem::MaybeUninit;
+    use velc_thread::mask::SigSet;
+
+    // Both musl ABIs have 16 unsigned longs per sigset_t and _NSIG == 65.
+    // Three starts in one arena cover exact aliases and every relevant overlap.
+    let old: [u64; 50] = kani::any();
+    let (d, l, r, at): (usize, usize, usize, usize) = kani::any();
+    kani::assume((1..=33).contains(&d) && (1..=33).contains(&l) && (1..=33).contains(&r));
+    kani::assume(at < old.len());
+    let (sig, before): (i32, i32) = kani::any();
+    let op = kani::any::<u8>() & 7;
+    let index = (sig as u32).wrapping_sub(1);
+    let in_range = index < 64;
+    let mutable = in_range && (sig as u32).wrapping_sub(32) >= 3;
+    let bit = 1u64.rotate_left(index);
+    let read_dest = (matches!(op, 2 | 3) && mutable) || (op == 4 && in_range) || op == 7;
+    let binary = matches!(op, 5 | 6);
+    let full: bool = kani::any();
+    let mut arena = if full {
+        MaybeUninit::new(old)
+    } else {
+        MaybeUninit::uninit()
+    };
+    let words = arena.as_mut_ptr().cast::<u64>();
+    let (result, expected, errno) = match op {
+        0 => (0, Some(0), before),
+        1 => (0, Some(0xffff_fffc_7fff_ffff), before),
+        2 if mutable => (0, Some(old[d] | bit), before),
+        3 if mutable => (0, Some(old[d] & !bit), before),
+        2 | 3 => (-1, None, 22),
+        4 => (i32::from(in_range && old[d] & bit != 0), None, before),
+        5 => (0, Some(old[l] | old[r]), before),
+        6 => (0, Some(old[l] & old[r]), before),
+        _ => (i32::from(old[d] == 0), None, before),
+    };
+    unsafe {
+        if !full && read_dest {
+            words.add(d).write(old[d]);
+        }
+        if !full && binary {
+            words.add(l).write(old[l]);
+            words.add(r).write(old[r]);
+        }
+        let set = if ((matches!(op, 2 | 3) && !mutable) || (op == 4 && !in_range)) && kani::any() {
+            core::ptr::without_provenance_mut::<SigSet>(kani::any())
+        } else {
+            words.add(d).cast()
+        };
+        calls::ERRNO = before;
+        let actual = match op {
+            0 => sigemptyset(set),
+            1 => sigfillset(set),
+            2 => sigaddset(set, sig),
+            3 => sigdelset(set, sig),
+            4 => sigismember(set, sig),
+            5 => sigorset(set, words.add(l).cast(), words.add(r).cast()),
+            6 => sigandset(set, words.add(l).cast(), words.add(r).cast()),
+            _ => sigisemptyset(set),
+        };
+        kani::assert(
+            actual == result && calls::ERRNO == errno,
+            "sigset result and errno",
+        );
+        if let Some(expected) = expected {
+            kani::assert(words.add(d).read() == expected, "sigset low word");
+        }
+        if (at != d || expected.is_none())
+            && (full || (read_dest && at == d) || (binary && (at == l || at == r)))
+        {
+            kani::assert(
+                words.add(at).read() == old[at],
+                "sigset preserves other words",
+            );
+        }
+    }
+}
 #[macro_use]
 #[path = "calls.rs"]
 mod calls;

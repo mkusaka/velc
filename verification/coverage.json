@@ -2604,9 +2604,9 @@
       "thread::mask::empty_word",
       "thread::mask::app_signals"
     ],
-    "property": "Empty and full application signal words with internal numbers excluded.",
-    "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
-    "remaining": "Prove exact C word/frame and kernel effect composition."
+    "property": "On both CPUs the C entries write the empty or full application word, exclude the three internal numbers from the full set, and preserve all other words and errno.",
+    "trust": "Live aligned writable C signal-set storage and the modeled errno address.",
+    "remaining": "No kernel signal state or delivery is involved."
   },
   {
     "symbols": [
@@ -2623,9 +2623,9 @@
       "thread::mask::remove",
       "thread::mask::contains"
     ],
-    "property": "Range, reserved mask, bit indexing, update and query policies.",
-    "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
-    "remaining": "Prove exact C word/frame and kernel effect composition."
+    "property": "On both CPUs, for every signal number, the C entries check the musl range, private signals, low-word update or query, errno and the preservation of other words. An invalid signal takes the no-access branch.",
+    "trust": "Live aligned C storage where the selected operation needs it and the modeled errno address.",
+    "remaining": "No kernel signal state or delivery is involved."
   },
   {
     "symbols": [
@@ -2639,9 +2639,9 @@
       "thread::mask::intersect",
       "thread::mask::is_empty"
     ],
-    "property": "Set operations on the native signal word.",
-    "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
-    "remaining": "Prove exact C word/frame and kernel effect composition."
+    "property": "On both CPUs the C entries check union, intersection and emptiness, allowing aliasing, and preserve errno and words outside the low-word result.",
+    "trust": "Live aligned C storage with initialized source low words and the modeled errno address.",
+    "remaining": "No kernel signal state or delivery is involved."
   },
   {
     "symbols": [
