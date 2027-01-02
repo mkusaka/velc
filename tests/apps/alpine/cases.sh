@@ -87,7 +87,8 @@ nice -n 5 nice; nohup true 2>/dev/null; echo $?; stdbuf -oL printf 'a\nb\n'; chr
 declare -A m=([a]=1 [b]=2); for k in "${!m[@]}"; do echo $k=${m[$k]}; done | sort
 a=(3 1 2); IFS=$'\n' s=($(sort <<<"${a[*]}")); unset IFS; echo "${s[@]}" ${#s[@]}
 [[ abc123 =~ ^([a-z]+)([0-9]+)$ ]] && echo ${BASH_REMATCH[2]}-${BASH_REMATCH[1]}
-[[ x.tar.gz == *.@(gz|xz) ]] && echo glob; shopt -s extglob nullglob; touch f1 f2 g1; echo f* +(g)1 z*
+shopt -s extglob nullglob
+[[ x.tar.gz == *.@(gz|xz) ]] && echo glob; touch f1 f2 g1; echo f* +(g)1 z*
 u=héllo; echo ${#u} ${u^^} ${u:1:3}; printf -v p '%05d' 42; echo $p; printf '%q %s\n' 'a b$c' "$(printf '%(%F)T' 0)"
 RANDOM=7; echo $RANDOM $RANDOM $((16#ff)) $((2**62)) $((-7/2)) $((-7%2))
 mapfile -t l < <(seq 1 5000); echo ${#l[@]} ${l[-1]}
@@ -95,7 +96,7 @@ f() { local n=$1; ((n<2)) && { echo $n; return; }; echo $(( $(f $((n-1))) + $(f 
 read -r x y z <<<'p q r s'; echo "$z"; times >/dev/null; ulimit -n >/dev/null; type -t echo
 
 == bash-processes bash
-coproc C { cat; }; echo via-coproc >&"${C[1]}"; read -r r <&"${C[0]}"; echo $r
+coproc C { cat; }; echo via-coproc >&"${C[1]}"; read -r r <&"${C[0]}"; echo $r; exec {C[1]}>&-; wait; echo $?
 for i in 1 2 3 4 5 6 7 8; do (sleep 0.0$i; echo $i) >o$i & done; wait; cat o*
 trap 'echo usr1' USR1; kill -USR1 $$; trap 'echo int' INT; kill -INT $$; echo alive
 diff <(seq 3) <(seq 4); echo $?; seq 100000 | { head -1; cat | wc -l; }; set -o pipefail; yes | head -1; echo ${PIPESTATUS[*]}
