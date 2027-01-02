@@ -451,7 +451,7 @@ fn decode(bytes: [u8; 4], avail: usize, from: u8) -> Result<(u32, usize), i32> {
     if from == UTF8 {
         return decode_utf8(bytes, avail);
     }
-    let [a, b, c, d] = bytes;
+    let a = bytes[0];
     if from == LATIN1 {
         return Ok((a as u32, 1));
     }
@@ -477,15 +477,20 @@ fn decode(bytes: [u8; 4], avail: usize, from: u8) -> Result<(u32, usize), i32> {
         };
         return if scalar(c) { Ok((c, 4)) } else { Err(84) };
     }
+    decode_16(bytes, avail, matches!(from, U16LE | UCSLE), matches!(from, UCSLE | UCSBE))
+}
+
+#[inline(always)]
+fn decode_16(bytes: [u8; 4], avail: usize, little: bool, ucs: bool) -> Result<(u32, usize), i32> {
     if avail < 2 {
         return Err(22);
     }
-    let little = matches!(from, U16LE | UCSLE);
+    let [a, b, c, d] = bytes;
     let hi = word16(a, b, little);
     if scalar(hi) {
         return Ok((hi, 2));
     }
-    if matches!(from, UCSLE | UCSBE) || hi >= 0xdc00 {
+    if ucs || hi >= 0xdc00 {
         return Err(84);
     }
     if avail < 4 {
@@ -578,27 +583,9 @@ fn encode_short(c: u32, to: u8) -> ([u8; 4], usize, bool) {
         WCHAR | U32LE => (c.to_le_bytes(), 4, false),
         U32 | U32BE => (c.to_be_bytes(), 4, false),
         U16 | U16BE | U16LE | UCS | UCSBE | UCSLE => {
-            let little = matches!(to, U16LE | UCSLE);
-            let bytes = |v: u32| {
-                if little {
-                    (v as u16).to_le_bytes()
-                } else {
-                    (v as u16).to_be_bytes()
-                }
-            };
-            if matches!(to, UCS | UCSBE | UCSLE) || c <= 65535 {
-                let [a, b] = bytes(if matches!(to, UCS | UCSBE | UCSLE) {
-                    ucs_scalar(c)
-                } else {
-                    c
-                });
-                ([a, b, 0, 0], 2, false)
-            } else {
-                let (hi, lo) = split_pair(c);
-                let [a, b] = bytes(hi);
-                let [e, f] = bytes(lo);
-                ([a, b, e, f], 4, false)
-            }
+            let c = if matches!(to, UCS | UCSBE | UCSLE) { ucs_scalar(c) } else { c };
+            let (bytes, n) = encode_16(c, matches!(to, U16LE | UCSLE));
+            (bytes, n, false)
         }
         _ => {
             // Not every page has the ASCII characters in their places.
@@ -613,6 +600,22 @@ fn encode_short(c: u32, to: u8) -> ([u8; 4], usize, bool) {
             }
             ([42, 0, 0, 0], 1, true)
         }
+    }
+}
+
+#[inline(always)]
+fn encode_16(c: u32, little: bool) -> ([u8; 4], usize) {
+    let bytes = |v: u32| {
+        if little { (v as u16).to_le_bytes() } else { (v as u16).to_be_bytes() }
+    };
+    if c <= 65535 {
+        let [a, b] = bytes(c);
+        ([a, b, 0, 0], 2)
+    } else {
+        let (hi, lo) = split_pair(c);
+        let [a, b] = bytes(hi);
+        let [e, f] = bytes(lo);
+        ([a, b, e, f], 4)
     }
 }
 
@@ -670,7 +673,75 @@ pub unsafe extern "C" fn iconv(
             }
         }
     }
+    if cd.addr() & 1 != 0 && !output.is_null() && !ol.is_null() {
+        let from = (cd.addr() >> 8) as u8;
+        let to = ((cd.addr() >> 1) & 127) as u8;
+        if from == UTF8 && matches!(to, U16LE | U16BE | U16) {
+            return unsafe { unicode::<true>(input, il, output, ol, to == U16LE) };
+        }
+        if to == UTF8 && matches!(from, U16LE | U16BE) {
+            return unsafe { unicode::<false>(input, il, output, ol, from == U16LE) };
+        }
+    }
     unsafe { convert(cd, input, il, output, ol) }
+}
+
+/// # Safety
+/// The same active buffers and cursor slots as `iconv`; both output slots
+/// are non-null. The input is non-empty on entry.
+#[inline(never)]
+unsafe fn unicode<const TO_UTF16: bool>(
+    input: *mut *mut c_char,
+    il: *mut usize,
+    output: *mut *mut c_char,
+    ol: *mut usize,
+    little: bool,
+) -> usize {
+    loop {
+        let left = unsafe { il.read() };
+        let p = unsafe { input.read() }.cast::<u8>();
+        let avail = left.min(4);
+        // The source length is explicit. Copy only bytes in that range and
+        // load them before writing, including when the data buffers overlap.
+        let bytes = unsafe {
+            match avail {
+                1 => [p.read(), 0, 0, 0],
+                2 => [p.read(), p.add(1).read(), 0, 0],
+                3 => [p.read(), p.add(1).read(), p.add(2).read(), 0],
+                _ => p.cast::<[u8; 4]>().read_unaligned(),
+            }
+        };
+        let (c, used) = match if TO_UTF16 {
+            decode_utf8(bytes, avail)
+        } else {
+            decode_16(bytes, avail, little, false)
+        } {
+            Ok(item) => item,
+            Err(e) => return errs(e),
+        };
+        let (b, n) = if TO_UTF16 { encode_16(c, little) } else { encode_u8(c) };
+        let Some((left, room)) = budget(left, used, unsafe { ol.read() }, n) else {
+            return errs(7);
+        };
+        let dst = unsafe { output.read() }.cast::<u8>();
+        if dst.is_null() {
+            return errs(7);
+        }
+        // Decode first to retain error precedence; commit only a whole scalar.
+        unsafe {
+            match n {
+                1 => dst.write(b[0]),
+                2 => dst.cast::<[u8; 2]>().write_unaligned([b[0], b[1]]),
+                3 => dst.cast::<[u8; 3]>().write_unaligned([b[0], b[1], b[2]]),
+                _ => dst.cast::<[u8; 4]>().write_unaligned(b),
+            }
+            input.write(p.add(used).cast());
+            il.write(left);
+            output.write(dst.add(n).cast());
+            ol.write(room);
+        }
+        if left == 0 { return 0; }
+    }
 }
 
 /// # Safety
