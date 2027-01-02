@@ -1,6 +1,10 @@
 use core::ffi::c_int;
 use vstd::prelude::*;
 
+#[cfg(kani)]
+#[path = "../../../verification/bounded/locks.rs"]
+mod bounded;
+
 unsafe extern "C" {
     fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
     fn getpid() -> c_int;

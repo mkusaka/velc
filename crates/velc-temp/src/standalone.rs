@@ -7,3 +7,7 @@ mod checks;
 mod entropy;
 use velc_base::errno;
 mod tempfile;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/temp.rs"]
+mod bounded;
