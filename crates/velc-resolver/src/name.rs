@@ -151,6 +151,7 @@ fn text(buf: &[u8]) -> (r: &[u8])
 }
 
 /// Store at most 255 bytes and a zero byte. The rest of `to` stays.
+#[inline(never)]
 fn set_text(to: &mut Canon, from: &[u8])
     ensures ({
         let n = if from.len() < 255 { from.len() as int } else { 255 };
