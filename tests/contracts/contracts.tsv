@@ -346,7 +346,7 @@ crates/velc-setxid/src/standalone.rs:ask_array	common	9bb24cbdb528	setxid/group_
 crates/velc-setxid/src/standalone.rs:assign	common	7b0e62770683		it changes the identity of the process, which needs a right; gaps/ids.c runs it
 crates/velc-setxid/src/standalone.rs:assign_array	common	9540a6ccc023		it changes the identity of the process, which needs a right; gaps/ids.c runs it
 crates/velc-sort/src/lib.rs:bridge_address	common	745d4d5ff663	core/sort_callback	
-crates/velc-sort/src/lib.rs:call_plain	common	ce6817b95842	core/sort_callback	
+crates/velc-sort/src/lib.rs:call_plain	common	9958bf26f2b2	core/sort_callback	
 crates/velc-sort/src/lib.rs:raw_compare	common	12ad08f55d1a	core/sort_callback	
 crates/velc-sort/src/lib.rs:raw_search_compare	common	f32ce462f2b8	core/search_callback	
 crates/velc-sort/src/lib.rs:swap_bytes	common	0302001c51f3	core/swap_window	

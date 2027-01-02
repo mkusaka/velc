@@ -1510,7 +1510,7 @@ unsafe extern "C" fn bsearch(key:K,base:K,n:usize,size:usize,cmp:*const u8,
 
 spec fn bridge_args(a:K,b:K,ctx:P,s:Sort,m:Model,i:int,j:int)->bool {
     &&& s.valid() && tied(s,m) && s.cmp==plain_bridge() && s.ctx==ctx as *mut u8
-    &&& 0<=i<s.n && 0<=j<s.n && a==place(s.base,i*s.size) as K && b==place(s.base,j*s.size) as K
+    &&& 0<=i<s.n && 0<=j<s.n && a==place(s.base,i*s.size) as *const c_void && b==place(s.base,j*s.size) as *const c_void
 }
 
 /// Invoke only the plain comparator supplied as opaque context (I18).
