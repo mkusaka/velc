@@ -44,7 +44,8 @@ HARNESSES = {
     "identity": "all",
     "inotify": "all",
     "linux": "linux::all linux::protect linux::unmap linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner locks::close_flags",
-    "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
+    "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16 "
+          "multibyte::initial_state multibyte::locale_ext::locale_answers",
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
     "netdb": "empty_databases",
@@ -52,7 +53,7 @@ HARNESSES = {
               "signal::group_signal signal::change_mask signal::legacy_mask signal::suspend signal::alt_stack error_slots",
     "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base stat_compat",
     "posixmq": "all unlink_name",
-    "postimer": "all",
+    "postimer": "all callback::handle_operations",
     "process": "all",
     "procfd": "all priority_from_kernel wait_any",
     "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special "
@@ -106,7 +107,7 @@ X86 = {
     "netdb": HARNESSES["netdb"],
     "posix": HARNESSES["posix"],
     "posixmq": HARNESSES["posixmq"],
-    "postimer": "all",
+    "postimer": HARNESSES["postimer"],
     "process": "all",
     "procfd": HARNESSES["procfd"],
     "velc-c": HARNESSES["velc-c"],
@@ -161,6 +162,8 @@ COMPLETE = {
     "ipc": {"file_key": "ftok", "semaphores": "semget"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
               "linux::polling": "poll", "locks::close_flags": "posix_close"},
+    "mb": {"multibyte::initial_state": "mbsinit",
+           "multibyte::locale_ext::locale_answers": "localeconv __ctype_get_mb_cur_max"},
     "memadvice": {"advice": "posix_madvise mlock2"},
     "netdb": {"empty_databases": "sethostent endhostent setservent endservent"},
     "velc-c": {
@@ -187,6 +190,7 @@ COMPLETE = {
               "link_target": "readlink readlinkat", "utc_base": "timespec_get",
               "stat_compat": "__xstat __lxstat __fxstat __fxstatat"},
     "posixmq": {"unlink_name": "mq_unlink"},
+    "postimer": {"callback::handle_operations": "timer_gettime timer_settime timer_getoverrun timer_delete"},
     "procfd": {"wait_any": "wait3", "priority_from_kernel": "getpriority"},
     "quad": {"parts": "creall cimagl conjl cprojl"},
     "sem": {"initialize": "sem_init", "destroy": "sem_destroy", "observe_count": "sem_getvalue"},
@@ -312,6 +316,14 @@ ROWS = [
      "linux::protect", REGISTER),
     ("linux", "linux.rs", "ret(point(7, fds as usize, n, timeout as usize", "ret(point(7, fds as usize, n, timeout.max(0) as usize", "linux::polling", {"aarch64": ("linux", "unsafe { TIME } == if time < 0 { None } else { Some((long / 1000, long % 1000 * 1_000_000)) }"), "x86_64": REGISTER}),
     ("linux", "linux.rs", "if cmd == F_SETLKW {", "if cmd == F_SETLKW - 1 {", "linux::control", POINT),
+    ("mb", "lib.rs", "initial(unsafe { st.as_ref() }.map(|st| st.word))",
+     "initial(unsafe { st.as_ref() }.map(|st| st.reserved))", "multibyte::initial_state", ("mb", "mbsinit inspects only the first state word")),
+    ("mb", "locale_ext.rs", "record(168).cast()", "record(160).cast()", "multibyte::locale_ext::locale_answers",
+     ("locale_ext", "locale query uses the native thread locale slot")),
+    ("mb", "locale_ext.rs", "let [ctype, ..] = &current().maps;", "let [ctype, ..] = &GLOBAL.maps;",
+     "multibyte::locale_ext::locale_answers", ("locale_ext", "locale width uses the selected character type")),
+    ("mb", "locale_ext.rs", "LConv { decimal_point: &[b'.', 0],", "LConv { decimal_point: &[b',', 0],",
+     "multibyte::locale_ext::locale_answers", ("locale_ext", "localeconv returns the musl decimal point")),
     ("mb", "lib.rs", "*word=pack(p);", "*word=pack(Pending{class:0,..p});", "multibyte::read_character", ("mb", "state.word == word && errno == unsafe { ERROR }")),
     ("mb", "lib.rs", "*word=0;\n    (i,p.v)", "(i,p.v)", "multibyte::read_character", ("mb", "state.word == word && errno == unsafe { ERROR }")),
     ("mb", "uchar.rs", "*w=lo;", "", "multibyte::read_utf16", ("mb", "r == expected && state.word == word && errno == unsafe { ERROR }")),
@@ -325,6 +337,14 @@ ROWS = [
      "byte_conversions", ("wctype", "btowc follows musl's byte and EOF policy")),
     ("wctype", "standalone.rs", "wtob(c, unsafe { __ctype_get_mb_cur_max() } == 1)", "wtob(c, true)",
      "byte_conversions", ("wctype", "wctob follows musl's code-unit policy")),
+    ("postimer", "callback.rs", "timer.id.fetch_or(i32::MIN, AcqRel);", "timer.id.fetch_or(0, AcqRel);",
+     "callback::handle_operations", ("postimer_handles", "timer_delete marks the owner before waking it")),
+    ("postimer", "standalone.rs", "finish(syscall(224, id, value as usize, 0, 0), false)",
+     "finish(syscall(224, id, 0, 0, 0), false)", "callback::handle_operations", REGISTER),
+    ("postimer", "standalone.rs", "finish(syscall(225, id, 0, 0, 0), false)",
+     "finish(syscall(226, id, 0, 0, 0), false)", "callback::handle_operations", NUMBER),
+    ("postimer", "standalone.rs", "id,\n            flags as isize as usize,", "id,\n            0,",
+     "callback::handle_operations", REGISTER),
     ("ipc", "standalone.rs", "key_bits(st.ino, st.dev, id as u32)", "key_bits(st.dev, st.ino, id as u32)",
      "file_key", ("ipc", "ftok joins the inode, device and project bits")),
     ("sem", "standalone.rs", "unsafe { place(p, count, waiters, flag, inv) };", "unsafe { place(p, count, waiters, flag ^ 128, inv) };",
@@ -676,7 +696,8 @@ def kinds(unit, arch):
     if not path.exists():
         return {}
     text = path.read_text()
-    for extra in {"dirfd": ("directory.rs",), "linux": ("locks.rs",), "spawn": ("spawn_actions.rs",),
+    for extra in {"dirfd": ("directory.rs",), "linux": ("locks.rs",), "mb": ("locale_ext.rs",),
+                  "postimer": ("postimer_handles.rs",), "spawn": ("spawn_actions.rs",),
                   "velc-c": ("rng.rs", "native_signals.rs")}.get(unit, ()):
         text += path.with_name(extra).read_text()
     text = re.sub(r"//.*", "", text)

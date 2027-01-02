@@ -5,6 +5,19 @@
 use super::uchar::{c16rtomb, mbrtoc16};
 use super::*;
 
+// musl src/multibyte/mbsinit.c inspects only the first unsigned word.
+#[kani::proof]
+#[kani::stub(crate::errno::__errno_location, error)]
+fn initial_state() {
+    let (word, reserved, before, missing): (u32, u32, i32, bool) = kani::any();
+    let state = State { word, reserved };
+    let at = if missing { core::ptr::null() } else { &raw const state };
+    unsafe { ERROR = before };
+    kani::assert(unsafe { mbsinit(at) } == i32::from(missing || word == 0),
+                 "mbsinit inspects only the first state word");
+    assert!(state.word == word && state.reserved == reserved && unsafe { ERROR } == before);
+}
+
 static mut ERROR: i32 = 0;
 static mut UTF: bool = false;
 

@@ -110,8 +110,8 @@ velc-lock/src/word.rs	observe	a	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-mb/src/lib.rs	with_state	own	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mb/src/lib.rs	with_state	own	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mb/src/locale_ext.rs	set	slot	store	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-mb/src/locale_ext.rs	current	selected()	load	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-mb/src/locale_ext.rs	effective_utf	ctype	load	1	Relaxed	-	-	-	-	-	-	-	-	-
+velc-mb/src/locale_ext.rs	current	selected()	load	1	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_answers (one selector)	-
+velc-mb/src/locale_ext.rs	effective_utf	ctype	load	1	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_answers (one category map)	-
 velc-mb/src/locale_ext.rs	__newlocale	DEFAULTS_READY	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mb/src/locale_ext.rs	__newlocale	DEFAULTS_READY	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mb/src/locale_ext.rs	__uselocale	selected()	load	1	Relaxed	-	-	-	-	-	-	-	-	-
@@ -136,8 +136,8 @@ velc-postimer/src/callback.rs	serve	timer.id	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-postimer/src/callback.rs	own	(*start).timer	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-postimer/src/callback.rs	create	start.timer	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-postimer/src/callback.rs	create	(*timer).id	store	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-postimer/src/callback.rs	kernel_handle	timer.id	load	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-postimer/src/callback.rs	delete	timer.id	fetch_or	1	AcqRel	-	-	-	-	-	-	-	-	-
+velc-postimer/src/callback.rs	kernel_handle	timer.id	load	1	Relaxed	-	-	-	-	-	-	-	results:bounded callback::handle_operations (one loaded ID)	-
+velc-postimer/src/callback.rs	delete	timer.id	fetch_or	1	AcqRel	-	-	-	-	-	-	-	results:bounded callback::handle_operations (marked before syscall)	-
 velc-process/src/atfork.rs	snapshot	FIRST	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-process/src/atfork.rs	snapshot	LAST	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-process/src/atfork.rs	snapshot	COUNT	load	1	Relaxed	-	-	-	-	-	-	-	-	-

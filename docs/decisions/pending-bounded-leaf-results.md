@@ -39,3 +39,16 @@ The earlier priority and terminal PID checks also restricted successful
 answers. The new tests include every nonnegative int and every Linux error.
 Only success allows the PID ioctl to write its private result word.
 Keep the narrower status and reply claims for unrelated entries unchanged.
+
+The timer checks use `src/time/timer_{gettime,settime,getoverrun,delete}.c`.
+For live native IDs or owner-tagged handles, check the ID conversion,
+flags, pointers, raw versus errno-translated result, and the deletion mark
+before the owner wake. Do not claim arbitrary forged handles, owner
+lifetime, concurrent ordering, or timer creation and service behavior.
+
+For `mbsinit`, `localeconv` and the locale width query, use the musl
+multibyte, locale and ctype statements. Check null and any state image,
+all localeconv fields, and global-vs-thread character-type selection,
+including untouched startup C state. Model the installed thread-record
+instruction and the native selector slot; this does not prove publication,
+locale ownership, or any other category.

@@ -7,6 +7,10 @@ use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 use vstd::prelude::*;
 
+#[cfg(kani)]
+#[path = "../../../verification/bounded/locale_ext.rs"]
+mod bounded;
+
 /// The map of each category; none is the C locale.
 type Maps = [Option<&'static Map>; CATEGORIES];
 /// One map per category; null is the C locale. Only `set` and `new` store here,
