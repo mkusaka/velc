@@ -31,7 +31,7 @@ echo 'PASS ctype: C locale EOF and unsigned char, exact result and alias identit
 "$out/sort-gnu" "$dso" >"$out/gnu-host.txt"
 cmp "$out/ref.txt" "$out/candidate.txt"
 cmp "$out/gnu-host.txt" "$out/candidate.txt"
-grep -Fx 'qsort and bsearch: 1161905 sorted-record and queried-key checks' "$out/candidate.txt"
+grep -Fx 'qsort and bsearch: 1161909 sorted-record and queried-key checks' "$out/candidate.txt"
 echo 'PASS qsort: independent order, permutation, guard and bsearch checks on two loaders'
 # The parser comes from the installed library source; this additional test C ABI
 # is compiled separately, never added to either production artifact.
