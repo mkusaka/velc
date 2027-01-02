@@ -13,7 +13,12 @@ fallback. It verified on both CPUs and matched 1,056 guarded x86-64 records.
 The Arm parity fixture did not link its reference until the gate added the
 compiler runtime for binary128. The trial's Arm file row fell from 710/712
 to 608/604 ns versus musl 670/667. One unrelated x86 static dlsym row moved
-in the broad link; replay it in the broad and an independent focused link.
+in the broad link. In 53263462883 it did not recur in both layouts;
+guarded static and owned PIE parity passed on both CPUs, and all 11
+focused wrong versions were refused on each CPU. One unrelated Arm
+qsort row moved in the broad link. The x86 matrix stopped because the
+boundary allowlist still named the old decoder function; transfer the
+existing exemption to the renamed decoder without adding another.
 
 The prefix contract covers destination bounds, initialized widened values,
 and the reported newline. This is not an end-to-end FILE contract. It uses
