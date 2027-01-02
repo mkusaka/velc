@@ -631,7 +631,6 @@ proof fn decimal_rebase(a: int, b: int, exponent: int, shift: nat)
 }
 
 /// Pad the partial cell and start scaling at a whole radix-10^9 position.
-#[verifier::rlimit(20)]
 pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, sticky: bool) -> (r: ScaleState)
     requires filling(old(words)@, full as int, partial as int),
         full > 0 || partial > 0, word(old(words)@, 0, 0) > 0,
@@ -683,7 +682,8 @@ pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, st
             #[trigger] word(words@, 0, i) < 1_000_000_000 by {
             if i != full { assert(word(before, 0, i) < 1_000_000_000); }
         }
-        proof {
+        assert(decimal_magnitude(value(words@, 0, 0, len as int), point as int-9*len)
+            == decimal_magnitude(start_q, start_exp)) by {
             let k = full as int;
             value_frame(before, words@, 0, 0, k);
             value_push(words@, 0, 0, k);
@@ -698,7 +698,8 @@ pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, st
         }
     }
     let mut s = ScaleState { head: 0, len: trim_low_zeros(words, 0, len), point, exponent: 0, sticky, merged: Ghost(false) };
-    proof {
+    assert(decimal_magnitude(value(words@, 0, 0, len as int), point as int-9*len)
+        == decimal_magnitude(value(words@, 0, 0, s.len as int), point as int-9*s.len)) by {
         assert(pow(10,9) == 1_000_000_000) by { reveal_with_fuel(pow, 10); }
         vstd::arithmetic::power::lemma_pow_multiplies(10, 9, (len-s.len) as nat);
         decimal_rebase(value(words@, 0, 0, len as int), value(words@, 0, 0, s.len as int),
@@ -721,7 +722,8 @@ pub(super) fn align(words: &mut Words, full: usize, partial: u32, point: i32, st
         let (new_len, _) = append_carry(words, s.head, s.len, carry, false);
         s.len = new_len;
         s.point += 9-rem;
-        proof {
+        assert(decimal_magnitude(value(words@, s.head as int, 0, s.len as int), s.point as int-9*s.len)
+            == decimal_magnitude(dividend, old_exp)) by {
             let q = value(words@, s.head as int, 0, s.len as int);
             let e = s.point as int-9*s.len;
             if carry == 0 {
