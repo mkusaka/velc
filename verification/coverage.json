@@ -1048,8 +1048,15 @@
     "remaining": "Check all fallback branches against the syscall contract."
   },
   {
+    "symbols": ["clock_getres"],
+    "classification": "checked-logic",
+    "anchors": ["posix::checks::raw_errno"],
+    "property": "Both native checked builds forward the clock ID and nullable output to clock_getres and interpret its result and errno as musl does.",
+    "trust": "Native kernel reply, output writes and C output lifetime.",
+    "remaining": "No kernel clock or timestamp theorem."
+  },
+  {
     "symbols": [
-      "clock_getres",
       "access",
       "chdir",
       "chmod",
@@ -1970,7 +1977,6 @@
       "setsid",
       "fchmod",
       "ioctl",
-      "isatty",
       "mknod",
       "mknodat",
       "opendir"
@@ -1982,6 +1988,14 @@
     "property": "Native Linux error-range classification; remaining wrappers tested.",
     "trust": "Initial-thread Linux syscall ABI, errno write and raw descriptor ownership; not concurrency or cancellation.",
     "remaining": "Verify syscall argument/return adapters including the variadic ioctl ABI."
+  },
+  {
+    "symbols": ["isatty"],
+    "classification": "checked-logic",
+    "anchors": ["dirfd::checks::raw_errno"],
+    "property": "Both native checked builds forward the descriptor and a writable winsize to TIOCGWINSZ, and convert the ioctl result to the isatty result as musl does.",
+    "trust": "The ioctl model supplies the reply and window data without proving terminal or kernel behavior.",
+    "remaining": "No proof of actual window state or descriptor lifetime."
   },
   {
     "symbols": [
@@ -2604,9 +2618,9 @@
       "thread::mask::empty_word",
       "thread::mask::app_signals"
     ],
-    "property": "Empty and full application signal words with internal numbers excluded.",
-    "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
-    "remaining": "Prove exact C word/frame and kernel effect composition."
+    "property": "On both CPUs the C entries write the empty or full application word, exclude the three internal numbers from the full set, and preserve all other words and errno.",
+    "trust": "Live aligned writable C signal-set storage and the modeled errno address.",
+    "remaining": "No kernel signal state or delivery is involved."
   },
   {
     "symbols": [
@@ -2623,9 +2637,9 @@
       "thread::mask::remove",
       "thread::mask::contains"
     ],
-    "property": "Range, reserved mask, bit indexing, update and query policies.",
-    "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
-    "remaining": "Prove exact C word/frame and kernel effect composition."
+    "property": "On both CPUs, for every signal number, the C entries check the musl range, private signals, low-word update or query, errno and the preservation of other words. An invalid signal takes the no-access branch.",
+    "trust": "Live aligned C storage where the selected operation needs it and the modeled errno address.",
+    "remaining": "No kernel signal state or delivery is involved."
   },
   {
     "symbols": [
@@ -2639,9 +2653,9 @@
       "thread::mask::intersect",
       "thread::mask::is_empty"
     ],
-    "property": "Set operations on the native signal word.",
-    "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
-    "remaining": "Prove exact C word/frame and kernel effect composition."
+    "property": "On both CPUs the C entries check union, intersection and emptiness, allowing aliasing, and preserve errno and words outside the low-word result.",
+    "trust": "Live aligned C storage with initialized source low words and the modeled errno address.",
+    "remaining": "No kernel signal state or delivery is involved."
   },
   {
     "symbols": [
@@ -2724,9 +2738,9 @@
     "anchors": [
       "fsmeta::checks::flush_number"
     ],
-    "property": "Selects native descriptor versus global writeback syscall numbers.",
-    "trust": "Kernel writeback and syscall effects are trusted; the global operation is not invoked in tests.",
-    "remaining": "Prove wrapper argument preservation and refine kernel durability assumptions."
+    "property": "Both native checks distinguish descriptor and global writeback syscall numbers, preserve the descriptor and check the cancellation route. The global call discards all replies and leaves errno alone.",
+    "trust": "The native kernel and cancellation boundaries are modeled; the global operation is not invoked in tests.",
+    "remaining": "No kernel durability or cancellation theorem."
   },
   {
     "symbols": [
@@ -4926,9 +4940,9 @@
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Native wait4(-1) delegation tested against pinned musl.",
-    "trust": "No machine-checked wrapper; underlying kernel/syscall assumed.",
-    "remaining": "Verify selector and ABI forwarding boundary."
+    "property": "The native Kani checks show that wait3 makes one wait4(-1, status, options, usage) call and preserves its result and errno.",
+    "trust": "The wait4 C boundary supplies the reply; its native syscall routing is checked separately.",
+    "remaining": "No proof of kernel wakeups or memory writes through wait4 operands."
   },
   {
     "symbols": [
@@ -5041,9 +5055,9 @@
       "event::word_status"
     ],
     "classification": "checked-logic",
-    "property": "Exactly 8 transferred bytes are successful, including distinction from short nonnegative I/O.",
-    "trust": "Kernel effects, raw syscall register mapping, descriptor lifetime, C buffers and thread cancellation are not proved.",
-    "remaining": "Refine native calls/byte buffers to kernel contracts; implement/test POSIX cancellation."
+    "property": "Both native checks show the correct interposable read or write, descriptor, 8-byte extent, read pointer or write value, and exactly eight successful bytes. The entry preserves the I/O call's errno.",
+    "trust": "One live writable C word for eventfd_read, and a model of the linked I/O call and errno effect.",
+    "remaining": "Kernel event counters, descriptor lifetime and cancellation are not proved."
   },
   {
     "symbols": [
@@ -6621,9 +6635,9 @@
     "anchors": [
       "termios::errno_from"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Both native checks forward the descriptor, TCSBRK and operand one through the cancellation gate and interpret the ioctl reply.",
+    "trust": "The kernel and the uncancelled route are modeled.",
+    "remaining": "No proof of terminal drain behavior or cancellation."
   },
   {
     "symbols": [
@@ -6669,9 +6683,9 @@
     "anchors": [
       "termios::errno_from"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Both native checks forward TIOCGPGRP with a writable private PID word and return that word on zero status or translate the kernel error.",
+    "trust": "The ioctl reply is limited to zero or a Linux error and the output is modeled.",
+    "remaining": "No terminal or kernel proof."
   },
   {
     "symbols": [
@@ -6681,9 +6695,9 @@
     "anchors": [
       "termios::errno_from"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Both native checks forward TIOCGSID with a writable private PID word and return that word on zero status or translate the kernel error.",
+    "trust": "The ioctl reply is limited to zero or a Linux error and the output is modeled.",
+    "remaining": "No terminal or kernel proof."
   },
   {
     "symbols": [
@@ -6730,9 +6744,9 @@
     "anchors": [
       "termios::errno_from"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Both native checks forward TIOCSPGRP and the supplied group in the referenced C int, and interpret the native reply.",
+    "trust": "The kernel ioctl and errno slot are modeled.",
+    "remaining": "No proof of process-group changes or descriptor ownership."
   },
   {
     "symbols": [
@@ -6754,9 +6768,9 @@
     "anchors": [
       "termios::errno_from"
     ],
-    "property": "Executable native baud, flag, bounded buffer, or kernel status interpretation.",
-    "trust": "Raw C object lifetime, actual memory writes, native Linux ioctl and PTY identity, scheduling and fork effects.",
-    "remaining": "Machine-check raw ABI pointer and fd ownership effects; no cancellation theorem."
+    "property": "Both native checks forward TIOCSPTLCK and a zero C int, and interpret the native reply.",
+    "trust": "The kernel ioctl and errno slot are modeled.",
+    "remaining": "No proof of PTY unlock behavior or descriptor ownership."
   },
   {
     "symbols": [

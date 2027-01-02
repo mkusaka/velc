@@ -51,6 +51,7 @@ calls! { all, native => model, crate::posix::__errno_location:
     #[cfg(target_arch = "x86_64")]
     call chmod(p, m) => chmod [p, m];
     call uname(o) => uname [o];
+    call clock_getres(c, t) => clock_getres [c, t];
     call clock_settime(c, t) => clock_settime [c, t];
     call adjtimex(t) => adjtimex [t];
     call getitimer(w, o) => getitimer [w, o];

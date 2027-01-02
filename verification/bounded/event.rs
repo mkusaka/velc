@@ -51,6 +51,77 @@ fn size() {
     }
 }
 
+static mut TRANSFER: Option<(bool, i32, usize, usize)> = None;
+static mut IO_RESULT: isize = 0;
+static mut IO_ERRNO: i32 = 0;
+static mut IO_WORD: u64 = 0;
+
+unsafe extern "C" fn read_word(fd: i32, out: *mut c_void, n: usize) -> isize {
+    unsafe {
+        let previous = TRANSFER;
+        kani::assert(previous.is_none(), "eventfd makes one I/O call");
+        TRANSFER = Some((false, fd, out.addr(), n));
+        out.cast::<u64>().write(IO_WORD);
+        calls::ERRNO = IO_ERRNO;
+        IO_RESULT
+    }
+}
+
+unsafe extern "C" fn write_word(fd: i32, input: *const c_void, n: usize) -> isize {
+    unsafe {
+        let previous = TRANSFER;
+        kani::assert(previous.is_none(), "eventfd makes one I/O call");
+        TRANSFER = Some((true, fd, input.addr(), n));
+        kani::assert(
+            input.cast::<u64>().read() == IO_WORD,
+            "eventfd write operands",
+        );
+        calls::ERRNO = IO_ERRNO;
+        IO_RESULT
+    }
+}
+
+#[kani::proof]
+#[kani::stub(super::read, read_word)]
+#[kani::stub(super::write, write_word)]
+fn word_io() {
+    // musl linux/eventfd_{read,write}.c call the same interposable C I/O entry.
+    let (fd, value, received, count, before, after): (i32, u64, u64, isize, i32, i32) = kani::any();
+    let mut words: [u64; 3] = kani::any();
+    let old = words;
+    unsafe {
+        calls::ERRNO = before;
+        IO_ERRNO = after;
+        IO_RESULT = count;
+        let result = if kani::any() {
+            IO_WORD = value;
+            let result = eventfd_write(fd, value);
+            let Some((write, actual_fd, _, n)) = TRANSFER else {
+                panic!()
+            };
+            kani::assert(
+                write && actual_fd == fd && n == 8,
+                "eventfd write route and extent",
+            );
+            assert!(words[1] == old[1]);
+            result
+        } else {
+            IO_WORD = received;
+            let out = words.as_mut_ptr().add(1);
+            let result = eventfd_read(fd, out);
+            let actual = TRANSFER;
+            kani::assert(
+                actual == Some((false, fd, out.addr(), 8)),
+                "eventfd read operands",
+            );
+            assert!(words[1] == received);
+            result
+        };
+        assert!(result == if count == 8 { 0 } else { -1 });
+        assert!(calls::ERRNO == after && words[0] == old[0] && words[2] == old[2]);
+    }
+}
+
 #[cfg(target_arch = "x86_64")]
 fn create(m: &mut calls::Musl, flags: i32) -> isize {
     let r = m.call(numbers::epoll_create1, &[flags as usize]);

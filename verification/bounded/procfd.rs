@@ -16,6 +16,45 @@ calls! { all, native => model, velc_base::errno::__errno_location:
     call flock(d, o) => flock [d, o];
     call setpriority(k, w, p) => setpriority [k, w, p];
 }
+static mut WAIT_ARGS: Option<(i32, usize, i32, usize)> = None;
+static mut WAIT_REPLY: (i32, i32) = (0, 0);
+
+unsafe extern "C" fn wait_delegate(
+    pid: i32,
+    status: *mut i32,
+    options: i32,
+    usage: *mut c_void,
+) -> i32 {
+    unsafe {
+        let previous = WAIT_ARGS;
+        kani::assert(previous.is_none(), "wait3 delegates once");
+        WAIT_ARGS = Some((pid, status.addr(), options, usage.addr()));
+        let (result, errno) = WAIT_REPLY;
+        calls::ERRNO = errno;
+        result
+    }
+}
+
+#[kani::proof]
+#[kani::stub(super::wait4, wait_delegate)]
+fn wait_any() {
+    use calls::Argument;
+    let status: *mut i32 = Argument::free();
+    let usage: *mut c_void = Argument::free();
+    let (options, before, result, after): (i32, i32, i32, i32) = kani::any();
+    unsafe {
+        calls::ERRNO = before;
+        WAIT_REPLY = (result, after);
+        let called = wait3(status, options, usage);
+        let request = WAIT_ARGS;
+        kani::assert(
+            request == Some((-1, status.addr(), options, usage.addr())),
+            "wait3 native wait4 operands",
+        );
+        assert!(called == result && calls::ERRNO == after);
+    }
+}
+
 flows! { [native = model, velc_base::errno::__errno_location = calls::errno]
     priority_from_kernel {
         let (which, who): (i32, u32) = (kani::any(), kani::any());

@@ -31,6 +31,79 @@ calls! { all, native => model, velc_base::errno::__errno_location:
     call tcsendbreak(d, _t) => ioctl [d, 0x5409, 0];
 }
 
+static mut PTY_VALUE: i32 = 0;
+static mut PTY_INPUT: Option<i32> = None;
+
+unsafe fn terminal_kernel(
+    n: usize,
+    fd: usize,
+    request: usize,
+    arg: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    unsafe {
+        if request == 0x540f || request == 0x5429 {
+            core::ptr::with_exposed_provenance_mut::<i32>(arg).write(PTY_VALUE);
+        } else if request == 0x5410 || request == 0x4004_5431 {
+            PTY_INPUT = Some(core::ptr::with_exposed_provenance::<i32>(arg).read());
+        }
+        calls::kernel(n, fd, request, arg, d, e, f)
+    }
+}
+#[cfg(target_arch = "aarch64")]
+point!(crate::arch::syscall);
+#[cfg(target_arch = "x86_64")]
+point!(terminal_kernel);
+
+#[cfg(target_arch = "x86_64")]
+fn terminal_native(n: usize, fd: usize, request: usize, arg: usize, d: usize) -> usize {
+    unsafe { terminal_kernel(n, fd, request, arg, d, 0, 0) }
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, terminal_kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(super::raw, terminal_native))]
+#[kani::stub(velc_thread::cancel::syscall_cp, point)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn terminal_io() {
+    use calls::Argument;
+    let (fd, group, written, before): (i32, i32, i32, i32) = kani::any();
+    unsafe {
+        calls::ERRNO = before;
+        PTY_VALUE = written;
+    }
+    let fd_word = fd.register();
+    let (result, request, input) = match kani::any::<u8>() {
+        0 => {
+            let result = tcdrain(fd);
+            let expect = calls::one_call("point", numbers::ioctl, &[fd_word, 0x5409, 1], before);
+            kani::assert(result == expect as i32, "tcdrain result");
+            return;
+        }
+        1 => (tcsetpgrp(fd, group), 0x5410, Some(group)),
+        2 => (unlockpt(fd), 0x4004_5431, Some(0)),
+        3 => (tcgetsid(fd), 0x5429, None),
+        _ => (tcgetpgrp(fd), 0x540f, None),
+    };
+    let expect = calls::one_call("call", numbers::ioctl, &[fd_word, request], before);
+    if input.is_some() {
+        kani::assert(unsafe { PTY_INPUT } == input, "terminal ioctl input word");
+        assert!(result == expect as i32);
+    } else {
+        kani::assume(expect == 0 || expect == usize::MAX);
+        kani::assert(
+            result == if expect == 0 { written } else { -1 },
+            "terminal ioctl output or error",
+        );
+    }
+}
+
 #[kani::proof]
 #[kani::unwind(8)]
 #[cfg_attr(
