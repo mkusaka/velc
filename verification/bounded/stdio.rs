@@ -171,6 +171,81 @@ fn buffer_config() {
     }
 }
 
+// Diagnostic replay of the withdrawn trial in decision 0288.
+#[kani::proof]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn stream_setup() {
+    use core::mem::MaybeUninit;
+    let (f, mut want, flags, mut metadata) = symbolic_file();
+    let (mode, before, size, address, sample, old, backed): (i32, i32, usize, usize, u8, u8, bool) =
+        kani::any();
+    let pos = usize::from(sample % 34);
+    let mut room = [MaybeUninit::<u8>::uninit(); 34];
+    room[pos].write(old);
+    let (buf, size) = if backed {
+        (room.as_mut_ptr().wrapping_add(1).cast::<u8>(), size % 33)
+    } else {
+        (ptr::without_provenance_mut(address), size)
+    };
+    let valid = (0..=2).contains(&mode);
+    let replace = (0..2).contains(&mode) && buf.addr() != 0 && size >= 8;
+    kani::assume(!replace || buf.addr().checked_add(size).is_some());
+    if replace {
+        if want[0] == 0 && want[4] == 0 {
+            want[2] = 0;
+        }
+        want[6] = buf.addr() + 8;
+        kani::assert(
+            crate::buffer::at(buf, 8).addr() == want[6],
+            "setvbuf follows native pointer addition",
+        );
+        want[7] = size - 8;
+    } else if mode == 2 {
+        want[7] = 0;
+    }
+    metadata.cells[3] = if mode == 1 && want[7] != 0 {
+        i32::from(b'\n')
+    } else {
+        -1
+    };
+    unsafe {
+        calls::ERRNO = before;
+        let result = super::super::setvbuf(
+            (&raw const f).cast(),
+            buf,
+            mode,
+            size,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+        );
+        assert!(result == if valid { 0 } else { -1 });
+        assert!(room[pos].assume_init() == old);
+    }
+    let at = usize::from(kani::any::<u8>() & 7);
+    let actual = crate::buffer::bounded_image::image(unsafe { f.buffer() });
+    kani::assert(
+        !backed || actual[6] == want[6],
+        "setvbuf selects the real replacement backing",
+    );
+    kani::assert(
+        backed || actual[6] == want[6],
+        "setvbuf selects the address-only replacement backing",
+    );
+    kani::assert(actual[7] == want[7], "setvbuf selects the offered capacity");
+    kani::assert(actual[2] == want[2], "setvbuf keeps the live read floor");
+    kani::assert(
+        actual[at] == want[at],
+        "setvbuf keeps live windows and configures only the offered backing",
+    );
+    kani::assert(
+        f.line_byte.get() == metadata.cells[3],
+        "setvbuf applies line buffering to every live backend",
+    );
+    assert!(f.flags.get() == if valid { flags | 64 } else { flags });
+    frame(&f, metadata, before);
+}
+
 #[derive(Clone, Copy)]
 struct Metadata {
     lock: (u32, u64),
