@@ -1,6 +1,6 @@
 # Verify the bounded wide-length entry
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 `wcsnlen` is tied for the next eligible one-body safety gain after V6:
 one public name and two target rows. It now passes the actual pointer
@@ -34,4 +34,7 @@ existing Arm memory/string harness does. With that link both CPUs
 matched the static and owned PIE matrix (53219663400), and x86-64
 passed the full focused run, including Cargo and global negatives.
 Arm stopped at control selection, not proof: the wrong operand was
-listed under x86-64. Use the common mutation list for this entry.
+listed under x86-64. Moving it to the common list passed the Arm proof,
+Verus/rustc parity, and shifted-operand refusal (53223557026). The map
+adds only the two `wcsnlen` safety rows; result and termination verdicts
+are unchanged.
