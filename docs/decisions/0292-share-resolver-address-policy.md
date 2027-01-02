@@ -1,4 +1,4 @@
-# Try computing address policy and scope together
+# 0292: Compute address policy and scope together
 
 **2027-01-02 · Adopted**
 

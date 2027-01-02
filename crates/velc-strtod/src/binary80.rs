@@ -12,6 +12,8 @@ mod ring;
 #[path = "decimal_workspace.rs"]
 mod workspace;
 use super::super::limbs::{LIMBS, MASK, Ring, rest};
+#[cfg(not(velc_fp_exact_ieee))]
+pub(crate) use workspace::div_word;
 /// The largest 64-bit integer in limbs.
 const TOP: [u32; 3] = [18, 446744073, 709551615];
 const DEC80: usize = 11616;

@@ -459,24 +459,30 @@ pub(super) fn normal(
 #[cfg(all(target_arch = "x86_64", not(velc_fp_exact_ieee)))]
 #[inline(always)]
 fn candidate80(word: u64, scale: i64) -> Option<(u64, i32)> {
-    // Truncate at the halfway place; x87 still performs the rounding.
-    let p = parts(
-        u128::from(word),
-        scale,
-        0,
-        false,
-        false,
-        Format {
-            bits: 65,
-            emin: -16446,
-        },
-        3,
-    )?;
-    if p.bits != 65 || p.carried && p.inexact {
+    if word == 0 {
         return None;
     }
-    let kept = p.kept >> u32::from(p.carried);
-    Some(((kept >> 1) as u64, p.exponent))
+    let word = u128::from(word);
+    let f = u128::from(exact_cut80::pow5(scale.unsigned_abs() as u32));
+    let (n, d) = if scale < 0 { (word, f) } else { (word * f, 1) };
+    let estimate = d.leading_zeros() as i32 - n.leading_zeros() as i32;
+    let below = if estimate >= 0 {
+        n < d.checked_shl(estimate as u32)?
+    } else {
+        n.checked_shl((-estimate) as u32)? < d
+    };
+    let binade = estimate - i32::from(below);
+    let shift = 63 - binade;
+    let upper = if shift >= 0 {
+        n.checked_shl(shift as u32)?
+    } else {
+        n.checked_shr((-shift) as u32)?
+    };
+    let divisor = core::num::NonZeroU64::new(d.try_into().ok()?)?;
+    let q = crate::float_parse::div_word(upper, divisor)
+        .try_into()
+        .ok()?;
+    Some((q, scale as i32 + binade))
 }
 
 #[cfg(all(target_arch = "x86_64", not(velc_fp_exact_ieee)))]
@@ -493,7 +499,7 @@ mod exact_cut80 {
     // Only the certificate is used as a proof of the answer. The shared scaled
     // kernel proposes a candidate without changing the binary32/64 route.
     #[inline(always)]
-    fn pow5(n: u32) -> (r: u64)
+    pub(super) fn pow5(n: u32) -> (r: u64)
         requires n <= 27,
         ensures r == pow(5, n as nat), r > 0,
     {

@@ -135,6 +135,8 @@ GMTIME_ADDRESS = ("civil", "standalone.rs", "__gmtime_r", "ptr_mut_write(out,", 
 ARM_SUBSTRING_KEYS = ("core", STRING + "verified_find.rs", "both_marks", "both_key_mask(p,q,first,last,", "both_key_mask(p,q,last,last,")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", STRING + "wide.rs", "wcsnlen", "    let ghost view = if n == 0", "    if n == 0 { return 1; }\n    let ghost view = if n == 0"),
+    ("core", STRING + "wide.rs", "wcsnlen", "unsafe { length(s, n, Tracked(words), Ghost(view)) }", "(unsafe { length(s, n, Tracked(words), Ghost(view)) }) ^ 1"),
     ("search", "standalone.rs", "insque", "insert_after(q, k, item), ring),", "insert_after(q, k+1, item), ring),"),
     ("search", "standalone.rs", "remque", "without(q, k), ring),", "without(q, k+1), ring),"),
     ("civil", "standalone.rs", "__month_to_secs", "musl_month_seconds(month as int, is_leap != 0)", "musl_month_seconds(month as int, is_leap != 0) + 86400int"),
@@ -3553,7 +3555,7 @@ spec"""),
     ("ldso", "tables.rs", "own", "self.other & 3 == 3 && self.shndx", "self.other & 3 != 3 && self.shndx"),
     ("ldso", "tables.rs", "own", "protected && self.kind()", "self.kind()"),
     ("ldso", "tables.rs", "own", "self.bind() == 0 ||", "self.bind() == 1 ||"),
-    ("core", STRING + "wide.rs", "wcsnlen", "length(s, n, Tracked(ma)", "length(ptr(s, 1), n, Tracked(ma)"),
+    ("core", STRING + "wide.rs", "wcsnlen", "length(s, n, Tracked(words)", "length(ptr(s, 1), n, Tracked(words)"),
     ("core", STRING + "wide.rs", "wcsrchr", "find::<true>(s, c, Tracked(ma)", "find::<true>(ptr(s, 1), c, Tracked(ma)"),
 ]
 # Code that only exists on x86-64.
