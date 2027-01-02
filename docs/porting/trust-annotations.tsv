@@ -1239,8 +1239,8 @@ crates/velc-string/src/verified_scan.rs:find_last:unsafe-block:e35674a914	c13cd9
 crates/velc-string/src/verified_scan.rs:find_last:unsafe-block:fa74c1d7aa	c13cd96c93	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:find_last:unsafe-fn:c0a58f619b	c13cd96c93	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:find_last:unsafe-fn:c0a58f619b~2	ee1eade1f8	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-block:15bcc4f10c	90c4be0bc5	A	verus: checked reverse window; V9 of docs/assumptions.md	C caller		high	reading	passes the actual address and all sixteen readable lanes
-crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-fn:63fc12c87f	90c4be0bc5	A	verus: checked reverse window	C caller		high	reading	proves absence using the shared Arm mask
+crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-block:15bcc4f10c	1cfde7a158	A	verus: checked reverse window; V9 of docs/assumptions.md	C caller		high	reading	passes the actual address and all sixteen readable lanes
+crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-fn:63fc12c87f	1cfde7a158	A	verus: checked reverse window	C caller		high	reading	proves absence using the shared Arm mask
 crates/velc-string/src/verified_scan.rs:observe:unsafe-fn:dcdaf79753	51ea4979cf	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
 crates/velc-string/src/verified_scan.rs:observe:unsafe-block:0a7264b267	51ea4979cf	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
 crates/velc-string/src/verified_scan.rs:length:unsafe-fn:8b11e45a0b	5fc9efaa97	A	verus: proven here			high	reading	the extent covers the bound or the terminator
@@ -1271,9 +1271,9 @@ crates/velc-string/src/length.rs:quiet16:unsafe-fn:ae2b9dd8b1	d8639887d5	A	verus
 crates/velc-string/src/length.rs:quiet_in_block:unsafe-block:3012fe0596	cae1396205	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:quiet_in_block:unsafe-fn:97d904c1fb	cae1396205	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/length.rs:block_rewind:external-body:e4dfb2da3c	e4dfb2da3c	D	boundary: Rust wrapping pointer arithmetic; O7 of docs/assumptions.md	none		high	reading	uses the original wrapping subtraction and does not access bytes
-crates/velc-string/src/length.rs:quiet_marks:unsafe-fn:77b5696f87	73dde3108f	A	verus: checked page-local block; I16 of docs/assumptions.md	C caller		high	reading	checked input view and exact block offset
-crates/velc-string/src/length.rs:quiet_marks:unsafe-block:296ce91efe	73dde3108f	A	verus: checks the native mask precondition	C caller		high	reading	passes the actual page-local operand
-crates/velc-string/src/length.rs:quiet_marks:unsafe-block:311044c6d5	73dde3108f	A	verus: checks the native mask precondition	C caller		high	reading	passes the aligned operand and its byte loans in both modes
+crates/velc-string/src/length.rs:quiet_marks:unsafe-fn:77b5696f87	e79ec814e6	A	verus: checked page-local block; I16 of docs/assumptions.md	C caller		high	reading	checked input view and exact block offset
+crates/velc-string/src/length.rs:quiet_marks:unsafe-block:296ce91efe	e79ec814e6	A	verus: checks the native mask precondition	C caller		high	reading	passes the actual page-local operand
+crates/velc-string/src/length.rs:quiet_marks:unsafe-block:311044c6d5	e79ec814e6	A	verus: checks the native mask precondition	C caller		high	reading	passes the aligned operand and its byte loans in both modes
 crates/velc-string/src/verified_scan.rs:scan_reject:unsafe-block:3162f7075e	34c3c13ea0	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:scan_reject:unsafe-block:3d30820497	34c3c13ea0	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:scan_reject:unsafe-block:5e65f3901f	34c3c13ea0	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names

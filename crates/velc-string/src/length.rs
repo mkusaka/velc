@@ -31,6 +31,16 @@ pub(super) open spec fn scan_origin(m: Rights, p: *const u8, view: Seq<u8>) -> i
     choose |from: int| #[trigger] scan_lanes(m, p, view, from)
 }
 
+pub(super) proof fn scan_cell(m: Rights, p: *const u8, view: Seq<u8>, from: int, i: int)
+    requires scan_lanes(m, p, view, from), 0 <= i < view.len(), p@.addr + view.len() <= usize::MAX,
+    ensures m.dom().contains(from+i), m[from+i].ptr()@.addr == p@.addr + i,
+        m[from+i].ptr()@.provenance == p@.provenance, m[from+i].is_init(), m[from+i].value() == view[i],
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    crate::caller::layouts();
+    assert(m.dom().contains(from+i));
+}
+
 pub(crate) open spec fn covers(view: Seq<u8>, limit: usize) -> bool {
     limit <= view.len() ||
         exists |i: int| 0 <= i < view.len() && #[trigger] view[i] == 0
@@ -128,11 +138,11 @@ pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, 
         proof {
             crate::caller::layouts();
             assert(scan_lanes(*mv, s, view, from));
-            assert(mv.dom().contains(from + (first + lane)));
+            scan_cell(*mv, s, view, from, first + lane);
             assert(loan.key_reads(block@.addr + lane));
             assert forall |j: int| 0 <= j < 16 && 0 <= first + j < view.len() implies
                 #[trigger] loan.key_reads(block@.addr + j) by {
-                assert(mv.dom().contains(from + (first + j)));
+                scan_cell(*mv, s, view, from, first + j);
             }
         }
         // SAFETY: the aligned load includes a byte of the borrowed view.

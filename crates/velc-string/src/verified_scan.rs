@@ -394,7 +394,7 @@ unsafe fn group_lacks(s: *const u8, i: usize, c: u8, Tracked(mv): Tracked<&Exten
         assert(super::length::scan_lanes(*bytes, s, view, from));
         assert(p@.addr == s@.addr + i);
         assert forall |j: int| 0 <= j < 16 implies #[trigger] loan.key_reads(p@.addr + j) by {
-            assert(bytes.dom().contains(from + (i + j)));
+            super::length::scan_cell(*bytes, s, view, from, i+j);
         }
     }
     let mask = unsafe { crate::memory::arm_key_mask(p, c, Ghost(None), Tracked(&loan)) };
