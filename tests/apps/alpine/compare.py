@@ -52,11 +52,23 @@ def checked(root, argv):
         sys.exit(f"{argv}: {status}\n{out.decode(errors='replace')}{err.decode(errors='replace')}")
     return out.decode(errors="replace")
 
-def base_root(work, arch, lock):
-    root = work / "base"
+def download(work, arch, lock):
+    """The root filesystem and the locked packages. Before the network is unshared."""
     name = f"alpine-minirootfs-3.25.1-{arch}.tar.gz"
     tarball = fetch(f"{MIRROR}/releases/{arch}/{name}", work / name, ROOTFS[arch])
-    print(f"rootfs {name} sha256 {digest(tarball)}")
+    packages = []
+    if not lock:
+        (work / "dl").mkdir(exist_ok=True)
+        for line in (HERE / f"packages-{arch}.lock").read_text().split("\n"):
+            if line:
+                repo, name, want = line.split()
+                packages.append(fetch(f"{MIRROR}/{repo}/{arch}/{name}", work / "dl" / name, want))
+    return tarball, packages
+
+def base_root(work, arch, lock):
+    root = work / "base"
+    tarball, packages = download(work, arch, lock)
+    print(f"rootfs {tarball.name} sha256 {digest(tarball)}")
     root.mkdir()
     subprocess.run(["tar", "-xzf", tarball, "--no-same-owner", "-C", root], check=True)
     (root / "pkgs").mkdir()
@@ -77,10 +89,8 @@ def base_root(work, arch, lock):
             lines.append(f"{repo} {f.name} {digest(f)}\n")
         pins.write_text("".join(lines))
         print(f"--- {pins.name}\n{''.join(lines)}---")
-    for line in pins.read_text().split("\n"):
-        if line:
-            repo, name, want = line.split()
-            fetch(f"{MIRROR}/{repo}/{arch}/{name}", root / "pkgs" / name, want)
+    for f in packages:
+        shutil.copy(f, root / "pkgs")
     (root / "etc/apk/repositories").write_text("")
     checked(root, ["/bin/sh", "-c", "apk add --no-network /pkgs/*.apk"])
     return root
@@ -140,14 +150,15 @@ def main():
     ap.add_argument("--lock", action="store_true")
     ap.add_argument("pattern", nargs="?", default="")
     args = ap.parse_args()
+    arch = os.uname().machine
     if not os.environ.get("VELC_ALPINE_NS"):
+        shutil.rmtree(args.work, ignore_errors=True)
+        args.work.mkdir(parents=True)
+        download(args.work, arch, args.lock)
         net = [] if args.lock else ["--net"]
         os.environ["VELC_ALPINE_NS"] = "1"
         os.execvp("unshare", ["unshare", "--user", "--map-root-user", "--mount", *net, sys.executable, "-B", "-u", __file__, *sys.argv[1:]])
     os.umask(0o022)
-    arch = os.uname().machine
-    shutil.rmtree(args.work, ignore_errors=True)
-    args.work.mkdir(parents=True)
     work = args.work.resolve()
     base = base_root(work, arch, args.lock)
     if not args.lock:  # loopback of the private network namespace
