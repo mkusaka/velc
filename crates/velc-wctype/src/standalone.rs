@@ -44,7 +44,6 @@ const _: () = {
 
 verus! {
 type Row = (u32, u32, u32, i32, i32);
-type Properties = (u32, i32, i32);
 
 // Search one plane using its endpoints; read the palette selector only on a hit.
 struct Table {
@@ -156,7 +155,7 @@ spec fn ordered(t:Seq<Row>)->bool {
     &&& forall|i:int| 0<=i<t.len() ==> (#[trigger] t[i]).0 <= t[i].1
     &&& forall|i:int,j:int| 0<=i<j<t.len() ==> (#[trigger] t[i]).1 < (#[trigger] t[j]).0
 }
-spec fn rows(ends: Seq<u32>, properties: Seq<Properties>) -> Seq<Row> {
+spec fn rows(ends: Seq<u32>, properties: Seq<(u32, i32, i32)>) -> Seq<Row> {
     Seq::new(ends.len(), |i: int| {
         let lo = if i == 0 { 0u32 } else { ((ends[i-1] >> 8) + 1) as u32 };
         let (mask, lower, upper) = properties[(ends[i] & 255u32) as int];
@@ -173,7 +172,7 @@ spec fn delta_at(deltas: Seq<i32>, i: int) -> i32 {
 }
 
 #[verifier::opaque]
-spec fn decoded(codes: Seq<(u16, u8, u8)>, deltas: Seq<i32>) -> Seq<Properties> {
+spec fn decoded(codes: Seq<(u16, u8, u8)>, deltas: Seq<i32>) -> Seq<(u32, i32, i32)> {
     Seq::new(256, |i: int| {
         let (mask, l, u) = code_at(codes, i);
         (mask as u32, delta_at(deltas, l as int), delta_at(deltas, u as int))

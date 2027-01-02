@@ -18,3 +18,7 @@ add a wrong plane base. All 1,114,112 points mapped to the exact original
 row in the host model, and a wrong start failed at U+10000. This model is
 not evidence about executing code. Check both native layouts for actual
 savings and paired classification, case, fnmatch and regex timings.
+
+The first x86-64 verification job (53289441994) stopped before proof
+because the old `Properties` alias was unused after erasure. Inline
+its tuple in the two specifications that still use it.
