@@ -1,4 +1,6 @@
 #define _GNU_SOURCE
+#include <locale.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -49,7 +51,16 @@ int main(void)
             }
         }
     }
+    char *s = (char *)(map + 2 * page - 4);
+    memcpy(s, "abc", 4);
+    locale_t loc = newlocale(LC_ALL_MASK, "C", 0);
+    if (!loc) return 2;
+    volatile size_t max = SIZE_MAX;
+    if (strspn(s, s + 1) != 0 || strcspn(s, s + 1) != 1 || strpbrk(s, s + 1) != s + 1 ||
+        strcmp(s, s + 1) >= 0 || strncmp(s, s + 1, max) >= 0 ||
+        strcoll(s, s + 1) >= 0 || strcoll_l(s, s + 1, loc) >= 0 || strverscmp(s, s + 1) >= 0) return 5;
+    freelocale(loc);
     if (munmap(map, 3 * (size_t)page)) return 2;
-    printf("guarded zero/key searches: %u cases\n", checks);
+    printf("guarded zero/key searches: %u cases and overlapping byte views\n", checks);
     return 0;
 }
