@@ -1417,9 +1417,6 @@ def wrong():
     for name in ("widen", "widen_part"):
         if ("crates/velc-mb/src/wide16_aarch64.rs", name) not in callees or ("crates/velc-mb/src/lib.rs", name) in callees:
             raise SystemExit(f"--test: run_inner does not resolve wide16::{name} to its declared module")
-    # The AArch64 half of a function with a call for each machine leads nowhere on x86-64.
-    if kind(got := right.verdicts("thrd_yield", "x86_64")[2]) != NOT:
-        raise SystemExit(f"--test: thrd_yield has no contract, but is {got}")
     for text, want in (("{ #[cfg(target_arch = \"x86_64\")] { a(1); } b(2) }", "{  b(2) }"), ("#[cfg(not(target_arch = \"aarch64\"))] let x = [a(1); 2]; b(x)", " b(x)"),
                        ("{ #[cfg(target_arch = \"x86_64\")] a(1) }", "{ }"), ("#[cfg(target_arch = \"aarch64\")] a(1); b(2)",) * 2,
                        ('if cfg!(target_arch = "x86_64") { x86() } else { arm() }', '{ arm() }'),
@@ -1449,7 +1446,7 @@ def wrong():
             return
         raise SystemExit(f"--test: accepted {what}")
     for arch in ledger.ARCHES:
-        for name in ("aio_error", "getpid"):
+        for name in ("aio_error", "getpid", "thrd_yield"):
             if kind(right.verdicts(name, arch)[2]) != COMPLETE:
                 raise SystemExit(f"--test: {name} lost its bounded result on {arch}")
         expected = COMPLETE if arch == "aarch64" else LIMITS
@@ -1458,10 +1455,15 @@ def wrong():
     saved_x86 = bounded.X86
     try:
         bounded.X86 = {unit: names for unit, names in saved_x86.items() if unit != "aio"}
+        bounded.X86["thread_unit"] = " ".join(h for h in saved_x86["thread_unit"].split() if h != "c11_yield")
         right.harness_kinds.cache_clear()
         if (kind(right.verdicts("aio_error", "aarch64")[2]) != COMPLETE
                 or kind(right.verdicts("aio_error", "x86_64")[2]) in (COMPLETE, LIMITS)):
             raise SystemExit("--test: an AArch64-only harness credited x86-64 aio_error")
+        # Without its native harness the AArch64 call must not provide an x86-64 result.
+        yield_kinds = tuple(kind(right.verdicts("thrd_yield", arch)[2]) for arch in ("aarch64", "x86_64"))
+        if yield_kinds != (COMPLETE, NOT):
+            raise SystemExit(f"--test: thrd_yield must have only the AArch64 verdict: {yield_kinds}")
     finally:
         bounded.X86 = saved_x86
         right.harness_kinds.cache_clear()
