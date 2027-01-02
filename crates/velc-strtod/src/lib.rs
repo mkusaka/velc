@@ -13,7 +13,7 @@ mod binary80;
 #[cfg(not(velc_fp_exact_ieee))]
 mod hex;
 #[cfg(not(velc_fp_exact_ieee))]
-pub(crate) use binary80::radix_seed_cells;
+pub(crate) use binary80::{div_word, radix_seed_cells};
 mod wide_source;
 const HEX: usize = 300;
 const MUSL_COMPAT: bool = !cfg!(velc_fp_exact_ieee);

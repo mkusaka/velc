@@ -18,3 +18,9 @@ the binade correction produced a subnormal proposed significand for
 model is not evidence about executing code, linked bytes, performance,
 or the x87 environment. Check for newly retained division helpers
 before investing in paired native qualification. No new trust intended.
+
+The first x86-64 verify passed (53319819571), but attribution 53319812172
+did not link: the 128-bit division needs `__udivti3`, absent from the
+standalone archive. Use the existing binary80 decimal workspace's
+unsigned word divider and its unchanged nonzero divisor and register
+premises, then test the actual closure.

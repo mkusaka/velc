@@ -478,10 +478,11 @@ fn candidate80(word: u64, scale: i64) -> Option<(u64, i32)> {
     } else {
         n.checked_shr((-shift) as u32)?
     };
-    Some((
-        upper.checked_div(d)?.try_into().ok()?,
-        scale as i32 + binade,
-    ))
+    let divisor = core::num::NonZeroU64::new(d.try_into().ok()?)?;
+    let q = crate::float_parse::div_word(upper, divisor)
+        .try_into()
+        .ok()?;
+    Some((q, scale as i32 + binade))
 }
 
 #[cfg(all(target_arch = "x86_64", not(velc_fp_exact_ieee)))]
