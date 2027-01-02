@@ -994,12 +994,12 @@ crates/velc-string/src/extended.rs:strcasecmp_l:unsafe-block:5ff7df3a01	ba4ef137
 crates/velc-string/src/extended.rs:strcasestr:unchecked-attribute:a8ced16fe4	a8ced16fe4	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-string/src/extended.rs:strcasestr:unsafe-fn:3d7f3a72e4	a8ced16fe4	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the caller lends two terminated views
 crates/velc-string/src/extended.rs:strcasestr:unsafe-block:0fb8985ccf	a8ced16fe4	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function
-crates/velc-string/src/extended.rs:strlcat:unchecked-attribute:7904046550	7904046550	D	boundary: linker	none		high	reading	the attribute keeps the original C name
-crates/velc-string/src/extended.rs:strlcat:unsafe-fn:f136132d49	7904046550	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	borrowed source and destination; capacity bounds the destination search
-crates/velc-string/src/extended.rs:strlcat:unsafe-block:2871883159	7904046550	A	verus: checks the append precondition	C caller		high	reading	passes the actual operands and views to cat_fit
-crates/velc-string/src/extended.rs:strlcpy:unchecked-attribute:a7d6780ef9	a7d6780ef9	D	boundary: linker	none		high	reading	the attribute keeps the original C name
-crates/velc-string/src/extended.rs:strlcpy:unsafe-fn:960c2d9db1	a7d6780ef9	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	borrowed source and destination, with no writable bytes required at zero capacity
-crates/velc-string/src/extended.rs:strlcpy:unsafe-block:e4fcd85a47	a7d6780ef9	A	verus: checks the copy precondition	C caller		high	reading	passes the actual operands and views to copy_fit
+crates/velc-string/src/extended.rs:strlcat:unchecked-attribute:0342b0f877	0342b0f877	D	boundary: linker	none		high	reading	the attribute keeps the original C name
+crates/velc-string/src/extended.rs:strlcat:unsafe-fn:0f046f97fb	0342b0f877	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	borrowed source and destination; capacity bounds the destination search
+crates/velc-string/src/extended.rs:strlcat:unsafe-block:46887369c0	0342b0f877	A	verus: checks the append precondition	C caller		high	reading	passes the actual operands and views to cat_fit
+crates/velc-string/src/extended.rs:strlcpy:unchecked-attribute:2e8612b2e7	2e8612b2e7	D	boundary: linker	none		high	reading	the attribute keeps the original C name
+crates/velc-string/src/extended.rs:strlcpy:unsafe-fn:12d2c79be1	2e8612b2e7	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	borrowed source and destination, with no writable bytes required at zero capacity
+crates/velc-string/src/extended.rs:strlcpy:unsafe-block:e4fcd85a47	2e8612b2e7	A	verus: checks the copy precondition	C caller		high	reading	passes the actual operands and views to copy_fit
 crates/velc-string/src/extended.rs:strncasecmp:unsafe-block:8e4c94507c	2e527b55fe	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function
 crates/velc-string/src/extended.rs:strncasecmp_l:unsafe-block:57ced56850	cfe351bda1	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	hands the promise of the entry to a verified function
 crates/velc-string/src/extended.rs:strsep:ghost-assume-new:7e8e0630fc	04ebd01b0a	D	boundary: C caller; I14 of docs/assumptions.md	C caller		high	reading	the promise in the Safety section, made once for each array and call; nothing verified can make one
@@ -1070,12 +1070,12 @@ crates/velc-string/src/lib.rs:strspn:unsafe-block:de1cd4d377	ccc6dd3aef	D	bounda
 crates/velc-string/src/verified_copy.rs:cat_bound:unsafe-block:04c6deb955	e42372b06a	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:cat_bound:unsafe-block:9b854c5262	e42372b06a	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:cat_bound:unsafe-fn:60cf03cad7	e42372b06a	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-block:c4bfc4ddc0	5dca8cb31e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-fn:c154180b8d	5dca8cb31e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-block:4d69894ca3	5dca8cb31e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-block:aa582b5fcb	5dca8cb31e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_copy.rs:quiet_end:unsafe-fn:78c1c70728	3a08ede05a	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_copy.rs:quiet_end:unsafe-block:7e2b1890a7	3a08ede05a	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-block:e412ee620c	6f54d528e2	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-fn:00e6c20ef3	6f54d528e2	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-block:bb0772c85c	6f54d528e2	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_copy.rs:cat_fit:unsafe-block:aa582b5fcb	6f54d528e2	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_copy.rs:quiet_end:unsafe-fn:cedad86edb	44f7dd0f79	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_copy.rs:quiet_end:unsafe-block:7e2b1890a7	44f7dd0f79	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:copy_string:unsafe-fn:144ab4bdc8	3dc98bf27e	A	verus: proven here			high	reading	both extents cover the first zero and the whole prefix
 crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:29bb07ab48	3dc98bf27e	A	verus: proven here			high	reading	the unpadded copy is within both extents
 crates/velc-string/src/verified_copy.rs:copy_string:unsafe-block:c7f6ba3f2d	3dc98bf27e	A	verus: proven here			high	reading	the aligned first block contains the first source byte under I16
@@ -1088,10 +1088,10 @@ crates/velc-string/src/verified_copy.rs:copy:unsafe-block:bdf088d21f	1434de083e	
 crates/velc-string/src/verified_copy.rs:copy:unsafe-block:ccb453c485	1434de083e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:copy:unsafe-block:e0175e6e4b	1434de083e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:copy:unsafe-fn:ff7b995ae1	1434de083e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_copy.rs:copy_fit:unsafe-block:12b5217b6c	df5f1d7c68	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_copy.rs:copy_fit:unsafe-block:d3378c4f14	df5f1d7c68	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_copy.rs:copy_fit:unsafe-block:df16d83f03	df5f1d7c68	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_copy.rs:copy_fit:unsafe-fn:362dcb158d	df5f1d7c68	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_copy.rs:copy_fit:unsafe-block:12b5217b6c	c5402822da	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_copy.rs:copy_fit:unsafe-block:d3378c4f14	c5402822da	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_copy.rs:copy_fit:unsafe-block:df16d83f03	c5402822da	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/verified_copy.rs:copy_fit:unsafe-fn:79a58c448b	c5402822da	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:copy_return:unsafe-block:7b3c7d4e51	e50be141f0	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:copy_return:unsafe-fn:fd6fe45ac6	e50be141f0	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:finish_length:unsafe-block:5399ec5144	1aaaa964d2	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
@@ -4738,3 +4738,6 @@ crates/velc-string/src/wide.rs:shared_word_caller:unsafe-block:2e69bf9697	f6a2fd
 crates/velc-string/src/wide.rs:shared_word_caller:unsafe-block:4829dc3759	f6a2fd9f2e	A	verus: proven here	C caller		high	reading	one shared word extent proves both real entry preconditions
 crates/velc-string/src/wide.rs:shared_word_caller:unsafe-block:8ddb26677a	f6a2fd9f2e	A	verus: proven here	C caller		high	reading	one shared word extent proves both real entry preconditions
 crates/velc-string/src/wide.rs:shared_word_caller:unsafe-block:e6603be85e	f6a2fd9f2e	A	verus: proven here	C caller		high	reading	one shared word extent proves both real entry preconditions
+crates/velc-string/src/extended.rs:shared_lcat_caller:unsafe-fn:711f3f3efc	67bc1d52c1	A	verus: proven here	C caller		high	reading	one shared extent proves the bounded no-write append result
+crates/velc-string/src/extended.rs:shared_lcat_caller:unsafe-block:c756fe88a1	67bc1d52c1	A	verus: proven here	C caller		high	reading	one shared extent proves the bounded no-write append result
+crates/velc-string/src/extended.rs:shared_lcat_caller:unsafe-block:c076ff1112	67bc1d52c1	A	verus: proven here	C caller		high	reading	one shared extent proves the bounded no-write append result

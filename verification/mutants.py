@@ -128,6 +128,8 @@ ARM_SELECTION = [("core", "velc-math/src/selection_aarch64.rs", f"f{op}{suffix}"
 X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                   f"encode_transport{width}::<true>(x)", f"encode_transport{width}::<true>(x) ^ 1")
                  for width in (32, 64)]
+# Expose the NUL to the scan without lending the writable append window.
+LCAT_WRITE_LOAN = ("core", STRING + "extended.rs", "shared_lcat_caller", "let cap = 2;", "let cap = 3;")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     ("core", STRING + "lib.rs", "strcat", "\n    d\n}", "\n    s as *mut c_char\n}"),
@@ -300,6 +302,7 @@ ENTRY_OBLIGATIONS = {
 ROWS = [
     *ASSERT_ONLY,
     FRAME_BYPASS,
+    LCAT_WRITE_LOAN,
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     *ENTRY_OBLIGATIONS,
     ("velc-alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
@@ -4181,6 +4184,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row == FRAME_BYPASS and not failed_post(run, path, first, last, scratch, "callee may open invariants"):
             return label, "expected the unframed call to violate the invariant mask: " + run.stderr[:300]
+        if row == LCAT_WRITE_LOAN and not failed_post(run, path, first, last, scratch, "precondition"):
+            return label, "expected only the missing append loan precondition to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
         if row in ASSERT_ONLY and not failed_post(run, path, first, last, scratch, "assertion"):
