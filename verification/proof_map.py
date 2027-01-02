@@ -154,6 +154,7 @@ def macro_words(text):
 PATH_AT_END = re.compile(r"(?<![\w.:])((?:\w+::)*\w+)\s*$")
 FIELD_AT_END = re.compile(r"(?<![\w.:])(\w+(?:\.\w+)*)\s*$")
 OPERATORS = {"add", "sub", "mul", "div", "rem", "neg", "eq", "ne", "cmp", "partial_cmp"}
+ERASED_ARG = re.compile(r"(?:\w+\s*::\s*)*(?:Ghost|Tracked)\s*<")
 TRANSPORT = re.compile(r"\{\s*(?:\w+\(\s*\w+\s*::\s*[A-Z][A-Z_0-9]*\s*\)\s*\}|"
                        r"unsafe\s*\{\s*(?:\w+::)*transmute\s*::\s*<[\w\s,]+>\s*\(\s*\w+\s*\)\s*\}\s*\})")
 NOMINAL = re.compile(r"(?:&\s*(?:'\w+\s*)?(?:mut\s+)?)?((?:\w+\s*::\s*)*\w+)(?:\s*<[^>]*>)?")
@@ -741,6 +742,25 @@ class Everything:
         return {n for n, where in self.places.items() if any(name in words and (not target or target == arch)
                 and (key[0] == at or key[0].startswith(at + "/")) for name, at, target in where)}
 
+    def check_entry_premises(self, own, symbol, arch):
+        for _, key in sorted(own, key=lambda node: node[1]):
+            f = self.function(key)
+            args = f["types"][:-1]
+            if not f["exported"] or not self.verified(key) or not any(ERASED_ARG.match(t) for t in args):
+                continue
+            named = self.named(key, arch)
+            missing = [] if "U3" in named else ["U3"]
+            # A Rust reference already borrows; a raw pointer needs an entry precondition.
+            # An erased history token alone, as in pathconf, lends no caller object.
+            requires = re.split(r"\brequires\b", f["condition"])[-1] if f["requires"] else ""
+            borrows = (any("&" in t and not ERASED_ARG.match(t) for t in args)
+                       or any(re.match(r"\*\s*(?:const|mut)\b", t) and re.search(rf"\b{re.escape(arg)}\b", requires)
+                              for arg, t in f["parameters"]))
+            if borrows and not any(n.startswith("I") for n in named):
+                missing.append("a caller-object premise (group I)")
+            if missing:
+                raise SystemExit(f"{symbol} on {arch}: {f['path']} lacks {' and '.join(missing)} for its erased C arguments")
+
     def registers(self, key, row):
         if "_registers" not in row:
             row["_registers"] = row["kind"] in ("unsafe-block", "asm") and contracts.registers_only(self.source.text[key[0]], self.raw(key, row))
@@ -849,6 +869,8 @@ class Everything:
         helped = any(self.verified(key) for _, key in credit)
         lacks, used = self.gaps(own, nodes, assembly, lost, arch)
         safety = self.verdict(lacks, helped)
+        if safety == PROVEN:
+            self.check_entry_premises(own, symbol, arch)
 
         stated = own and all(self.verified(key) and "ensures" in self.function(key)["mentions"] for _, key in own)
         owner = entry["unit"]
@@ -1365,7 +1387,24 @@ def wrong():
     bounded.COMPLETE = saved
     marked = [{**r, "code names": "!system-call"} if r["function"] == "abs" else r for r in rows]
     refused("an object with a system call that the source does not show", lambda: verdict("abs", 3, rows=marked))
-    print(f"{len(cases)} wrong inputs lose the verdict, 3 are refused; bounded results stay on their targets")
+    original_places = right.places
+    try:
+        for number, missing in (("U3", "U3"), ("I14", "a caller-object premise (group I)")):
+            stripped = re.sub(rf"(?m)^\| {number} \|.*$", lambda m: m[0].replace("`strcat`, ", ""), doc)
+            _, right.places = places(stripped)
+            right.named.cache_clear()
+            for arch in ledger.ARCHES:
+                try:
+                    right.verdicts("strcat", arch)
+                except SystemExit as err:
+                    if str(err) != f"strcat on {arch}: strcat lacks {missing} for its erased C arguments":
+                        raise
+                else:
+                    raise SystemExit(f"--test: accepted strcat without {number} on {arch}")
+    finally:
+        right.places = original_places
+        right.named.cache_clear()
+    print(f"{len(cases)} wrong inputs lose the verdict, 5 are refused; bounded results stay on their targets")
 
 
 def main():
