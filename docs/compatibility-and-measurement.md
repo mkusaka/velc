@@ -32,6 +32,22 @@ At targeted checkpoint 17c63c6 the pinned original BusyBox 115-applet profile ex
 
 This is not 115 unrestricted passes or a claim of equivalence for all arguments, environments or schedules. The original Lua, SQLite, zlib, bzip2, GNU Make and Rust application fixtures likewise have explicit scope.
 
+## Do Alpine's own binaries run?
+
+[tests/apps/alpine](../tests/apps/alpine/compare.py) takes the Alpine 3.25.1 root filesystem and packages, pinned by checksum, and runs each case of [cases.sh](../tests/apps/alpine/cases.sh) in two roots that differ in one file: Alpine's `ld-musl-<arch>.so.1` (musl 1.2.6-r9, with Alpine's patches) and velc's `libc.so` from the quick build (x86-64) or the `library` group of `tools/aarch64/check.sh` (AArch64). In these runs both files had the same SHA-256 as the `libc.so` of a full CI build of the same crates. Output, error text, status and a large slowdown (over three times and 0.5 s) count. A case is run twice on musl so that unstable output is not blamed on velc. A third root with unpatched musl 1.2.6 is consulted only for a differing case. On 2027-01-03 all 21 cases agreed on both CPUs; with `/bin/true` in the place of velc the selected cases differed.
+
+| Programs (Alpine package versions) | Cases | x86-64 | AArch64 |
+| --- | ---: | --- | --- |
+| BusyBox 1.38.0 `sh` and applets | 5 | same | same |
+| musl-utils (`iconv`, `getent`, `ldd`) | 1 | same | same |
+| apk-tools 3.0, offline | 3 | same | same |
+| coreutils 9.11 | 3 | same | same |
+| bash 5.3.9 | 2 | same | same |
+| grep 3.12, sed 4.10, gawk 5.3.2, findutils 4.11.0 | 4 | same | same |
+| tar 1.35, xz 5.8.5, zstd 1.6.0 | 3 | same | same |
+
+This is what these commands did, not that the programs work with all their options. Python, Perl, Ruby, databases, servers, OpenSSL, git, Node.js, GCC and a load soak have not been run. It runs weekly and on request ([alpine.yml](../.github/workflows/alpine.yml)), not in the landing run.
+
 ## Repeating the checks
 
 Use the repository's pinned reference and toolchain setup, then `make check applications`. Do not substitute a cached prior output for a missing current result. Preserve a negative verifier failure separately from a test that fails to compile, times out, or runs out of disk. The current Rust and ELF assumptions, unsupported APIs, locale restrictions and remaining performance losses apply even when all selected gates are green.
