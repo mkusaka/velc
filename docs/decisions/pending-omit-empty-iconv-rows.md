@@ -25,3 +25,9 @@ additional ns-only misses in reverse JIS and forward Korean.
 Verify 53314714641 passed. Keep one zero JIS row for all seven invalid
 rows so the normal checked cell read handles both valid and invalid
 values without a separate rejection. This retains 188 value bytes.
+The x86-64 pair (53315702784) saved 1,648 B per layout and passed
+static/PIE and corpus checks. The same four JIS forward rows failed
+(+6.84%/+3.079 ns worst), with seven more ns-only misses. Verify
+53315710673 passed. Restore the JIS data and direct access; test the
+four Korean rows alone. Keep the Japanese witnesses as controls and
+add standard and extended Korean cases.

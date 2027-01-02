@@ -72,6 +72,10 @@ static void asian_rows(unsigned char *src,unsigned char *dst)
                 for(size_t i=0;i<3;i++)guard(reverse[i],src,dst,scalar,sizeof scalar,8);
             }
         }
+        if(k==1){
+            static const unsigned char extension[][2]={{0x81,0x41},{0xa1,0x41},{0xc6,0x52}};
+            for(size_t i=0;i<sizeof extension/sizeof *extension;i++)guard(dec,src,dst,extension[i],2,4);
+        }
         assert(!iconv_close(dec));
     }
     for(size_t i=0;i<3;i++)assert(!iconv_close(reverse[i]));

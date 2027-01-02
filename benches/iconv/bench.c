@@ -23,6 +23,7 @@ static const struct {
     CASE("jis-forward", "UTF-8", "EUC-JP", "\xa4\xa2\xb0\xa1\xa4\xa2\xb0\xa1", 12, 0),
     CASE("jis-reverse", "SHIFT_JIS", "UTF-8", "\xe3\x81\x82\xe4\xba\x9c\xe3\x81\x82\xe4\xba\x9c", 8, 0),
     CASE("ksc-forward", "UTF-8", "EUC-KR", "\xb0\xa1\xc7\xd1\xb1\xdb", 9, 0),
+    CASE("ksc-extension", "UTF-8", "EUC-KR", "\x81\x41", 3, 0),
 };
 
 static void *sleeper(void *unused)
