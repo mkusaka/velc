@@ -249,7 +249,9 @@ proof fn measured(high: Tree, y: N, d: int, short: int)
 }
 
 /// Rotates a node whose tree on side `d` is higher by two than the other.
-#[inline(always)]
+#[cfg_attr(target_arch = "x86_64", inline(always))]
+#[cfg_attr(target_arch = "aarch64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", cold)]
 fn rotate(slot: Slot, x: N, d: usize, prior: i32, Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>)
     -> (r: bool)
     requires
@@ -307,7 +309,8 @@ fn rotate(slot: Slot, x: N, d: usize, prior: i32, Tracked(cell): Tracked<&mut Po
 
 /// Balances a node after a tree below it got higher or lower by one, and sets its height.
 /// Returns whether that differs from the old one. The nodes and their order stay.
-#[inline(never)]
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
 fn repair(slot: Slot, Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>) -> (r: bool)
     requires
         old(cell).ptr() == slot, old(cell).is_init(), old(tree).loose(old(cell).value()),
