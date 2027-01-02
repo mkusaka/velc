@@ -64,9 +64,10 @@ pub fn alias(t:&[Alias],name:&[u8])->(r:Option<usize>)
        None=>forall|j:int|0<=j<t.len() ==> !spells_alias(name@,#[trigger] t@[j]),
     },
 {
-    let first=if let Some(&a)=name.get(0) {
+    let first=if name.is_empty() {None} else {
+        let a=name[0];
         if take_term(a) {Some(a|32)} else {None}
-    } else {None};
+    };
     let mut i=0;
     while i<t.len()
         invariant i<=t.len(),forall|j:int|0<=j<i ==> !spells_alias(name@,#[trigger] t@[j]),

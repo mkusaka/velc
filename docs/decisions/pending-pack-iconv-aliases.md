@@ -30,4 +30,6 @@ and corpus, but failed four default-layout late-open rows (up to
 Four more were ns-only misses. Fold the first input byte once when it
 is significant, and skip nonmatching rows. Names starting with a
 separator still go through the unchanged spelling comparison. Prove
-that skipping can never hide a first match.
+that skipping can never hide a first match. The first prefilter verify
+job (53341683352) stopped at Clippy's `get_first` lint. Check for an
+empty input before reading its first byte; leave the contract intact.
