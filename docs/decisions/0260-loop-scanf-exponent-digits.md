@@ -1,6 +1,6 @@
-# Keep the seven-digit scanf exponent emitter
+# 0260: Keep the seven-digit scanf exponent emitter
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 Try a backward decimal digit loop in `scale_text` instead of spelling out
 seven divisions. Keep the sign, zero padding and magnitude contract; the

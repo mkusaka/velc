@@ -321,7 +321,6 @@ call once, the caller assumes it and the definition is proved against the same t
 | O10 | On the two pinned LP64 C ABIs, the address of the sort adapter and the original C comparator's pointer passed as context retain their bits. The adapter converts only that original pointer back to its two-argument type and forwards the two element addresses. | `bridge_address` and `compare_bridge` in `crates/velc-sort/src/lib.rs` | callback operands in the native sort and search fixtures |
 | O11 | The pinned copies through the sort swap's private temporary preserve object-byte representations, including indeterminate C padding. Each copy writes exactly the named byte count to its checked disjoint window. Any interposer for a lowered copy must implement that copy's C contract. | `swap_bytes` in `crates/velc-sort/src/lib.rs` | `core/swap_window`, its shortened-copy control, and sort frame tests |
 | O12 | The pinned byte-string pointer projection supplies the address of the immutable NUL-terminated `UTC` literal; it neither allocates nor accesses a caller object. | `utc_name` in `crates/velc-civil/src/standalone.rs` | `civil/utc_name` compares all four bytes and rejects a changed literal |
-| O13 | The pinned Rust `is_null` on a thin `*mut u8` returns true exactly when the native pointer address is zero. It does not dereference the pointer. | `null_storage` in `crates/velc-stdio/src/stdio_ext.rs` | native `buffer_config` checks both pointer classes and refuses the inverted result |
 
 ## Floating-point instructions and representation
 

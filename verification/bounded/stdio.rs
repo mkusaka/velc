@@ -343,6 +343,10 @@ pub(crate) fn check_status_entries(tid: u32) -> bool {
             crate::buffer::bounded_image::image(f.buffer())[i] == cursors[i],
             "stdio status preserves every cursor and backing word",
         );
+        kani::assert(
+            calls::ERRNO == if bad_fd { EBADF } else { before },
+            "stdio status records EBADF on descriptor failure and otherwise preserves errno",
+        );
     }
     frame(&f, metadata, if bad_fd { EBADF } else { before });
     entered

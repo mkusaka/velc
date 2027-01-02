@@ -1,4 +1,6 @@
-# Give fixed UTF-8 and UTF-16 conversions a Unicode loop
+# 0259: Give fixed UTF-8 and UTF-16 conversions a Unicode loop
+
+**2027-01-02 · Adopted**
 
 The step 126 survey's 256-byte UTF-8 to UTF-16LE row was 2.1–2.4 times
 musl. Musl decodes one scalar and writes the destination representation

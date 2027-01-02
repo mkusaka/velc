@@ -30,9 +30,11 @@ int main(void)
     if (!status(f, 0, 0) || fputc('x', f) != EOF || !status(f, 0, 1) || fgetc(f) != 'a') return 3;
     size_t n = 0, m = 0;
     const char *p = __freadptr(f, &n);
+    if (!p || n != 2 || p[0] != 'b' || p[1] != 'c') return 4;
     errno = EBUSY;
     clearerr_unlocked(f);
-    if (errno != EBUSY || __freadptr(f, &m) != p || m != n || !status(f, 0, 0)) return 4;
+    if (errno != EBUSY || __freadptr(f, &m) != p || m != n ||
+        p[0] != 'b' || p[1] != 'c' || !status(f, 0, 0)) return 4;
     if (fgetc(f) != 'b' || fgetc(f) != 'c' || fgetc(f) != EOF || !status(f, 1, 0)) return 5;
     errno = EBUSY;
     clearerr(f);

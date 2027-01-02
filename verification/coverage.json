@@ -4640,9 +4640,9 @@
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "The AArch64 per-target map checks the thread-record projection only; the cleanup entry bodies are not proved.",
-    "trust": "E14 covers the AArch64 TLS read and E16 the record-base subtraction. The current record, caller stack node and callback have separate unchecked memory obligations.",
-    "remaining": "Prove the cleanup chain accesses and callback boundary; no x86-64 cleanup claim."
+    "property": "Both native entries check the cleanup node links and callback argument, and that a pop unlinks before invoking the callback at most once.",
+    "trust": "The current-record instruction, caller-owned live stack node and foreign callback are modeled boundaries.",
+    "remaining": "No claim about cancellation timing or the effects of the callback."
   },
   {
     "symbols": [
@@ -4651,17 +4651,17 @@
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Integration differential fixtures exercise selected public behavior",
-    "trust": "No current C entry or execution-path machine claim here",
-    "remaining": "Prove adapter or cleanup-chain invariants where possible."
+    "property": "Both native checks cover the nanosleep or sched_yield request and errno; thrd_sleep distinguishes interruption from other errors.",
+    "trust": "Linux scheduling, delay semantics and the cancellation-point instruction boundary.",
+    "remaining": "No progress, scheduler or real cancellation claim."
   },
   {
     "symbols": ["pthread_self", "thrd_current"],
     "classification": "checked-logic",
     "anchors": ["thread_unit::__velc_self"],
-    "property": "On x86-64 both names reach one entry, which returns the word at FS:0: nonzero and eight-byte aligned. On AArch64 the per-target map checks the address projection from TPIDR_EL0 to the record, not the C adapter.",
+    "property": "Both names reach the same checked ELF entry, which returns the installed thread record on both native targets.",
     "trust": "E13 for the x86-64 load and E14/E16 for the AArch64 register value and record-base subtraction on a thread installed by startup or clone.",
-    "remaining": "No permission to the record, no lifetime and nothing about another thread's address; the AArch64 entry remains outside Verus."
+    "remaining": "No record permission, thread lifetime or other-thread lookup claim."
   },
   {
     "symbols": ["pthread_equal", "thrd_equal"],
@@ -4795,7 +4795,7 @@
       "spawn::posix_spawn_file_actions_init",
       "spawn::actions::init"
     ],
-    "property": "The caller's head field is initialized to null and the empty list is well formed.",
+    "property": "The native entries initialize the caller's head field to null and preserve the surrounding frame; the empty list is well formed.",
     "trust": "Writable head at the checked native offset.",
     "remaining": "Compose the list permission with subsequent calls."
   },
@@ -7717,9 +7717,9 @@
       "dirfd::checks::raw_errno"
     ],
     "classification": "checked-logic",
-    "property": "Unsupported flags rejected before the syscall; byte count saturates to INT_MAX and native error is decoded.",
-    "trust": "Kernel output, C callback contracts, named objects and allocator/FFI ownership and raw pointer effects.",
-    "remaining": "Full memory-ownership and comparison callback refinement. For overflow beyond the INT_MAX public result range this profile returns EOVERFLOW."
+    "property": "Both native checks reject unsupported flags before any syscall, pass the descriptor and unchanged buffer with a byte count capped at INT_MAX, and preserve the native result and errno convention.",
+    "trust": "Caller output storage, raw syscall ABI and kernel directory effects.",
+    "remaining": "No proof of the kernel's record writes or directory ownership."
   },
   {
     "symbols": [
@@ -8259,9 +8259,9 @@
       "confquery::conf_budget",
       "confquery::answer"
     ],
-    "property": "Returns the full length including NUL for a supported selector or zero otherwise. Writes only within the selected output prefix, and calls no writer for zero length or an unsupported selector.",
+    "property": "Both native checks compare each stored byte and the frame, the full length including NUL, and errno. Zero length or an unsupported selector does not access output.",
     "trust": "The caller's writable, exclusive output prefix when used; the existing room and thread errno bridges.",
-    "remaining": "The entry does not expose a postcondition for each stored byte or the TLS errno value."
+    "remaining": "No property beyond the configuration string and caller frame."
   },
   {
     "symbols": [
@@ -8272,7 +8272,7 @@
       "confquery::getpagesize",
       "confquery::page_size"
     ],
-    "property": "The entry proves a positive result only. page_size proves the narrowing and the native default for the value that it is given; that this value is the page size of the startup vector is not proved.",
+    "property": "Both native entries request AT_PAGESZ and return the native Linux base page size without changing errno (4 KiB on x86-64; 4, 16 or 64 KiB on AArch64).",
     "trust": "Validated auxv.",
     "remaining": "No kernel/loader proof for the origin of the startup vector."
   },
@@ -9266,7 +9266,7 @@
     "classification": "checked-logic",
     "anchors": ["stdio::streams::setbuf", "stdio::streams::stdio_ext::setbuffer", "stdio::streams::setvbuf"],
     "property": "The exact native mode and capacity are forwarded. The configured bit is set, line buffering is cleared and the actual Buffer metadata follows the chosen mode.",
-    "trust": "I38 lends the initialized FILE fields and only the live writable backing span when installed; U3 erases the loans. O13 binds setbuffer's native null test.",
+    "trust": "I38 lends the initialized FILE fields and only the live writable backing span when installed; U3 erases the loans.",
     "remaining": "Backings that overlap modified FILE metadata are not modeled. No later I/O or buffer lifetime claim.",
     "caller_scope": {
       "setbuf": "replacement backing is separate from the modified FILE metadata",

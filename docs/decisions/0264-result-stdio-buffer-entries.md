@@ -1,6 +1,6 @@
-# Pending: Bind FILE buffer-window entries to the actual fields
+# 0264: Bind FILE buffer-window entries to the actual fields
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 The step-127 table lists 152 distinct stdio names whose results are not completely checked, on both CPUs. `velc_c` has more names as a source unit, but groups unrelated floating-point, callback, concurrency, and kernel obligations rather than a common caller-state problem. Start the FILE group with the serialized buffer-window operations; leave scanning, locking, and I/O transport out of this slice.
 

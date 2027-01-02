@@ -1,4 +1,6 @@
-# Buffer legacy crypt input up to each block boundary
+# 0257: Buffer legacy crypt input up to each block boundary
+
+**2027-01-02 · Adopted**
 
 The Arm legacy `crypt_r` fixture lost 70–72 µs per call to musl. Velc
 fed its private MD5 context a byte at a time even when callers already

@@ -5,6 +5,8 @@ use super::super::caller::lendable;
 use super::super::caller::{Room, at, at_mut, head};
 use super::*;
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::raw_ptr::MemContents;
 unsafe extern "C" {
     fn __ctype_get_mb_cur_max() -> usize;
     fn __velc_stream_mb_decode(
@@ -222,28 +224,37 @@ fn next_oriented(f:&mut Stream<'_>)->u32 {
         first=false;
     }
 }
+/// The first `n` bytes are ASCII and stand widened behind the first `used` characters.
+#[verifier::opaque]
+spec fn widened(all:Seq<MemContents<i32>>,used:int,bytes:Seq<u8>,n:int)->bool {
+    forall|j:int| 0<=j<n ==> (#[trigger] bytes[j])<128 && all[used+j]==MemContents::Init(bytes[j] as i32)
+}
+proof fn widen_step(all:Seq<MemContents<i32>>,used:int,bytes:Seq<u8>,n:int)
+    requires widened(all,used,bytes,n),0<=used,0<=n<bytes.len(),used+n<all.len(),bytes[n]<128,
+    ensures widened(all.update(used+n,MemContents::Init(bytes[n] as i32)),used,bytes,n+1),
+{reveal(widened);}
 /// Widen buffered ASCII without entering the multibyte decoder for each byte.
 #[inline(always)]
 fn widen_line_ascii(line:&mut Room<'_,i32>,used:usize,last:usize,bytes:&[u8])->(r:(usize,bool))
     requires used<=last<old(line).all().len(),
     ensures r.0<=bytes.len(), used+r.0<=last, final(line).all().len()==old(line).all().len(),
         r.1 == (r.0>0 && bytes@[r.0 as int-1]==10),
-        forall|j:int| 0<=j<r.0 ==> #[trigger] final(line).all()[used+j].is_init()
-             && final(line).all()[used+j].value()==bytes@[j] as i32 && bytes@[j]<128,
+        widened(final(line).all(),used as int,bytes@,r.0 as int),
 {
     let room=last-used;
     let bound=if bytes.len()<room {bytes.len()} else {room};
     let mut i=0;
+    proof {reveal(widened);}
     while i<bound
         invariant i<=bound<=bytes.len(),used+bound<=last<line.all().len(),
             line.all().len()==old(line).all().len(),
-            forall|j:int| 0<=j<i ==> #[trigger] line.all()[used+j].is_init()
-                && line.all()[used+j].value()==bytes@[j] as i32 && bytes@[j]<128,
+            widened(line.all(),used as int,bytes@,i as int),
             forall|j:int| 0<=j<i ==> #[trigger] bytes@[j]!=10,
         decreases bound-i,
     {
         let b=bytes[i];
         if b>=128 {return (i,false);}
+        proof {widen_step(line.all(),used as int,bytes@,i as int);}
         line.set(used+i,b as i32);
         i+=1;
         if b==10 {return (i,true);}

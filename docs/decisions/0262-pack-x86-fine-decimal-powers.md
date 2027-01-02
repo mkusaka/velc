@@ -1,6 +1,6 @@
-# Keep normalized x86-64 exact decimal powers in the table
+# 0262: Keep normalized x86-64 exact decimal powers in the table
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 Store the first 28 powers of five in 64-bit words. Reconstruct the rest
 on x86-64 with a 64-by-64 product by `5^27`, then apply the original

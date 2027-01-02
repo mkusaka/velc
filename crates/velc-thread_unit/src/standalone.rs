@@ -17,6 +17,10 @@ mod cancel_lease;
 mod cancel_modes;
 mod state;
 use state::*;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/thread_unit.rs"]
+mod bounded;
 use velc_lock::{
     seen,
     sleeping::Lock,

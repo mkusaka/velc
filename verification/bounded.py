@@ -31,13 +31,15 @@ HARNESSES = {
     "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab pool::production_row pool::drawer_limits",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
     "cpuclock": "cpu_queries",
+    "confquery": "string_setting kernel_page_size",
     "makeshim": "terminal_name login_name tty_name",
-    "dirfd": "io::all io::third_descriptor io::is_terminal directory::metadata directory::closes_handle directory::sets_position",
+    "dirfd": "io::all io::third_descriptor io::is_terminal io::descriptor_mode io::process_break io::legacy_device io::directory_records "
+             "directory::metadata directory::closes_handle directory::sets_position",
     "ipc": "all semaphores",
     "event": "all size word_io",
     "execpath": "all resource_limits",
     "filexfer": "all",
-    "fsmeta": "all sync_all date_wrappers",
+    "fsmeta": "all sync_all date_wrappers descriptor_owner",
     "fsstat": "native filesystem_view",
     "identity": "all",
     "inotify": "all",
@@ -47,7 +49,7 @@ HARNESSES = {
     "net_unit": "all new_socket accept_with_flags",
     "netdb": "empty_databases",
     "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers "
-              "signal::group_signal signal::change_mask signal::legacy_mask signal::suspend signal::alt_stack",
+              "signal::group_signal signal::change_mask signal::legacy_mask signal::suspend signal::alt_stack error_slots",
     "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base",
     "posixmq": "all",
     "postimer": "all",
@@ -60,7 +62,7 @@ HARNESSES = {
     "rt": "all closing second_descriptor write_at",
     "scan": "scanner::window scanner::decimal_field",
     "search": "queue_links linear_search table_of_any_keys table_grows",
-    "spawn": "attributes",
+    "spawn": "attributes actions::init_list actions::descriptor_actions",
     "stdio": "streams::stdio_ext::native_words streams::stdio_ext::buffer_config streams::stdio_ext::flush_all "
              "streams::stdio_ext::unread_window streams::stdio_ext::discard_windows streams::stdio_ext::set_error_bit "
              "stream_lock::bounded_frame::status_entries",
@@ -71,6 +73,7 @@ HARNESSES = {
     "termios": "all attributes speeds terminal_io",
     "thread_meta": "all constants thread_clock_id adjust_nice current_cpu",
     "thread_sync_extra": "spin",
+    "thread_unit": "c11_sleep c11_yield reads_self cleanup_record",
     "vector": "all write_at with_flags timed_waits",
     "wait": "queue_keeps_the_order",
     "wctype": "locales",
@@ -85,6 +88,7 @@ X86 = {
     "velc-alloc": HARNESSES["velc-alloc"],
     "avl": HARNESSES["avl"],
     "cpuclock": HARNESSES["cpuclock"],
+    "confquery": HARNESSES["confquery"],
     "makeshim": HARNESSES["makeshim"],
     "dirfd": HARNESSES["dirfd"],
     "event": "all size fallbacks word_io",
@@ -110,7 +114,7 @@ X86 = {
     "rt": HARNESSES["rt"],
     "scan": HARNESSES["scan"],
     "search": HARNESSES["search"],
-    "spawn": "attributes",
+    "spawn": HARNESSES["spawn"],
     "stdio": HARNESSES["stdio"],
     "strtod": "scaled::quarters",
     "sysadmin": HARNESSES["sysadmin"],
@@ -119,6 +123,7 @@ X86 = {
     "tmpfile": HARNESSES["tmpfile"],
     "thread_meta": HARNESSES["thread_meta"],
     "thread_sync_extra": "spin",
+    "thread_unit": HARNESSES["thread_unit"],
     "vector": HARNESSES["vector"],
     "wait": "queue_keeps_the_order",
     "wctype": "locales",
@@ -141,11 +146,14 @@ COMPLETE = {
     "accounts": {"empty_databases": "setspent endspent endutxent setutxent updwtmpx"},
     "aio": {"answers": "aio_error aio_return"},
     "cpuclock": {"cpu_queries": "clock_getcpuclockid"},
+    "confquery": {"string_setting": "confstr", "kernel_page_size": "getpagesize"},
     "makeshim": {"terminal_name": "ctermid", "login_name": "getlogin", "tty_name": "ttyname"},
-    "dirfd": {"io::is_terminal": "isatty", "directory::metadata": "dirfd telldir", "directory::closes_handle": "closedir"},
+    "dirfd": {"io::is_terminal": "isatty", "io::descriptor_mode": "fchmod", "io::process_break": "brk sbrk",
+              "io::legacy_device": "__xmknod __xmknodat", "io::directory_records": "posix_getdents",
+              "directory::metadata": "dirfd telldir", "directory::closes_handle": "closedir"},
     "event": {"size": "epoll_create", "word_io": "eventfd_read eventfd_write"},
     "execpath": {"resource_limits": "getrlimit"},
-    "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat"},
+    "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat", "descriptor_owner": "fchown"},
     "fsstat": {"native": "stat_native fstat_native", "filesystem_view": "statvfs fstatvfs"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
               "linux::polling": "poll", "locks::close_flags": "posix_close"},
@@ -157,6 +165,7 @@ COMPLETE = {
         "signal_sets": "sigemptyset sigfillset sigaddset sigdelset sigismember sigorset sigandset sigisemptyset",
         "signal::group_signal": "killpg", "signal::change_mask": "sigprocmask pthread_sigmask",
         "signal::legacy_mask": "sighold sigrelse", "signal::suspend": "sigsuspend", "signal::alt_stack": "sigaltstack",
+        "error_slots": "__errno_location __h_errno_location",
         "thread_setters": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
                           "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize "
                           "pthread_attr_setstacksize pthread_attr_setstack",
@@ -177,7 +186,9 @@ COMPLETE = {
                             "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
                             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
                             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
-                            "posix_spawnattr_getschedparam posix_spawnattr_setschedparam"},
+                            "posix_spawnattr_getschedparam posix_spawnattr_setschedparam",
+              "actions::init_list": "posix_spawn_file_actions_init",
+              "actions::descriptor_actions": "posix_spawn_file_actions_addclose posix_spawn_file_actions_adddup2 posix_spawn_file_actions_addfchdir_np"},
     "stdio": {"streams::stdio_ext::native_words": "getw putw", "streams::stdio_ext::buffer_config": "setbuf setbuffer setlinebuf",
               "streams::stdio_ext::flush_all": "_flushlbf", "streams::stdio_ext::unread_window": "__freadptr",
               "streams::stdio_ext::discard_windows": "__fpurge", "streams::stdio_ext::set_error_bit": "__fseterr"},
@@ -191,6 +202,8 @@ COMPLETE = {
                                  "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam "
                                  "sched_setscheduler"},
     "thread_sync_extra": {"spin": "pthread_spin_init pthread_spin_destroy"},
+    "thread_unit": {"c11_sleep": "thrd_sleep", "c11_yield": "thrd_yield",
+                    "reads_self": "__velc_self", "cleanup_record": "_pthread_cleanup_push _pthread_cleanup_pop"},
     "vector": {"timed_waits": "ppoll pselect"},
 }
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
@@ -204,6 +217,10 @@ HARMLESS = {
     ("posix", "link_target"): "a native readlink result is a Linux error or an int byte count bounded by the requested capacity",
     ("fsstat", "filesystem_view"): "the native statfs status is zero or a negative errno",
     ("tmpfile", "directory_descriptor"): "the acyclic native and procfd routes, with zero/error statuses and all nonnegative F_GETFD replies",
+    ("dirfd", "io::descriptor_mode"): "acyclic native and procfd paths, zero/error statuses and all nonnegative F_GETFD replies",
+    ("fsmeta", "descriptor_owner"): "acyclic native and procfd paths; F_GETFD on a negative descriptor cannot succeed",
+    ("thread_unit", "c11_sleep"): "Linux nanosleep returns zero or a negative errno",
+    ("thread_unit", "cleanup_record"): "a callable C cleanup pointer is non-null; all such address words are modeled",
     ("thread_meta", "current_cpu"): "Linux getcpu returns zero or a negative errno",
     **{("stdio", f"streams::stdio_ext::{h}"): "well-formed native cursor address image; no buffer bytes are accessed"
        for h in ("unread_window", "discard_windows", "set_error_bit")},
@@ -461,7 +478,7 @@ ROWS = [
      "streams::stdio_ext::native_words", ("stdio", "getw returns EOF for a short item")),
     ("stdio", "streams.rs", "fwrite((&raw const value).cast(), size_of::<c_int>(), 1, stream)",
      "fwrite((&raw const value).cast(), 1, 1, stream)", "streams::stdio_ext::native_words", ("stdio", "stdio native words forward one int and the stream")),
-    ("stdio", "stdio_ext.rs", "\n    buf.is_null()\n}", "\n    !buf.is_null()\n}",
+    ("stdio", "stdio_ext.rs", "if buf.addr() == 0 { 2 } else { 0 }", "if buf.addr() != 0 { 2 } else { 0 }",
      "streams::stdio_ext::buffer_config", ("stdio", "stdio buffer helpers forward the native mode and extent")),
     ("stdio", "stdio_ext.rs", "setvbuf(p, ptr::null_mut(), 1, 0,", "setvbuf(p, ptr::null_mut(), 0, 0,",
      "streams::stdio_ext::buffer_config", ("stdio", "stdio buffer helpers forward the native mode and extent")),
@@ -491,8 +508,11 @@ ROWS = [
      "unsafe { file(stream) }.clear(F_EOF | F_ERR | F_SVB);",
      "stream_lock::bounded_frame::status_entries", ("stdio", "stdio status preserves all other flag bits")),
     ("stdio", "streams.rs", "if fd < 0 { fail(EBADF, -1) } else { fd }",
-     "if fd < 0 { fail(EBADF, -1) } else { fail(EBADF, fd) }",
+     "if fd < 0 { fail(EBADF, -1) } else { fail(unsafe { __errno_location().read() }, fd) }",
      "stream_lock::bounded_frame::status_entries", ("stdio", "stdio status accesses errno only on descriptor failure")),
+    ("stdio", "streams.rs", "if fd < 0 { fail(EBADF, -1) } else { fd }",
+     "if fd < 0 { fail(EINVAL, -1) } else { fd }",
+     "stream_lock::bounded_frame::status_entries", ("stdio", "stdio status records EBADF on descriptor failure and otherwise preserves errno")),
     ("stdio", "streams.rs", "let _locked = unsafe { locked(stream) };\n    unsafe { __velc_raw_ferror(stream) }",
      "unsafe { __velc_raw_ferror(stream) }",
      "stream_lock::bounded_frame::status_entries", ("stdio_lock_frame", "stdio status enters the lock on the non-elided public path")),
@@ -517,6 +537,55 @@ ROWS = [
      ("fsstat", "statvfs converts every native result word and preserves the caller frame")),
     ("tmpfile", "standalone.rs", "let r = raw(81, fd as usize, 0, 0);", "let r = raw(81, (fd ^ 1) as usize, 0, 0);",
      "directory_descriptor", ("tmpfile", "fchdir sends the original descriptor first")),
+    ("spawn", "actions.rs", "ptr_mut_write(head, Tracked(&mut cell), null_mut());", "ptr_mut_write(head, Tracked(&mut cell), core::ptr::without_provenance_mut(8));",
+     "actions::init_list", ("spawn_actions", "spawn action init clears the head")),
+    ("spawn", "standalone.rs", "source: s,\n        ..NOTHING", "source: d,\n        ..NOTHING", "actions::descriptor_actions",
+     ("spawn_actions", "spawn descriptor action preserves kind and both operands")),
+    ("spawn", "actions.rs", "let Some((p, Tracked(one))) = block(order, path, last) else {\n        return 12;",
+     "let Some((p, Tracked(one))) = block(order, path, last) else {\n        velc_base::errno::set_errno(0);\n        return 12;",
+     "actions::descriptor_actions", ("spawn_actions", "spawn preserves the allocator errno effect")),
+    ("fsmeta", "fsmeta.rs", "checks::chown_number(ChownCall::Descriptor),\n        fd as usize,", "checks::chown_number(ChownCall::Descriptor),\n        (fd ^ 1) as usize,",
+     "descriptor_owner", ("fsmeta", "fchown sends the descriptor and both ownership words")),
+    ("dirfd", "io.rs", "let r = raw(91, d, mode as usize, 0, 0);", "let r = raw(91, d, (mode ^ 1) as usize, 0, 0);",
+     "io::descriptor_mode", ("dirfd", "fchmod sends the original descriptor and mode")),
+    ("dirfd", "io.rs", "let r = raw(91, d, mode as usize, 0, 0);",
+     "velc_base::errno::set_errno(0);\n    let r = raw(91, d, mode as usize, 0, 0);",
+     "io::descriptor_mode", ("calls", "raw delegate sees the incoming errno")),
+    ("thread_unit", "standalone.rs", "4 => -1,\n        _ => -2,", "4 => -2,\n        _ => -2,",
+     "c11_sleep", ("thread_unit", "thrd_sleep maps interruption separately")),
+    ("thread_unit", "standalone.rs", "match error(slept) {",
+     "if !left.is_null() { unsafe { left.cast::<u8>().write(0) }; }\n    match error(slept) {",
+     "c11_sleep", ("thread_unit", "thrd_sleep leaves the kernel remainder unchanged")),
+    ("thread_unit", "standalone.rs", "fn thrd_yield() {\n    raw(24, [0; 6]);", "fn thrd_yield() {\n    raw(39, [0; 6]);", "c11_yield", NUMBER),
+    ("dirfd", "io.rs", "Some(arg) => raw(12, arg, 0, 0, 0)", "Some(_arg) => raw(12, 1, 0, 0, 0)", "io::process_break", REGISTER),
+    ("dirfd", "io.rs", "mknod(path, mode, dev.read())", "mknod(path, mode, dev.read() ^ 1)", "io::legacy_device", REGISTER),
+    ("dirfd", "scan.rs", "let Some(sz) = get_plan(flags, n) else", "let Some(sz) = get_plan(0, n) else", "io::directory_records",
+     ("dirfd", "posix_getdents refuses flags before calling Linux")),
+    ("dirfd", "scan.rs", "ret(raw(217, fd as usize, buf as usize, sz, 0))",
+     "let r = ret(raw(217, fd as usize, buf as usize, sz, 0));\n    if sz != 0 && !buf.is_null() { unsafe { buf.cast::<u8>().write(0) }; }\n    r",
+     "io::directory_records", ("dirfd", "posix_getdents preserves a kernel-written byte")),
+    ("confquery", "standalone.rs", "    total\n}\n#[verifier::assume_unsupported_attributes]", "    total.saturating_sub(1)\n}\n#[verifier::assume_unsupported_attributes]",
+     "string_setting", ("confquery", "confstr returns the complete length with its terminator")),
+    ("confquery", "standalone.rs", "page_size(auxv::find(6).0)", "page_size(auxv::find(5).0)", "kernel_page_size", ("confquery", "getpagesize queries AT_PAGESZ")),
+    ("velc-c", "../../velc-base/src/raw.rs", "tc.with_addr(tc.addr() + checks::ERRNO_OFFSET) as *mut c_int",
+     "tc.with_addr(tc.addr() + checks::ERRNO_OFFSET + 4) as *mut c_int", "error_slots", ("velc-c", "errno_location returns the current record field")),
+    ("velc-c", "../../velc-base/src/raw_checks.rs", "if stack==0 {None}else{Some(160)}", "if stack==0 {None}else{Some(156)}",
+     "error_slots", ("velc-c", "h_errno_location selects the process or thread field")),
+    ("thread_unit", "standalone.rs", "(*current()).cancel_buf = (*node).next;\n        if run != 0 {\n            ((*node).run)((*node).arg);\n        }",
+     "if run != 0 {\n            ((*node).run)((*node).arg);\n        }\n        (*current()).cancel_buf = (*node).next;", "cleanup_record",
+     ("thread_unit", "cleanup pop unlinks before calling exactly once")),
+    ("thread_unit", "standalone.rs", "((*node).run)((*node).arg);",
+     "((*node).run)((*node).arg);\n            velc_base::errno::set_errno(0);",
+     "cleanup_record", ("thread_unit", "cleanup pop preserves the callback errno effect")),
+    ("thread_unit", "standalone.rs", "((*node).run)((*node).arg);",
+     "(*node).run = bounded::fixed_callback;\n            ((*node).run)((*node).arg);",
+     "cleanup_record", ("thread_unit", "cleanup pop dispatches the stored callback")),
+    ("thread_unit", "standalone.rs", "run,\n            arg,\n            next: (*p).cancel_buf,",
+     "run,\n            arg: ptr::null_mut(),\n            next: (*p).cancel_buf,", "cleanup_record",
+     ("thread_unit", "cleanup push links and records the argument")),
+    ("thread_unit", "standalone.rs", 'extern "C" fn __velc_self() -> *mut Thread {\n    current()\n}\nverus! {\n#[cfg(target_arch = "x86_64")]\n#[verifier::assume_unsupported_attributes]\n#[unsafe(no_mangle)]\nextern "C" fn __velc_self() -> (p: *mut u8)\n    ensures p@.addr > 0, p@.addr % 8 == 0,\n{\n    current_record()\n}',
+     'extern "C" fn __velc_self() -> *mut Thread { ptr::null_mut() }\nverus! {\n#[cfg(target_arch = "x86_64")]\n#[verifier::assume_unsupported_attributes]\n#[unsafe(no_mangle)]\nextern "C" fn __velc_self() -> (p: *mut u8)\n    ensures p@.addr > 0, p@.addr % 8 == 0,\n{ ptr::null_mut() }',
+     "reads_self", ("thread_unit", "thread self returns the installed record")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [
@@ -628,7 +697,8 @@ def kinds(unit, arch):
     if not path.exists():
         return {}
     text = path.read_text()
-    for extra in {"dirfd": ("directory.rs",), "linux": ("locks.rs",), "velc-c": ("rng.rs", "native_signals.rs")}.get(unit, ()):
+    for extra in {"dirfd": ("directory.rs",), "linux": ("locks.rs",), "spawn": ("spawn_actions.rs",),
+                  "velc-c": ("rng.rs", "native_signals.rs")}.get(unit, ()):
         text += path.with_name(extra).read_text()
     text = re.sub(r"//.*", "", text)
     found = {}
@@ -672,7 +742,7 @@ def command(kani, tree, target, harness):
     path = "::".join(filter(None, (module, "bounded", name)))
     # Values in these frames may be legally uninitialized on a non-writing route.
     uninit = ["-Z", "uninit-checks"] if harness in {
-        "filesystem_view", "streams::stdio_ext::unread_window",
+        "filesystem_view", "streams::stdio_ext::unread_window", "string_setting",
     } else []
     run = subprocess.run([f"{kani}/bin/cargo-kani", "kani", "-Z", "stubbing", "-Z", "unstable-options",
                           *uninit, "--ignore-global-asm", "--exact", "--harness", path],
@@ -733,7 +803,25 @@ def stage_fsstat_instruction(root, arch):
     source.write_text(text[:at] + refused + text[at + len(instruction):])
 
 
+CLEANUP_DISPATCH = "((*node).run)((*node).arg);"
+STAGED = {"fsstat::filesystem_view", "thread_unit::cleanup_record"}
+
+
+def stage_bounded_boundary(root, name, arch):
+    if name == "fsstat::filesystem_view":
+        stage_fsstat_instruction(root, arch)
+    else:
+        # Keep the actual pointer and argument expressions. Only the external
+        # callback call is replaced, so Kani never invokes an arbitrary address.
+        source = wrong_source(root, "thread_unit", "standalone.rs")
+        text = source.read_text()
+        at = unique_anchor(text, CLEANUP_DISPATCH)
+        source.write_text(text[:at] + "bounded::observe_dispatch((*node).run, (*node).arg);"
+                          + text[at + len(CLEANUP_DISPATCH):])
+
+
 def check_anchors():
+    unique_anchor(wrong_source(ROOT, "thread_unit", "standalone.rs").read_text(), CLEANUP_DISPATCH)
     for unit, file, _, instruction in FSSTAT_ASM.values():
         unique_anchor(wrong_source(ROOT, unit, file).read_text(), instruction)
     for unit, file, right, _, harness, _ in ROWS + X86_ROWS:
@@ -794,14 +882,14 @@ def main():
         unit, harness = name.split("::", 1)
         place = out / name.replace("::", "-")
         tree = ROOT
-        if name == "fsstat::filesystem_view":
+        if name in STAGED:
             for part in ("crates", "verification/bounded"):
                 shutil.rmtree(place / part, ignore_errors=True)
                 shutil.copytree(ROOT / part, place / part)
-            stage_fsstat_instruction(place, args.arch)
+            stage_bounded_boundary(place, name, args.arch)
             tree = place
         crate(place, tree / "crates", unit, vstd)
-        target = place / "target" if tree == place and args.arch == "aarch64" else out / "target"
+        target = place / "target" if name == "fsstat::filesystem_view" and args.arch == "aarch64" else out / "target"
         code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         done = "Complete - 1 successfully verified harnesses, 0 failures, 1 total." in log
@@ -822,13 +910,13 @@ def main():
         except ValueError as error:
             return row, f"stale row: {error}"
         source.write_text(text[:start] + bad + text[start + len(right):])
-        staged = unit == "fsstat" and harness == "filesystem_view"
-        if staged:
-            stage_fsstat_instruction(place, args.arch)
+        name = f"{unit}::{harness}"
+        if name in STAGED:
+            stage_bounded_boundary(place, name, args.arch)
         crate(place, place / "crates", unit, vstd)
         # A changed dependency has the same package name as the original. Cargo can
         # reuse the original artifact when the copied sources have older timestamps.
-        target = place / "target" if (staged and args.arch == "aarch64") or ".." in pathlib.Path(file).parts else out / "target"
+        target = place / "target" if (name == "fsstat::filesystem_view" and args.arch == "aarch64") or ".." in pathlib.Path(file).parts else out / "target"
         code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         failed = ("0 successfully verified harnesses, 1 failures, 1 total" in log
