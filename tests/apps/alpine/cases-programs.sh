@@ -226,24 +226,43 @@ g++ -O2 -std=c++20 -pthread a.cc -o a && ./a; echo status $?
 cat >a.pl <<'EOF'
 use strict; use warnings; use POSIX qw(floor strtod strtol setlocale strftime errno_h :sys_wait_h); use Socket; use IO::Socket::INET; use threads; use threads::shared; use Thread::Queue; use Fcntl qw(:flock);
 $| = 1;
+use Time::HiRes (); my $mark = Time::HiRes::time(); sub t { my $now = Time::HiRes::time(); printf "info step %d %.2f s\n", $_[0], $now - $mark; $mark = $now }
 printf "%.17g %e %a %s %d\n", 1/3, 12345.678, 1.5, 2**64, -7/2;
+t(1);
 print join(",", (sort { $a <=> $b } map { $_ * 7919 % 1000 } 1..2000)[0..5]), "\n";
+t(2);
 my $q = Thread::Queue->new; my $n :shared = 0;
+t(3);
 my @t = map { threads->create(sub { while (defined(my $x = $q->dequeue)) { lock $n; $n += $x } }) } 1..6; $q->enqueue(1..5000); $q->end; $_->join for @t; print "threads $n\n";
+t(4);
 for (1..50) { my $p = fork // die; exit($_ % 3) unless $p; waitpid $p, 0 } print "forks ", $? >> 8, "\n";
+t(5);
 open my $h, "-|", "seq", "5" or die; print "pipe ", join("+", map { chomp; $_ } <$h>), "\n";
+t(6);
 my $s = IO::Socket::INET->new(Listen => 1, LocalAddr => "127.0.0.1") or die; my $p = fork; if (!$p) { my $c = IO::Socket::INET->new(PeerAddr => "127.0.0.1:" . $s->sockport) or die; print $c "hello\n"; exit } my $c = $s->accept; print "net ", scalar(<$c>); waitpid $p, 0;
+t(7);
 print "dns ", inet_ntoa(inet_aton("localhost")), "\n";
+t(8);
 print join(" ", strtod("1.5e3xx")), " | ", join(" ", strtol("0x1fzz", 0)), "\n";
+t(9);
 print setlocale(POSIX::LC_ALL, ""), "\n", strftime("%A %d %B %Y %Z %j", gmtime 1700000000), "\n", scalar localtime(0), "\n";
+t(10);
 { local $! = ENOENT; print "$!\n" } $! = 11; print "$!\n";
+t(11);
 print join(" ", (getpwnam "root")[0, 2, 7]), "\n"; print scalar getgrgid 0, "\n";
+t(12);
 my %h; $h{$_ % 5003} .= chr(65 + $_ % 26) for 1..300000; print length join("", values %h), " ", scalar keys %h, "\n";
+t(13);
 print unpack("H*", pack("d< N w Z*", -2.5, 7, 300, "z")), "\n";
+t(14);
 open my $f, "+>", "lk" or die; flock($f, LOCK_EX) or die; print $f "x" x 100000; seek $f, 0, 0; print "read ", sysread($f, my $buf, 200000), "\n";
+t(15);
 $SIG{ALRM} = sub { die "alarm\n" }; eval { alarm 1; select(undef, undef, undef, 3) }; print $@;
+t(16);
 use List::Util qw(sum); use Digest::SHA qw(sha256_hex); use Data::Dumper; use Time::HiRes qw(usleep); usleep 1000; print sha256_hex("x" x 1000000), "\n", sum(1..1000000), "\n";
+t(17);
 print qx(echo back-tick), system("exit 3") >> 8, "\n"; print "π" =~ /\p{Greek}/ ? "greek\n" : "no\n";
+t(18);
 EOF
 perl a.pl; echo status $?
 
