@@ -34,7 +34,9 @@ and a live allocated locale, with arbitrary category-map words. A
 mutation referring only to the default-ctype object must be refused.
 Timer models use direct kernel IDs or live tagged owner records, permit
 arbitrary non-null callback address words, and check only local effects.
-Keep both architecture verdicts independent. Focus checks include all
-users of the staged boundary helper, including the existing filesystem
-and cleanup harnesses. The complete defaults also exercise the shared
-runner command on both architectures.
+A catalog audit found that 7c3e30b9 had put all 26 new controls in the
+x86-only list. The earlier Arm positives therefore do not prove those
+refusals. Register the unchanged controls in the shared list and require
+the same 26 on both CPUs. Focus includes every staged boundary helper
+user, including filesystem and cleanup. The defaults also exercise the
+shared runner command on both architectures.

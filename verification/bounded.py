@@ -579,17 +579,6 @@ ROWS = [
     ("thread_unit", "standalone.rs", 'extern "C" fn __velc_self() -> *mut Thread {\n    current()\n}\nverus! {\n#[cfg(target_arch = "x86_64")]\n#[verifier::assume_unsupported_attributes]\n#[unsafe(no_mangle)]\nextern "C" fn __velc_self() -> (p: *mut u8)\n    ensures p@.addr > 0, p@.addr % 8 == 0,\n{\n    current_record()\n}',
      'extern "C" fn __velc_self() -> *mut Thread { ptr::null_mut() }\nverus! {\n#[cfg(target_arch = "x86_64")]\n#[verifier::assume_unsupported_attributes]\n#[unsafe(no_mangle)]\nextern "C" fn __velc_self() -> (p: *mut u8)\n    ensures p@.addr > 0, p@.addr % 8 == 0,\n{ ptr::null_mut() }',
      "reads_self", ("thread_unit", "thread self returns the installed record")),
-]
-# Extra controls for the x86-64 rollout, without changing the AArch64 suite.
-X86_ROWS = [
-    ("avl", "standalone.rs", "ptr_mut_write(slot, Tracked(&mut *cell), p);", "", "insert_into_any_tree", ("avl", "check(root, 0, 7, 3).1 == set | 1 << k")),
-    ("mb", "lib.rs", "unsafe { send(d, c, mode()) }", "unsafe { send(d, c ^ 1, mode()) }", "multibyte::write_character", ("mb", "a == b && errno == unsafe { ERROR }")),
-    ("mb", "uchar.rs", "*w = 0;\n                return err();", "return err();", "multibyte::write_utf16", ("mb", "r == expected && state.word == word")),
-    ("velc-base", "buffer.rs", "buf.len = len;", "buf.len = len.saturating_sub(1);", "buffer::filled", ("buffer", "buf.len() == len && len <= buf.cap")),
-    ("velc-c", "pthread.rs", "decode_mutex_type(*a)", "decode_mutex_type(*a ^ 1)", "word_getters", ("velc-c", "r == 0 && out as u32 == want")),
-    ("velc-c", "../../velc-math/src/complex.rs", "decode_binary64(flip64(encode_binary64(a.im)))", "a.im", "double_parts", ("velc-c", "bits(conj(z)) == (x.to_bits(), (-y).to_bits())")),
-    ("velc-c", "../../velc-os/src/rng.rs", "y = sub64(y, 1.0);", "y = sub64(y, 0.5);", "stdlib::numbers48", ("rng", "rand48 projects the advanced state")),
-    ("search", "table.rs", "let r = find(item, lent, new, t,", "let r = find(item, lent, false, t,", "table_of_any_keys", ("search", "search_r(item(0), 1, &mut out, &mut h, Tracked::assume_new()) == 1")),
     ("mb", "lib.rs", "initial(unsafe { st.as_ref() }.map(|st| st.word))",
      "initial(unsafe { st.as_ref() }.map(|st| st.reserved))", "multibyte::initial_state", ("mb", "mbsinit inspects only the first state word")),
     ("mb", "locale_ext.rs", "record(168).cast()", "record(160).cast()", "multibyte::locale_ext::locale_answers",
@@ -652,6 +641,17 @@ X86_ROWS = [
      "io::symbolic_link_mode", ("dirfd", "lchmod retains the delegate errno")),
     ("posixmq", "standalone.rs", "if unlink && e==1 {13} else {e}", "e",
      "unlink_name", ("posixmq", "mq_unlink maps EPERM to EACCES")),
+]
+# Extra controls for the x86-64 rollout, without changing the AArch64 suite.
+X86_ROWS = [
+    ("avl", "standalone.rs", "ptr_mut_write(slot, Tracked(&mut *cell), p);", "", "insert_into_any_tree", ("avl", "check(root, 0, 7, 3).1 == set | 1 << k")),
+    ("mb", "lib.rs", "unsafe { send(d, c, mode()) }", "unsafe { send(d, c ^ 1, mode()) }", "multibyte::write_character", ("mb", "a == b && errno == unsafe { ERROR }")),
+    ("mb", "uchar.rs", "*w = 0;\n                return err();", "return err();", "multibyte::write_utf16", ("mb", "r == expected && state.word == word")),
+    ("velc-base", "buffer.rs", "buf.len = len;", "buf.len = len.saturating_sub(1);", "buffer::filled", ("buffer", "buf.len() == len && len <= buf.cap")),
+    ("velc-c", "pthread.rs", "decode_mutex_type(*a)", "decode_mutex_type(*a ^ 1)", "word_getters", ("velc-c", "r == 0 && out as u32 == want")),
+    ("velc-c", "../../velc-math/src/complex.rs", "decode_binary64(flip64(encode_binary64(a.im)))", "a.im", "double_parts", ("velc-c", "bits(conj(z)) == (x.to_bits(), (-y).to_bits())")),
+    ("velc-c", "../../velc-os/src/rng.rs", "y = sub64(y, 1.0);", "y = sub64(y, 0.5);", "stdlib::numbers48", ("rng", "rand48 projects the advanced state")),
+    ("search", "table.rs", "let r = find(item, lent, new, t,", "let r = find(item, lent, false, t,", "table_of_any_keys", ("search", "search_r(item(0), 1, &mut out, &mut h, Tracked::assume_new()) == 1")),
     ("thread_sync_extra", "standalone.rs", "ptr_mut_write(p, Tracked(slot), 0);", "ptr_mut_write(p, Tracked(slot), 16);", "spin", ("thread_sync_extra", "pthread_spin_init(p.cast(), kani::any(), Tracked::assume_new()) == 0 && word[0] == 0")),
     ("wctype", "standalone.rs", "ensures r == class_answer(c, 1), { iswalnum(c) }", "ensures r == class_answer(c, 1), { iswalpha(c) }", "locales", ("wctype", "a == b && COUNT == 2 && ASKED[0].0 == c && ASKED[0].1 == row + 1")),
     ("wctype", "standalone.rs", "ensures r == class_answer(c, 10), { iswspace(c) }", "ensures r == class_answer(c, 10), { iswblank(c) }", "locales", ("wctype", "a == b && COUNT == 0")),
