@@ -50,12 +50,12 @@ The verified shard passed 85/85, Cargo, ABI and fuzz replay (53213620419).
 Only the x86 `strtod.o` and rustc counterpart changed; dynamic ABI matched
 1,649 records (53213620786). Arm's 100 objects, archive and DSO matched
 (53211077006); its musl-policy trial cost +128 B/link and is not shipped
-(53189796325). All 74 affected public verdicts kept their class. Independent
-review, reviewed pins, derived tables and release CI remain integration work.
-
-```
-files: 4 new, 4 gone, 29 changed
-resource_limits	crates/velc-strtod/src/ring_words.rs	-null	+{"align": 20}
-```
+(53189796325). All 74 affected public verdicts kept their class. Review
+126 found that the text entries stored the end pointer after the output
+cast, so an unmasked exception that the cast delivers left the slot empty;
+musl fills it. The stage now stores it between the result and the cast.
+The trap fixture compares the slot, and a stage without the store differs
+(53225576099). Thirty decimal and hex rows of the six functions stay within 5 % or 1 ns
+of the earlier code (53225651950).
 
 [assumptions]: ../assumptions.md

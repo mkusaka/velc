@@ -335,7 +335,7 @@ call once, the caller assumes it and the definition is proved against the same t
 | | assumption | used by | test |
 |---|---|---|---|
 | M111 | `FP80-RING-CUT`: for identical admitted clipped inputs, the terminal whole cells, scale and occupied-tail class agree with musl after actual full-ring replacement | `scale80`, `scale_up` and `scale_down` in `crates/velc-strtod/src/ring_words.rs` (x86-64 only) | `tests/strtold/portable-check.sh` checks the observable results at the replacement boundaries |
-| H10 | `FP80-HEX-X87`: with the same admitted hex operands the native stage has musl's floating results and effects | `read` in `crates/velc-strtod/src/hex.rs` (x86-64 only), `__velc_strtold80` in `crates/velc-strtod/src/binary80.rs` (x86-64 only) | `tests/strtod/hex-range-traps.sh` observes native values, flags and traps |
+| H10 | `FP80-HEX-X87`: with the same admitted hex operands the native stage has musl's floating results and effects, with the end pointer of a text entry stored before the output cast | `read` in `crates/velc-strtod/src/hex.rs` (x86-64 only), `__velc_strtold80` in `crates/velc-strtod/src/binary80.rs` (x86-64 only) | `tests/strtod/hex-range-traps.sh` observes native values, flags and traps |
 
 M111 is the compatibility premise for the default x86-64 binary80 decimal fallback. For identical admitted clipped coefficients and
 radix positions, the three whole cells, binary scale and occupied-tail class
