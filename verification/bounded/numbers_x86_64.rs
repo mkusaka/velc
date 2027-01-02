@@ -143,6 +143,7 @@ pub const getdents64: usize = 217;
 pub const semtimedop: usize = 220;
 pub const fadvise64: usize = 221;
 pub const clock_settime: usize = 227;
+pub const clock_gettime: usize = 228;
 pub const clock_getres: usize = 229;
 pub const clock_nanosleep: usize = 230;
 pub const epoll_wait: usize = 232;

@@ -29,6 +29,8 @@ HARNESSES = {
     "aio": "answers",
     "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab pool::production_row pool::drawer_limits",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
+    "cpuclock": "cpu_queries",
+    "makeshim": "terminal_name",
     "dirfd": "io::all io::third_descriptor io::is_terminal",
     "ipc": "all semaphores",
     "event": "all size word_io",
@@ -43,7 +45,7 @@ HARNESSES = {
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
     "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers",
-    "posix": "all rename_with_flags adjusted_clock waiting file_times",
+    "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times",
     "posixmq": "all",
     "postimer": "all",
     "process": "all",
@@ -57,10 +59,10 @@ HARNESSES = {
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "spawn": "attributes",
     "strtod": "scaled::quarters",
-    "sysadmin": "all secure",
+    "sysadmin": "all secure time_setters",
     "tmpfile": "file_or_directory",
     "termios": "all attributes speeds terminal_io",
-    "thread_meta": "all constants",
+    "thread_meta": "all constants thread_clock_id adjust_nice",
     "thread_sync_extra": "spin",
     "vector": "all write_at with_flags",
     "wait": "queue_keeps_the_order",
@@ -74,6 +76,8 @@ X86 = {
     "aio": "answers",
     "velc-alloc": HARNESSES["velc-alloc"],
     "avl": HARNESSES["avl"],
+    "cpuclock": HARNESSES["cpuclock"],
+    "makeshim": HARNESSES["makeshim"],
     "dirfd": HARNESSES["dirfd"],
     "event": "all size fallbacks word_io",
     "execpath": "all",
@@ -124,6 +128,8 @@ def enabled(arch, unit, harness, long=False):
 # of `calls!` is one too. That there are no other cases is not taken from here: see `kinds`.
 COMPLETE = {
     "aio": {"answers": "aio_error aio_return"},
+    "cpuclock": {"cpu_queries": "clock_getcpuclockid"},
+    "makeshim": {"terminal_name": "ctermid"},
     "dirfd": {"io::is_terminal": "isatty"},
     "event": {"size": "epoll_create", "word_io": "eventfd_read eventfd_write"},
     "fsmeta": {"sync_all": "sync"},
@@ -147,7 +153,7 @@ COMPLETE = {
         "word_getters": "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol "
                         "pthread_mutexattr_getpshared pthread_condattr_getclock pthread_condattr_getpshared "
                         "pthread_barrierattr_getpshared"},
-    "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime"},
+    "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime", "delays": "sleep usleep", "alarms": "alarm"},
     "procfd": {"wait_any": "wait3"},
     "quad": {"parts": "creall cimagl conjl cprojl"},
     "spawn": {"attributes": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
@@ -155,10 +161,11 @@ COMPLETE = {
                             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
                             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
                             "posix_spawnattr_getschedparam posix_spawnattr_setschedparam"},
-    "sysadmin": {"secure": "issetugid"},
+    "sysadmin": {"secure": "issetugid", "time_setters": "settimeofday stime"},
     "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
                 "terminal_io": "tcdrain tcsetpgrp unlockpt"},
-    "thread_meta": {"constants": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
+    "thread_meta": {"thread_clock_id": "pthread_getcpuclockid", "adjust_nice": "nice",
+                    "constants": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
                                  "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam "
                                  "sched_setscheduler"},
     "thread_sync_extra": {"spin": "pthread_spin_init pthread_spin_destroy"},
@@ -176,6 +183,7 @@ BEHIND = "the function behind the entry, not the entry itself"
 # Exported functions that harnesses check with a limit, and the limit.
 LIMITED = {
     "dirfd": {"__dup3": f"different descriptors; {SHORT}"},
+    "cpuclock": {"clock": "direct Linux process CPU clock syscall with normalized time; no vDSO route"},
     "ipc": {"semget": SHORT},
     "linux": {"__velc_fcntl": SHORT},
     "mb": {"mbrtowc": "explicit state only; at most five bytes and the states that the start of a character leaves",
@@ -187,7 +195,8 @@ LIMITED = {
                "srand": "one reseed from the initial state before thread creation",
                **dict.fromkeys(("pthread_mutexattr_setrobust", "pthread_mutexattr_setprotocol"),
                                "the kernel answers zero or an error; one call in one thread")},
-    "posix": {n: SHORT for n in ("__clock_nanosleep", "nanosleep", "utimensat")},
+    "posix": {**{n: SHORT for n in ("__clock_nanosleep", "nanosleep", "utimensat")},
+              "ualarm": "setitimer succeeds; musl may read an uninitialized old timer on failure"},
     "procfd": {"getpriority": "the kernel answers 1 to 40 or an error"},
     "quad": {**{n: BEHIND for n in "floorl ceill truncl modfl roundl rintl nearbyintl frexpl ilogbl scalbnl ldexpl nextafterl "
                 "nexttowardl logbl nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl".split()},
@@ -353,6 +362,25 @@ ROWS = [
      "wait_any", ("procfd", "wait3 native wait4 operands")),
     ("fsmeta", "fsmeta.rs", "raw(checks::flush_number(Writeback::Global), 0, 0, 0, 0, 0)",
      "raw(checks::flush_number(Writeback::Descriptor), 0, 0, 0, 0, 0)", "sync_all", NUMBER),
+    ("sysadmin", "standalone.rs", "sub: nsec,", "sub: nsec + 1,",
+     "time_setters", ("sysadmin", "time setter forwards realtime and timespec")),
+    ("thread_meta", "standalone.rs", "ptr_mut_write(out, Tracked(p), thread_cpu_clock(tid));",
+     "ptr_mut_write(out, Tracked(p), thread_cpu_clock(tid.wrapping_add(1)));",
+     "thread_clock_id", ("thread_meta", "pthread CPU clock ID uses native TID")),
+    ("thread_meta", "nice.rs", "let base = if need_base(inc) {", "let base = if !need_base(inc) {",
+     "adjust_nice", ("thread_meta", "nice query and set arguments")),
+    ("cpuclock", "standalone.rs", "cpu_error(raw_error(syscall(229, id, &mut t)))",
+     "cpu_error(raw_error(syscall(228, id, &mut t)))",
+     "cpu_queries", ("cpuclock", "CPU clock ID queries native clock_getres")),
+    ("cpuclock", "standalone.rs", "raw_error(syscall(228, 2, &mut t))",
+     "raw_error(syscall(228, 3, &mut t))", "cpu_queries", ("cpuclock", "clock selects the process CPU time clock")),
+    ("makeshim", "standalone.rs", "[47,100,101,118,47,116,116,121,0]",
+     "[47,100,101,118,47,116,116,122,0]", "terminal_name", ("makeshim", "ctermid static path on first use")),
+    ("posix", "posix.rs", "let (sec, nsec) = checks::subsecond(micros);",
+     "let (sec, nsec) = checks::subsecond(micros.wrapping_add(1));",
+     "delays", ("posix", "delay request and remainder alias")),
+    ("posix", "posix.rs", "sec: sec as i64,\n                usec: 0,",
+     "sec: 0,\n                usec: 0,", "alarms", ("posix", "alarm installs the requested timer")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [
