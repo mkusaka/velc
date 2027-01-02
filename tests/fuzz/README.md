@@ -35,7 +35,9 @@ musl that somebody has read there, or for a difference that docs/aarch64.md name
 never because the results differ.
 
 `loader` runs on x86-64 only. velc checks a mapped file there. On AArch64 it trusts
-one, as musl does.
+one, as musl does. A damaged object can name its own code to run at load time,
+which may then die anywhere, also in libc.so: a death is no error if the worker,
+doing the load again one instruction at a time, gets into that code.
 
 `ci.yml` only replays the saved inputs, so a commit has the same result each time. `fuzz.yml`
 searches for new ones for hours, once a week or by hand, with another seed in each run. Its artifacts have `TARGET-findings.txt` and
