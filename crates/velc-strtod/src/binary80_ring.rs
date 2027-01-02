@@ -78,6 +78,7 @@ pub(super) fn bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80,
 
 verus! {
 /// Read the exact significant span and optional scale in the rewritten token.
+#[inline(never)]
 fn scan_parts(bytes: &[u8], first: usize) -> (r: Result<(usize, i64), i32>)
     requires first <= bytes@.len(),
     ensures match r {

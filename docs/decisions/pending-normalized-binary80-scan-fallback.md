@@ -46,3 +46,9 @@ unwind +16) and left 192 B of text savings in `strtold`. The short rows
 recovered, but both alternate narrow `sscanf` rows still failed
 (+8.84%/+10.346 ns and +9.14%/+10.730 ns). Repeat with the relevant
 linked text addresses visible; do not adjust either timing layout.
+The repeat 53299236141 again failed both alternate narrow rows,
++7.98%/+9.505 ns and +8.43%/+9.979 ns. The narrow symbols kept their
+sizes; alternate `numeric` moved from offset 0 to 32 modulo 64, and
+`vsscanf` from 48 to 32. These offsets do not establish a cause. Outline
+the new suffix reader independently of the cold result builder and
+recheck without changing the narrow path or either link command.
