@@ -6,7 +6,7 @@ dynamic linker /lib/ld-musl-ARCH.so.1: Alpine's musl and velc's libc.so.
 Needs Linux with unprivileged user namespaces; downloads only pinned files.
 --musl adds a third root with an unpatched musl 1.2.6 for the cases that differ.
 --lock resolves PACKAGES again and rewrites packages-ARCH.lock."""
-import argparse, difflib, hashlib, os, pathlib, re, shutil, signal, subprocess, sys, time, urllib.request
+import argparse, difflib, hashlib, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, time, urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 MIRROR = "https://dl-cdn.alpinelinux.org/alpine/v3.25"
@@ -55,16 +55,18 @@ def chroot(root, argv, timeout=TIMEOUT, user=False):
     enter = (["unshare", "--user", "--map-user=70", "--map-group=70", f"--root={root}", "--wd=/"] if user
              else ["chroot", str(root)])
     start = time.monotonic()
-    p = subprocess.Popen(["unshare", "--mount", "--pid", "--fork", "--kill-child", "sh", "-c", inner, "sh", str(root), *enter, *argv],
-                         env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
-    try:
-        out, err = p.communicate(timeout=timeout)
-        status = p.returncode
-    except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGKILL)
-        out, err = p.communicate()
-        status = "timeout"
-    return status, out, err, time.monotonic() - start
+    # Into files, and only their first megabytes back: a case that loops must not fill the memory.
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        p = subprocess.Popen(["unshare", "--mount", "--pid", "--fork", "--kill-child", "sh", "-c", inner, "sh", str(root), *enter, *argv],
+                             env=ENV, stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True)
+        try:
+            status = p.wait(timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+            status = "timeout"
+        out.seek(0), err.seek(0)
+        return status, out.read(1 << 22), err.read(1 << 20), time.monotonic() - start
 
 def checked(root, argv):
     status, out, err, _ = chroot(root, argv, 600)

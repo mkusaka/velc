@@ -12,7 +12,7 @@ while [ $(($(date +%s)-start)) -lt 240 ]; do
     [ $((n%5)) = 0 ] && echo "info round $n at $(($(date +%s)-start)) s rss $(rss redis-server)"
 done
 echo "info end rounds $n rss $(rss redis-server) $(redis-cli -p 7777 info memory | grep -E '^used_memory(_rss|_peak)?:' | tr -d '\r' | tr '\n' ' ')"
-redis-cli -p 7777 ping; redis-cli -p 7777 shutdown nosave; sleep 0.3; grep -ciE 'crash|assert|bug report' r.log
+redis-cli -p 7777 ping; redis-cli -p 7777 shutdown nosave; sleep 0.3; grep -ciE 'crash|assert|bug report' r.log; true
 
 == soak-nginx 900s user
 mkdir -p html logs tmp; seq 1 100000 >html/big; echo hi >html/small
@@ -24,11 +24,11 @@ EOF
 nginx -e $PWD/logs/error.log -c $PWD/n.conf; sleep 0.3
 start=$(date +%s); n=0; echo "info start rss $(rss nginx)"
 while [ $(($(date +%s)-start)) -lt 240 ]; do
-    curl -sS --compressed -Z --parallel-max 50 -o /dev/null 'http://127.0.0.1:8080/small?[1-2000]' 'http://127.0.0.1:8080/proxy/big?[1-200]' || echo curl failed
+    curl -sS --compressed -Z --parallel-max 50 -o /dev/null 'http://127.0.0.1:8080/small?[1-2000]' -o /dev/null 'http://127.0.0.1:8080/proxy/big?[1-200]' || { echo curl failed; break; }
     n=$((n+1)); [ $((n%50)) = 0 ] && echo "info round $n at $(($(date +%s)-start)) s rss $(rss nginx)"
 done
 echo "info end rounds $n rss $(rss nginx)"
-curl -sS http://127.0.0.1:8080/small; nginx -e $PWD/logs/error.log -c $PWD/n.conf -s quit; sleep 0.5; grep -cE '\[(alert|crit|emerg)\]|signal [0-9]+' logs/error.log
+curl -sS http://127.0.0.1:8080/small; nginx -e $PWD/logs/error.log -c $PWD/n.conf -s quit; sleep 0.5; grep -cE '\[(alert|crit|emerg)\]|signal [0-9]+' logs/error.log; true
 
 == soak-threads 900s
 cat >a.c <<'EOF'
