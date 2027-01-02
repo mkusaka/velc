@@ -30,7 +30,11 @@ use core::ffi::{c_int, c_void};
 use core::mem::MaybeUninit;
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
+#[cfg(verus_keep_ghost)]
+use stdio_ext::field_at;
+use stdio_ext::{BUFFER_OFFSET, FLAG_OFFSET, LINE_OFFSET};
 use vstd::prelude::*;
+use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref};
 
 const EBUSY: i64 = 16;
 const EINVAL: i32 = 22;
@@ -64,11 +68,13 @@ const F_NORD: u32 = 4;
 const F_NOWR: u32 = 8;
 const F_EOF: u32 = 16;
 const F_ERR: u32 = 32;
-/// setvbuf was called, so stdout keeps its line mode.
-const F_SVB: u32 = 64;
 const F_APP: u32 = 128;
-const BUFSIZ: usize = 1024;
-const NEWLINE: i32 = b'\n' as i32;
+verus! {
+/// setvbuf was called, so stdout keeps its line mode.
+pub(super) const F_SVB: u32 = 64;
+pub(super) const BUFSIZ: usize = 1024;
+pub(super) const NEWLINE: i32 = b'\n' as i32;
+}
 
 // The byte-entry trace is not an argument in the C ABI (U3).
 const _: () = {
@@ -951,35 +957,97 @@ pub unsafe extern "C" fn fflush(stream: *const c_void) -> c_int {
     unsafe { __velc_raw_fflush(stream) }
 }
 
-/// The caller's buffer must have the size it gives. As in the reference, the
-/// call is not refused later, allocates nothing, and does not lock.
+verus! {
+pub(super) open spec fn config_fields(p: *const u8, flags: &PointsTo<u32>, line: &PointsTo<i32>, buffer: &PointsTo<Buffer>) -> bool {
+    field_at(p, FLAG_OFFSET, flags) && field_at(p, LINE_OFFSET, line) && field_at(p, BUFFER_OFFSET, buffer)
+}
+
+pub(super) open spec fn uses_buffer(buf: *mut u8, size: usize, mode: i32) -> bool {
+    0 <= mode < 2 && buf@.addr != 0 && size >= UNGET
+}
+
+pub(super) open spec fn config_start(buf: *mut u8) -> *mut u8 {
+    super::buffer::there(buf, buf@.addr + UNGET)
+}
+
+pub(super) open spec fn config_storage(b: Buffer, buf: *mut u8, size: usize, mode: i32) -> bool {
+    uses_buffer(buf, size, mode) ==> {
+        &&& buf@.addr + size <= usize::MAX
+        &&& super::caller::in_allocation(buf, size as int)
+        &&& b.joins(config_start(buf), size as int - UNGET)
+    }
+}
+
+pub(super) open spec fn config_result(old: Buffer, new: Buffer, buf: *mut u8, size: usize, mode: i32) -> bool {
+    let replace = uses_buffer(buf, size, mode);
+    let cap = if mode == 2 { 0 } else if replace { size as int - UNGET } else { old@.capacity };
+    &&& new@ == (super::buffer::Contents { capacity: cap, ..old@ })
+    &&& new.backing() == (if replace { config_start(buf) } else { old.backing() })
+    &&& !replace && cap == old@.capacity ==> new == old
+}
+
+/// # Safety
+/// The caller serializes the live FILE and supplies the replacement span only if used (I38).
+#[allow(improper_ctypes_definitions)] // Erased FILE loans (U3).
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn setvbuf(
-    stream: *const c_void,
+pub(super) unsafe extern "C" fn setvbuf(
+    stream: *const u8,
     buf: *mut u8,
     mode: c_int,
     size: usize,
-) -> c_int {
-    let f = unsafe { file(stream) };
-    f.line_byte.set(-1);
-    let Some((replace, size, line)) = buffer_plan(mode, !buf.is_null(), size, f.capacity()) else {
+    Tracked(flags): Tracked<&mut PointsTo<u32>>,
+    Tracked(line): Tracked<&mut PointsTo<i32>>,
+    Tracked(buffer): Tracked<&mut PointsTo<Buffer>>,
+) -> (r: c_int)
+    requires config_fields(stream, old(flags), old(line), old(buffer)),
+        config_storage(old(buffer).value(), buf, size, mode),
+    ensures config_fields(stream, final(flags), final(line), final(buffer)),
+        r == if 0 <= mode <= 2 { 0i32 } else { -1i32 },
+        final(line).value() == if mode == 1 && final(buffer).value()@.capacity > 0 { NEWLINE } else { -1i32 },
+        final(flags).value() == if r == 0 { old(flags).value() | F_SVB } else { old(flags).value() },
+        config_result(old(buffer).value(), final(buffer).value(), buf, size, mode),
+{
+    let lp = stream.with_addr(stream.addr() + LINE_OFFSET) as *mut i32;
+    ptr_mut_write(lp, Tracked(line), -1);
+    let b = ptr_mut_ref(stream.with_addr(stream.addr() + BUFFER_OFFSET) as *mut Buffer, Tracked(buffer));
+    let Some((replace, cap, line_mode)) = buffer_plan(mode, buf.addr() != 0, size, Buffer::capacity(b)) else {
         return -1;
     };
     if replace {
-        // SAFETY: the C caller gives its array, with the reserve at the start.
-        unsafe { f.buffer().replace(buf.wrapping_add(UNGET), size) };
-    } else if size == 0 {
-        f.unbuffered();
+        let start = super::buffer::at(buf, UNGET);
+        unsafe { Buffer::replace(b, start, cap) };
+    } else if cap == 0 {
+        Buffer::unbuffered(b);
     }
-    if line {
-        f.line_byte.set(NEWLINE);
+    if line_mode {
+        ptr_mut_write(lp, Tracked(line), NEWLINE);
     }
-    f.raise(F_SVB);
+    let fp = stream.with_addr(stream.addr() + FLAG_OFFSET) as *mut u32;
+    let bits = *ptr_ref(fp as *const u32, Tracked(&*flags));
+    ptr_mut_write(fp, Tracked(flags), bits | F_SVB);
     0
 }
+
+/// # Safety
+/// The live FILE and any replacement storage are as for setvbuf.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn setbuf(stream: *const c_void, buf: *mut u8) {
-    unsafe { setvbuf(stream, buf, if buf.is_null() { 2 } else { 0 }, BUFSIZ) };
+pub(super) unsafe extern "C" fn setbuf(stream: *const u8, buf: *mut u8,
+    Tracked(flags): Tracked<&mut PointsTo<u32>>,
+    Tracked(line): Tracked<&mut PointsTo<i32>>,
+    Tracked(buffer): Tracked<&mut PointsTo<Buffer>>,
+)
+    requires config_fields(stream, old(flags), old(line), old(buffer)),
+        config_storage(old(buffer).value(), buf, BUFSIZ, 0),
+    ensures config_fields(stream, final(flags), final(line), final(buffer)),
+        final(line).value() == -1,
+        final(flags).value() == old(flags).value() | F_SVB,
+        config_result(old(buffer).value(), final(buffer).value(), buf, BUFSIZ, if buf@.addr == 0 { 2 } else { 0 }),
+{
+    unsafe { setvbuf(stream, buf, if buf.addr() == 0 { 2 } else { 0 }, BUFSIZ, Tracked(flags), Tracked(line), Tracked(buffer)) };
+}
 }
 
 #[unsafe(no_mangle)]
