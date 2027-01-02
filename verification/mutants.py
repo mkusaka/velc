@@ -2525,6 +2525,7 @@ ROWS = [
     ("core", STRING + "wide.rs", "wcsxfrm_l", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a))", "transform(d,s,cap,Tracked(md),Tracked(ma),Ghost(a)) ^ 1"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,Tracked(&mut *dest))", "write(d,payload,1,Tracked(&mut *dest))"),
     ("core", STRING + "wide.rs", "transform", "write(d,payload,0,Tracked(&mut *dest));", "write(d,payload,0,Tracked(&mut *dest));\n        if len + 1 < cap { write(d,len+1,0,Tracked(&mut *dest)); }"),
+    ("core", STRING + "width.rs", "span", "            return -1;", "            return narrowing(total);"),
     ("core", STRING + "width.rs", "wcswidth", "columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a))", "columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a)) ^ 1"),
     ("core", STRING + "width.rs", "wcswidth", "if n == 0 { return 0; }", "if n == 0 { return 1; }"),
     ("core", STRING + "lib.rs", "strcpy", "\n    d\n", "\n    s as *mut c_char\n"),

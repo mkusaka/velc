@@ -128,7 +128,7 @@ iswprint_l iswpunct_l iswspace_l iswupper_l iswxdigit_l
 towlower towupper towctrans __towlower_l __towupper_l __towctrans_l towlower_l towupper_l towctrans_l
 wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
-nan nanf wcwidth
+nan nanf wcwidth wcswidth
 """.split())
 # Arm conjugation and rand_r retain their complete Kani results.
 WHOLE_X86 = {"conj", "conjf", "rand_r"}
@@ -1231,6 +1231,10 @@ def check_result_slice_premises(right):
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):
                     raise SystemExit(f"--test: {name} on {arch} needs full result and premises {wanted}, got {safety}; {result}; {assumptions}")
     for arch in ledger.ARCHES:
+        for name, premise in (("wcwidth", "-"), ("wcswidth", "I14 U3")):
+            wanted = ("core", PROVEN, PROVEN, PROVEN, premise)
+            if (got := right.verdicts(name, arch)) != wanted:
+                raise SystemExit(f"--test: {name} on {arch}: expected {wanted}, got {got}")
         if right.verdicts("__fmodeflags", arch)[3] != PROVEN:
             raise SystemExit(f"--test: __fmodeflags on {arch} lost its checked scan measure")
         mask = "O4 U3 V1" if arch == "aarch64" else "U3 V2"
