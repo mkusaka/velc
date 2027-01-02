@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the shipped no-op __cxa_finalize on both native C ABIs."""
 import argparse
+import os
 from pathlib import Path
 import subprocess
 
@@ -22,7 +23,8 @@ def check(image, arch):
 
 def check_hosted(path):
     # The hosted DSO need not carry both kinds of dynamic hash table.
-    rows = subprocess.check_output(['readelf', '--dyn-syms', '--wide', path], text=True, timeout=30)
+    rows = subprocess.check_output(['readelf', '--dyn-syms', '--wide', path], text=True,
+                                   env={**os.environ, 'LC_ALL': 'C'}, timeout=30)
     if "Symbol table '.dynsym'" not in rows:
         raise ValueError('missing hosted dynamic symbol table')
     if any(len(s) >= 8 and s[6] != 'UND' and s[7].split('@', 1)[0] == NAME
