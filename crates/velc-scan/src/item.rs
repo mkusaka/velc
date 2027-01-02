@@ -5,6 +5,7 @@ use vstd::prelude::*;
 
 verus! {
 pub(super) trait Source: Sized {
+    const BUFFERED: bool;
     /// The next byte, or a negative number. A later call after that may give bytes again.
     fn read(&mut self)->i32;
     /// Return `b`, which the last `read` gave.
@@ -145,6 +146,7 @@ impl<'a> Chars<'a> {
     }
 }
 impl<'a> Source for Chars<'a> {
+    const BUFFERED: bool = false;
     #[inline(always)]
     closed spec fn unread(&self) -> Seq<u8> { self.now.rest() }
     #[inline(always)]

@@ -767,6 +767,7 @@ impl Reader<'_> {
     }
 }
 impl Source for Reader<'_> {
+    const BUFFERED: bool = true;
     #[inline(always)]
     closed spec fn unread(&self) -> Seq<u8> { self.bytes@.skip(self.used as int) }
     #[inline(always)]
