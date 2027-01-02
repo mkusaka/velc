@@ -20,6 +20,7 @@ names=(
     strings/copy-pad
     strings/key-mask
     wide/bounded-length
+    pointer-return/forward-frame
     civil/frame
     search/queue-frame
     wire/read-frame

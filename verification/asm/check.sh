@@ -34,6 +34,7 @@ case "$arch" in
             time -p python3 -B verification/asm/cxa_finalize.py "$arch" "$out/libvelc.a" "$out/libc.so" --hosted "$out/libvelc.so"
             time -p python3 -B verification/asm/tlsdesc.py "$arch" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/strlen_x86.py "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/copy_forward.py "$arch" "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so"
             memset+=("$out/libvelc.a" "$out/libc.so" "$out/libvelc.so")
             stdio+=("$out/libvelc.a" "$out/libc.so")
         done
@@ -79,6 +80,7 @@ case "$arch" in
         time -p python3 -B verification/asm/memset_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/memcpy_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/memmove_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/copy_forward.py "$arch" "$lib/libc.a" "$lib/libc.so"
         time -p python3 -B verification/asm/memcmp_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3" ;;
     *) exit 2 ;;
 esac

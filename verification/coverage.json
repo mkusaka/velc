@@ -274,9 +274,9 @@
     "symbols": ["bcopy", "mempcpy"],
     "classification": "checked-logic",
     "anchors": ["memory::transfer::move_bytes", "memory::transfer::forward", "memory::transfer::backward", "memory::extra::byte_position"],
-    "property": "Checked snapshot/frame core and numeric offset/provenance of the materialized pointer.",
-    "trust": "Valid ranges, disjointness except bcopy, mapping C memory to ghost cells, machine block effects and compiler pointer lowering.",
-    "remaining": "Check the wrapper entry, forwarding and return against the native copy proof."
+    "property": "The emitted bcopy entry permutes the original operands into the checked overlap-safe memmove. The emitted mempcpy calls the checked disjoint memcpy with the original operands and returns the incoming destination address plus the count, with the ABI frame restored. Each wrapper has a fixed instruction count around the checked copy.",
+    "trust": "I15/V3 cover the actual copy, with I17 on x86-64. V14 covers the fixed wrapper instructions, native ABI frame and owned relocation binding.",
+    "remaining": "The wrapper proof composes with the owned copy proofs; it does not model Rust provenance, replacement bodies, or arbitrary bindings in another image."
   },
   {
     "symbols": ["memset"],
