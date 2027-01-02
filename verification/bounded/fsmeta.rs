@@ -81,7 +81,12 @@ unsafe fn owner_kernel(
             } else {
                 reversed[end - at - 1]
             };
-            assert!(core::ptr::with_exposed_provenance::<u8>(path).add(at).read() == want);
+            assert!(
+                core::ptr::with_exposed_provenance::<u8>(path)
+                    .add(at)
+                    .read()
+                    == want
+            );
         }
         calls::kernel(n, a, b, c, d, e, f)
     }

@@ -67,10 +67,15 @@ fn process_break() {
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn legacy_device() {
     use calls::Argument;
-    let (at, overlap, version, fd, mode, dev, before): (bool, bool, i32, i32, u32, u64, i32) = kani::any();
+    let (at, overlap, version, fd, mode, dev, before): (bool, bool, i32, i32, u32, u64, i32) =
+        kani::any();
     let image = [dev, 0];
     let device = &raw const image[0];
-    let path: *const c_char = if overlap { device.cast() } else { Argument::free() };
+    let path: *const c_char = if overlap {
+        device.cast()
+    } else {
+        Argument::free()
+    };
     calls::frame_raw_errno(before);
     let result = unsafe {
         if at {
@@ -107,11 +112,26 @@ static mut RECORD_BYTE: Option<usize> = None;
 static mut RECORD_PREFIX: usize = 0;
 static mut RECORD_WRITE: Option<u8> = None;
 
-unsafe fn records_kernel(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
+unsafe fn records_kernel(
+    n: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
     unsafe {
         let raw = calls::kernel(n, a, b, c, d, e, f);
-        let count = if calls::failed(raw) { RECORD_PREFIX } else { raw }.min(c);
-        if let Some(at) = RECORD_BYTE && at < count {
+        let count = if calls::failed(raw) {
+            RECORD_PREFIX
+        } else {
+            raw
+        }
+        .min(c);
+        if let Some(at) = RECORD_BYTE
+            && at < count
+        {
             let byte = kani::any();
             core::ptr::with_exposed_provenance_mut::<u8>(b).write(byte);
             RECORD_WRITE = Some(byte);
@@ -137,9 +157,19 @@ fn directory_records() {
     use core::mem::MaybeUninit;
     let (fd, flags, n, before): (i32, i32, usize, i32) = kani::any();
     let (probe, initialized, at, left, old, right): (bool, bool, usize, u8, u8, u8) = kani::any();
-    let mut room = [MaybeUninit::new(left), MaybeUninit::uninit(), MaybeUninit::new(right)];
-    if initialized { room[1].write(old); }
-    let out: *mut c_void = if probe { room[1].as_mut_ptr().cast() } else { Argument::free() };
+    let mut room = [
+        MaybeUninit::new(left),
+        MaybeUninit::uninit(),
+        MaybeUninit::new(right),
+    ];
+    if initialized {
+        room[1].write(old);
+    }
+    let out: *mut c_void = if probe {
+        room[1].as_mut_ptr().cast()
+    } else {
+        Argument::free()
+    };
     calls::frame_raw_errno(before);
     unsafe {
         RECORD_BYTE = probe.then_some(at);
@@ -148,7 +178,10 @@ fn directory_records() {
     let result = unsafe { posix_getdents(fd, out, n, flags) };
     unsafe {
         if let Some(byte) = RECORD_WRITE {
-            kani::assert(room[1].assume_init() == byte, "posix_getdents preserves a kernel-written byte");
+            kani::assert(
+                room[1].assume_init() == byte,
+                "posix_getdents preserves a kernel-written byte",
+            );
         } else if initialized {
             assert!(room[1].assume_init() == old);
         }
@@ -208,7 +241,11 @@ unsafe fn chmod_kernel(
                 core::ptr::with_exposed_provenance::<u8>(path)
                     .add(at)
                     .read()
-                    == if at + 1 < CHMOD_BYTES { CHMOD_PATH[at] } else { 0 }
+                    == if at + 1 < CHMOD_BYTES {
+                        CHMOD_PATH[at]
+                    } else {
+                        0
+                    }
             );
         }
         calls::kernel(n, a, b, c, d, e, f)

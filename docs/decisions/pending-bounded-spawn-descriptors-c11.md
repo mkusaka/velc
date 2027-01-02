@@ -41,9 +41,11 @@ fields as musl, including untouched process h_errno and later values.
 The self entries return the installed record; credit their weak names
 only after native alias identity. The cleanup pair uses an arbitrary
 prior link, observes callback errno and the unlink-before-call order, and
-allows changes to errno or the node when the argument aliases it. No
-cancellation timing or foreign callback behavior is proved. The live
-record check compares every field by exhaustive symbolic selection.
+allows errno or node writes when the argument aliases it. An exact staged
+replacement of the indirect call observes its operands without jumping to
+a symbolic code address. Check arbitrary non-null callbacks; the wrong
+body hardwires a single address. No callback internals or cancellation timing
+are proved. Compare each live record field by exhaustive symbolic selection.
 
 Trial 53239638038 found that the generated fchmod path can move: it is
 returned as an array value, not a promise about the address passed to the
@@ -52,7 +54,6 @@ descriptor. That same trial spent 826 seconds verifying fchown, primarily
 on the variable decimal power and division in the oracle. Compute the
 same digits by successive division by ten, as in the pinned C routine.
 Do not increase the depth, omit descriptor values or drop the controls.
-Trial 53244833471 passed the repaired fchmod paths and cut fchown to
-201 seconds on x86-64. The two configuration harnesses failed to compile
-because a local binding collided with Verus's `real` type. Rename it;
-those failures are not mutation refusals.
+Trial 53244833471 passed fchmod after renaming a binding that shadowed
+Verus `real`. Trial 53261620873 hit memcmp unwind; compare request scalars.
+Assembly 53261632100 stopped at rustfmt; format all affected harnesses.

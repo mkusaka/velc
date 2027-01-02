@@ -59,7 +59,10 @@ fn get_block(size: usize) -> (*mut Action, Tracked<heap::Fresh<PointsToRaw>>) {
     unsafe {
         let old = ALLOC;
         assert!(old.is_none());
-        kani::assert(calls::ERRNO == ALLOC_BEFORE, "spawn allocator sees the incoming errno");
+        kani::assert(
+            calls::ERRNO == ALLOC_BEFORE,
+            "spawn allocator sees the incoming errno",
+        );
         ALLOC = Some(size);
         if BLOCK.is_null() {
             calls::ERRNO = ALLOC_ERROR;
@@ -97,7 +100,11 @@ fn descriptor_actions() {
         tail,
     };
     let (left, right): ([u64; 2], u64) = kani::any();
-    let mut block = BlockImage { left, action: MaybeUninit::uninit(), right };
+    let mut block = BlockImage {
+        left,
+        action: MaybeUninit::uninit(),
+        right,
+    };
     let p = if allocated {
         block.action.as_mut_ptr()
     } else {
@@ -171,7 +178,9 @@ fn descriptor_actions() {
         let at = usize::from(kani::any::<u8>() & 15);
         assert!(a.prefix[at & 1] == prefix[at & 1] && a.tail[at] == tail[at]);
         assert!(block.left[0] == left[0] && block.left[1] == left[1] && block.right == right);
-        kani::assert(calls::ERRNO == if valid && !allocated { error } else { before },
-                     "spawn preserves the allocator errno effect");
+        kani::assert(
+            calls::ERRNO == if valid && !allocated { error } else { before },
+            "spawn preserves the allocator errno effect",
+        );
     }
 }

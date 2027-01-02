@@ -561,9 +561,14 @@ fn error_slots() {
         );
         assert!(e.read() == errno && record.neighbor == neighbor);
         let at = usize::from(kani::any::<u8>());
-        assert!(record.prefix[at % 6] == prefix[at % 6] && record.middle[at % 4] == middle[at % 4]
-            && record.suffix[at % 8] == suffix[at % 8] && record.tid == tid
-            && record.stack == stack && record.h_errno == host);
+        assert!(
+            record.prefix[at % 6] == prefix[at % 6]
+                && record.middle[at % 4] == middle[at % 4]
+                && record.suffix[at % 8] == suffix[at % 8]
+                && record.tid == tid
+                && record.stack == stack
+                && record.h_errno == host
+        );
         assert!(velc_base::raw::h_errno == later.unwrap_or(0));
         assert!(h.read() == if stack == 0 { later.unwrap_or(0) } else { host });
     }
