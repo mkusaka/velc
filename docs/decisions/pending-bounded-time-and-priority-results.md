@@ -31,7 +31,8 @@ The first x86-64 trial (53224503438) lowered the timer-array equality to a
 Compare the four timer words directly rather than increasing an unwind limit.
 The next x86-64 trial (53225832340) could not execute a C string literal in
 Kani. Use the same NUL-terminated bytes via a byte literal in `getlogin`,
-and compare the native objects. That trial also exposed a mismatched
+and compare the native objects. Reanchor the existing getenv trust row
+without changing its premise or adding a trusted site. That trial also exposed a mismatched
 synthetic `uname` oracle: non-status words could truncate to zero as a
 C int. Generate the Linux ABI's zero-or-negative-errno replies directly.
 
