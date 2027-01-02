@@ -83,16 +83,23 @@ impl Choices {
         })?;
         search.saved = search.path.kept;
         let start = self.tags.len();
-        // One tag at a time, here and in `pop`: rows are short, and a call of
-        // memcpy costs more than the copy.
-        for &tag in search.tags.iter() {
-            self.tags.push(tag)?;
-        }
+        self.tags.extend(&search.tags)?;
         self.tags.get_mut(start..).ok_or(SPACE)
     }
 
     fn pop(&mut self, search: &mut Search<'_, '_>) -> Option<u32> {
         let choice = self.list.pop()?;
+        #[cfg(not(target_arch = "x86_64"))]
+        let start = self.tags.len().saturating_sub(search.tags.len());
+        #[cfg(not(target_arch = "x86_64"))]
+        {
+            for (tag, saved) in search.tags.iter_mut().zip(self.tags.get(start..)?) {
+                *tag = *saved;
+            }
+            self.tags.truncate(start);
+        }
+        // One tag at a time: on x86-64 this is faster and smaller.
+        #[cfg(target_arch = "x86_64")]
         for tag in search.tags.iter_mut().rev() {
             *tag = self.tags.pop()?;
         }
@@ -264,19 +271,25 @@ pub fn run(
         let tags = Cell::from_mut(tags).as_slice_of_cells();
         stamp(tags, chosen, &tnfa.tags, search.at.pos);
 
+        // Whether `state` is a choice that was returned to. The mark of its
+        // empty reference is taken back then. On x86-64 this is done where the
+        // state is looked up anyway; on AArch64 that made the code larger.
+        #[cfg(target_arch = "x86_64")]
         let mut resumed = false;
         loop {
             if let Some(current) = state {
                 state = None;
                 let leaving = tnfa.leaving(current);
-                let reference = back_reference(leaving);
-                if resumed
-                    && reference.is_some()
-                    && let Some(passed) = search.passed.get_mut(current as usize)
+                #[cfg(target_arch = "x86_64")]
                 {
-                    *passed = false;
+                    if resumed
+                        && back_reference(leaving).is_some()
+                        && let Some(passed) = search.passed.get_mut(current as usize)
+                    {
+                        *passed = false;
+                    }
+                    resumed = false;
                 }
-                resumed = false;
                 let moved = if current == tnfa.accepting {
                     let pos = search.at.pos;
                     if end < pos || end == pos && wins(&search.tags, best, &tnfa.layout.maximize) {
@@ -286,7 +299,7 @@ pub fn run(
                         }
                     }
                     false
-                } else if let Some((number, target)) = reference {
+                } else if let Some((number, target)) = back_reference(leaving) {
                     search.repeat(current, number, target)?
                 } else if search.at.next == 0 {
                     false
@@ -319,10 +332,24 @@ pub fn run(
                 continue;
             }
             state = choices.pop(&mut search);
-            if state.is_none() {
-                break;
+            #[cfg(target_arch = "x86_64")]
+            {
+                if state.is_none() {
+                    break;
+                }
+                resumed = true;
             }
-            resumed = true;
+            #[cfg(not(target_arch = "x86_64"))]
+            {
+                let Some(resumed) = state else {
+                    break;
+                };
+                if back_reference(tnfa.leaving(resumed)).is_some()
+                    && let Some(passed) = search.passed.get_mut(resumed as usize)
+                {
+                    *passed = false;
+                }
+            }
         }
         if end >= 0 {
             return Ok(end);
