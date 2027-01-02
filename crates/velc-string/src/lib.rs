@@ -370,6 +370,7 @@ unsafe fn shared_byte_caller(p: *const u8, Tracked(m): Tracked<&Extent<u8>>)
         crate::caller::layouts();
         m.lends_suffix(p, whole, 1);
         assert(m.shows_read(q, suffix));
+        assert(whole[3] == 0 && suffix[2] == 0);
         assert(verified_scan::terminated(whole) && verified_scan::terminated(suffix));
     }
     let _ = unsafe { strcmp(p as *const c_char, q as *const c_char, Tracked(m), Ghost(whole), Tracked(m), Ghost(suffix)) };

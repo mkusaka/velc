@@ -277,7 +277,11 @@ pub(super) unsafe fn compare(a: *const u8, b: *const u8, n: usize, ignore_case: 
     }
     // A nonempty extent starts above zero, so SIZE_MAX cannot be reached.
     let full = cfg!(target_arch = "x86_64") && n == usize::MAX;
-    proof { ma.bytes_of(); }
+    proof {
+        crate::caller::layouts();
+        ma.read_window(a, av);
+        assert(av.len() <= isize::MAX);
+    }
     let mut i = if cfg!(target_arch = "x86_64") && ignore_case { 0 } else {
         // SAFETY: the same readable views.
         unsafe { skip_equal(a, b, n, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
@@ -583,8 +587,7 @@ unsafe fn skip_set(s: *const u8, set: *const u8, count: usize, accept: bool,
     // SAFETY: both views have a first byte.
     unsafe {
         let c = observe(set, 0, Tracked(mw), Ghost(values));
-        let r = skip_quiet::<true>(s, 0, usize::MAX, c, Tracked(mv), Ghost(view));
-        r
+        skip_quiet::<true>(s, 0, usize::MAX, c, Tracked(mv), Ghost(view))
     }
 }
 
@@ -688,8 +691,8 @@ pub(super) unsafe fn scan_reject(s: *const u8, set: *const u8,
             let ghost hit = choose |hit: Option<usize>| #[trigger] first_match(view, c, true, hit) &&
                 selected(s as *mut u8, ByPointer { ptr: at as *mut u8, found: Ghost(hit) });
             proof {
-                mv.place_of();
                 crate::caller::layouts();
+                mv.read_window(s, view);
                 assert(hit.is_some());
                 assert((at as usize) as int == (s as usize) as int + hit.unwrap());
             }

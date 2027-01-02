@@ -76,7 +76,7 @@ impl<T> Extent<T> {
         &&& forall|i: int| 0 <= i < view.len() ==> self.image()[i] == Some(#[trigger] view[i])
     }
 
-    pub(crate) open spec fn read_origin(self, p: *const T) -> int {
+    pub(crate) closed spec fn read_origin(self, p: *const T) -> int {
         if p as *mut T == self.start() || width_of::<T>() == 0 { 0 }
         else { (p@.addr - self.start()@.addr) / width_of::<T>() }
     }
@@ -103,7 +103,16 @@ impl<T> Extent<T> {
         if view.len() > 0 {
             let k = self.read_origin(p);
             let w = width_of::<T>();
-            inside::<T>(self.base@.addr as int, k, self.n as int);
+            assert((p as *mut T)@ == p@);
+            if self.shows(p, view) {
+                assert(p as *mut T == self.base && k == 0);
+                assert(k*w == 0) by (nonlinear_arith) requires k == 0;
+            } else {
+                assert(p as *mut T == place(self.base, k));
+                inside::<T>(self.base@.addr as int, k, self.n as int);
+                assert(place(self.base, k)@.addr == self.base@.addr + k*w);
+                assert(place(self.base, k)@.provenance == self.base@.provenance);
+            }
             assert(p@.addr == self.base@.addr + k*w && p@.provenance == self.base@.provenance);
             vstd::arithmetic::mul::lemma_mul_inequality(k+view.len(), self.n as int, w);
             vstd::arithmetic::mul::lemma_mul_nonnegative(view.len() as int, w);
@@ -129,7 +138,14 @@ impl<T> Extent<T> {
         if k > 0 {
             assert(k*w > 0) by (nonlinear_arith) requires k > 0, w > 0;
             assert(tail@.addr == p@.addr + k*w && tail@.addr > p@.addr);
+            assert(tail as *mut T != self.start());
+            assert(tail@.addr - self.start()@.addr == k*w);
             vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(k*w, w, k, 0);
+            assert(self.read_origin(tail) == k);
+        } else {
+            assert(k*w == 0) by (nonlinear_arith) requires k == 0;
+            assert(place(p as *mut T, k) == p as *mut T);
+            assert(tail as *mut T == self.start());
         }
         assert(self.read_origin(tail) == k);
         assert forall |j: int| 0 <= j < view.skip(k).len() implies

@@ -72,6 +72,12 @@ int main(void)
             }
         }
     }
+    static const char readonly[] = "abc";
+    char shared[] = "abc";
+    if (strlcat((char *)readonly, "X", 2) != 3) return 9;
+    if (strlcat(shared + 1, shared, 2) != 5 || memcmp(shared, "abc", sizeof shared)) return 10;
+    if (strlcat(NULL, shared, 0) != 3 || memcmp(shared, "abc", sizeof shared)) return 11;
+    cases += 3;
     printf("string copy and append: %lu exact frames and results\n", cases);
     return 0;
 }

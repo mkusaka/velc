@@ -28,7 +28,11 @@ int main(void)
             count++;
         }
     }
+    const wchar_t suffixes[] = { 42, 42, 42, 0 };
+    if (wcscmp(suffixes, suffixes + 1) != 1 || wcsncmp(suffixes, suffixes + 1, SIZE_MAX) != 1 ||
+        wcscoll(suffixes, suffixes + 1) != 1 || wcscoll_l(suffixes, suffixes + 1, loc) != 1 ||
+        wmemcmp(suffixes, suffixes + 1, 3) != 1) return 4;
     freelocale(loc);
-    printf("wide compare: %u pairs, signed wchar_t=%d\n", count, WCHAR_MIN < 0);
+    printf("wide compare: %u pairs and overlapping word views, signed wchar_t=%d\n", count, WCHAR_MIN < 0);
     return 0;
 }
