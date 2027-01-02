@@ -236,7 +236,8 @@ fn frame_size(key: usize) -> usize {
 fn alt_stack() {
     use calls::Argument;
     use core::mem::MaybeUninit;
-    let (has_input, use_room, initialized, frame, before): (bool, bool, bool, usize, i32) = kani::any();
+    let (has_input, use_room, initialized, frame, before): (bool, bool, bool, usize, i32) =
+        kani::any();
     let initial: [usize; 3] = kani::any();
     let words = initial;
     let input = if has_input {
@@ -245,8 +246,16 @@ fn alt_stack() {
         core::ptr::null()
     };
     let old: [usize; 3] = kani::any();
-    let mut room = if initialized { MaybeUninit::new(old) } else { MaybeUninit::uninit() };
-    let output: *mut AltStack = if use_room { room.as_mut_ptr().cast() } else { Argument::free() };
+    let mut room = if initialized {
+        MaybeUninit::new(old)
+    } else {
+        MaybeUninit::uninit()
+    };
+    let output: *mut AltStack = if use_room {
+        room.as_mut_ptr().cast()
+    } else {
+        Argument::free()
+    };
     unsafe {
         SIGNAL_FRAME = frame;
         calls::ERRNO = before;

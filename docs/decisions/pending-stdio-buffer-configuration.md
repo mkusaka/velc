@@ -8,4 +8,4 @@ Use the actual fields of the live serialized FILE (I38), not a modeled callback.
 
 Native x86-64 fixtures passed, including the zero-capacity case. The exact object gate refused all four profiles: only `setbuffer` changed, from 92 to 79 bytes. Test retaining the old thin-pointer null check (O13), independently exercised by the native harness and an inverted-test control. Do not accept changed objects on either CPU.
 
-The subsequent landing base extends the stdio Kani frame to all live FILE metadata. Keep that stronger frame, including the lock words. Its wrong `__fseterr` still targeted the old body; write the correct error bit and then corrupt the actual cookie field in the checked implementation. The existing named metadata-frame assertion must refuse it.
+The landing base extends the stdio Kani frame to all live FILE metadata, including the lock words and all seven backends. Keep both landed `__fseterr` controls as written. Each writes the correct error bit before corrupting the cookie; the second does so only for the newly modeled backends. The existing named metadata-frame assertion must refuse both.

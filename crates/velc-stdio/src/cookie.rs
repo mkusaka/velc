@@ -19,7 +19,7 @@ struct Cookie {
     data: *mut c_void,
     io: Functions,
 }
-static COOKIE: Backend = Backend {
+pub(super) static COOKIE: Backend = Backend {
     read: cookie_read,
     write: cookie_write,
     seek: cookie_seek,

@@ -205,10 +205,15 @@ fn symbolic_file() -> (File, [usize; 8], u32, Metadata) {
         1 => Encoding::Bytes,
         _ => Encoding::Utf8,
     };
-    let backend = if kani::any() {
-        &DESCRIPTOR
-    } else {
-        &FIRST_WRITE
+    // Every backend a live stream can have.
+    let backend = match kani::any::<u8>() {
+        0 => &DESCRIPTOR,
+        1 => &FIRST_WRITE,
+        2 => &cookie::COOKIE,
+        3 => &memstream::FIXED,
+        4 => &memstream::GROWING,
+        5 => &memstream::WIDE,
+        _ => &memstream::SOURCE,
     };
     let expected = Metadata {
         lock,
