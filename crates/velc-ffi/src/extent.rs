@@ -94,6 +94,7 @@ impl<T> Extent<T> {
     pub(crate) proof fn read_window(tracked &self, p: *const T, view: Seq<T>)
         requires self.shows_read(p, view),
         ensures p@.addr + view.len() * width_of::<T>() <= usize::MAX,
+            view.len() > 0 ==> 0 <= self.read_origin(p) && self.read_origin(p) + view.len() <= self.image().len(),
             in_allocation(p as *mut T, view.len() * width_of::<T>()),
             forall |i: int| 0 <= i < view.len() ==>
                 #[trigger] place(p as *mut T, i) == place(self.start(), self.read_origin(p) + i),
@@ -286,6 +287,27 @@ impl Extent<i32> {
 }
 
 impl Extent<u8> {
+    /// A suffix of an existing read view uses the same cells.
+    pub(crate) proof fn lends_read_bytes(tracked &self, p: *const u8, view: Seq<u8>, k: int)
+        requires self.shows_read(p, view), 0 <= k < view.len(),
+        ensures self.shows_read(place(p as *mut u8, k) as *const u8, view.skip(k)),
+    {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        crate::caller::layouts();
+        self.read_window(p, view);
+        self.place_of();
+        let i = self.read_origin(p);
+        let tail = place(p as *mut u8, k) as *const u8;
+        assert(tail as *mut u8 == place(self.start(), i+k));
+        assert(tail@.addr == self.start()@.addr + i+k);
+        assert(self.read_origin(tail) == i+k);
+        assert forall |j: int| 0 <= j < view.skip(k).len() implies
+            self.image()[i+k+j] == Some(#[trigger] view.skip(k)[j]) by {
+            assert(view.skip(k)[j] == view[k+j]);
+            if self.shows(p, view) { assert(i == 0); }
+        }
+    }
+
     /// Lend the scanner the existing permissions, including their provenance.
     pub(crate) proof fn read(tracked &self, p: *const u8, view: Seq<u8>) -> (tracked r: &crate::strings::length::Rights)
         requires self.shows_read(p, view),
