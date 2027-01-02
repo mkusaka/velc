@@ -2136,14 +2136,14 @@
     "sha256": "80e288e239d3a36af46ae23cf622e999926ae6067416a4fe105b0f893ca3941f"
   },
   "crates/velc-iconv/src/name_proof.rs": {
-    "sha256": "5e3f194bc098809fb1658c0eaf8e9b1c3d471b4e9a2ccd28cd3abc738c9b88b3"
+    "sha256": "bb21dc36b822bedba707a8b420a5109ad4cf2a14b2bfb06d2f90f6350ab68c57"
   },
   "crates/velc-iconv/src/pages.rs": {
-    "sha256": "974c0868bc0cd04d2b34cf1e476b442de945097a698425afd18846d7d4c70b03"
+    "sha256": "eb4722c2eb93ad556479624ee19dc44e9295fe058660016ba0b1e880205aa575"
   },
   "crates/velc-iconv/src/standalone.rs": {
     "erased_view_construction_sites": 1,
-    "sha256": "be884d94a469696612aa03113d04e2e307c5315db022cf6329cd5467521356c0"
+    "sha256": "15a5a1c7e8227cfa40f7904c3bbcf08056b71c2d55dd6216103f1eed120d714d"
   },
   "crates/velc-identity/src/standalone.rs": {
     "sha256": "80dd6b9291cddb17f493f78aab4b2debc02e5551bac7ddd513e0c95c9fa64836"
@@ -5959,7 +5959,7 @@
     "sha256": "57ccae726aac09fc8eab88bfce65114c0f1650b4289e929eac5849df4b3a3d5c"
   },
   "tests/iconv/smoke.c": {
-    "sha256": "df04b898f50aa3af07394e31781b747280eea0ea7c6a545397616e2df57df6e2"
+    "sha256": "d0e6b1d1aa9c503fe447269be451ad34179bdf0a798772bb6b6e7d6728be8b14"
   },
   "tests/identity-applets/README.md": {
     "sha256": "34dd0b8f14fac697444826d8c23971b1b7e05b869af4f23eb6dcdddb7cbfffa5"
@@ -10161,7 +10161,7 @@
     "sha256": "b6c3c1f5ec05b8ba0969061113149d694445606a3a37ce83c642036a3bc315d8"
   },
   "verification/mutants.py": {
-    "sha256": "72a16ee440fabadd3f87395d704aaa30e4e7200e083e3ea133fd26d2a1c72d41"
+    "sha256": "00210bdae1d345e02519ee8f7a02148d52edf67ceb6b5035c4d75db636193aee"
   },
   "verification/mutation-owners.tsv": {
     "sha256": "9f52c11fe73bbcc6489963c9a3638e7b238137078263c0453817a0b0a7f73e74"
