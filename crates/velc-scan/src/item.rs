@@ -40,7 +40,7 @@ impl<S:Source> Item<S> {
 
     /// A whole decimal field in the current window. Leave the source untouched
     /// for the general scanner on refill, missing digits or possible overflow.
-    #[inline(always)]
+    #[inline(never)]
     pub(super) fn decimal_field(&mut self, width: usize) -> (r: Option<(usize, u64)>)
         ensures
             r.is_none() ==> *final(self) == *old(self),
