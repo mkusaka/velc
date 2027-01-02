@@ -16,7 +16,7 @@
 #   suites static-fixtures NAME...  x86-64: run named groups of tests/static.sh
 #   suites static-survey           report native file-backed bytes in two static layouts
 #   suites static-attribution     add input-member and symbol attribution to the survey
-#   suites regex-pair BASE         compare regex behavior and speed with BASE
+#   suites regex-pair BASE [wctype] compare regex and optionally the full Unicode oracle
 #   suites iconv-pair BASE        compare iconv behavior and speed with BASE
 #   suites timezone-pair BASE     compare timezone behavior and speed with BASE
 #   script COMMAND     a command with the tools but without a library, such as tests/syncfs/negative.sh

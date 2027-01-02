@@ -13,7 +13,7 @@ def render(rows):
         start += n
         ends.append(((start - 1) << 8) | slot)
     assert start == 0x110000
-    props = list(slots) + [(0, 0, 0)] * (256 - len(slots))
+    props = list(slots)
     prev = -1
     for word, (key, n) in zip(ends, rows, strict=True):
         hi = word >> 8
@@ -32,10 +32,9 @@ def render(rows):
     codes = [(m, indices[l], indices[u]) for m, l, u in props]
     assert all((m, palette[l], palette[u]) == prop and 0 <= m <= 0xfff
                for (m, l, u), prop in zip(codes, props, strict=True))
-    palette += [0] * (256 - len(palette))
-    out += ["];", "pub(super) const CODES: [(u16, u8, u8); 256] = ["]
+    out += ["];", f"pub(super) const CODES: [(u16, u8, u8); {len(codes)}] = ["]
     out += [f"    (0x{m:x}, {l}, {u})," for m, l, u in codes]
-    out += ["];", "pub(super) const DELTAS: [i32; 256] = ["]
+    out += ["];", f"pub(super) const DELTAS: [i32; {len(palette)}] = ["]
     for i in range(0, len(palette), 8):
         out.append("    " + ", ".join(map(str, palette[i:i+8])) + ",")
     return "\n".join(out + ["];", "}", ""])
