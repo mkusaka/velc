@@ -8887,12 +8887,13 @@
     ],
     "anchors": [
       "strings::wide::column_width::classify",
+      "strings::wide::column_width::matches_musl",
       "strings::wide::column_width::wcwidth"
     ],
     "classification": "checked-logic",
-    "property": "Covering interval binary search and exact numeric cases and width bounds.",
-    "trust": "Observed interval table certificate; C int ABI.",
-    "remaining": "Analytical equivalence for every out-of-domain signed input is not covered by the finite paired corpus."
+    "property": "Exact musl width for the supplied 32-bit word: ASCII, the finite packed-width band, or the unsigned high-word cases, including negative signed wchar_t encodings. The binary search has a decreasing interval.",
+    "trust": "The finite interval data are checked against pinned musl. Native C wchar_t is one 32-bit argument; the classifier does not inspect locale state.",
+    "remaining": "None for the pinned scalar result."
   },
   {
     "symbols": [
