@@ -409,6 +409,8 @@ proof fn leap_day_step(y:int,d:int)
     lemma_fundamental_div_mod(y,d);
     let q=y/d;
     let r=y%d;
+    assert(d*q==q*d) by(nonlinear_arith);
+    assert(y==d*q+r);
     if r==0 {
         assert(y-1==d*(q-1)+(d-1)) by(nonlinear_arith) requires y==d*q,d>0;
         lemma_fundamental_div_mod_converse(y-1,d,q-1,d-1);

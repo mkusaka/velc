@@ -19,4 +19,6 @@ this uses no new C hook or trusted body.
 The first expanded fixture (53275844238) stopped at the original fixed
 output-size guard. Keep the original matrix exactly; exercise six leap
 boundary rows in a separate mode with its own output-size and musl
-comparison checks.
+comparison checks. The first x86-64 proof (53275830135) stopped at the
+positive-remainder case of the division-step lemma; make the product
+order and division identity explicit without changing executing code.
