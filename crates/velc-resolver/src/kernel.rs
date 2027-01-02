@@ -310,6 +310,7 @@ fn send_two(fd: i32, first: &[u8], second: &[u8], to: Option<&Sock>, len: usize,
 
 /// Send what follows byte `head` of the prefix and byte `skip` of the body, on a
 /// stream. The result is the raw one.
+#[inline(never)]
 pub(super) fn send_parts(fd: i32, prefix: &[u8; 2], head: usize, body: &[u8], skip: usize,
     to: Option<(&Sock, usize)>, flags: usize) -> usize
     requires head <= 2, skip <= body.len(), to matches Some((_, len)) ==> len <= 28,
