@@ -41,8 +41,8 @@ type Properties = (u32, i32, i32);
 // mask and two indices into the shared case-delta palette.
 struct Table {
     ends: [u32; table::ENDS.len()],
-    codes: [(u16, u8, u8); 256],
-    deltas: [i32; 256],
+    codes: [(u16, u8, u8); table::CODES.len()],
+    deltas: [i32; table::DELTAS.len()],
 }
 
 #[verifier::opaque]
@@ -150,11 +150,19 @@ spec fn rows(ends: Seq<u32>, properties: Seq<Properties>) -> Seq<Row> {
     })
 }
 
+spec fn code_at(codes: Seq<(u16, u8, u8)>, i: int) -> (u16, u8, u8) {
+    if 0 <= i < codes.len() { codes[i] } else { (0u16, 0u8, 0u8) }
+}
+
+spec fn delta_at(deltas: Seq<i32>, i: int) -> i32 {
+    if 0 <= i < deltas.len() { deltas[i] } else { 0i32 }
+}
+
 #[verifier::opaque]
 spec fn decoded(codes: Seq<(u16, u8, u8)>, deltas: Seq<i32>) -> Seq<Properties> {
-    Seq::new(codes.len(), |i: int| {
-        let (mask, l, u) = codes[i];
-        (mask as u32, deltas[l as int], deltas[u as int])
+    Seq::new(256, |i: int| {
+        let (mask, l, u) = code_at(codes, i);
+        (mask as u32, delta_at(deltas, l as int), delta_at(deltas, u as int))
     })
 }
 
@@ -182,10 +190,12 @@ spec fn space_overlap(lo: u32, hi: u32) -> bool {
 spec fn valid_slot(ends: Seq<u32>, i: int) -> bool {
     let hi = (ends[i] >> 8) as int;
     let lo = if i == 0 { 0int } else { (ends[i-1] >> 8) as int + 1 };
-    let (mask, l, u) = table::CODES@[(ends[i] & 255u32) as int];
+    let slot = (ends[i] & 255u32) as int;
+    let (mask, l, u) = code_at(table::CODES@, slot);
     let mask = mask as u32;
-    let (lower, upper) = (table::DELTAS@[l as int], table::DELTAS@[u as int]);
-    lo <= hi <= 0x10ffff && mask <= 0xfff
+    let (lower, upper) = (delta_at(table::DELTAS@, l as int), delta_at(table::DELTAS@, u as int));
+    0 <= slot < table::CODES@.len() && l < table::DELTAS@.len() && u < table::DELTAS@.len()
+        && lo <= hi <= 0x10ffff && mask <= 0xfff
         && 0 <= lo + lower as int && hi + lower as int <= 0x10ffff
         && 0 <= lo + upper as int && hi + upper as int <= 0x10ffff
         && (if mask & 512u32 != 0 { space_inside(lo as u32, hi as u32) }
@@ -264,20 +274,39 @@ proof fn decoded_row_valid(i: int)
     }
 }
 
-proof fn packed_certificate()
-    ensures certificate(packed_rows()),
+proof fn packed_rows_valid()
+    ensures forall |i: int| 0 <= i < packed_rows().len() ==> row_valid(#[trigger] packed_rows()[i]),
+{
+    let t = packed_rows();
+    assert forall |i: int| 0 <= i < t.len() implies row_valid(#[trigger] t[i]) by {
+        decoded_row_valid(i);
+    }
+}
+
+proof fn packed_partition()
+    ensures packed_rows().len() > 0, packed_rows()[0].0 == 0,
+        packed_rows()[packed_rows().len() as int - 1].1 == 0x10ffff,
+        forall |i: int| 0 < i < packed_rows().len()
+            ==> (#[trigger] packed_rows()[i]).0 as int == packed_rows()[i-1].1 as int + 1,
 {
     reveal(packed_rows);
     let t = packed_rows();
     let e = table::ENDS@;
+    assert(t.len() == e.len() == 3179);
+    assert(t[0].0 == 0);
     assert(table::ENDS[3178] >> 8 == 0x10ffffu32) by(compute_only);
-    assert forall |i: int| 0 <= i < t.len() implies row_valid(#[trigger] t[i]) by {
-        decoded_row_valid(i);
-    }
+    assert(t[3178].1 == 0x10ffff);
     assert forall |i: int| 0 < i < t.len() implies (#[trigger] t[i]).0 as int == t[i-1].1 as int + 1 by {
         let w = e[i - 1];
         assert(w >> 8 <= 0x00ffffffu32) by(bit_vector);
     }
+}
+
+proof fn packed_certificate()
+    ensures certificate(packed_rows()),
+{
+    packed_rows_valid();
+    packed_partition();
 }
 
 #[inline(always)]
@@ -293,9 +322,9 @@ fn unpack(table: &Table, i: usize, Ghost(t): Ghost<Seq<Row>>) -> (row: Option<Ro
     };
     let end = *table.ends.get(i)?;
     assert(end & 255u32 <= 255u32) by(bit_vector);
-    let (mask, l, u) = table.codes[(end & 255) as usize];
-    let lower = table.deltas[l as usize];
-    let upper = table.deltas[u as usize];
+    let (mask, l, u) = table.codes.get((end & 255) as usize).copied().unwrap_or((0, 0, 0));
+    let lower = table.deltas.get(l as usize).copied().unwrap_or(0);
+    let upper = table.deltas.get(u as usize).copied().unwrap_or(0);
     Some((lo, end >> 8, mask as u32, lower, upper))
 }
 

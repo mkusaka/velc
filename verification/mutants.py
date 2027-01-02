@@ -2206,7 +2206,7 @@ ROWS = [
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(prev))).next = next;", "tracked_borrow_mut(prev))).prev = next;"),
     ("intparse", "standalone.rs", "a64l", "s as *const u8, i, Ghost", "s as *const u8, i + 1, Ghost"),
     ("wctype", "standalone.rs", "unpack", "(prev >> 8) + 1", "prev >> 8"),
-    ("wctype", "standalone.rs", "unpack", "table.codes[(end & 255) as usize]", "table.codes[(end & 127) as usize]"),
+    ("wctype", "standalone.rs", "unpack", "get((end & 255) as usize)", "get((end & 127) as usize)"),
     ("wctype", "standalone.rs", "unpack", "mask as u32, lower, upper", "mask as u32, upper, lower"),
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
     ("wctype", "fnlocale.rs", "at", "i < p.len()", "i <= p.len()"),
