@@ -419,6 +419,7 @@ crates/velc-stdio/src/sink.rs:started	common	6d522ba8ae40	stdio/sink_stream
 crates/velc-stdio/src/sink.rs:whole	common	23b21c780920	stdio/sink_over	
 crates/velc-stdio/src/stdio.rs:decimal	common	cf8f587655dc	stdio/printed_float	
 crates/velc-stdio/src/stdio.rs:long_decimal	common	be6285ee3076	stdio/printed_float	
+crates/velc-stdio/src/stdio_ext.rs:null_storage	common	ae66c891ed88		
 crates/velc-stdio/src/stream_lock.rs:cached_tid	common	485ebf114993		F8: native thread-record lookup; the current Hand is proof-only, and the existing layout check does not compare the slot value against it
 crates/velc-stdio/src/stream_lock.rs:kernel_tid	common	7f2c4178800f		F8: native Linux gettid boundary; the existing runtime checks neither force this fallback nor compare it with a proof-only Hand
 crates/velc-stdio/src/streams.rs:file_lock	common	76f75386e97f	stdio/stream_underflow	

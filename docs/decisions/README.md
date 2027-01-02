@@ -289,3 +289,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0273 Verify FILE buffer configuration](0273-stdio-buffer-configuration.md) | Adopted | `setvbuf` and its three adapters are proved on the actual fields. |
 | 2027-01-02 | [0274 Prove the executing stdio mode parser entry](0274-stdio-mode-entry.md) | Adopted | `__fmodeflags` is proved for every terminated mode string. |
 | 2027-01-02 | [0275 Keep the binary80 tangent polynomial temporaries on the x87 stack](0275-tan80-resident-polynomial.md) | Adopted | The binary80 tangent keeps its temporaries on the x87 stack. |
+| 2027-01-02 | [0276 Check native spawn descriptor actions and C11 scheduling results](0276-bounded-spawn-descriptors-c11.md) | Adopted | 21 descriptor, spawn action, query and C11 names are checked completely by Kani. |
