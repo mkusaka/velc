@@ -2,6 +2,7 @@
 set -euo pipefail
 source "$(dirname "$0")/../../tools/env.sh";cd "$ROOT"
 d=$(mktemp -d);trap 'rm -rf -- "$d"' EXIT
+cp tests/sort-search/entry.rs "$d/"
 python3 - "$d" <<'PY'
 from pathlib import Path
 import sys
@@ -14,7 +15,6 @@ s=s.replace(a,'''                if j==1 {
                 }
 '''+a)
 (d/'sort.rs').write_text(s)
-(d/'entry.rs').write_text('#![no_std]\nuse velc_base::caller;\n#[path="sort.rs"] mod sort;\n')
 PY
 if verus --compile --output-json --crate-name sortbench --crate-type lib --edition 2021 --emit obj -Cpanic=abort -Copt-level=3 "$d/entry.rs" -o "$d/bad.o" >"$d/results" 2>"$d/err";then
  echo 'Repeated actual insertion callback unexpectedly satisfied its comparison ceiling' >&2; exit 1

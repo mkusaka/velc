@@ -246,3 +246,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0230 Keep the wide whitespace predicate independent of the packed table](0230-standalone-wide-whitespace.md) | Adopted | `iswspace` no longer pulls in the whole table of wide classes. |
 | 2027-01-02 | [0231 Verify the bounded wide-length entry](0231-wcsnlen-safety.md) | Adopted | `wcsnlen` reads through the words its caller lends. |
 | 2027-01-02 | [0232 Verify the reverse wide-character search entry](0232-wcsrchr-safety.md) | Adopted | `wcsrchr` reads through the words its caller lends. |
+| 2027-01-02 | [0233 Restore the step 127 entry checks](0233-entry-check-repairs.md) | Adopted | The isolated sort controls refuse for their own obligation, and a sort entry must name its record loan. |
