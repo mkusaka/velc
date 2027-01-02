@@ -36,6 +36,7 @@ case "$arch" in
             time -p python3 -B verification/asm/strlen_x86.py "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so" --z3 "$z3"
             memset+=("$out/libvelc.a" "$out/libc.so" "$out/libvelc.so")
             stdio+=("$out/libvelc.a" "$out/libc.so")
+            time -p python3 -B verification/asm/zero_forward.py "$arch" "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so"
         done
         time -p python3 -B verification/asm/stdio_variadic.py "$arch" "${stdio[@]}" --z3 "$z3"
         time -p python3 -B verification/asm/timer_context.py "$arch" "${stdio[@]}" --z3 "$z3"
@@ -77,6 +78,7 @@ case "$arch" in
         time -p python3 -B verification/asm/tlsdesc.py "$arch" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/strlen_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/memset_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/zero_forward.py "$arch" "$lib/libc.a" "$lib/libc.so"
         time -p python3 -B verification/asm/memcpy_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/memmove_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/memcmp_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3" ;;

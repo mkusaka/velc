@@ -15,6 +15,7 @@ cc=$musl/bin/musl-gcc
 # One name in a line, so that parallel additions merge.
 names=(
     strings/token-frame
+    strings/zero-frame
     strings/substring-guard
     strings/append-frame
     strings/copy-pad
