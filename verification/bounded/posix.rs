@@ -249,11 +249,11 @@ fn utc_base() {
 }
 
 // musl src/stat/__xstat.c ignores the version and calls the matching C entry.
-static mut OLD_STAT: Option<(u8, i32, usize, usize, i32)> = None;
+static mut OLD_STAT: (u8, i32, usize, usize, i32) = (u8::MAX, 0, 0, 0, 0);
 static mut STAT_RESULT: i32 = 0;
 static mut STAT_ERRNO: i32 = 0;
 static mut STAT_BEFORE: i32 = 0;
-static mut STAT_BYTE: Option<(usize, u8)> = None;
+static mut STAT_BYTE: (usize, u8) = (usize::MAX, 0);
 
 unsafe fn stat_reply(
     kind: u8,
@@ -263,13 +263,13 @@ unsafe fn stat_reply(
     flags: i32,
 ) -> i32 {
     unsafe {
-        let previous = OLD_STAT;
         kani::assert(
-            previous.is_none() && calls::ERRNO == STAT_BEFORE,
+            OLD_STAT.0 == u8::MAX && calls::ERRNO == STAT_BEFORE,
             "legacy stat delegate sees the caller errno",
         );
-        OLD_STAT = Some((kind, fd, path.addr(), out.addr(), flags));
-        if let Some((at, byte)) = STAT_BYTE {
+        OLD_STAT = (kind, fd, path.addr(), out.addr(), flags);
+        let (at, byte) = STAT_BYTE;
+        if at < size_of::<Stat>() {
             out.cast::<u8>().add(at).write(byte);
         }
         calls::ERRNO = STAT_ERRNO;
@@ -310,7 +310,7 @@ fn stat_compat() {
     let (sample, byte, old, path_byte, next, path_at): (u8, u8, u8, u8, u8, u8) = kani::any();
     let mut name = [path_byte, next, 0];
     let at = usize::from(sample) % 160;
-    let path_at = 8 + usize::from(path_at) % (size_of::<Stat>() - 1);
+    let path_at = usize::from(path_at) % 159;
     let mut bytes = core::mem::MaybeUninit::<[u64; 20]>::uninit();
     const _: () = assert!(size_of::<Stat>() <= 144 && align_of::<Stat>() <= 8);
     unsafe {
@@ -321,29 +321,29 @@ fn stat_compat() {
         } else {
             name.as_mut_ptr().cast()
         };
-        let path_init = if alias && at == path_at {
-            Some(path_byte)
-        } else if alias && at == path_at + 1 {
-            Some(0)
-        } else {
-            None
-        };
-        if let Some(first) = alias.then_some(path_byte) {
-            p.add(path_at).write(first);
+        if alias {
+            p.add(path_at).write(path_byte);
             p.add(path_at + 1).write(0);
         }
-        let original = path_init
-            .or_else(|| (initialized || at < 8 || at >= 8 + size_of::<Stat>()).then_some(old));
-        if let Some(value) = original {
-            p.add(at).write(value);
+        let in_out = (8..8 + size_of::<Stat>()).contains(&at);
+        let path_byte_at = alias && at == path_at;
+        let path_end_at = alias && at == path_at + 1;
+        let has_old = initialized || !in_out || path_byte_at || path_end_at;
+        let original = if path_byte_at {
+            path_byte
+        } else if path_end_at {
+            0
+        } else {
+            old
+        };
+        if has_old {
+            p.add(at).write(original);
         }
-        let written = at
-            .checked_sub(8)
-            .filter(|i| *i < size_of::<Stat>() && kani::any());
+        let written = in_out && kani::any();
         STAT_RESULT = retval;
         STAT_ERRNO = after;
         STAT_BEFORE = before;
-        STAT_BYTE = written.map(|i| (i, byte));
+        STAT_BYTE = (if written { at - 8 } else { usize::MAX }, byte);
         calls::ERRNO = before;
         let result = match kind {
             0 => __xstat(version, path, out),
@@ -356,12 +356,12 @@ fn stat_compat() {
         let pathname = if kind == 2 { 0 } else { path.addr() };
         let options = if kind == 3 { flags } else { 0 };
         kani::assert(
-            got == Some((kind, descriptor, pathname, out.addr(), options)),
+            got == (kind, descriptor, pathname, out.addr(), options),
             "legacy stat forwards to the matching C entry",
         );
-        if let Some(expected) = written.map(|_| byte).or(original) {
+        if written || has_old {
             kani::assert(
-                p.add(at).read() == expected,
+                p.add(at).read() == if written { byte } else { original },
                 "legacy stat leaves the delegate's output and caller frame unchanged",
             );
         }

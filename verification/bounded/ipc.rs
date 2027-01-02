@@ -32,7 +32,8 @@ calls! { all, native => model, crate::__errno_location, velc_thread::cancel::sys
 }
 
 // musl src/ipc/ftok.c combines the low inode, device and project bits.
-static mut STAT_PATH: Option<usize> = None;
+static mut STAT_CALLED: bool = false;
+static mut STAT_PATH: usize = 0;
 static mut STAT_VALUES: (u64, u64) = (0, 0);
 static mut STAT_FAILURE: bool = false;
 static mut STAT_ERRNO: i32 = 0;
@@ -40,12 +41,12 @@ static mut STAT_BEFORE: i32 = 0;
 
 unsafe extern "C" fn describe(path: *const c_char, out: *mut Stat) -> i32 {
     unsafe {
-        let previous = STAT_PATH;
         kani::assert(
-            previous.is_none() && calls::ERRNO == STAT_BEFORE,
+            !STAT_CALLED && calls::ERRNO == STAT_BEFORE,
             "ftok delegate sees the caller errno",
         );
-        STAT_PATH = Some(path.addr());
+        STAT_CALLED = true;
+        STAT_PATH = path.addr();
         calls::ERRNO = STAT_ERRNO;
         if STAT_FAILURE {
             -1
@@ -77,8 +78,7 @@ fn file_key() {
         STAT_BEFORE = before;
         calls::ERRNO = before;
         let actual = ftok(path, id);
-        let request = STAT_PATH;
-        assert!(request == Some(path.addr()));
+        assert!(STAT_CALLED && STAT_PATH == path.addr());
         let [low, high] = (ino as u16).to_le_bytes();
         let key = i32::from_le_bytes([low, high, dev as u8, id as u8]);
         kani::assert(

@@ -822,34 +822,43 @@ def wrong_source(root, unit, file):
     return root / f"crates/velc-{unit.removeprefix('velc-')}/src/{file}"
 
 
-# Kani 0.69's initialization pass cannot lower a local inline-asm terminator
-# even when the containing function is stubbed. This leaf is already stubbed
-# by filesystem_view. Fail closed if the native instruction changes or runs.
-FSSTAT_ASM = {
-    "x86_64": ("fsstat", "standalone.rs", "r", '''asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
- lateout("rcx")_,lateout("r11")_,options(nostack));'''),
-    "aarch64": ("base", "arch/syscall.rs", "out", '''asm!("svc 0", in("x8") number, inlateout("x0") a => out, in("x1") b,
-             in("x2") c, in("x3") d, in("x4") e, in("x5") f, options(nostack));'''),
+# Kani 0.69's initialization pass cannot lower even a stubbed or unreachable
+# inline-asm terminator. In the checker copy only, fail closed at that exact
+# instruction; the adapter and native number translation are unchanged.
+ARM_GATE = ("base", "arch/syscall.rs", "out", '''asm!("svc 0", in("x8") number, inlateout("x0") a => out, in("x1") b,
+             in("x2") c, in("x3") d, in("x4") e, in("x5") f, options(nostack));''')
+INIT_ASM = {
+    ("fsstat::filesystem_view", "x86_64"): [("fsstat", "standalone.rs", "r", '''asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
+ lateout("rcx")_,lateout("r11")_,options(nostack));''')],
+    ("fsstat::filesystem_view", "aarch64"): [ARM_GATE],
+    ("posix::stat_compat", "x86_64"): [("posix", "posix.rs", "r", '''asm!("syscall", inlateout("rax") nr => r, in("rdi") a, in("rsi") b, in("rdx") c,
+            in("r10") d, in("r8") e, lateout("rcx") _, lateout("r11") _, options(nostack));''')],
+    ("posix::stat_compat", "aarch64"): [ARM_GATE],
+    ("postimer::callback::handle_operations", "x86_64"): [
+        ("postimer", "standalone.rs", "out", 'asm!("syscall",inlateout("rax")out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,lateout("rcx")_,lateout("r11")_,options(nostack));'),
+        ("postimer", "callback.rs", "", 'asm!("mov rsp, [{}]", "call {}", "ud2", in(reg) stack, sym serve, in("rdi") timer, options(noreturn));'),
+        ("postimer", "callback.rs", "", 'asm!("mov [{}], rsp", "call {}", "ud2", in(reg) stack, sym serve, in("rdi") timer, options(noreturn));'),
+    ],
+    ("postimer::callback::handle_operations", "aarch64"): [
+        ARM_GATE,
+        ("postimer", "callback.rs", "", 'asm!("ldr x9, [x1]", "mov sp, x9", "bl {}", "brk #1", sym serve, in("x0") timer, in("x1") stack, options(noreturn));'),
+        ("postimer", "callback.rs", "", 'asm!("mov x9, sp", "str x9, [x1]", "bl {}", "brk #1", sym serve, in("x0") timer, in("x1") stack, options(noreturn));'),
+    ],
 }
 
-
-def stage_fsstat_instruction(root, arch):
-    unit, file, result, instruction = FSSTAT_ASM[arch]
-    source = wrong_source(root, unit, file)
-    text = source.read_text()
-    at = unique_anchor(text, instruction)
-    refused = '{ ' + result + ' = unreachable!("filesystem_view must stub the native instruction"); }'
-    source.write_text(text[:at] + refused + text[at + len(instruction):])
-
-
 CLEANUP_DISPATCH = "((*node).run)((*node).arg);"
-STAGED = {"fsstat::filesystem_view", "thread_unit::cleanup_record"}
+STAGED = {name for name, _ in INIT_ASM} | {"thread_unit::cleanup_record"}
 
 
 def stage_bounded_boundary(root, name, arch):
-    if name == "fsstat::filesystem_view":
-        stage_fsstat_instruction(root, arch)
-    else:
+    for unit, file, result, instruction in INIT_ASM.get((name, arch), ()):
+        source = wrong_source(root, unit, file)
+        text = source.read_text()
+        at = unique_anchor(text, instruction)
+        trap = 'unreachable!("native instruction outside the bounded adapter")'
+        refused = '{ ' + result + ' = ' + trap + '; }' if result else trap
+        source.write_text(text[:at] + refused + text[at + len(instruction):])
+    if name == "thread_unit::cleanup_record":
         # Keep the actual pointer and argument expressions. Only the external
         # callback call is replaced, so Kani never invokes an arbitrary address.
         source = wrong_source(root, "thread_unit", "standalone.rs")
@@ -861,8 +870,9 @@ def stage_bounded_boundary(root, name, arch):
 
 def check_anchors():
     unique_anchor(wrong_source(ROOT, "thread_unit", "standalone.rs").read_text(), CLEANUP_DISPATCH)
-    for unit, file, _, instruction in FSSTAT_ASM.values():
-        unique_anchor(wrong_source(ROOT, unit, file).read_text(), instruction)
+    for entries in INIT_ASM.values():
+        for unit, file, _, instruction in entries:
+            unique_anchor(wrong_source(ROOT, unit, file).read_text(), instruction)
     for unit, file, right, _, harness, _ in ROWS + X86_ROWS:
         source = wrong_source(ROOT, unit, file)
         try:
@@ -928,7 +938,7 @@ def main():
             stage_bounded_boundary(place, name, args.arch)
             tree = place
         crate(place, tree / "crates", unit, vstd)
-        target = place / "target" if name == "fsstat::filesystem_view" and args.arch == "aarch64" else out / "target"
+        target = place / "target" if ARM_GATE in INIT_ASM.get((name, args.arch), ()) else out / "target"
         code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         done = "Complete - 1 successfully verified harnesses, 0 failures, 1 total." in log
@@ -955,7 +965,7 @@ def main():
         crate(place, place / "crates", unit, vstd)
         # A changed dependency has the same package name as the original. Cargo can
         # reuse the original artifact when the copied sources have older timestamps.
-        target = place / "target" if (name == "fsstat::filesystem_view" and args.arch == "aarch64") or ".." in pathlib.Path(file).parts else out / "target"
+        target = place / "target" if ARM_GATE in INIT_ASM.get((name, args.arch), ()) or ".." in pathlib.Path(file).parts else out / "target"
         code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         failed = ("0 successfully verified harnesses, 1 failures, 1 total" in log

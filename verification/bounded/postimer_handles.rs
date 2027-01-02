@@ -7,10 +7,10 @@ mod calls;
 #[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
-static mut MARK: Option<(*const AtomicI32, i32)> = None;
+static mut MARK: (*const AtomicI32, i32) = (ptr::null(), 0);
 static mut INPUT_WORD: (usize, u64) = (0, 0);
-static mut COPY_BYTE: Option<usize> = None;
-static mut COPIED: Option<u8> = None;
+static mut COPY_BYTE: usize = usize::MAX;
+static mut COPIED: (bool, u8) = (false, 0);
 
 #[repr(align(8))]
 struct Output([MaybeUninit<u8>; 48]);
@@ -22,9 +22,8 @@ use crate::arch::native_syscall as native;
 
 unsafe fn record(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize {
     unsafe {
-        if n == numbers::tkill
-            && let Some((id, old)) = MARK
-        {
+        let (id, old) = MARK;
+        if n == numbers::tkill && !id.is_null() {
             kani::assert(
                 (*id).load(Relaxed) == (old | i32::MIN),
                 "timer_delete marks the owner before waking it",
@@ -52,15 +51,13 @@ unsafe fn record(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: 
             0
         };
         // Observe one arbitrary byte of any partial copy, including copy failure.
-        if out != 0
-            && let Some(at) = COPY_BYTE
-            && kani::any()
-        {
+        let at = COPY_BYTE;
+        if out != 0 && at < 32 && kani::any() {
             let byte = kani::any();
             ptr::with_exposed_provenance_mut::<u8>(out)
                 .add(at)
                 .write(byte);
-            COPIED = Some(byte);
+            COPIED = (true, byte);
         }
         raw
     }
@@ -126,7 +123,7 @@ fn handle_operations() {
     calls::frame_raw_errno(before);
     unsafe {
         INPUT_WORD = (input_at, word);
-        COPY_BYTE = at.checked_sub(8).filter(|i| *i < 32);
+        COPY_BYTE = at.wrapping_sub(8);
         let result = match choice & 3 {
             0 => {
                 let result = timer_getoverrun(handle);
@@ -155,7 +152,7 @@ fn handle_operations() {
                 (result, expected as i32, id)
             }
             _ if tagged => {
-                MARK = Some((&raw const timer.id, id));
+                MARK = (&raw const timer.id, id);
                 let result = timer_delete(handle);
                 let _ = calls::one_call("plain", numbers::tkill, &[thread.register(), 32], before);
                 (result, 0, id | i32::MIN)
@@ -174,12 +171,10 @@ fn handle_operations() {
             "timer handle operations keep the callback address",
         );
         assert!(input_words[input_at] == word);
-        let previous = COPIED;
-        if let Some(expected) =
-            previous.or_else(|| (initialized || !(8..40).contains(&at)).then_some(old))
-        {
+        let (wrote, byte) = COPIED;
+        if wrote || initialized || !(8..40).contains(&at) {
             kani::assert(
-                output_frame.0[at].assume_init() == expected,
+                output_frame.0[at].assume_init() == if wrote { byte } else { old },
                 "timer handle operations leave the delegated output and caller frame unchanged",
             );
         }
