@@ -1,6 +1,6 @@
-# Pending: Restore the step 127 entry checks
+# 0233: Restore the step 127 entry checks
 
-**2027-01-02 · Repair**
+**2027-01-02 · Adopted**
 
 The isolated sort controls did not reach their proof obligations: the
 full core gets Verus's opaque `c_void` declaration from the memory
@@ -22,6 +22,3 @@ still names I18 or the entry names the I19 result condition. Remove the
 caller-scope holds for `strlcat` and `strlcpy`: the contracts already
 admit the shared no-append case and the one-byte destination case,
 respectively. Keep the separate shared-prefix hold on `strncat`.
-
-No product source, generated table or review pin changes. The landing
-integration will regenerate the reviewed artifacts.
