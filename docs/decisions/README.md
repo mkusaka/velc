@@ -302,4 +302,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0286 Native number adapters](0286-bounded-number-adapters.md) | Adopted | `difftime`, `l64a` and `reallocarray` checked completely by Kani |
 | 2027-01-02 | [0287 Native stdio position adapters](0287-bounded-stdio-positioning.md) | Adopted | `fseek`, `ftell`, `fgetpos` and `fsetpos` hand over the exact operands and errno |
 | 2027-01-02 | [0288 Native setvbuf buffer setup](0288-bounded-stdio-setup.md) | Trial not adopted | Kani's pointer addition does not carry into the object bits; velc agrees with musl; harness withdrawn, `setvbuf` not promoted |
-| 2027-01-02 | [0289 Check the no-op C++ finalizer entry](0289-cxa-finalize-frame.md) | Adopted | `__cxa_finalize` is one return instruction in every library |
+| 2027-01-02 | [0289 Check the no-op C++ finalizer entry](0289-cxa-finalize-frame.md) | Adopted | `__cxa_finalize` is one return instruction in the archive and the owned interpreter |
