@@ -225,27 +225,32 @@ pub open spec fn splice(before: Nodes, after: Nodes, prev: *mut Node, next: *mut
 }
 
 /// A linear list has null endpoints; a circular list wraps at both ends.
+#[inline(always)]
 pub open spec fn neighbour(q: Seq<*mut Node>, i: int, ring: bool) -> *mut Node {
     if i < 0 { if ring { q[q.len()-1] } else { ptr::null_mut() } }
     else if i >= q.len() { if ring { q[0] } else { ptr::null_mut() } }
     else { q[i] }
 }
 
+#[inline(always)]
 pub open spec fn in_order(nodes: Nodes, q: Seq<*mut Node>, ring: bool) -> bool {
     &&& q.no_duplicates()
     &&& forall|i: int| 0 <= i < q.len() ==> #[trigger] ordered_node(nodes, q, i, ring)
 }
 
+#[inline(always)]
 pub open spec fn ordered_node(nodes: Nodes, q: Seq<*mut Node>, i: int, ring: bool) -> bool {
     &&& q[i]@.addr != 0 && live(nodes, q[i])
     &&& nodes[q[i]].value().prev == neighbour(q, i-1, ring)
     &&& nodes[q[i]].value().next == neighbour(q, i+1, ring)
 }
 
+#[inline(always)]
 pub open spec fn insert_after(q: Seq<*mut Node>, k: int, item: *mut Node) -> Seq<*mut Node> {
     Seq::new(q.len()+1, |j: int| if j <= k { q[j] } else if j == k+1 { item } else { q[j-1] })
 }
 
+#[inline(always)]
 pub open spec fn without(q: Seq<*mut Node>, k: int) -> Seq<*mut Node> {
     Seq::new((q.len()-1) as nat, |j: int| if j < k { q[j] } else { q[j+1] })
 }
