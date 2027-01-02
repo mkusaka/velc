@@ -18,6 +18,7 @@
 #   suites static-attribution     add input-member and symbol attribution to the survey
 #   suites regex-pair BASE         compare regex behavior and speed with BASE
 #   suites iconv-pair BASE        compare iconv behavior and speed with BASE
+#   suites timezone-pair BASE     compare timezone behavior and speed with BASE
 #   script COMMAND     a command with the tools but without a library, such as tests/syncfs/negative.sh
 #   command COMMAND    a command after a build, with MUSL and SDK set
 #
@@ -50,6 +51,7 @@ if [[ $task == suites ]]; then
         core-object-pair) exec bash tools/lab/core-object-pair.sh "${@:2}" ;;
         regex-pair) exec bash tools/lab/regex-pair.sh "${@:2}" ;;
         iconv-pair) exec bash tools/lab/iconv-pair.sh "${@:2}" ;;
+        timezone-pair) exec bash tools/lab/timezone-pair.sh "${@:2}" ;;
     esac
 fi
 

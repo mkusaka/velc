@@ -334,7 +334,13 @@ for module in $modules; do
             done
             test -s "$out/velc-bad.out"
             cmp "$out/musl-bad.out" "$out/velc-bad.out"
-            echo 'PASS POSIX TZ: 26 explicit rules, 541866 calls and text that is not a rule' ;;
+            for side in musl velc; do
+                leap=0; timeout 5 env -i "$out/$side" leap >"$out/$side-leap.out" || leap=$?
+                test "$leap" = 34
+                test "$(wc -c <"$out/$side-leap.out")" -eq 816
+            done
+            cmp "$out/musl-leap.out" "$out/velc-leap.out"
+            echo 'PASS POSIX TZ: 26 explicit rules, 541866 calls, leap-February boundaries and text that is not a rule' ;;
         fnmatch)
             python3 - "$out/velc.stdout" <<'PYMATCH'
 import sys
