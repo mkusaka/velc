@@ -122,25 +122,27 @@ impl Ast {
         self.add(Kind::Iter { arg, min, max }, submatches)
     }
 
-    #[inline(never)]
+    #[cfg_attr(target_arch = "aarch64", inline(never))]
     pub fn cat(&mut self, left: Option<NodeId>, right: NodeId) -> Result<NodeId, i32> {
-        self.join(Kind::Cat, left, right)
+        self.join(left, right, false)
     }
 
     pub fn union(&mut self, left: Option<NodeId>, right: NodeId) -> Result<NodeId, i32> {
-        self.join(Kind::Union, left, right)
+        self.join(left, right, true)
     }
 
-    fn join(
-        &mut self,
-        kind: fn(NodeId, NodeId) -> Kind,
-        left: Option<NodeId>,
-        right: NodeId,
-    ) -> Result<NodeId, i32> {
+    #[cfg_attr(target_arch = "x86_64", inline(never))]
+    #[cfg_attr(target_arch = "aarch64", inline(always))]
+    fn join(&mut self, left: Option<NodeId>, right: NodeId, union: bool) -> Result<NodeId, i32> {
         let Some(left) = left else {
             return Ok(right);
         };
         let submatches = self.get(left)?.submatches + self.get(right)?.submatches;
-        self.add(kind(left, right), submatches)
+        let kind = if union {
+            Kind::Union(left, right)
+        } else {
+            Kind::Cat(left, right)
+        };
+        self.add(kind, submatches)
     }
 }

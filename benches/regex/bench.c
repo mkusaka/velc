@@ -22,6 +22,8 @@ static const struct {
     {"backref", "^\\(ab\\)\\1$", "abab", 0, 1},
     {"backref-miss", "^\\(ab\\)\\1$", "abac", 0, 0},
     {"utf8-class", "^([[:alpha:]]+)([[:digit:]]+)$", "éé12", REG_EXTENDED, 1},
+    {"compile-simple", "ab", "ab", REG_EXTENDED | REG_NOSUB, 1},
+    {"compile-join", "^((ab|ac){2,4}|[xy]z)$", "abac", REG_EXTENDED, 1},
 };
 
 static void *sleeper(void *unused)
@@ -76,11 +78,20 @@ int main(int argc, char **argv)
     size_t ntags = cases[c].flags & REG_NOSUB ? 0 : sizeof tags / sizeof *tags;
     int expected = cases[c].matched ? 0 : REG_NOMATCH;
     if (regexec(&re, cases[c].text, ntags, tags, 0) != expected) return 3;
+    int compile = !strncmp(cases[c].name, "compile-", 8);
     while (samples--) {
         struct timespec a, b;
         long wrong = 0;
         if (clock_gettime(CLOCK_MONOTONIC, &a)) return 2;
-        for (long i = 0; i < n; i++) wrong += regexec(&re, cases[c].text, ntags, tags, 0) != expected;
+        if (compile) {
+            for (long i = 0; i < n; i++) {
+                regex_t built;
+                if (regcomp(&built, cases[c].pattern, cases[c].flags)) return 3;
+                regfree(&built);
+            }
+        } else {
+            for (long i = 0; i < n; i++) wrong += regexec(&re, cases[c].text, ntags, tags, 0) != expected;
+        }
         if (clock_gettime(CLOCK_MONOTONIC, &b)) return 2;
         if (wrong || (ntags && cases[c].matched &&
             (tags[0].rm_so != 0 || tags[0].rm_eo != (regoff_t)strlen(cases[c].text)))) return 3;
