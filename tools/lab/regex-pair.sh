@@ -31,18 +31,25 @@ esac
 if [[ $mode == wctype ]]; then
     cc=$musl/bin/musl-gcc
     MUSL_CC="$cc" python3 crates/velc-wctype/source/generate.py --check
+    archive=$after/libvelc.a
+    if [[ ! -f $archive ]]; then archive=$after/libc.a; fi
     "$cc" -O2 -fno-builtin -fPIE -c tests/wctype/smoke.c -o "$work/wctype.o"
     "$cc" -static -no-pie "$work/wctype.o" -o "$work/wctype-musl"
-    ld -static -z noexecstack -o "$work/wctype-velc" "$after/crt1.o" "$work/wctype.o" "$after/libvelc.a"
-    ld -pie --dynamic-linker "$after/libc.so" -o "$work/wctype-pie" "$after/Scrt1.o" "$work/wctype.o" -L"$after" -lc
-    for side in musl velc pie; do
-        status=0
-        timeout 45 env -i "$work/wctype-$side" >"$work/wctype-$side.out" || status=$?
+    gcc -static -no-pie -nostdlib -o "$work/wctype-velc" "$after/crt1.o" "$work/wctype.o" \
+        -Wl,--start-group "$archive" -lgcc -lgcc_eh -Wl,--end-group
+    "$cc" -pie "$work/wctype.o" -o "$work/wctype-pie"
+    wide_fixture() {
+        local out=$1 status=0
+        shift
+        timeout 45 env -i "$@" >"$work/$out" || status=$?
         test "$status" = 53
-        test "$(wc -c <"$work/wctype-$side.out")" = 17
-    done
-    cmp "$work/wctype-musl.out" "$work/wctype-velc.out"
-    cmp "$work/wctype-musl.out" "$work/wctype-pie.out"
+        test "$(wc -c <"$work/$out")" = 17
+    }
+    wide_fixture musl-static "$work/wctype-musl"
+    wide_fixture velc-static "$work/wctype-velc"
+    wide_fixture musl-pie "$musl/lib/libc.so" "$work/wctype-pie"
+    wide_fixture velc-pie "$after/libc.so" "$work/wctype-pie"
+    for out in velc-static musl-pie velc-pie; do cmp "$work/musl-static" "$work/$out"; done
     echo 'PASS wide classification and case mapping: full Unicode in both locales, static and owned PIE'
 fi
 python3 tests/fuzz/run.py replay regex fnmatch --shipped --musl "$musl" --velc "$after" --work "$work/fuzz" --verus "$verus"
