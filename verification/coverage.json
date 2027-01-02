@@ -2772,9 +2772,9 @@
       "fsmeta::checks::timeval_pair",
       "fsmeta::checks::time_plan"
     ],
-    "property": "Microsecond range and conversion, signed seconds preservation and timestamp routing.",
-    "trust": "Caller memory and utimensat effects remain external.",
-    "remaining": "Prove timestamp materialization and errno ordering through the syscall adapter."
+    "property": "Both native checks compare timeval conversion, the checked invalid-timeval branches, all utimensat operands, and delegated result and errno.",
+    "trust": "Readable C time records and the interposable utimensat call. Its native fallback has a separate, limited check.",
+    "remaining": "No proof of kernel timestamp changes."
   },
   {
     "symbols": [
@@ -2785,9 +2785,9 @@
     "anchors": [
       "fsmeta::checks::time_plan"
     ],
-    "property": "Descriptor/path selection and flags for actual timestamp requests.",
-    "trust": "External stat storage, C pointers and kernel behavior.",
-    "remaining": "Prove the C time-record association and end-to-end effects."
+    "property": "Both native checks compare descriptor, pathname, flags, null/actual timestamps, and the delegated result and errno.",
+    "trust": "Readable C time records and the interposable utimensat call. Its native fallback has a separate, limited check.",
+    "remaining": "No proof of kernel timestamp changes."
   },
   {
     "symbols": [

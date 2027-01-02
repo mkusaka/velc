@@ -157,7 +157,12 @@ unsafe fn name_kernel(
         if n == numbers::uname {
             core::ptr::with_exposed_provenance_mut::<[[u8; 65]; 6]>(out).write(NAME_IMAGE);
         }
-        calls::kernel(n, out, a, b, c, d, e)
+        // Linux uname returns zero or a negative errno, not a count.
+        let at = calls::COUNT;
+        let code = calls::kernel(n, out, a, b, c, d, e) & 4095;
+        let result = code.wrapping_neg();
+        calls::ANSWERS[at] = result;
+        result
     }
 }
 
@@ -220,8 +225,6 @@ fn host_names() {
         let raw = calls::ANSWERS[0];
         let (expected, errno, count) = if calls::failed(raw) {
             (-1, raw.wrapping_neg() as i32, 0)
-        } else if raw as i32 != 0 {
-            (-1, before, 0)
         } else if domain && cap <= len {
             (-1, 22, 0)
         } else {

@@ -29,11 +29,22 @@ premises. No actual clock changes, scheduler actions or signals are tested.
 The first x86-64 trial (53224503438) lowered the timer-array equality to a
 `memcmp` loop and hit its unwind assertion; that did not count as a refusal.
 Compare the four timer words directly rather than increasing an unwind limit.
+The next x86-64 trial (53225832340) could not execute a C string literal in
+Kani. Use the same NUL-terminated bytes via a byte literal in `getlogin`,
+and compare the native objects. That trial also exposed a mismatched
+synthetic `uname` oracle: non-status words could truncate to zero as a
+C int. Generate the Linux ABI's zero-or-negative-errno replies directly.
 
 The resource-limit check models zero or Linux error on both the native and
 legacy requests. It compares the live input or scratch output and errno;
-legacy `setrlimit` remains single-thread only. `pathconf` and `fpathconf` use
-musl's fixed selector table and do not access the pathname or descriptor.
-The name checks compare LOGNAME and `ttyname_r` delegation, first use and
+legacy `setrlimit` remains single-thread only. The live baseline already
+proves `pathconf` and `fpathconf` in Verus; their redundant draft harness is
+not part of this batch. The name checks compare LOGNAME and `ttyname_r` delegation, first use and
 reuse of its static buffer, and native UTS field selection and exact writes.
 `getdomainname` is limited to a successful `uname` with a terminated field.
+
+The six timestamp adapters compare their operands at the interposable
+`utimensat` call, including both timestamp words, flags, nulls and the
+invalid-timeval no-call branch. The checks compare defined C conversions;
+the wrapping extension for signed overflow adds no assumption about musl.
+They do not promote the underlying `utimensat` fallback verdict.

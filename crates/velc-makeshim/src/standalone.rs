@@ -114,7 +114,7 @@ pub extern "C" fn ttyname(fd: i32) -> *mut c_char {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getlogin() -> *mut c_char {
-    unsafe { getenv(c"LOGNAME".as_ptr()) }
+    unsafe { getenv(b"LOGNAME\0".as_ptr().cast()) }
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn strsignal(n: i32) -> *mut c_char {
