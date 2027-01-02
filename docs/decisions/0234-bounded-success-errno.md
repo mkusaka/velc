@@ -1,6 +1,6 @@
-# Model native delegate success without clobbering errno
+# 0234: Model native delegate success without clobbering errno
 
-**2027-01-02 · Result checks**
+**2027-01-02 · Adopted**
 
 The step-127 `nice` check wrote errno at both delegate stubs even on
 success. That hid a wrapper that cleared errno before `setpriority`.
