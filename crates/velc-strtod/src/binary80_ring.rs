@@ -73,6 +73,51 @@ pub(super) fn bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80,
     (r, 0, a.end, 0)
 }
 
+/// The scanner has already consumed the item and rewritten the significand
+/// as decimal digits followed by an optional `e` and signed scale.
+#[inline(never)]
+#[cold]
+pub(super) fn scan_bounded(bytes: &[u8], first: usize, negative: bool) -> (Result80, i32, usize, i32) {
+    let invalid = (Result80::from_parts(0, 0, false), 22, 0, 0);
+    match bytes.get(first..) {
+        Some(b"inf") => return (Result80::from_parts(J, 0x7fff, negative), 0, bytes.len(), 0),
+        Some(b"nan") => {
+            return (Result80::from_parts(J | (J >> 1), 0x7fff, false), 0, bytes.len(), 0);
+        }
+        None => return invalid,
+        _ => {}
+    }
+    let (_, last) = crate::exponent_digits(bytes, first);
+    if last == first {
+        return invalid;
+    }
+    let (scale, end) = if bytes.get(last) == Some(&b'e') {
+        let (scale, end) = crate::exp(bytes, last);
+        if end == last {
+            return (Result80::from_parts(0, 0, false), 0, 0, 0);
+        }
+        (scale, end)
+    } else {
+        (0, last)
+    };
+    if end != bytes.len() {
+        return invalid;
+    }
+    let a = Num {
+        n: super::Big::zero(),
+        negative,
+        end,
+        scale,
+        sticky: false,
+        hex: false,
+        scan: true,
+        digits: last - first,
+        first,
+        last,
+    };
+    (decimal(bytes, &a), 0, end, 0)
+}
+
 #[inline(never)]
 pub(super) fn compact(src: CompactSource<'_>, strict: bool) -> Option<(Result80, i32, usize, i32)> {
     if src.decimal_len() > 100 || reduced_x87_precision() {

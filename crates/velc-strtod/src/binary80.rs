@@ -721,6 +721,11 @@ fn decimal_text80(bytes: &[u8], strict: bool, i: usize, neg: bool) -> (Result80,
             0,
         );
     }
+    #[cfg(not(velc_fp_exact_ieee))]
+    if MUSL_COMPAT && strict {
+        return ring::compact(bytes.compact_source(), true)
+            .unwrap_or_else(|| ring::scan_bounded(bytes, i, neg));
+    }
     convert_nonhex80(bytes, strict)
 }
 
