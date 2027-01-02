@@ -3,6 +3,10 @@
 use super::*;
 use vstd::raw_ptr::{PointsTo, ptr_ref};
 
+#[cfg(kani)]
+#[path = "../../../verification/bounded/stdio.rs"]
+mod bounded;
+
 verus! {
 const FLAG_OFFSET: usize = 16;
 const LINE_OFFSET: usize = 36;

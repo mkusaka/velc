@@ -60,6 +60,7 @@ HARNESSES = {
     "scan": "scanner::window scanner::decimal_field",
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "spawn": "attributes",
+    "stdio": "streams::stdio_ext::native_words streams::stdio_ext::buffer_config streams::stdio_ext::flush_all",
     "strtod": "scaled::quarters",
     "sysadmin": "all secure time_setters",
     "temp": "random_bytes",
@@ -107,6 +108,7 @@ X86 = {
     "scan": HARNESSES["scan"],
     "search": HARNESSES["search"],
     "spawn": "attributes",
+    "stdio": HARNESSES["stdio"],
     "strtod": "scaled::quarters",
     "sysadmin": HARNESSES["sysadmin"],
     "termios": HARNESSES["termios"],
@@ -171,6 +173,8 @@ COMPLETE = {
                             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
                             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
                             "posix_spawnattr_getschedparam posix_spawnattr_setschedparam"},
+    "stdio": {"streams::stdio_ext::native_words": "getw putw", "streams::stdio_ext::buffer_config": "setbuf setbuffer setlinebuf",
+              "streams::stdio_ext::flush_all": "_flushlbf"},
     "sysadmin": {"secure": "issetugid", "time_setters": "settimeofday stime"},
     "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
                 "terminal_io": "tcdrain tcsetpgrp unlockpt"},
@@ -427,6 +431,14 @@ ROWS = [
     ("accounts", "utmp.rs", "fn endutxent() {}", "fn endutxent() { crate::set_errno(7); }", "empty_databases", ("accounts", "empty account database entries preserve errno")),
     ("netdb", "reference_empty.rs", "fn sethostent(_stay: i32) {}", "fn sethostent(_stay: i32) { crate::set_errno(7); }", "empty_databases", ("netdb", "empty network database entries preserve errno")),
     ("linux", "locks.rs", "    unsafe { close(fd) }\n}", "    unsafe { close(fd ^ 1) }\n}", "locks::close_flags", ("locks", "posix_close forwards only the descriptor to close")),
+    ("stdio", "streams.rs", "fread((&raw mut value).cast(), size_of::<c_int>(), 1, stream)",
+     "fread((&raw mut value).cast(), 1, 1, stream)", "streams::stdio_ext::native_words", ("stdio", "stdio native words forward one int and the stream")),
+    ("stdio", "streams.rs", "fwrite((&raw const value).cast(), size_of::<c_int>(), 1, stream)",
+     "fwrite((&raw const value).cast(), 1, 1, stream)", "streams::stdio_ext::native_words", ("stdio", "stdio native words forward one int and the stream")),
+    ("stdio", "stdio_ext.rs", "setvbuf(p, ptr::null_mut(), 1, 0)", "setvbuf(p, ptr::null_mut(), 0, 0)",
+     "streams::stdio_ext::buffer_config", ("stdio", "stdio buffer helpers forward the native mode and extent")),
+    ("stdio", "stdio_ext.rs", "unsafe { fflush(ptr::null()) };", "unsafe { fflush((&raw const OUTPUT).cast()) };",
+     "streams::stdio_ext::flush_all", ("stdio", "_flushlbf forwards NULL to fflush")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [

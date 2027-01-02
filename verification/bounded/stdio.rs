@@ -1,0 +1,149 @@
+//! Stdio's one-call adapters in musl src/stdio/{getw,putw,setbuf,setbuffer,setlinebuf,ext}.c.
+use super::*;
+#[path = "calls.rs"]
+mod calls;
+
+static mut WORD_CALL: Option<(usize, usize, usize, Option<i32>)> = None;
+static mut WORD: i32 = 0;
+static mut ITEMS: usize = 0;
+static mut AFTER: i32 = 0;
+
+unsafe extern "C" fn read_word(
+    p: *mut c_void,
+    size: usize,
+    n: usize,
+    file: *const c_void,
+) -> usize {
+    unsafe {
+        let old = WORD_CALL;
+        assert!(old.is_none());
+        WORD_CALL = Some((file.addr(), size, n, None));
+        if ITEMS != 0 {
+            p.cast::<i32>().write(WORD);
+        }
+        calls::ERRNO = AFTER;
+        ITEMS
+    }
+}
+
+unsafe extern "C" fn write_word(
+    p: *const c_void,
+    size: usize,
+    n: usize,
+    file: *const c_void,
+) -> usize {
+    unsafe {
+        let old = WORD_CALL;
+        assert!(old.is_none());
+        WORD_CALL = Some((file.addr(), size, n, Some(p.cast::<i32>().read())));
+        calls::ERRNO = AFTER;
+        ITEMS
+    }
+}
+
+#[kani::proof]
+#[kani::stub(super::super::fread, read_word)]
+#[kani::stub(super::super::fwrite, write_word)]
+fn native_words() {
+    use calls::Argument;
+    let file: *const c_void = Argument::free();
+    let (write, ok, word, before, after): (bool, bool, i32, i32, i32) = kani::any();
+    unsafe {
+        ITEMS = usize::from(ok);
+        WORD = word;
+        calls::ERRNO = before;
+        AFTER = after;
+        let result = if write { putw(word, file) } else { getw(file) };
+        let called = WORD_CALL;
+        kani::assert(
+            called == Some((file.addr(), 4, 1, write.then_some(word))),
+            "stdio native words forward one int and the stream",
+        );
+        assert!(
+            result
+                == if !ok {
+                    -1
+                } else if write {
+                    0
+                } else {
+                    word
+                }
+        );
+        assert!(calls::ERRNO == after);
+    }
+}
+
+static mut BUFFER_CALL: Option<(usize, usize, i32, usize)> = None;
+
+unsafe extern "C" fn configure(file: *const c_void, buf: *mut u8, mode: i32, len: usize) -> i32 {
+    unsafe {
+        let old = BUFFER_CALL;
+        assert!(old.is_none());
+        BUFFER_CALL = Some((file.addr(), buf.addr(), mode, len));
+        calls::ERRNO = AFTER;
+    }
+    kani::any()
+}
+
+#[kani::proof]
+#[kani::stub(super::super::setvbuf, configure)]
+fn buffer_config() {
+    use calls::Argument;
+    let file: *const c_void = Argument::free();
+    let buf: *mut u8 = if kani::any() {
+        ptr::null_mut()
+    } else {
+        Argument::free()
+    };
+    let (len, before, after): (usize, i32, i32) = kani::any();
+    unsafe {
+        calls::ERRNO = before;
+        AFTER = after;
+        let (addr, mode, size) = match kani::any::<u8>() {
+            0 => {
+                setbuf(file, buf);
+                (buf.addr(), if buf.is_null() { 2 } else { 0 }, 1024)
+            }
+            1 => {
+                setbuffer(file, buf, len);
+                (buf.addr(), if buf.is_null() { 2 } else { 0 }, len)
+            }
+            _ => {
+                setlinebuf(file);
+                (0, 1, 0)
+            }
+        };
+        let called = BUFFER_CALL;
+        kani::assert(
+            called == Some((file.addr(), addr, mode, size)),
+            "stdio buffer helpers forward the native mode and extent",
+        );
+        assert!(calls::ERRNO == after);
+    }
+}
+
+static mut FLUSH: Option<usize> = None;
+
+unsafe extern "C" fn flush_model(file: *const c_void) -> i32 {
+    unsafe {
+        let old = FLUSH;
+        assert!(old.is_none());
+        FLUSH = Some(file.addr());
+        calls::ERRNO = AFTER;
+    }
+    kani::any()
+}
+
+#[kani::proof]
+#[kani::stub(super::super::fflush, flush_model)]
+fn flush_all() {
+    let (before, after): (i32, i32) = kani::any();
+    unsafe {
+        calls::ERRNO = before;
+        AFTER = after;
+        _flushlbf();
+        let called = FLUSH;
+        kani::assert(called == Some(0), "_flushlbf forwards NULL to fflush");
+        assert!(calls::ERRNO == after);
+    }
+}
