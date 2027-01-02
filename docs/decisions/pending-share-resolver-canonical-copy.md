@@ -10,3 +10,11 @@ inlining it into all callers. Preserve the verified byte-for-byte copy,
 terminator and untouched tail, with no resolver protocol, allocation,
 trust or ABI change. Check actual linked bytes and paired native timing
 before adoption, especially numeric and local-name lookups.
+
+The outline (53301709129) grew both x86-64 `getaddrinfo` layouts by 88 B
+(48 text, 40 read-only/unwind). It emits a 59 B `set_text` plus caller
+costs. Instead try bounded slice copies in the canonical setter and the
+search-domain join. They use the existing slice copy contract and
+compiler lowering, retain the original terminator, dot and untouched
+tail, and need no new C hook. Keep controls for a wrong terminator and
+wrong join separator.

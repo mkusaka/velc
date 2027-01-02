@@ -151,7 +151,6 @@ fn text(buf: &[u8]) -> (r: &[u8])
 }
 
 /// Store at most 255 bytes and a zero byte. The rest of `to` stays.
-#[inline(never)]
 fn set_text(to: &mut Canon, from: &[u8])
     ensures ({
         let n = if from.len() < 255 { from.len() as int } else { 255 };
@@ -159,20 +158,11 @@ fn set_text(to: &mut Canon, from: &[u8])
             && forall|i: int| n < i < 256 ==> #[trigger] final(to)@[i] == old(to)@[i]
     }),
 {
-    let mut i = 0usize;
-    while i < 255
-        invariant i <= 255, i <= from.len(), forall|j: int| 0 <= j < i ==> #[trigger] to@[j] == from@[j],
-            forall|j: int| i <= j < 256 ==> #[trigger] to@[j] == old(to)@[j],
-        ensures i <= 255, i == 255 || i == from.len(), i <= from.len(),
-            forall|j: int| 0 <= j < i ==> #[trigger] to@[j] == from@[j],
-            forall|j: int| i <= j < 256 ==> #[trigger] to@[j] == old(to)@[j],
-        decreases 255 - i,
-    {
-        let Some(&b) = from.get(i) else { break; };
-        to[i] = b;
-        i += 1;
-    }
-    to[i] = 0;
+    let i = if from.len() < 255 { from.len() } else { 255 };
+    let to: &mut [u8] = to;
+    let (head, rest) = to.split_at_mut(i);
+    head.copy_from_slice(caller::head(from, i));
+    rest[0] = 0;
 }
 
 /// Store the addresses of type `kind` in an answer behind the first `count` of
