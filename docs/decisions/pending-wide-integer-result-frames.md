@@ -1,7 +1,18 @@
 # Pending: Frame the six wide integer conversion entries
 
-**2027-01-02 · Trial**
+**2027-01-02 · Refused for proof-only landing**
 
 The six LP64 entries share a scan, but keep distinct C definitions and native sections. Prove the result, the actual end pointer written to a non-null slot, and the errno write at the existing entries. The wide source is initialized through NUL and readable even for an invalid base, since pinned musl skips wide whitespace before checking the base. A non-null `restrict` end slot is writable and need not be initialized. It may occupy bytes in the same allocation that the conversion does not access. Take the existing one-cell caller loan only after the last input read; do not require disjoint storage for the entire string including an unexamined tail. No exclusive TLS cell is borrowed on success. The proved end address names the original wide cell, including the original base on no conversion. The x86-64 projection retains the low byte of a negative `wchar_t`; AArch64 uses unsigned words. A projected zero terminates the digit scan even before a real wide NUL.
 
 I1/U3 attach the storage and erased rights; A9/E14/E16 or A9/E15 attach the proved errno write to native TLS. Preserve the scanner's measured loops; do not claim Verus proved termination through the trusted errno leaves. The first native proof trial (53318583377) refused the wrapped-address equality and calls into helpers without an empty invariant mask. Use the actual checked byte offset from the original extent and require empty invariant masks on the two local helpers. The second run (53320582566) also refused the raw equality expression under an empty mask; use the pinned address observation to test for null. The third run (53324701411) reached the linker-attribute inventory, which refused the placement of the Rust FFI warning allowance. Put the allowance before the reviewed linker-only attribute block rather than changing the check. Run 53327428307 passed the proofs, source mutants and guard corpus on both CPUs; the byte gate refused a same-sized Arm signed-converter change. Run 53330831436 restored the original wrapping address expression and proved no wrap, but retained the Arm change from TBNZ to CBNZ at the same branch target. Reuse the original one-cell caller store, proving its effect without retaining a destination loan during the scan. The existing caller loan erases and opens no invariants. Run 53334983840 rejected mutation of an exec-mode receipt slot and found an unused executable `mut` after erasure. Make the writable receipt explicitly tracked and keep the pointer-cell mutation in proof mode. Keep native code and entry ownership unchanged. Run the pinned guarded differential and the source-editing `tests/wintparse/negative.sh`; wrong wide whitespace, no-conversion offset, overflow and end/value/errno mutations must reach the corresponding proof obligations.
+
+Exact run 53337627521 passed the proofs, all five named entry controls per CPU,
+the three source edits and 1,714,788 pinned records per CPU. The fixture that
+stores the end pointer in the unread input tail also passed in both link modes.
+All four x86-64 profiles were identical. On AArch64 99 of 100 objects matched:
+at offset `0xd0` the 1,352-byte signed converter still uses `CBNZ W9` instead
+of `TBNZ W9, #0`, with the same branch target. Neither restoring the address
+arithmetic nor restoring the one-cell store eliminated it. Do not land this
+trial as a proof-only change. Keep the current entries; revisit if the proof
+preserves the native bytes or a separately reviewed native change qualifies.
+The Arm byte refusal stopped the downstream artifact audit.
