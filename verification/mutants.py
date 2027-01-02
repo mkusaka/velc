@@ -137,7 +137,7 @@ GMTIME_ADDRESS = ("civil", "standalone.rs", "__gmtime_r", "ptr_mut_write(out,", 
 ARM_SUBSTRING_KEYS = ("core", STRING + "verified_find.rs", "both_marks", "both_key_mask(p,q,first,last,", "both_key_mask(p,q,last,last,")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
-    ("wintparse", "standalone.rs", "store_end", ".with_addr(end));", ".with_addr(end.wrapping_add(4)));"),
+    ("wintparse", "standalone.rs", "store_end", ".with_addr(end),Ghost(1)", ".with_addr(end.wrapping_add(4)),Ghost(1)"),
     ("wintparse", "standalone.rs", "wcstol", "    value as c_long", "    (value ^ 1) as c_long"),
     ("wintparse", "standalone.rs", "wcstoul", "Tracked(slot),Tracked(frame))", "Tracked(slot),Tracked(frame)) ^ 1"),
     ("search", "standalone.rs", "insque", "insert_after(q, k, item), ring),", "insert_after(q, k+1, item), ring),"),

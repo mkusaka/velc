@@ -445,6 +445,7 @@ pub fn look<T>(data: *const T, i: usize, Ghost(n): Ghost<int>, Tracked(cells): T
 pub unsafe fn lend<T>(data: *mut T, n: usize) -> (r: Tracked<Cells<T>>)
     requires lendable(data, n as int),
     ensures holds(r@, data, n as int),
+    opens_invariants none
 {
     let _ = (data, n);
     Tracked::assume_new()

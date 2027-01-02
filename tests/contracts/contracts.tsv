@@ -58,7 +58,7 @@ crates/velc-base/src/caller.rs:Text::slice	common	9e644718793d	velc-base/text_sl
 crates/velc-base/src/caller.rs:cells_of	common	789023dd079d	velc-base/slices_and_cells	
 crates/velc-base/src/caller.rs:copy	common	c6548419e980	velc-base/copy_into	
 crates/velc-base/src/caller.rs:filled	common	cff03ee73d49	velc-base/slices_and_cells	
-crates/velc-base/src/caller.rs:lend	common	1a0bf221dfe1		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
+crates/velc-base/src/caller.rs:lend	common	8d26cb54f95f		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:lend_valued	common	a80c2539cebf		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:own_string	common	afeb45240e7e		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-base/src/caller.rs:prefix	common	32d21b57bffd		ghost: it returns only the permission that stands for the promise of the caller; no value to compare

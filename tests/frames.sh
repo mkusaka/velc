@@ -20,6 +20,7 @@ names=(
     strings/copy-pad
     strings/key-mask
     civil/frame
+    wintparse/end-frame
     search/queue-frame
     stdio-ext/config-frame
     stdio-ext/status-frame

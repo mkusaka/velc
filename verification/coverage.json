@@ -7008,7 +7008,7 @@
       "base::raw::errno_pointer"
     ],
     "property": "The six C entries return the exact wide-scanner LP64 result, store the same-provenance original wide unit in the optional end cell, and write thread errno exactly once for EINVAL or ERANGE and never on success. Whitespace, digit and overflow scans retain their decreases measures.",
-    "trust": "I1/U3 supply the readable wide string and separate optional writable end cell. A9 attaches the framed store to actual errno, with E14/E16 on Arm or E15 on x86-64. The word-to-byte projection follows each target's wchar_t signedness.",
+    "trust": "I1/U3 supply the readable wide string and lend the optional writable end cell only after the input reads. A9 attaches the framed store to actual errno, with E14/E16 on Arm or E15 on x86-64. The word-to-byte projection follows each target's wchar_t signedness.",
     "remaining": "The errno TLS leaves are trusted; there is no whole-route Verus termination claim through those leaves."
   },
   {

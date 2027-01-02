@@ -5,31 +5,26 @@ use core::ffi::{c_int, c_long, c_longlong, c_ulong, c_ulonglong};
 use errno::{Frame, set_framed};
 use velc_base::caller;
 use velc_base::errno;
-use vstd::{
-    prelude::*,
-    raw_ptr::{PointsTo, ptr_mut_write},
-};
+use vstd::prelude::*;
 #[path = "../../velc-intparse/src/scanner.rs"]
 mod scanner;
-use caller::{Cells, look};
+use caller::{Cells, lend, look, put};
 #[cfg(verus_keep_ghost)]
-use caller::{holds, inside, place, valued};
+use caller::{holds, inside, lendable, place, valued};
 
 type CodeUnit = i32;
 const _: () = {
     assert!(size_of::<Ghost<Seq<CodeUnit>>>() == 0);
     assert!(size_of::<Tracked<&Cells<CodeUnit>>>() == 0);
-    assert!(size_of::<Tracked<&mut Option<PointsTo<*mut CodeUnit>>>>() == 0);
+    assert!(size_of::<Tracked<&mut Option<Cells<*mut CodeUnit>>>>() == 0);
     assert!(size_of::<Tracked<&mut Frame>>() == 0);
 };
 
 verus! {
 /// A readable wide string and an optional writable end cell, which need not be initialized.
 #[inline(always)]
-pub closed spec fn given(s:*const i32, end:*mut *mut i32, raw:Seq<i32>,
-    cells:Cells<i32>, slot:Option<PointsTo<*mut i32>>)->bool {
-    read_by(cells,s,raw) && terminated(raw) &&
-        (end@.addr!=0 ==> slot is Some && slot->0.ptr()==end)
+pub closed spec fn given(s:*const i32, end:*mut *mut i32, raw:Seq<i32>, cells:Cells<i32>)->bool {
+    read_by(cells,s,raw) && terminated(raw) && (end@.addr!=0 ==> lendable(end,1))
 }
 spec fn terminated(w:Seq<CodeUnit>)->bool {
     0<w.len() && w.len()<=isize::MAX as int && w[w.len()-1]==0 &&
@@ -160,15 +155,20 @@ proof fn end_pointer_is_cell(s:*const CodeUnit,cells:Cells<CodeUnit>,n:int,i:usi
     assert(cells.map.dom().contains(i as int));
 }
 
-spec fn end_effect(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize,
-    before:Option<PointsTo<*mut CodeUnit>>,after:Option<PointsTo<*mut CodeUnit>>)->bool {
-    if d@.addr==0 { after==before }
-    else { after is Some && after->0.ptr()==d && after->0.is_init() && after->0.value()==end_at(s,i) }
+spec fn stored_end(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize,after:Cells<*mut CodeUnit>)->bool {
+    &&& holds(after,d,1)
+    &&& after.map[0].is_init()
+    &&& after.map[0].value()==end_at(s,i)
+}
+
+spec fn end_effect(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize,after:Option<Cells<*mut CodeUnit>>)->bool {
+    if d@.addr==0 { after is None }
+    else { after is Some && stored_end(s,d,i,after->0) }
 }
 
 #[inline(always)]
 pub closed spec fn converted(s:*const i32,d:*mut *mut i32,raw:Seq<i32>,cells:Cells<i32>,
-    base:i32,signed:bool,value:u64,before:Option<PointsTo<*mut i32>>,after:Option<PointsTo<*mut i32>>,
+    base:i32,signed:bool,value:u64,after:Option<Cells<*mut i32>>,
     prior:Frame,next:Frame)->bool {
     exists |start:usize, view:Seq<u8>, parsed:scanner::Scan|
         #![trigger projected(raw,start as int,view), scanner::scan_result(view,base,signed,false,parsed)]
@@ -178,15 +178,17 @@ pub closed spec fn converted(s:*const i32,d:*mut *mut i32,raw:Seq<i32>,cells:Cel
             &&& skipped(raw,start as int) && !wspace(raw[start as int])
             &&& scanner::scan_result(view,base,signed,false,parsed) && parsed.value==value
             &&& i<raw.len() && end_at(s,i)==cells.map[i as int].ptr()
-            &&& end_effect(s,d,i,before,after)
+            &&& end_effect(s,d,i,after)
             &&& if parsed.err==0 { prior==next } else { Frame::wrote(prior,next,parsed.err) }
         }
 }
 
+/// # Safety
+/// The end cell is writable now; the input is not read again.
 #[inline(always)]
-fn store_end(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize,Tracked(slot):Tracked<&mut PointsTo<*mut CodeUnit>>)
-    requires old(slot).ptr()==d, s@.addr+4*i<=usize::MAX,
-    ensures final(slot).ptr()==d, final(slot).is_init(), final(slot).value()==end_at(s,i),
+unsafe fn store_end(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize)->(out:Tracked<Cells<*mut CodeUnit>>)
+    requires lendable(d,1), s@.addr+4*i<=usize::MAX,
+    ensures stored_end(s,d,i,out@),
     opens_invariants none
 {
     proof {
@@ -199,15 +201,17 @@ fn store_end(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize,Tracked(slot):Tracke
         assert(i.wrapping_mul(4) as int==4*i);
         assert(end as int==s@.addr+4*i);
     }
-    ptr_mut_write(d,Tracked(slot),(s as *mut CodeUnit).with_addr(end));
+    let mut slot=unsafe{lend(d,1)};
+    put(d,0,(s as *mut CodeUnit).with_addr(end),Ghost(1),Tracked(slot.borrow_mut()));
+    slot
 }
 
 #[inline(never)]
-fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
+unsafe fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<PointsTo<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(value:u64)
-    requires given(s,end,raw,*cells,*old(slot)),
-    ensures converted(s,end,raw,*cells,base,SIGNED,value,*old(slot),*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(value:u64)
+    requires given(s,end,raw,*cells),
+    ensures converted(s,end,raw,*cells,base,SIGNED,value,*final(slot),*old(frame),*final(frame)),
     opens_invariants none
 {
     let start=skip(s,Ghost(raw),Tracked(cells));
@@ -219,13 +223,16 @@ fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_in
         assert(i<raw.len());
         end_pointer_is_cell(s,*cells,raw.len() as int,i);
     }
+    proof {*slot=None;}
     if end.addr()!=0 {
         let offset=finish(start,Ghost(raw.len() as int),parsed.end);
-        store_end(s,end,offset,Tracked(slot.tracked_borrow_mut()));
+        // SAFETY: the caller permits the end store after the last read.
+        let Tracked(written)=unsafe{store_end(s,end,offset)};
+        proof {*slot=Some(written);}
     }
-    assert(end_effect(s,end,i,*old(slot),*slot));
+    assert(end_effect(s,end,i,*slot));
     if parsed.err!=0 {set_framed(parsed.err,Tracked(frame));}
-    assert(converted(s,end,raw,*cells,base,SIGNED,parsed.value,*old(slot),*slot,*old(frame),*frame));
+    assert(converted(s,end,raw,*cells,base,SIGNED,parsed.value,*slot,*old(frame),*frame));
     parsed.value
 }
 
@@ -237,15 +244,15 @@ fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_in
 #[unsafe(link_section = ".text.velc.wcstol")]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
-/// if non-null, an aligned, writable, non-overlapping end pointer.
+/// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstol(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<PointsTo<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_long)
-    requires given(s,end,raw,*cells,*old(slot)),
-    ensures converted(s,end,raw,*cells,base,true,r as u64,*old(slot),*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_long)
+    requires given(s,end,raw,*cells),
+    ensures converted(s,end,raw,*cells,base,true,r as u64,*final(slot),*old(frame),*final(frame)),
     opens_invariants none
 {
-    let value=convert::<true>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame));
+    let value=unsafe{convert::<true>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))};
     assert(value as i64 as u64==value) by(bit_vector);
     value as c_long
 }
@@ -256,15 +263,15 @@ pub unsafe extern "C" fn wcstol(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_
 #[unsafe(link_section = ".text.velc.wcstoll")]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
-/// if non-null, an aligned, writable, non-overlapping end pointer.
+/// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstoll(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<PointsTo<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_longlong)
-    requires given(s,end,raw,*cells,*old(slot)),
-    ensures converted(s,end,raw,*cells,base,true,r as u64,*old(slot),*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_longlong)
+    requires given(s,end,raw,*cells),
+    ensures converted(s,end,raw,*cells,base,true,r as u64,*final(slot),*old(frame),*final(frame)),
     opens_invariants none
 {
-    let value=convert::<true>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame));
+    let value=unsafe{convert::<true>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))};
     assert(value as i64 as u64==value) by(bit_vector);
     value as c_longlong
 }
@@ -275,15 +282,15 @@ pub unsafe extern "C" fn wcstoll(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c
 #[unsafe(link_section = ".text.velc.wcstoimax")]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
-/// if non-null, an aligned, writable, non-overlapping end pointer.
+/// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstoimax(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<PointsTo<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:i64)
-    requires given(s,end,raw,*cells,*old(slot)),
-    ensures converted(s,end,raw,*cells,base,true,r as u64,*old(slot),*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:i64)
+    requires given(s,end,raw,*cells),
+    ensures converted(s,end,raw,*cells,base,true,r as u64,*final(slot),*old(frame),*final(frame)),
     opens_invariants none
 {
-    let value=convert::<true>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame));
+    let value=unsafe{convert::<true>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))};
     assert(value as i64 as u64==value) by(bit_vector);
     value as i64
 }
@@ -294,15 +301,15 @@ pub unsafe extern "C" fn wcstoimax(s:*const CodeUnit,end:*mut *mut CodeUnit,base
 #[unsafe(link_section = ".text.velc.wcstoul")]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
-/// if non-null, an aligned, writable, non-overlapping end pointer.
+/// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstoul(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<PointsTo<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_ulong)
-    requires given(s,end,raw,*cells,*old(slot)),
-    ensures converted(s,end,raw,*cells,base,false,r,*old(slot),*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_ulong)
+    requires given(s,end,raw,*cells),
+    ensures converted(s,end,raw,*cells,base,false,r,*final(slot),*old(frame),*final(frame)),
     opens_invariants none
 {
-    convert::<false>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))
+    unsafe{convert::<false>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))}
 }
 
 #[allow(improper_ctypes_definitions)]
@@ -311,15 +318,15 @@ pub unsafe extern "C" fn wcstoul(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c
 #[unsafe(link_section = ".text.velc.wcstoull")]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
-/// if non-null, an aligned, writable, non-overlapping end pointer.
+/// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstoull(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<PointsTo<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_ulonglong)
-    requires given(s,end,raw,*cells,*old(slot)),
-    ensures converted(s,end,raw,*cells,base,false,r,*old(slot),*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:c_ulonglong)
+    requires given(s,end,raw,*cells),
+    ensures converted(s,end,raw,*cells,base,false,r,*final(slot),*old(frame),*final(frame)),
     opens_invariants none
 {
-    convert::<false>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))
+    unsafe{convert::<false>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))}
 }
 
 #[allow(improper_ctypes_definitions)]
@@ -328,14 +335,14 @@ pub unsafe extern "C" fn wcstoull(s:*const CodeUnit,end:*mut *mut CodeUnit,base:
 #[unsafe(link_section = ".text.velc.wcstoumax")]
 /// # Safety
 /// C caller provides a readable NUL-terminated wchar_t string and,
-/// if non-null, an aligned, writable, non-overlapping end pointer.
+/// if non-null, an aligned end cell writable after the input has been read.
 pub unsafe extern "C" fn wcstoumax(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
-    Tracked(slot):Tracked<&mut Option<PointsTo<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:u64)
-    requires given(s,end,raw,*cells,*old(slot)),
-    ensures converted(s,end,raw,*cells,base,false,r,*old(slot),*final(slot),*old(frame),*final(frame)),
+    Tracked(slot):Tracked<&mut Option<Cells<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(r:u64)
+    requires given(s,end,raw,*cells),
+    ensures converted(s,end,raw,*cells,base,false,r,*final(slot),*old(frame),*final(frame)),
     opens_invariants none
 {
-    convert::<false>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))
+    unsafe{convert::<false>(s,end,base,Ghost(raw),Tracked(cells),Tracked(slot),Tracked(frame))}
 }
 }
