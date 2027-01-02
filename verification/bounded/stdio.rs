@@ -269,6 +269,66 @@ fn frame(f: &File, expected: Metadata, before: i32) {
     assert!(unsafe { calls::ERRNO } == before);
 }
 
+// musl 1.2.6 src/stdio/setvbuf.c does not examine the replacement bytes.
+#[kani::proof]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn stream_setup() {
+    use core::mem::MaybeUninit;
+    let (f, mut want, flags, mut metadata) = symbolic_file();
+    let (mode, before, size, address, sample, old, real): (i32, i32, usize, usize, u8, u8, bool) =
+        kani::any();
+    let pos = usize::from(sample % 34);
+    let mut room = [MaybeUninit::<u8>::uninit(); 34];
+    room[pos].write(old);
+    let (buf, size) = if real {
+        (room.as_mut_ptr().wrapping_add(1).cast(), size % 33)
+    } else {
+        (ptr::without_provenance_mut(address), size)
+    };
+    let valid = (0..=2).contains(&mode);
+    let replace = (0..2).contains(&mode) && !buf.is_null() && size >= 8;
+    kani::assume(!replace || buf.addr().checked_add(size).is_some());
+    if replace {
+        if want[0] == 0 && want[4] == 0 {
+            want[2] = 0;
+        }
+        want[6] = buf.addr() + 8;
+        want[7] = size - 8;
+    } else if mode == 2 {
+        want[7] = 0;
+    }
+    metadata.cells[3] = if mode == 1 && want[7] != 0 {
+        i32::from(b'\n')
+    } else {
+        -1
+    };
+    unsafe {
+        calls::ERRNO = before;
+        let result = super::super::setvbuf(
+            (&raw const f).cast(),
+            buf,
+            mode,
+            size,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+        );
+        assert!(result == if valid { 0 } else { -1 });
+        assert!(room[pos].assume_init() == old);
+    }
+    let at = usize::from(kani::any::<u8>() & 7);
+    kani::assert(
+        crate::buffer::bounded_image::image(f.buffer())[at] == want[at],
+        "setvbuf keeps live windows and configures only the offered backing",
+    );
+    kani::assert(
+        f.line_byte.get() == metadata.cells[3],
+        "setvbuf applies line buffering to every live backend",
+    );
+    assert!(f.flags.get() == if valid { flags | 64 } else { flags });
+    frame(&f, metadata, before);
+}
+
 #[kani::proof]
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn unread_window() {
