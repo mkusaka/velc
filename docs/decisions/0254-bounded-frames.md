@@ -10,6 +10,9 @@ when it is nonzero and must fail at the `getw` result assertion.
 The unlocked stdio checks now compare all live `FILE` members and every
 buffer word not specified to change. Symbolic stream metadata includes the
 backend, cookie, list links, line storage, encoding and both lock words.
+The backend is any of the seven that a live stream can have: descriptor,
+first write, cookie, and the four memory streams. A second control clears
+the cookie only on the last five.
 Addresses are opaque and no buffer data, I/O, locking or ordering is proved.
 The cookie-clearing control must fail at the metadata frame assertion.
 

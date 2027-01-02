@@ -48,7 +48,13 @@ unsafe fn chdir_kernel(
             let name = core::ptr::with_exposed_provenance::<u8>(a);
             let (built, _) = PROC_NAME.unwrap();
             kani::assert(
-                a == built && name.add(at).read() == if at + 1 < NAME_BYTES { NAME_IMAGE[at] } else { 0 },
+                a == built
+                    && name.add(at).read()
+                        == if at + 1 < NAME_BYTES {
+                            NAME_IMAGE[at]
+                        } else {
+                            0
+                        },
                 "fchdir forwards the procfd path unchanged",
             );
         }

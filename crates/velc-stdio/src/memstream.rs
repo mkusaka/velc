@@ -541,19 +541,19 @@ proof fn product(n: int, limit: int, width: int)
 }
 }
 
-static FIXED: Backend = Backend {
+pub(super) static FIXED: Backend = Backend {
     read: fixed_read,
     write: fixed_write,
     seek: |f, off, whence| sought(state::<Area>(f).memory.seek(off, whence)),
     close: |_| 0,
 };
-static GROWING: Backend = Backend {
+pub(super) static GROWING: Backend = Backend {
     read: |_, _, _| 0,
     write: growing_write,
     seek: |f, off, whence| sought(state::<Storage<1>>(f).memory.seek(off, whence)),
     close: |_| 0,
 };
-static WIDE: Backend = Backend {
+pub(super) static WIDE: Backend = Backend {
     read: |_, _, _| 0,
     write: wide_write,
     seek: |f, off, whence| {
@@ -566,7 +566,7 @@ static WIDE: Backend = Backend {
     },
     close: |_| 0,
 };
-static SOURCE: Backend = Backend {
+pub(super) static SOURCE: Backend = Backend {
     read: source_read,
     write: |_, _, _| 0,
     seek: |_, _, _| -1,
