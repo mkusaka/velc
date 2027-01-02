@@ -7,10 +7,8 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <sys/mman.h>
-#include <sys/ptrace.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
-#include <sys/user.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <ucontext.h>
@@ -208,7 +206,14 @@ static void child_crashed(int number, siginfo_t *info, void *context)
 #endif
 	leave(98);
 }
+static void limits(void)
+{
+	setrlimit(RLIMIT_CPU, &(struct rlimit){2, 4});
+	setrlimit(RLIMIT_AS, &(struct rlimit){1ul << 32, 1ul << 32});
+}
 #ifdef __x86_64__
+#include <sys/ptrace.h>
+#include <sys/user.h>
 /* The handler of a child sees only the 0 that it came to, not who sent it there:
  * the work again, one instruction at a time. 0 if it does not get to 0 again. */
 static uint64_t before_zero(void (*work)(void))
@@ -219,6 +224,7 @@ static uint64_t before_zero(void (*work)(void))
 	pid_t p = fork();
 	if (p < 0) die("fuzz: fork\n");
 	if (!p) {
+		limits();
 		if (ptrace(PTRACE_TRACEME, 0, 0, 0) || raise(SIGSTOP)) die("fuzz: ptrace\n");
 		work();
 		leave(0);
@@ -253,8 +259,7 @@ int in_child(void (*work)(void), unsigned long *pc, unsigned long *address)
 		static const int fatal[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP, SIGXCPU, SIGSYS};
 		struct sigaction act = {.sa_sigaction = child_crashed, .sa_flags = SA_SIGINFO | SA_ONSTACK};
 		for (unsigned i = 0; i < sizeof fatal / sizeof *fatal; i++) sigaction(fatal[i], &act, 0);
-		setrlimit(RLIMIT_CPU, &(struct rlimit){2, 4});
-		setrlimit(RLIMIT_AS, &(struct rlimit){1ul << 32, 1ul << 32});
+		limits();
 		work();
 		leave(0);
 	}

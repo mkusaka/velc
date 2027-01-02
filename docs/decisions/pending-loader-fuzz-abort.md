@@ -36,5 +36,5 @@ the word at the top of the stack (blind to a jump or return to 0).
 
 The last line of `tests/fuzz/regress/loader.txt` is a `DT_INIT` at the first PLT
 entry. It is reported without the repair and excused with it. A loader changed to
-call address 0 in `dlsym` is still reported (run 53324121220,
+call address 0 in `dlopen` is still reported (run 53324121220,
 which also fuzzed the target for 900 s without a finding).
