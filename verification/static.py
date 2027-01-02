@@ -728,7 +728,7 @@ BLOCKS = "heap::entry::request heap::boxed heap::unboxed heap::checked_release h
 # The auxiliary vector and the environment.
 START = "program_name::basename auxv::aux_field auxv::empty_aux auxv::aux_update auxv::environment_words auxv::startup auxv::lookup auxv::privilege_step environment::name_bytes environment::compare environment::search environment::advance"
 BYTES = "dup::write_duplicate dup::duplicate dup::strdup dup::strndup scans::given scans::read scans::width scans::fill_byte "\
-        "scale::narrow scale::plan scale::plan32 scale::scale32_word scale::quiet32 scale::quiet64 "\
+        "scale::narrow scale::plan scale::plan32 scale::scale32_word scale::quiet32 scale::quiet64 scale::nan scale::nanf "\
         "wmem::span wmem::read_word wmem::first wmem::cmp wmem::uniform wmem::fill wmem::wmemchr wmem::wmemcmp"
 # The entries with a contract.
 ATTRIBUTES = "attributes::stack_ok attributes::guard_ok attributes::field_ok attributes::clock_ok attributes::scope_result attributes::pack attributes::table_bytes attributes::table_offset attributes::default_stack attributes::modular_add attributes::modular_sub attributes::kernel_error attributes::normal_default attributes::default_parts attributes::default_word attributes::merge_defaults attributes::init_thread attributes::init_word attributes::initialized_image attributes::read_int_attr attributes::set_int_attr attributes::set_guard attributes::set_stack attributes::encode_word attributes::word_admit attributes::update_word attributes::decode_mutex_type attributes::decode_mutex_robust attributes::decode_mutex_protocol attributes::decode_mutex_shared attributes::decode_cond_clock attributes::decode_cond_shared attributes::decode_barrier_shared"

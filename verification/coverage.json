@@ -7824,7 +7824,7 @@
       "bytes::scale::quiet32",
       "bytes::scale::quiet64"
     ],
-    "property": "The C entries return the exact positive quiet NaN words 0x7ff8000000000000 and 0x7fc00000 and never use the unrestricted tag pointer.",
+    "property": "The C entries return the exact positive quiet NaN words 0x7ff8000000000000 and 0x7fc00000 and never read the unrestricted tag pointer.",
     "trust": "H1 connects the verified IEEE word to the returned scalar. The ordinary C ABI and compiler lowering are checked natively, not modeled as floating-environment operations.",
     "remaining": "No hardware floating-environment proof."
   },

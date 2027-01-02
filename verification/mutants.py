@@ -3903,8 +3903,8 @@ X86_ENV = [
 ]
 X86_THREAD_SELF = ("thread_unit", "standalone.rs", "__velc_self/2", "\n    current_record()\n", "\n    core::ptr::null_mut()\n")
 SCALAR_NAN = [
-    ("velc-c", "math.rs", "nan", "decode_binary64(scale::quiet64())", "decode_binary64(scale::quiet64() ^ 1)"),
-    ("velc-c", "math.rs", "nanf", "decode_binary32(scale::quiet32())", "decode_binary32(scale::quiet32() ^ 1)"),
+    ("velc-c", "math.rs", "nan", "decode_binary64(scale::nan(tag))", "decode_binary64(scale::nan(tag) ^ 1)"),
+    ("velc-c", "math.rs", "nanf", "decode_binary32(scale::nanf(tag))", "decode_binary32(scale::nanf(tag) ^ 1)"),
 ]
 ROWS += SCALAR_NAN
 POST_ONLY += [*SCALAR_NAN, X86_RECORD_HEAD, ARM_RECORD_HEAD, *X86_DECOMP, *ARM_INTEGER, *ARM_SELECTION,

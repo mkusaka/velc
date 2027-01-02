@@ -278,7 +278,7 @@ pub fn scalbnf(x: f32, n: i32) -> (r: f32)
 
 verus! {
 #[inline]
-pub const fn quiet32()->(r:u32)
+const fn quiet32()->(r:u32)
     ensures r==0x7fc00000,
         r>>31==0, (r>>23)&255==255, r&0x7fffff==0x400000
 {
@@ -289,7 +289,7 @@ pub const fn quiet32()->(r:u32)
 }
 
 #[inline]
-pub const fn quiet64()->(r:u64)
+const fn quiet64()->(r:u64)
     ensures r==0x7ff8000000000000,
         r>>63==0, (r>>52)&2047==2047, r&0xfffffffffffff==0x8000000000000
 {
@@ -297,6 +297,21 @@ pub const fn quiet64()->(r:u64)
     assert(r==0x7ff8000000000000 && r>>63==0 && (r>>52)&2047==2047 && r&0xfffffffffffff==0x8000000000000)
         by(bit_vector) requires r==(0x7ffu64 << 52) | (1u64 << 51);
     r
+}
+
+// Pinned musl ignores the tag. The C entries transport the checked words.
+#[inline]
+pub fn nan(_tag: *const core::ffi::c_char) -> (r: u64)
+    ensures r == 0x7ff8_0000_0000_0000,
+{
+    quiet64()
+}
+
+#[inline]
+pub fn nanf(_tag: *const core::ffi::c_char) -> (r: u32)
+    ensures r == 0x7fc0_0000,
+{
+    quiet32()
 }
 }
 
