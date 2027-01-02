@@ -39,8 +39,15 @@ def render(rows):
     for p, (first, stop) in enumerate(zip(planes, planes[1:])):
         assert all((p << 24) | (low[i] << 8) | selectors[i] == ends[i]
                    for i in range(first, stop))
+    latin = []
+    i = 0
+    for cp in range(256):
+        while low[i] < cp:
+            i += 1
+        latin.append(i)
+    assert latin[-1] < min(256, planes[1])
     for name, kind, values in (("LOW", "u16", low), ("SELECTORS", "u8", selectors),
-                               ("PLANES", "u16", planes)):
+                               ("PLANES", "u16", planes), ("LATIN", "u8", latin)):
         out.append("];")
         out.append(f"pub(super) const {name}: [{kind}; {len(values)}] = [")
         for i in range(0, len(values), 16):

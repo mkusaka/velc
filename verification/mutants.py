@@ -2205,6 +2205,7 @@ ROWS = [
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(next))).prev = prev;", "tracked_borrow_mut(next))).prev = item;"),
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(prev))).next = next;", "tracked_borrow_mut(prev))).prev = next;"),
     ("intparse", "standalone.rs", "a64l", "s as *const u8, i, Ghost", "s as *const u8, i + 1, Ghost"),
+    ("wctype", "standalone.rs", "find", "*table.latin.get(c as usize)? as usize", "(*table.latin.get(c as usize)? ^ 1) as usize"),
     ("wctype", "standalone.rs", "plane_for", "let base = c & 0xffff0000;", "let base = c & 0xfffe0000;"),
     ("wctype", "standalone.rs", "bounds_at", "prev as u32 + 1", "prev as u32"),
     ("wctype", "standalone.rs", "unpack", "get(slot as usize)", "get((slot & 127) as usize)"),

@@ -40,6 +40,17 @@ const _: () = {
         i += 1;
     }
     assert!(next == 0x110000 && plane == 17 && table::PLANES[0] == 0);
+    let mut cp = 0;
+    while cp < 256 {
+        let row = table::LATIN[cp] as usize;
+        let lo = if row == 0 {
+            0
+        } else {
+            (ends[row - 1] >> 8) + 1
+        };
+        assert!(row < table::PLANES[1] as usize && lo <= cp as u32 && cp as u32 <= ends[row] >> 8);
+        cp += 1;
+    }
 };
 
 verus! {
@@ -50,6 +61,7 @@ struct Table {
     ends: [u16; table::LOW.len()],
     selectors: [u8; table::SELECTORS.len()],
     planes: [u16; 18],
+    latin: [u8; 256],
     codes: [(u16, u8, u8); table::CODES.len()],
     deltas: [i32; table::DELTAS.len()],
 }
@@ -60,6 +72,7 @@ spec fn encodes(table: &Table, t: Seq<Row>) -> bool {
     &&& table.ends@ == table::LOW@
     &&& table.selectors@ == table::SELECTORS@
     &&& table.planes@ == table::PLANES@
+    &&& table.latin@ == table::LATIN@
 }
 
 exec static PACKED: Table
@@ -67,7 +80,7 @@ exec static PACKED: Table
 {
     proof { reveal(encodes); reveal(packed_rows); }
     Table { ends: table::LOW, selectors: table::SELECTORS, planes: table::PLANES,
-            codes: table::CODES, deltas: table::DELTAS }
+            latin: table::LATIN, codes: table::CODES, deltas: table::DELTAS }
 }
 
 spec fn class_bit(tag: usize) -> u32 {
@@ -521,6 +534,48 @@ proof fn beyond_unicode(t: Seq<Row>, c: u32)
     }
 }
 
+spec fn latin_slot(c: int) -> bool {
+    let i = table::LATIN@[c] as int;
+    let lo = if i == 0 { 0int } else { (table::ENDS@[i-1] >> 8) as int + 1 };
+    i < table::PLANES@[1] && lo <= c <= (table::ENDS@[i] >> 8) as int
+}
+
+spec fn latin_chunk(lo: int, hi: int) -> bool
+    decreases hi - lo,
+{
+    if lo >= hi { true }
+    else if hi == lo + 1 { latin_slot(lo) }
+    else {
+        let mid = lo + (hi-lo)/2;
+        latin_chunk(lo, mid) && latin_chunk(mid, hi)
+    }
+}
+
+proof fn latin_chunk_slot(lo: int, hi: int, c: int)
+    requires lo <= c < hi, latin_chunk(lo, hi),
+    ensures latin_slot(c),
+    decreases hi-lo,
+{
+    if hi > lo+1 {
+        let mid = lo+(hi-lo)/2;
+        if c < mid { latin_chunk_slot(lo, mid, c); }
+        else { latin_chunk_slot(mid, hi, c); }
+    }
+}
+
+proof fn packed_latin(c: int)
+    requires 0 <= c < 256,
+    ensures latin_slot(c),
+{
+    if c < 128 {
+        assert(latin_chunk(0,128)) by(compute_only);
+        latin_chunk_slot(0,128,c);
+    } else {
+        assert(latin_chunk(128,256)) by(compute_only);
+        latin_chunk_slot(128,256,c);
+    }
+}
+
 proof fn within_row(t: Seq<Row>, i: usize, row: Row, c: u32)
     requires certificate(t), contains(t, i as int, c), row == t[i as int],
     ensures found(t, c, Some((i,row))),
@@ -534,8 +589,23 @@ fn find(table: &Table, c: u32, Ghost(t): Ghost<Seq<Row>>) -> (r: Option<(usize, 
         proof { beyond_unicode(t, c); }
         return None;
     }
-    let p = plane_for(table, c, Ghost(t))?;
-    let (i, lo, hi) = locate(table, p, c, Ghost(t))?;
+    let (i, lo, hi) = if c < 256 {
+        let p = Plane { first: 0, stop: table::PLANES[1] as usize, base: 0 };
+        let i = *table.latin.get(c as usize)? as usize;
+        proof {
+            reveal(encodes);
+            packed_plane(0);
+            packed_latin(c as int);
+            certificate_order(t);
+            assert(plane_span(t, p));
+            assert(contains(t, i as int, c));
+        }
+        let (lo, hi) = bounds_at(table, p, i, Ghost(t))?;
+        (i, lo, hi)
+    } else {
+        let p = plane_for(table, c, Ghost(t))?;
+        locate(table, p, c, Ghost(t))?
+    };
     let row = unpack(table, i, lo, hi, Ghost(t))?;
     proof { within_row(t, i, row, c); }
     Some((i, row))

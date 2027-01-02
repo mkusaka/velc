@@ -31,4 +31,11 @@ wide-alpha up to +39.63%/+3.226 ns. Eliminate reattaching the plane
 base on each comparison; restore the full bounds only on a hit. The
 revised verification job (53290347517) found a ghost index typed as
 `usize` although proof subtraction returns `int`; use an integer index
-in the lemma.
+in the lemma. Comparing local bounds (53291650765) saved 3,080 B per
+layout and removed the tag, nested and back-reference losses, but still
+failed 18 joint rows: Unicode class (4), alphabetic (4), lower (4),
+upper (4), and fnmatch (2). Worst direct alphabetic +30.38%/+3.275 ns;
+worst Unicode class +13.76%/+42.324 ns. Full Unicode and saved corpus
+still passed. Latin-1 ends at row 31, so a checked 256-byte direct row
+index can avoid searching for those common points. Check every one
+against the original bounds; a wrong index is distinct at U+0041.
