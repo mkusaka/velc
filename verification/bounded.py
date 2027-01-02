@@ -554,7 +554,7 @@ def command(kani, tree, target, harness):
     env = {**os.environ, "PATH": f"{kani}/bin:{os.environ['PATH']}", "CARGO_TARGET_DIR": str(target)}
     module, _, name = harness.rpartition("::")
     path = "::".join(filter(None, (module, "bounded", name)))
-    replay = ["--concrete-playback", "print"] if name == "host_names" else []
+    replay = ["-Z", "concrete-playback", "--concrete-playback", "print"] if name == "host_names" else []
     run = subprocess.run([f"{kani}/bin/cargo-kani", "kani", "-Z", "stubbing", "-Z", "unstable-options",
                           "--ignore-global-asm", "--exact", "--harness", path, *replay],
                          cwd=tree, env=env, text=True, capture_output=True)
