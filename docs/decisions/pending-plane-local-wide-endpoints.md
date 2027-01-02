@@ -39,3 +39,6 @@ worst Unicode class +13.76%/+42.324 ns. Full Unicode and saved corpus
 still passed. Latin-1 ends at row 31, so a checked 256-byte direct row
 index can avoid searching for those common points. Check every one
 against the original bounds; a wrong index is distinct at U+0041.
+Verification 53291643385 stuck on a narrowing `clip(u16, ...)` in the
+chunk evaluator above plane zero. State the exact low-end mask in the
+certificate so the evaluator can reduce it without a narrowing cast.

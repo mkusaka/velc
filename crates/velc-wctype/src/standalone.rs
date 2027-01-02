@@ -221,7 +221,8 @@ spec fn valid_slot(ends: Seq<u32>, i: int) -> bool {
     let mask = mask as u32;
     let (lower, upper) = (delta_at(table::DELTAS@, l as int), delta_at(table::DELTAS@, u as int));
     0 <= slot < table::CODES@.len() && l < table::DELTAS@.len() && u < table::DELTAS@.len()
-        && table::LOW@[i] == hi as u16 && table::SELECTORS@[i] == slot as u8
+        && table::LOW@[i] as u32 == (ends[i] >> 8) & 65535u32
+        && table::SELECTORS@[i] as int == slot
         && lo <= hi <= 0x10ffff && mask <= 0xfff
         && 0 <= lo + lower as int && hi + lower as int <= 0x10ffff
         && 0 <= lo + upper as int && hi + upper as int <= 0x10ffff
@@ -455,8 +456,9 @@ proof fn plane_end(table: &Table, t: Seq<Row>, p: Plane, i: int)
     let end = t[i].1;
     let base = p.base;
     assert(base <= end <= (base | 65535u32));
-    assert(base as u64 + end as u16 as u64 == end as u64) by(bit_vector)
-        requires base & 65535 == 0, base <= end <= (base | 65535u32);
+    let low = table.ends@[i] as u32;
+    assert(base as u64 + low as u64 == end as u64) by(bit_vector)
+        requires base & 65535 == 0, base <= end <= (base | 65535u32), low == end & 65535u32;
 }
 
 #[inline(always)]
