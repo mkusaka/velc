@@ -3754,9 +3754,33 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
         exception_policy(inexact && !unrounded, false, false),
     )
 }
+/// Where a text entry publishes its end pointer: `base + unit * used`. The x87 stage of the
+/// hexadecimal form stores it after the result and before the output cast, as musl does.
+#[derive(Clone, Copy)]
+#[cfg_attr(velc_fp_exact_ieee, allow(dead_code))]
+struct End {
+    slot: *mut usize,
+    base: usize,
+    unit: usize,
+}
+
+impl End {
+    const NONE: End = End {
+        slot: core::ptr::null_mut(),
+        base: 0,
+        unit: 0,
+    };
+}
+
 #[inline(always)]
-fn conversion(bytes: &(impl Units + ?Sized), f: F, strict: bool, narrow: bool) -> (u64, usize) {
-    conversion_started(bytes, f, strict, narrow, real_start(bytes))
+fn conversion(
+    bytes: &(impl Units + ?Sized),
+    f: F,
+    strict: bool,
+    narrow: bool,
+    out: End,
+) -> (u64, usize) {
+    conversion_started(bytes, f, strict, narrow, real_start(bytes), out)
 }
 
 #[inline(always)]
@@ -3766,10 +3790,11 @@ fn conversion_started(
     strict: bool,
     narrow: bool,
     start: (usize, bool),
+    #[cfg_attr(velc_fp_exact_ieee, allow(unused_variables))] out: End,
 ) -> (u64, usize) {
     #[cfg(not(velc_fp_exact_ieee))]
     if hex::prefixed(bytes, start.0) {
-        let (r, used) = hex::read(bytes, start.0 + 2, start.1, strict, f.frac + 1, narrow);
+        let (r, used) = hex::read(bytes, start.0 + 2, start.1, strict, f.frac + 1, narrow, out);
         return (r.mant, used);
     }
     conversion_rational(bytes, f, strict, narrow, start)
@@ -3811,7 +3836,12 @@ unsafe fn convert(s: *const c_char, end: *mut *mut c_char, f: F) -> u64 {
     let (bits, used) = if let Some((value, used)) = small_decimal(bytes, i) {
         (small_bits(value, negative, f.frac == 52), used)
     } else {
-        conversion_started(bytes, f, false, true, (i, negative))
+        let out = End {
+            slot: end.cast(),
+            base: s as usize,
+            unit: 1,
+        };
+        conversion_started(bytes, f, false, true, (i, negative), out)
     };
     if !end.is_null() {
         unsafe {
@@ -3832,7 +3862,13 @@ pub unsafe extern "C" fn __velc_scan_float(
     out: *mut u64,
 ) -> usize {
     let bytes = unsafe { core::slice::from_raw_parts(s, len) };
-    let (bits, used) = conversion(bytes, if double { F64 } else { F32 }, true, narrow);
+    let (bits, used) = conversion(
+        bytes,
+        if double { F64 } else { F32 },
+        true,
+        narrow,
+        End::NONE,
+    );
     unsafe {
         out.write(bits);
     }

@@ -176,17 +176,21 @@ pub(super) unsafe fn set_rep(dst: *mut u8, n: usize, value: u8) {
     }
 }
 
-/// Read exactly one byte as observed by the machine. Indeterminate C padding
-/// may yield any byte; no reference to that padding is constructed.
+macro_rules! sample_byte {
+    ($p:expr) => {{
+        let value: u32;
+        core::arch::asm!("ldrb {b:w}, [{p}]", b = out(reg) value, p = in(reg) $p,
+                         options(nostack, readonly, preserves_flags));
+        value as u8
+    }};
+}
+pub(super) use sample_byte;
+
+/// Read the observed byte, without constructing a Rust reference to C padding.
 #[inline(always)]
 pub(super) unsafe fn byte(p: *const u8) -> u8 {
-    let value: u32;
     // SAFETY: the caller has checked there is one byte remaining.
-    unsafe {
-        asm!("ldrb {b:w}, [{p}]", b = out(reg) value, p = in(reg) p,
-             options(nostack, readonly, preserves_flags));
-    }
-    value as u8
+    unsafe { sample_byte!(p) }
 }
 
 macro_rules! odd {
@@ -292,19 +296,14 @@ pub(super) unsafe fn equal128(a: *const u8, b: *const u8, _isa: u8) -> bool {
 
 /// Load 16 bytes and return four mask bits per byte,
 /// set where the byte equals key, with the first byte in the lowest bits.
-///
-/// The caller owns all of them, or passes an aligned block: that lies in one
-/// page. If any byte of it is readable the load
-/// cannot fault, whatever the other bytes belong to.
-#[inline(always)]
-pub(super) unsafe fn equal_mask16(block: *const u8, key: u8) -> u64 {
-    let mask: u64;
-    // SAFETY: the caller has checked the extent, or alignment and one readable byte.
-    unsafe {
-        asm!("dup v1.16b, {k:w}", "ldr q0, [{p}]", "cmeq v0.16b, v0.16b, v1.16b",
-             "shrn v0.8b, v0.8h, #4", "fmov {m}, d0",
-             p = in(reg) block, k = in(reg) u32::from(key), m = lateout(reg) mask,
-             out("v0") _, out("v1") _, options(nostack, readonly, preserves_flags));
-    }
-    mask
+macro_rules! mask_key_bytes {
+    ($p:expr, $key:expr) => {{
+        let mask: u64;
+        core::arch::asm!("dup v1.16b, {k:w}", "ldr q0, [{p}]", "cmeq v0.16b, v0.16b, v1.16b",
+                         "shrn v0.8b, v0.8h, #4", "fmov {m}, d0",
+                         p = in(reg) $p, k = in(reg) u32::from($key), m = lateout(reg) mask,
+                         out("v0") _, out("v1") _, options(nostack, readonly, preserves_flags));
+        mask
+    }};
 }
+pub(super) use mask_key_bytes;

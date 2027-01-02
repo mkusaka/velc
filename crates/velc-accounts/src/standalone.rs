@@ -20,6 +20,10 @@ mod utmp;
 use caller::{Room, extent, measured};
 use records::{Group, Groups, Line, Passwd, Team, User};
 
+#[cfg(kani)]
+#[path = "../../../verification/bounded/accounts.rs"]
+mod bounded;
+
 verus! {
 type Ch = *mut c_char;
 #[repr(C)]
@@ -171,28 +175,35 @@ fn errno() -> i32 {
 fn set_errno(e: i32) {
     unsafe { __errno_location().write(e) }
 }
-#[unsafe(no_mangle)]
-/// # Safety
-/// When n is positive, destination can hold n native gid_t elements.
-pub unsafe extern "C" fn getgroups(n: i32, out: *mut u32) -> i32 {
+#[inline(always)]
+fn groups_call(number: usize, count: usize, out: *mut u32) -> usize {
     let r;
+    // SAFETY: the C caller owns the output; Linux checks the pointer and count.
     unsafe {
         #[cfg(target_arch = "x86_64")]
-        asm!("syscall",inlateout("rax")115usize=>r,in("rdi")n as usize,in("rsi")out,
+        asm!("syscall",inlateout("rax")number=>r,in("rdi")count,in("rsi")out,
  lateout("rcx")_,lateout("r11")_,options(nostack));
         #[cfg(target_arch = "aarch64")]
         {
             r = crate::arch::syscall(
-                crate::arch::Word::word(115usize),
-                crate::arch::Word::word(n as usize),
+                crate::arch::Word::word(number),
+                crate::arch::Word::word(count),
                 crate::arch::Word::word(out),
                 0,
                 0,
                 0,
                 0,
-            ) as _;
+            ) as usize;
         }
     }
+    r
+}
+
+#[unsafe(no_mangle)]
+/// # Safety
+/// When n is positive, destination can hold n native gid_t elements.
+pub unsafe extern "C" fn getgroups(n: i32, out: *mut u32) -> i32 {
+    let r = groups_call(115, n as usize, out);
     let e = err(r);
     if e != 0 {
         set_errno(e);

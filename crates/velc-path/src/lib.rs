@@ -181,6 +181,7 @@ fn dirname_of(s:*mut u8,Ghost(a):Ghost<Seq<u8>>,Tracked(cells):Tracked<Cells<u8>
                 cells.map[i].value() == #[trigger] a[i] by {
                 assert(cells.map.dom().contains(i));
             }
+            assert(length::scan_lanes(cells.map, p, a, 0));
             assert(a[a.len()-1] == 0);
         }
         // SAFETY: borrow the same readable cells through the terminator before editing.

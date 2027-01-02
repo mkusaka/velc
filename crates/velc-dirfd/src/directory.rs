@@ -8,6 +8,10 @@ use core::ptr;
 use velc_lock::sleeping::Lock;
 use vstd::prelude::*;
 
+#[cfg(kani)]
+#[path = "../../../verification/bounded/directory.rs"]
+mod bounded;
+
 // O_CLOEXEC | O_DIRECTORY | O_LARGEFILE
 #[cfg(target_arch = "x86_64")]
 const OPEN_FLAGS: c_int = 0x98000;

@@ -44,3 +44,103 @@ fn sync_all() {
     calls::one_request("plain", numbers::sync, &[]);
     assert!(unsafe { calls::ERRNO } == before);
 }
+
+use crate::checks::{Timespec, Timeval, Utimbuf};
+use core::ffi::c_char;
+
+static mut STAMP_CALL: Option<(i32, usize, usize, i32, Option<[i64; 4]>)> = None;
+static mut STAMP_REPLY: (i32, i32) = (0, 0);
+
+unsafe extern "C" fn stamp_reply(
+    fd: i32,
+    path: *const c_char,
+    times: *const Timespec,
+    flags: i32,
+) -> i32 {
+    unsafe {
+        let previous = STAMP_CALL;
+        kani::assert(previous.is_none(), "timestamp wrapper calls utimensat once");
+        let words = if times.is_null() {
+            None
+        } else {
+            Some(times.cast::<[i64; 4]>().read())
+        };
+        STAMP_CALL = Some((fd, path.addr(), times.addr(), flags, words));
+        let (result, errno) = STAMP_REPLY;
+        calls::ERRNO = errno;
+        result
+    }
+}
+
+#[kani::proof]
+#[kani::stub(crate::fsmeta::utimensat, stamp_reply)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn date_wrappers() {
+    use calls::Argument;
+    let path: *const c_char = Argument::free();
+    let (fd, result, before, after): (i32, i32, i32, i32) = kani::any();
+    let (a, b, c, d): (i64, i64, i64, i64) = kani::any();
+    let op = kani::any::<u8>() % 6;
+    let have_time: bool = kani::any();
+    let timeval = [Timeval { sec: a, usec: b }, Timeval { sec: c, usec: d }];
+    let timespec = [Timespec { sec: a, nsec: b }, Timespec { sec: c, nsec: d }];
+    let utimbuf = Utimbuf { atime: a, mtime: c };
+    let tv = if have_time {
+        &raw const timeval
+    } else {
+        core::ptr::null()
+    };
+    let ts = if have_time {
+        &raw const timespec
+    } else {
+        core::ptr::null()
+    };
+    let ut = if have_time {
+        &raw const utimbuf
+    } else {
+        core::ptr::null()
+    };
+    let actual = unsafe {
+        calls::ERRNO = before;
+        STAMP_REPLY = (result, after);
+        match op {
+            0 => futimens(fd, ts),
+            1 => futimes(fd, tv),
+            2 => lutimes(path, tv),
+            3 => utime(path, ut),
+            4 => utimes(path, tv),
+            _ => __futimesat(fd, path, tv),
+        }
+    };
+    let call = unsafe { STAMP_CALL };
+    if have_time && matches!(op, 4 | 5) && (b as u64 >= 1_000_000 || d as u64 >= 1_000_000) {
+        assert!(call.is_none() && actual == -1 && unsafe { calls::ERRNO } == 22);
+        return;
+    }
+    let Some((to, file, address, flags, observed)) = call else {
+        panic!()
+    };
+    let want_fd = if matches!(op, 0 | 1 | 5) { fd } else { -100 };
+    let want_file = if matches!(op, 0 | 1) { 0 } else { path.addr() };
+    let want_flags = if op == 2 { 0x100 } else { 0 };
+    kani::assert(
+        (to, file, flags) == (want_fd, want_file, want_flags),
+        "timestamp wrapper routing operands",
+    );
+    if op == 0 {
+        assert!(address == ts.addr());
+    }
+    let words = match op {
+        0 => [a, b, c, d],
+        3 => [a, 0, c, 0],
+        _ => [a, b.wrapping_mul(1000), c, d.wrapping_mul(1000)],
+    };
+    let exact = match observed {
+        Some([s1, ns1, s2, ns2]) => {
+            have_time && s1 == words[0] && ns1 == words[1] && s2 == words[2] && ns2 == words[3]
+        }
+        None => !have_time,
+    };
+    kani::assert(exact, "timestamp wrapper forwards both timespecs");
+    assert!(actual == result && unsafe { calls::ERRNO } == after);
+}

@@ -281,6 +281,13 @@ __velc_hexfloat:
     jnz .Lrh_return
     cmp byte ptr [rsp+62],0
     jne .Lrh_suppressed
+    # As in musl, the end pointer is stored before an output cast that can deliver a pending exception.
+    mov rax,[rsp+80]
+    test rax,rax
+    jz .Lrh_cast
+    mov rdx,[rsp+88]
+    mov [rax],rdx
+.Lrh_cast:
     cmp byte ptr [rsp+61],24
     je .Lrh_float
     cmp byte ptr [rsp+61],53

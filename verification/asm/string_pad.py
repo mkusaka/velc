@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inductive frame checks for the actual x86-64 and AArch64 string padding templates."""
+"""Frame and progress checks for the actual x86-64 and AArch64 padding templates."""
 import argparse
 import re
 import subprocess
@@ -20,9 +20,15 @@ OPERANDS = [
 
 
 def check_source(text):
+    if text.count('unsafe fn pad_at(') != 1 or text.count('unsafe fn put_zeros(') != 1:
+        raise ValueError('expected the padding leaf and caller')
     body = text.split('unsafe fn pad_at(', 1)[1].split('unsafe fn put_zeros(', 1)[0]
+    bounds = ' '.join(body.partition('requires')[2].partition('ensures')[0].split())
+    if bounds != ('0 < n, 0 <= from, from + n <= old(md).image().len(), start == place(old(md).start(), from), '
+                  'start@.addr + n as int <= usize::MAX,'):
+        raise ValueError('padding bounds changed')
     blocks = re.findall(r'core::arch::asm!(\(\s*)(.*?)\n\s*\);', body, re.S)
-    if len(blocks) != 2:
+    if len(blocks) != 2 or len(re.findall(r'\basm!\s*\(', body)) != 2:
         raise ValueError('expected one padding template per CPU')
     for (_, block), insns, operands in zip(blocks, INSTRUCTIONS, OPERANDS):
         prefix = re.match(r'(?:\s*"[^"\n]+",)+', block)
@@ -65,26 +71,56 @@ def query(vector, wrong):
 '''
 
 
+def progress(vector, wrong):
+    # p is the displacement of RDI/the post-indexed Arm pointer. On the
+    # scalar routes RCX/the Arm count is n-p; the vector branch instead
+    # compares the advanced address with the fixed address start+n-16.
+    step = (0 if wrong else 16) if vector else 1
+    rank = '(- n p)'
+    left = '(- n next)' if vector else f'(- n p {0 if wrong else 1})'
+    back = '(< next (- n 16))' if vector else '(not (= left 0))'
+    again = '(<= next (- n 16))' if vector else '(< next n)'
+    state = '(and (<= 16 n) (<= 0 p (- n 16)))' if vector else '(and (<= 0 p) (< p n))'
+    return BASE + f'''
+(declare-const start Int)
+(assert (and (<= 0 start) (<= (+ start n) 18446744073709551615)))
+(assert {state})
+(define-fun next () Int (+ p {step}))
+(define-fun left () Int {left})
+(assert (or (not (< 0 {rank}))
+            (not (<= 0 left))
+            (not (<= 0 (+ start next) 18446744073709551615))
+            (and {back} (or (not (< left {rank})) (not {again})))))
+(check-sat)
+'''
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--z3', required=True)
     args = cli.parse_args()
     source = SOURCE.read_text()
     check_source(source)
-    try:
-        check_source(source.replace('sub {e}, {e}, #16', 'sub {e}, {e}, #15'))
-    except ValueError as err:
-        if str(err) != 'padding instructions changed':
-            raise
-    else:
-        raise ValueError('changed tail instruction admitted')
-    for vector in (False, True):
-        for wrong in (False, True):
-            got = subprocess.run([args.z3, '-in', '-smt2'], input=query(vector, wrong),
-                                 check=True, text=True, capture_output=True, timeout=12)
-            if got.stderr or got.stdout.strip() != ('sat' if wrong else 'unsat'):
-                raise ValueError(f'unexpected solver answer: {got.stdout} {got.stderr}')
-    print('String padding: exact scalar and vector frames; wide scalar store and shifted tail refused')
+    for old, new in (('sub {e}, {e}, #16', 'sub {e}, {e}, #15'),
+                     ('subs {n}, {n}, #1', 'subs {n}, {n}, #0'),
+                     ('str q0, [{d}], #16', 'str q0, [{d}]')):
+        if source.count(old) != 1:
+            raise ValueError(f'missing padding control: {old}')
+        try:
+            check_source(source.replace(old, new))
+        except ValueError as err:
+            if str(err) != 'padding instructions changed':
+                raise
+        else:
+            raise ValueError(f'changed instruction admitted: {new}')
+    for model in (query, progress):
+        for vector in (False, True):
+            for wrong in (False, True):
+                got = subprocess.run([args.z3, '-in', '-smt2'], input=model(vector, wrong),
+                                     check=True, text=True, capture_output=True, timeout=12)
+                if got.stderr or got.stdout.strip() != ('sat' if wrong else 'unsat'):
+                    raise ValueError(f'{model.__name__}: unexpected solver answer: {got.stdout} {got.stderr}')
+    print('String padding: exact frames, bounded scalar count and vector cursor; wrong stores and stalled steps refused')
 
 
 if __name__ == '__main__':

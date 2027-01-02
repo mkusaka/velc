@@ -1,9 +1,11 @@
 //! Wide C input backed by the original wchar_t window; no translated buffer
 //! and no allocation proportional to an input's valid length.
+#[cfg(not(velc_fp_exact_ieee))]
+use super::binary80::NativeHex80;
 #[cfg(verus_keep_ghost)]
 use super::dec_byte;
 use super::{
-    __errno_location, CompactSource, F, F32, F64, Units,
+    __errno_location, CompactSource, End, F, F32, F64, Units,
     binary80::{Result80, convert_source80},
     conversion, digit, feraiseexcept, lower,
 };
@@ -144,10 +146,18 @@ unsafe fn set_end(base: *const i32, end: *mut *mut i32, len: usize, skip: usize,
         }
     }
 }
+/// The slot of `trimmed`, a suffix of the wide string.
+fn wide_end(trimmed: &[i32], p: *mut *mut i32) -> End {
+    End {
+        slot: p.cast(),
+        base: trimmed.as_ptr() as usize,
+        unit: 4,
+    }
+}
 unsafe fn cv(s: *const i32, p: *mut *mut i32, f: F) -> u64 {
     let all = unsafe { view(s) };
     let (trimmed, skip) = trim(all);
-    let (bits, used) = conversion(trimmed, f, false, true);
+    let (bits, used) = conversion(trimmed, f, false, true, wide_end(trimmed, p));
     unsafe {
         set_end(s, p, all.len(), skip, used);
     }
@@ -168,11 +178,28 @@ pub unsafe extern "C" fn wcstof(s: *const i32, p: *mut *mut i32) -> f32 {
 }
 /// # Safety
 /// See wcstod. Private ST0 bridge returns two integer ABI registers.
+/// In the default build `hex` is the writable record of the assembly caller, as in `__velc_strtold80`.
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn __velc_wcstold80(s: *const i32, p: *mut *mut i32) -> Result80 {
+pub unsafe extern "C" fn __velc_wcstold80(
+    s: *const i32,
+    p: *mut *mut i32,
+    #[cfg(not(velc_fp_exact_ieee))] hex: *mut NativeHex80,
+) -> Result80 {
     let all = unsafe { view(s) };
     let (trimmed, skip) = trim(all);
-    let (bits, e, used, flags) = convert_source80(trimmed, false);
+    let done = unsafe {
+        convert_source80(
+            trimmed,
+            #[cfg(not(velc_fp_exact_ieee))]
+            wide_end(trimmed, p),
+            #[cfg(not(velc_fp_exact_ieee))]
+            hex,
+        )
+    };
+    let (bits, e, used, flags) = match done {
+        Ok(done) => done,
+        Err(bits) => return bits,
+    };
     if flags != 0 {
         unsafe {
             feraiseexcept(flags);

@@ -238,7 +238,7 @@ unsafe fn observed(c: &Span, p: usize, left: bool) -> (v: u8)
 {
     let a = if left { c.dst.cast_const() } else { c.src };
     // SAFETY: the byte is readable.
-    unsafe { raw::byte(a.add(p)) }
+    unsafe { raw::sample_byte!(a.add(p)) }
 }
 
 /// The mask has one bit for each of 64 bytes, set if they differ.
@@ -555,26 +555,50 @@ pub(super) open spec fn searches(c: &Span, byte: u8) -> bool {
 /// Bytes of a 16-byte aligned block from an address to the end of the block.
 spec fn room(address: int) -> int { 16 - address % 16 }
 
-/// Which bytes of the aligned block that starts `left` bytes before byte p are the wanted one.
-///
-/// Trusted: the mask of the machine. Byte p is readable and the block is in one page,
-/// so it can be loaded. Nothing is said of the bytes that the caller did not
-/// promise; they may belong to anybody.
+/// Wrapping pointer arithmetic can name the start of a block before the C object.
 #[verifier::external_body]
+#[inline(always)]
+fn search_block(s: *const u8, p: usize, left: usize) -> (block: *const u8)
+    requires s@.addr + p <= usize::MAX, left <= s@.addr + p,
+    ensures block@.addr == s@.addr + p - left, block@.provenance == s@.provenance,
+{
+    s.wrapping_add(p).wrapping_sub(left)
+}
+
+/// The Arm mask takes either a wholly readable block or one readable byte in an aligned block.
+#[cfg(target_arch = "aarch64")]
+#[verifier::external_body]
+#[inline(always)]
+pub(crate) unsafe fn arm_key_mask(at: *const u8, key: u8, Ghost(lane): Ghost<Option<int>>,
+    Tracked(m): Tracked<&crate::key_read::KeyRead<'_>>) -> (mask: u64)
+    requires match lane {
+        Some(j) => 0 <= j < 16 && at@.addr % 16 == 0 && m.key_reads(at@.addr + j),
+        None => forall |j: int| 0 <= j < 16 ==> #[trigger] m.key_reads(at@.addr + j),
+    },
+    ensures forall |j: int| 0 <= j < 16 && m.key_reads(at@.addr + j) ==>
+        #[trigger] byte_mark(mask, j) == (m.key_value(at@.addr + j) == key),
+        mask == 0 <==> forall |j: int| 0 <= j < 16 ==> !#[trigger] byte_mark(mask, j),
+{
+    // SAFETY: the witness grants the complete load or establishes page locality.
+    unsafe { raw::mask_key_bytes!(at, key) }
+}
+
+/// Match the lanes of the aligned block beginning `left` bytes before p.
 #[inline(always)]
 unsafe fn key_marks(c: &Span, p: usize, left: usize, byte: u8) -> (mask: u64)
     requires left < 16, (c.s() + p - left) % 16 == 0, (c.mem@.readable())(c.s() + p),
-        c.s() + p <= usize::MAX, (c.s() + p - left) % 4096 <= 4080,
+        left <= c.s() + p <= usize::MAX, (c.s() + p - left) % 4096 <= 4080,
     ensures forall |j: int| 0 <= j < 16 && (c.mem@.readable())(c.s() + (p - left) + j) ==>
         #[trigger] byte_mark(mask, j) == hit(c, p - left + j, byte)
 {
-    // SAFETY: an aligned block with a readable byte. A wrapping offset is used since it
-    // may start before the object.
-    let block = c.src.wrapping_add(p).wrapping_sub(left);
+    let block = search_block(c.src, p, left);
+    let tracked loan = crate::key_read::KeyRead::Span { memory: c.mem.borrow() };
+    proof { assert(loan.key_reads(block@.addr + left)); }
     #[cfg(target_arch = "aarch64")]
-    unsafe { raw::equal_mask16(block, byte) }
+    let mask = unsafe { arm_key_mask(block, byte, Ghost(Some(left as int)), Tracked(&loan)) };
     #[cfg(target_arch = "x86_64")]
-    unsafe { crate::lanes::key_mask::<false>(block, byte) }
+    let mask = unsafe { crate::lanes::borrowed_key_mask::<false>(block, byte, Ghost(left as int), Tracked(&loan)) };
+    mask
 }
 
 /// The bytes are looked at in order, and one that is not the wanted one lets the next
@@ -698,17 +722,39 @@ unsafe fn skip_absent_back(c: &Span, byte: u8) -> (r: usize)
     c.n
 }
 
-/// Trusted: 16 bytes inside the span are loaded, and the mask is zero exactly
-/// if none of them is equal.
+/// All 16 bytes of this reverse-search window are readable.
 #[cfg(target_arch = "aarch64")]
-#[verifier::external_body]
 #[inline(always)]
 unsafe fn group_absent(c: &Span, p: usize, byte: u8) -> (r: bool)
     requires c.reads(c.s()), p + 16 <= c.n,
     ensures r == absent(c, p as int, p + 16, byte),
 {
-    // SAFETY: the whole span is readable for the functions that scan it backward.
-    unsafe { raw::equal_mask16(c.src.add(p), byte) == 0 }
+    let block = search_block(c.src, p, 0);
+    let tracked loan = crate::key_read::KeyRead::Span { memory: c.mem.borrow() };
+    proof {
+        assert forall |j: int| 0 <= j < 16 implies #[trigger] loan.key_reads(block@.addr + j) by {
+            assert((c.mem@.readable())(c.s() + p + j));
+        }
+    }
+    let mask = unsafe { arm_key_mask(block, byte, Ghost(None), Tracked(&loan)) };
+    proof {
+        assert forall |j: int| 0 <= j < 16 implies
+            #[trigger] byte_mark(mask, j) == hit(c, p + j, byte) by {
+            assert(loan.key_reads(block@.addr + j));
+        }
+        if mask == 0 {
+            assert forall |k: int| p <= k < p + 16 implies !#[trigger] hit(c, k, byte) by {
+                assert(!byte_mark(mask, k - p));
+            }
+            assert(absent(c, p as int, p + 16, byte));
+        } else if absent(c, p as int, p + 16, byte) {
+            assert forall |j: int| 0 <= j < 16 implies !#[trigger] byte_mark(mask, j) by {
+                assert(!hit(c, p + j, byte));
+            }
+            assert(mask == 0);
+        }
+    }
+    mask == 0
 }
 
 /// As skip_absent from the end, without a claim about the byte before the result.

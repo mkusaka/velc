@@ -17,13 +17,15 @@ const SLOTS: usize = 1284;
 #[cfg(target_arch = "aarch64")]
 const SLOTS: usize = 1286;
 const SLOTS64: usize = 90;
+const EOVERFLOW: i32 = 75;
+
+verus! {
+#[cfg(target_arch = "aarch64")]
+const COMPACT_SLOTS: usize = 24;
 /// Limbs from the radix point on that a seed can take, and one to spare.
 const SEEDS: usize = 12;
 /// Bits in front of the radix point of a seed, less one.
 const LEAD: i32 = 28;
-const EOVERFLOW: i32 = 75;
-
-verus! {
 const BASE: u32 = 1_000_000_000;
 #[cfg(target_arch = "x86_64")]
 const MANTISSA: usize = 64;
@@ -322,6 +324,20 @@ fn has_seed_tail(sig:u128)->(r:bool)
     ensures r==(sig&0x7_ffff_ffff_ffff_ffff_ffff_ffffu128!=0),
 { sig&0x7_ffff_ffff_ffff_ffff_ffff_ffffu128!=0 }
 
+// A right shift appends at most one limb per nine bits (or two per
+// eighteen). A short left shift and the final rounding can each carry once.
+#[cfg(target_arch = "aarch64")]
+fn compact_binary128(raw: u16) -> (yes: bool)
+    ensures yes == (16351 <= raw <= 16415),
+        yes ==> {
+            let shift = raw as int - 16383 - LEAD as int;
+            -60 <= shift <= 4 && SEEDS + (if shift < 0 { (-shift + 8) / 9 } else { 1 }) + 1 <= COMPACT_SLOTS
+        },
+{
+    if raw < 16351 { return false; }
+    raw <= 16415
+}
+
 fn decimal_notation(form:u8,exp:i32,p:i32)->(sci:bool)
     ensures sci==(form==b'e'||form==b'g'&&(exp< -4||p<=exp)),
 { form==b'e'||form==b'g'&&(exp< -4||p<=exp) }
@@ -567,7 +583,26 @@ pub(super) fn decimal80(
 ) -> Result<(), i32> {
     let raw = se & 0x7fff;
     let value = (sig, decimal_shift(raw), raw == 0);
+    #[cfg(target_arch = "aarch64")]
+    {
+        if compact_binary128(raw) {
+            return decimal(sp, out, se >> 15 != 0, value, &mut [0; COMPACT_SLOTS]);
+        }
+        decimal128_full(sp, out, se >> 15 != 0, value)
+    }
+    #[cfg(target_arch = "x86_64")]
     decimal(sp, out, se >> 15 != 0, value, &mut [0; SLOTS])
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(never)]
+fn decimal128_full(
+    sp: &Spec,
+    out: &mut Out<'_>,
+    negative: bool,
+    value: (Significand, i32, bool),
+) -> Result<(), i32> {
+    decimal(sp, out, negative, value, &mut [0; SLOTS])
 }
 
 /// Print a finite value: a significand, the exponent of its last bit, and

@@ -782,7 +782,7 @@ __velc_stream_release	aarch64	stdio	code	-	!system-call
 __velc_stream_release	x86_64	stdio	code	-	!system-call
 __velc_stream_write	aarch64	stdio	code	-	__velc_writev_plain
 __velc_stream_write	x86_64	stdio	code	-	__velc_writev_plain
-__velc_strtold80	x86_64	strtod	code	-	__errno_location feraiseexcept strlen velc_strtod::float_parse::binary80::native_hex80 velc_strtod::float_parse::binary80::ring::bounded::<[u8]> velc_strtod::float_parse::binary80::ring::compact
+__velc_strtold80	x86_64	strtod	code	-	__errno_location feraiseexcept strlen velc_strtod::float_parse::binary80::native_hex80::<[u8]> velc_strtod::float_parse::binary80::ring::bounded::<[u8]> velc_strtod::float_parse::binary80::ring::compact
 __velc_synccall	aarch64	setxid	code	-	!pointer-call !system-call pthread_setcancelstate velc_lock::threads::LIST velc_lock::threads::MODE velc_setxid::CALLER velc_setxid::CONTEXT velc_setxid::LEAVE velc_setxid::RUN velc_setxid::TARGET velc_setxid::held velc_setxid::nothing
 __velc_synccall	x86_64	setxid	code	-	!pointer-call !system-call __velc_synccall_return pthread_setcancelstate velc_lock::threads::LIST velc_lock::threads::MODE velc_setxid::CALLBACK velc_setxid::CALLER velc_setxid::CONTEXT velc_setxid::LEAVE velc_setxid::RUN velc_setxid::TARGET velc_setxid::held velc_setxid::nothing
 __velc_synccall_return	x86_64	setxid	code	-	!system-call
@@ -3844,7 +3844,7 @@ wcstok	x86_64	core	code	-	-
 wcstol	aarch64	wintparse	code	-	velc_wintparse::convert::<true:bool>
 wcstol	x86_64	wintparse	code	-	velc_wintparse::convert::<true:bool>
 wcstold	aarch64	strtod	code	-	velc_strtod::floatscan::wide
-wcstold	x86_64	strtod	code	-	__velc_wcstold80
+wcstold	x86_64	strtod	code	-	__velc_hexfloat __velc_wcstold80
 wcstoll	aarch64	wintparse	code	-	velc_wintparse::convert::<true:bool>
 wcstoll	x86_64	wintparse	code	-	velc_wintparse::convert::<true:bool>
 wcstombs	aarch64	mb	code	-	wcsrtombs

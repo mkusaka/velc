@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -72,6 +73,19 @@ int main(void)
             }
         }
     }
+    static const char readonly[] = "abc";
+    char shared[] = "abc";
+    if (strlcat((char *)readonly, "X", 2) != 3) return 9;
+    if (strlcat(shared + 1, shared, 2) != 5 || memcmp(shared, "abc", sizeof shared)) return 10;
+    if (strlcat(NULL, shared, 0) != 3 || memcmp(shared, "abc", sizeof shared)) return 11;
+    volatile size_t max = SIZE_MAX;
+    char *tight = map + page - 3;
+    if (strlcpy(tight + 1, "X", max) != 1 || memcmp(tight + 1, "X", 2)) return 12;
+    memcpy(tight, "D", 2);
+    if (strncat(tight, "X", max) != tight || memcmp(tight, "DX", 3)) return 13;
+    memcpy(tight, "D", 2);
+    if (strlcat(tight, "X", max) != 2 || memcmp(tight, "DX", 3)) return 14;
+    cases += 6;
     printf("string copy and append: %lu exact frames and results\n", cases);
     return 0;
 }

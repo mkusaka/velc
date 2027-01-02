@@ -128,8 +128,16 @@ ARM_SELECTION = [("core", "velc-math/src/selection_aarch64.rs", f"f{op}{suffix}"
 X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                   f"encode_transport{width}::<true>(x)", f"encode_transport{width}::<true>(x) ^ 1")
                  for width in (32, 64)]
+# Expose the NUL to the scan without lending the writable append window.
+LCAT_WRITE_LOAN = ("core", STRING + "extended.rs", "shared_lcat_caller", "let cap = 2;", "let cap = 3;")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", "velc-sort/src/lib.rs", "bsearch",
+     "unsafe {search_array(key as *const u8,base as *const Raw,n,size,cmp,cells,answers) as P}",
+     "let hit = unsafe {search_array(key as *const u8,base as *const Raw,n,size,cmp,cells,answers) as P}; hit.with_addr(hit.addr() ^ 1)"),
+    ("core", MEM + "extra.rs", "memrchr", "searching(&span, x, true)", "searching(&span, x ^ 1, true)"),
+    ("core", MEM + "extra.rs", "memchr", "searching(&span, x, false)",
+     "{ let r = searching(&span, x, false); r.with_addr(r.addr() ^ 1) }"),
     ("core", STRING + "lib.rs", "strcat", "\n    d\n}", "\n    s as *mut c_char\n}"),
     ("core", STRING + "lib.rs", "strncat", "\n    d\n}", "\n    s as *mut c_char\n}"),
     ("core", STRING + "extended.rs", "strlcpy", "Ghost(src)) }", "Ghost(src)) ^ 1 }"),
@@ -242,8 +250,10 @@ POST_ONLY = [
      "stop_mask(p, p, Ghost(a), Ghost(a), Ghost(i),\n        Tracked(ma.read(a, av)), Ghost(av), Tracked(ma.read(a, av)), Ghost(av))"),
     ("core", EXTENT, "element", "ptr_add(p, i)", "ptr_add(p, 0)"),
     ("core", "velc-string/src/length.rs", "observe",
-     "ptr_add(s as *mut u8, i) };\n    let tracked cell = mv.tracked_borrow(i as int);\n    proof { assert(*cell == mv[i as int]); }",
-     "ptr_add(s as *mut u8, 0) };\n    let tracked cell = mv.tracked_borrow(0);\n    proof { assert(*cell == mv[0]); }"),
+     "ptr_add(s as *mut u8, i) };\n    let ghost origin = scan_origin(*mv, s, view);\n    proof { assert(scan_lanes(*mv, s, view, origin)); }\n"
+     "    let tracked cell = mv.tracked_borrow(origin + i);\n    proof { assert(*cell == mv[origin+i]); }",
+     "ptr_add(s as *mut u8, 0) };\n    let ghost origin = scan_origin(*mv, s, view);\n    proof { assert(scan_lanes(*mv, s, view, origin)); }\n"
+     "    let tracked cell = mv.tracked_borrow(origin + 0);\n    proof { assert(*cell == mv[origin+0]); }"),
     ("velc-base", "raw.rs", "errno_pointer", "tc.addr() + checks::ERRNO_OFFSET",
      "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
     *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")
@@ -302,7 +312,9 @@ ENTRY_OBLIGATIONS = {
 }
 ROWS = [
     *ASSERT_ONLY,
+    ("core", "velc-sort/src/lib.rs", "qsort", "let ctx=cmp as P;", "let ctx=null_mut::<c_void>();"),
     FRAME_BYPASS,
+    LCAT_WRITE_LOAN,
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     *ENTRY_OBLIGATIONS,
     ("velc-alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
@@ -1498,7 +1510,9 @@ ROWS = [
 }"""),
     ("stdio", "reads.rs", "scan_view", "content(*cells, n + 1)", "content(*cells, n)"),
     ("stdio", "reads.rs", "string_length", "(p, usize::MAX, Tracked(&cells.map)", "(p, 0, Tracked(&cells.map)"),
-    ("core", EXTENT, "read", "self.shows(p, view)", "self.shows(p, view.take(0))"),
+    ("core", EXTENT, "read", "self.shows_read(p, view)", "self.shows_read(p, view.take(0))"),
+    ("core", STRING + "lib.rs", "shared_byte_caller", "let q = crate::extent::read_element(p, 1,", "let q = crate::extent::read_element(p, 2,"),
+    ("core", STRING + "wide.rs", "shared_word_caller", "let q = crate::extent::read_element(p, 1,", "let q = crate::extent::read_element(p, 2,"),
     ("stdio", "reads.rs", "put_buffered", "c as i32 != line_byte && self.buffer().put(c)", "c as i32 == line_byte && self.buffer().put(c)"),
     ("stdio", "reads.rs", "byte_result", "if taken == 1 { c as i32 }", "if taken != 0 { c as i32 }"),
     ("stdio", "reads.rs", "send_byte", "given(p, 1)", "given(p, 0)"),
@@ -2639,7 +2653,8 @@ spec"""),
     ("core", SORT + "lib.rs", "search_pointer", "Some(i)=>record_at(s.base,i,", "Some(_i)=>record_at(s.base,0,"),
     # An order that nobody promised, and an array that is smaller than its elements.
     ("core", SORT + "lib.rs", "compare", "    ensures r<=0 ==>", "    ensures s.answers@.ordered(), r<=0 ==>"),
-    ("core", SORT + "lib.rs", "sort_array", "lend_valued(base,n*size)", "lend_valued(base,n)"),
+    ("core", SORT + "lib.rs", "sort_array", "sort_cells(base,n,size,cmp,ctx,cells,answers)",
+     "sort_cells(base,n,size.saturating_add(1),cmp,ctx,cells,answers)"),
     ("velc-bytes", "scans.rs", "clear_tail", "fill_byte(c,i,0);", "fill_byte(c,i,1);"),
     # A store outside the string or to another character, and a store that nobody notices.
     ("velc-bytes", "scans.rs", "fill_byte", "requires j<old(c).limit, old(c).valid(),", "requires old(c).valid(),"),
@@ -3502,6 +3517,7 @@ spec"""),
     ("ldso", "tables.rs", "own", "protected && self.kind()", "self.kind()"),
     ("ldso", "tables.rs", "own", "self.bind() == 0 ||", "self.bind() == 1 ||"),
     ("core", STRING + "wide.rs", "wcsnlen", "length(s, n, Tracked(ma)", "length(ptr(s, 1), n, Tracked(ma)"),
+    ("core", STRING + "wide.rs", "wcsrchr", "find::<true>(s, c, Tracked(ma)", "find::<true>(ptr(s, 1), c, Tracked(ma)"),
 ]
 # Code that only exists on x86-64.
 ROWS += [
@@ -3518,8 +3534,8 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
-    ("core", STRING + "length.rs", "quiet_marks", "let mask = {\n        proof {",
-     "let mask = {\n        let block = block.with_addr(block.addr() | 1);\n        proof {"),
+    ("core", STRING + "length.rs", "quiet_marks", "borrowed_key_mask::<true>(block, key,",
+     "borrowed_key_mask::<true>(block.with_addr(block.addr() | 1), key,"),
     X86_RECORD_HEAD,
     ("strtod", "hex.rs", "head_digit", "{ x*16+d }", "{ x*15+d }"),
     ("strtod", "hex.rs", "push_exp", "{ 10*e+d as i64 }", "{ 9*e+d as i64 }"),
@@ -3695,6 +3711,7 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    ("core", STRING + "verified_scan.rs", "group_lacks", "arm_key_mask(p, c,", "arm_key_mask(p, c ^ 1,"),
     ("core", STRING + "verified_copy.rs", "put16", "if k == 16 { 16 }", "if k == 16 { 4 }"),
     ("core", STRING + "wide.rs", "zero_marks", "zero_words(block, Ghost(p)",
      "zero_words(block.with_addr(block.addr() | 4), Ghost(p)"),
@@ -4183,6 +4200,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row == FRAME_BYPASS and not failed_post(run, path, first, last, scratch, "callee may open invariants"):
             return label, "expected the unframed call to violate the invariant mask: " + run.stderr[:300]
+        if row == LCAT_WRITE_LOAN and not failed_post(run, path, first, last, scratch, "precondition"):
+            return label, "expected only the missing append loan precondition to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
         if row in ASSERT_ONLY and not failed_post(run, path, first, last, scratch, "assertion"):

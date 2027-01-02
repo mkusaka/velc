@@ -41,6 +41,52 @@ calls! { all, native => model, velc_base::errno::__errno_location:
     call vhangup() => vhangup [];
 }
 
+static mut SET_CLOCK: Option<(i32, i64, i64)> = None;
+static mut CLOCK_REPLY: (i32, i32) = (0, 0);
+
+unsafe extern "C" fn set_clock(clock: i32, time: *const Pair) -> i32 {
+    unsafe {
+        let previous = SET_CLOCK;
+        kani::assert(previous.is_none(), "time setter calls clock_settime once");
+        SET_CLOCK = Some((clock, (*time).sec, (*time).sub));
+        let (result, errno) = CLOCK_REPLY;
+        calls::ERRNO = errno;
+        result
+    }
+}
+
+#[kani::proof]
+#[kani::stub(super::clock_settime, set_clock)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn time_setters() {
+    use calls::Argument;
+    let (sec, us, before, errno, result): (i64, i64, i32, i32, i32) = kani::any();
+    let value = Pair { sec, sub: us };
+    let zone: *const c_void = Argument::free();
+    unsafe {
+        calls::ERRNO = before;
+        CLOCK_REPLY = (result, errno);
+        let (r, expected, allow, error) = match kani::any::<u8>() {
+            0 => (settimeofday(core::ptr::null(), zone), None, 0, before),
+            1 => (stime(&sec), Some((0, sec, 0)), result, errno),
+            _ => {
+                let r = settimeofday(&value, zone);
+                if (us as u64) < 1_000_000 {
+                    (r, Some((0, sec, us * 1000)), result, errno)
+                } else {
+                    (r, None, -1, 22)
+                }
+            }
+        };
+        let call = SET_CLOCK;
+        kani::assert(
+            call == expected,
+            "time setter forwards realtime and timespec",
+        );
+        assert!(r == allow && calls::ERRNO == error);
+    }
+}
+
 static mut VECTOR: [usize; 5] = [0; 5];
 fn vector(kind: usize) -> (usize, i32) {
     let at = match kind {

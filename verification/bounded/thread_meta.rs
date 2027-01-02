@@ -41,10 +41,157 @@ fn constants() {
     );
 }
 
+#[kani::proof]
+#[kani::stub(crate::__errno_location, calls::errno)]
+fn thread_clock_id() {
+    use core::sync::atomic::{AtomicI32, Ordering};
+    use vstd::prelude::Tracked;
+
+    #[repr(C)]
+    struct Handle {
+        prefix: [u32; 12],
+        tid: AtomicI32,
+        after: u32,
+    }
+    let (tid, errno): (i32, i32) = (kani::any(), kani::any());
+    let handle = Handle {
+        prefix: kani::any(),
+        tid: AtomicI32::new(tid),
+        after: kani::any(),
+    };
+    let mut words: [i32; 3] = kani::any();
+    let old = words;
+    unsafe {
+        calls::ERRNO = errno;
+    }
+    let result = unsafe {
+        pthread_getcpuclockid(
+            (&raw const handle).cast(),
+            &mut words[1],
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+        )
+    };
+    let clock = ((!tid as u32) << 3) | 6;
+    kani::assert(
+        result == 0 && words[1] as u32 == clock,
+        "pthread CPU clock ID uses native TID",
+    );
+    assert!(words[0] == old[0] && words[2] == old[2] && unsafe { calls::ERRNO } == errno);
+    assert!(handle.tid.load(Ordering::Relaxed) == tid);
+}
+
+static mut NICE_GET: Option<(i32, u32)> = None;
+static mut NICE_SET: Option<(i32, u32, i32)> = None;
+static mut NICE_REPLY: (i32, i32, i32, i32) = (0, 0, 0, 0);
+
+unsafe extern "C" fn read_priority(which: i32, who: u32) -> i32 {
+    unsafe {
+        let (get, set) = (NICE_GET, NICE_SET);
+        kani::assert(
+            get.is_none() && set.is_none(),
+            "nice reads old priority only before setting it",
+        );
+        NICE_GET = Some((which, who));
+        let (result, errno, _, _) = NICE_REPLY;
+        calls::ERRNO = errno;
+        result
+    }
+}
+
+unsafe extern "C" fn write_priority(which: i32, who: u32, priority: i32) -> i32 {
+    unsafe {
+        let previous = NICE_SET;
+        kani::assert(previous.is_none(), "nice sets priority once");
+        NICE_SET = Some((which, who, priority));
+        let (_, _, result, errno) = NICE_REPLY;
+        calls::ERRNO = errno;
+        result
+    }
+}
+
+#[kani::proof]
+#[kani::stub(crate::nice::getpriority, read_priority)]
+#[kani::stub(crate::nice::setpriority, write_priority)]
+#[kani::stub(crate::nice::__errno_location, calls::errno)]
+fn adjust_nice() {
+    let (inc, current, get_errno, status, set_errno): (i32, i32, i32, i32, i32) = kani::any();
+    unsafe {
+        NICE_REPLY = (current, get_errno, status, set_errno);
+        calls::ERRNO = kani::any();
+    }
+    let r = crate::nice::nice(inc);
+    let query = inc > -40 && inc < 40;
+    let sum = inc as i64 + if query { current as i64 } else { 0 };
+    let requested = sum.clamp(-20, 19) as i32;
+    let (get, set) = unsafe { (NICE_GET, NICE_SET) };
+    kani::assert(
+        get == query.then_some((0, 0)) && set == Some((0, 0, requested)),
+        "nice query and set arguments",
+    );
+    let expected_errno = if status != 0 && set_errno == 13 {
+        1
+    } else {
+        set_errno
+    };
+    assert!(r == if status == 0 { requested } else { -1 });
+    assert!(unsafe { calls::ERRNO } == expected_errno);
+}
+
 #[cfg(target_arch = "x86_64")]
 use {super::raw as native, calls::array6 as model};
 #[cfg(target_arch = "aarch64")]
 use {crate::arch::native_syscall as native, calls::kernel as model};
+
+// musl src/sched/sched_getcpu.c, after the optional vDSO path.
+static mut CPU_REPLY: u32 = 0;
+unsafe fn cpu_kernel(
+    n: usize,
+    out: usize,
+    node: usize,
+    cache: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    unsafe {
+        let r = calls::kernel(n, out, node, cache, d, e, f);
+        if r == 0 {
+            core::ptr::with_exposed_provenance_mut::<u32>(out).write(CPU_REPLY);
+        }
+        r
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn cpu_native(n: usize, [a, b, c, d, e, f]: [usize; 6]) -> usize {
+    unsafe { cpu_kernel(n, a, b, c, d, e, f) }
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, cpu_kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(super::raw, cpu_native))]
+#[kani::stub(crate::__errno_location, calls::errno)]
+fn current_cpu() {
+    let (cpu, before): (u32, i32) = kani::any();
+    unsafe {
+        CPU_REPLY = cpu;
+        calls::ERRNO = before;
+    }
+    let result = sched_getcpu();
+    let [number, out, node, cache, _, _, _] = unsafe { calls::CALLS[0] };
+    kani::assert(
+        number == numbers::getcpu && node == 0 && cache == 0,
+        "getcpu requests only the CPU index",
+    );
+    assert!(out != 0);
+    let status = calls::one_call("status", numbers::getcpu, &[out, 0, 0], before);
+    assert!(result == if status == 0 { cpu as i32 } else { -1 });
+}
 
 calls! { all, native => model, crate::__errno_location:
     call sched_yield() => sched_yield [];

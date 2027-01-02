@@ -59,6 +59,179 @@ calls! { all, native => model, crate::posix::__errno_location:
     plain umask(m) => umask [m];
 }
 
+// musl src/unistd/readlink{,at}.c: a private byte for a zero-length request.
+static mut LINK_PROBE: bool = false;
+
+unsafe fn link_kernel(
+    n: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    unsafe {
+        if LINK_PROBE {
+            #[cfg(target_arch = "aarch64")]
+            let out = c;
+            #[cfg(target_arch = "x86_64")]
+            let out = if n == numbers::readlink { b } else { c };
+            core::ptr::with_exposed_provenance_mut::<u8>(out).write(kani::any());
+        }
+        calls::kernel(n, a, b, c, d, e, f)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn link_native(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
+    unsafe { link_kernel(n, a, b, c, d, e, 0) }
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, link_kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(crate::posix::sys5, link_native))]
+#[kani::stub(crate::posix::__errno_location, calls::errno)]
+fn link_target() {
+    use calls::Argument;
+    let (at, fd, n, before): (bool, i32, usize, i32) = kani::any();
+    let path = Argument::free();
+    let old: u8 = kani::any();
+    let mut sentinel = old;
+    let supplied = n == 0 && kani::any();
+    let out = if supplied {
+        (&raw mut sentinel).cast()
+    } else {
+        Argument::free()
+    };
+    unsafe {
+        calls::ERRNO = before;
+        LINK_PROBE = n == 0;
+    }
+    let result = unsafe {
+        if at {
+            readlinkat(fd, path, out, n)
+        } else {
+            readlink(path, out, n)
+        }
+    };
+    let [_, a, b, c, d, _, _] = unsafe { calls::CALLS[0] };
+    #[cfg(target_arch = "aarch64")]
+    let (p, b, limit) = (b, c, d);
+    #[cfg(target_arch = "x86_64")]
+    let (p, b, limit) = if at { (b, c, d) } else { (a, b, c) };
+    let _ = a;
+    kani::assert(
+        p == path.addr() && limit == n.max(1),
+        "readlink forwards the path and effective capacity",
+    );
+    if n == 0 {
+        kani::assert(
+            b != 0 && (!supplied || b != out.addr()) && sentinel == old,
+            "readlink isolates the caller from the private scratch write",
+        );
+    } else {
+        assert!(b == out.addr());
+    }
+    let raw = unsafe { calls::ANSWERS[0] };
+    kani::assume(calls::failed(raw) || raw <= n.max(1).min(i32::MAX as usize));
+    #[cfg(target_arch = "aarch64")]
+    let expected = calls::one_call(
+        "call",
+        numbers::readlinkat,
+        &[
+            if at { fd.register() } else { HERE.register() },
+            path.addr(),
+            b,
+            n.max(1),
+        ],
+        before,
+    );
+    #[cfg(target_arch = "x86_64")]
+    let expected = if at {
+        calls::one_call(
+            "call",
+            numbers::readlinkat,
+            &[fd.register(), path.addr(), b, n.max(1)],
+            before,
+        )
+    } else {
+        calls::one_call(
+            "call",
+            numbers::readlink,
+            &[path.addr(), b, n.max(1)],
+            before,
+        )
+    };
+    assert!(
+        result
+            == if n == 0 && expected != usize::MAX {
+                0
+            } else {
+                expected as isize
+            }
+    );
+}
+
+static mut UTC_CALL: Option<(i32, usize)> = None;
+static mut UTC_REPLY: (i32, i32) = (0, 0);
+static mut UTC_TIME: (i64, i64) = (0, 0);
+
+unsafe extern "C" fn utc_clock(clock: i32, out: *mut Timespec) -> i32 {
+    unsafe {
+        let previous = UTC_CALL;
+        assert!(previous.is_none());
+        UTC_CALL = Some((clock, out.addr()));
+        let (result, errno) = UTC_REPLY;
+        let (sec, nsec) = UTC_TIME;
+        out.write(Timespec { sec, nsec });
+        calls::ERRNO = errno;
+        result
+    }
+}
+
+#[kani::proof]
+#[kani::stub(crate::posix::__clock_gettime, utc_clock)]
+fn utc_base() {
+    let (base, success, before, after): (i32, bool, i32, i32) = kani::any();
+    let status = if success { 0 } else { -1 };
+    let (old, sample, guard): ((i64, i64), (i64, i64), (i64, i64)) = kani::any();
+    let mut ts = [
+        Timespec {
+            sec: old.0,
+            nsec: old.1,
+        },
+        Timespec {
+            sec: guard.0,
+            nsec: guard.1,
+        },
+    ];
+    let out = if base == 1 || kani::any() {
+        ts.as_mut_ptr()
+    } else {
+        core::ptr::without_provenance_mut(kani::any())
+    };
+    unsafe {
+        UTC_REPLY = (status, after);
+        UTC_TIME = sample;
+        calls::ERRNO = before;
+        let result = timespec_get(out, base);
+        let called = UTC_CALL;
+        kani::assert(
+            called == (base == 1).then_some((0, out.addr())),
+            "timespec_get requests realtime only for TIME_UTC",
+        );
+        assert!(result == i32::from(base == 1 && status >= 0));
+        assert!((ts[0].sec, ts[0].nsec) == if base == 1 { sample } else { old });
+        assert!((ts[1].sec, ts[1].nsec) == guard);
+        assert!(calls::ERRNO == if base == 1 { after } else { before });
+    }
+}
+
 /// The older call takes no flags.
 #[kani::proof]
 #[kani::unwind(8)]
@@ -140,6 +313,173 @@ flows! { [native = model, crate::posix::__errno_location = calls::errno,
             });
         }
     }
+}
+
+static mut DELAY_REQUEST: Option<(i64, i64)> = None;
+static mut DELAY_LEFT: Option<i64> = None;
+
+unsafe fn delay_kernel(
+    n: usize,
+    req: usize,
+    rem: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+) -> usize {
+    unsafe {
+        let res = calls::kernel(n, req, rem, a, b, c, d);
+        if n == numbers::nanosleep {
+            let time = core::ptr::with_exposed_provenance::<Timespec>(req);
+            DELAY_REQUEST = Some(((*time).sec, (*time).nsec));
+            if res == 4usize.wrapping_neg() && kani::any() {
+                let seconds = (kani::any::<u64>() >> 1) as i64;
+                let nanos = i64::from(kani::any::<u32>() % 1_000_000_000);
+                core::ptr::with_exposed_provenance_mut::<Timespec>(rem).write(Timespec {
+                    sec: seconds,
+                    nsec: nanos,
+                });
+                DELAY_LEFT = Some(seconds);
+            }
+        }
+        res
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+unsafe fn delay_point(
+    n: usize,
+    req: usize,
+    rem: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+) -> usize {
+    unsafe {
+        calls::POINTS += 1;
+        calls::NEXT = true;
+        delay_kernel(n, req, rem, a, b, c, d)
+    }
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, delay_kernel)
+)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(velc_thread::cancel::syscall_cp, point)
+)]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(velc_thread::cancel::syscall_cp, delay_point)
+)]
+#[kani::stub(crate::posix::__errno_location, calls::errno)]
+fn delays() {
+    let (n, before): (u32, i32) = (kani::any(), kani::any());
+    let micro: bool = kani::any();
+    unsafe {
+        calls::ERRNO = before;
+    }
+    let result = if micro { usleep(n) as u32 } else { sleep(n) };
+    let request = if micro {
+        ((n / 1_000_000) as i64, ((n % 1_000_000) * 1000) as i64)
+    } else {
+        (n as i64, 0)
+    };
+    let status = calls::one_call("point", numbers::nanosleep, &[], before) as i32;
+    unsafe {
+        let seen = DELAY_REQUEST;
+        kani::assert(
+            seen == Some(request) && calls::CALLS[0][1] == calls::CALLS[0][2],
+            "delay request and remainder alias",
+        );
+        let remaining = DELAY_LEFT.unwrap_or(request.0) as u32;
+        assert!(
+            result
+                == if micro {
+                    status as u32
+                } else if status == 0 {
+                    0
+                } else {
+                    remaining
+                }
+        );
+    }
+}
+
+static mut TIMER_INPUT: Option<[i64; 4]> = None;
+static mut TIMER_OLD: [i64; 4] = [0; 4];
+
+unsafe fn interval_kernel(
+    n: usize,
+    which: usize,
+    new: usize,
+    old: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+) -> usize {
+    unsafe {
+        let res = calls::kernel(n, which, new, old, a, b, c);
+        kani::assert(new != old, "alarm input and output are disjoint");
+        TIMER_INPUT = Some(core::ptr::with_exposed_provenance::<[i64; 4]>(new).read());
+        if !calls::failed(res) && res as i32 == 0 {
+            core::ptr::with_exposed_provenance_mut::<[i64; 4]>(old).write(TIMER_OLD);
+        }
+        res
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn interval_native(n: usize, which: usize, new: usize, old: usize, a: usize, b: usize) -> usize {
+    unsafe { interval_kernel(n, which, new, old, a, b, 0) }
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, interval_kernel)
+)]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(crate::posix::sys5, interval_native)
+)]
+#[kani::stub(crate::posix::__errno_location, calls::errno)]
+fn alarms() {
+    let (n, interval, before): (u32, u32, i32) = kani::any();
+    let fine: bool = kani::any();
+    let old_sec = (kani::any::<u64>() >> 1) as i64;
+    let old_us = i64::from(kani::any::<u32>() % 1_000_000);
+    unsafe {
+        calls::ERRNO = before;
+        TIMER_OLD = [0, 0, old_sec, old_us];
+    }
+    let result = if fine { ualarm(n, interval) } else { alarm(n) };
+    let expected = if fine {
+        [0, interval as i64, 0, n as i64]
+    } else {
+        [0, 0, n as i64, 0]
+    };
+    let status = calls::one_call("call", numbers::setitimer, &[0], before) as i32;
+    let same = unsafe { TIMER_INPUT }.is_some_and(|[is, iu, vs, vu]| {
+        is == expected[0] && iu == expected[1] && vs == expected[2] && vu == expected[3]
+    });
+    kani::assert(same, "alarm installs the requested timer");
+    let want = match (fine, status) {
+        (false, 0) => (old_sec as u32).wrapping_add(u32::from(old_us != 0)),
+        (true, 0) => (old_sec as u32)
+            .wrapping_mul(1_000_000)
+            .wrapping_add(old_us as u32),
+        (false, _) => 0,
+        // musl does not initialize the old timer on a failing ualarm.
+        (true, _) => u32::MAX,
+    };
+    assert!(result == want);
 }
 
 #[cfg(target_arch = "aarch64")]

@@ -126,6 +126,8 @@ def validate(known):
         check(all(group[p].strip() for p in ["property", "trust", "remaining"]), "empty ledger text")
         check(all(arch in {"aarch64", "x86_64"} and isinstance(note, str) and note.strip()
                   for arch, note in group.get("remaining_by_target", {}).items()), "invalid target result note")
+        check(all(symbol in group["symbols"] and isinstance(note, str) and note.strip()
+                  for symbol, note in group.get("termination_scope", {}).items()), "invalid termination scope note")
         check(group["classification"] == ("checked-logic" if group["anchors"] else "unverified"),
               f"classification contradicts witnesses: {group['symbols']}")
         anchors = [full_name(a) for a in group["anchors"]]

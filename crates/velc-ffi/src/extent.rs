@@ -1,10 +1,8 @@
 //! The right to use an array of a C caller.
 //!
-//! Verified code cannot make an `Extent`. The scan entries borrow one for each array
-//! as a precondition. Unverified entries make them from the same promise of the caller:
-//! see I1 in docs/assumptions.md. Arrays that a call writes have an `Extent` of their own, lent
-//! mutably, so what was known of the contents ends with a store. Arrays that it only
-//! reads are shared, and may overlap or be the same.
+//! Scan entries borrow caller extents under I14. An exclusive write loan
+//! starts at its destination. Read views can start at different offsets in the
+//! same shared extent; neither view duplicates any cell permission.
 #[cfg(not(verus_keep_ghost))]
 use core::marker::PhantomData;
 #[cfg(verus_keep_ghost)]
@@ -76,6 +74,84 @@ impl<T> Extent<T> {
         &&& self.start() == p as *mut T
         &&& view.len() <= self.image().len()
         &&& forall|i: int| 0 <= i < view.len() ==> self.image()[i] == Some(#[trigger] view[i])
+    }
+
+    pub(crate) closed spec fn read_origin(self, p: *const T) -> int {
+        if p as *mut T == self.start() || width_of::<T>() == 0 { 0 }
+        else { (p@.addr - self.start()@.addr) / width_of::<T>() }
+    }
+
+    /// An initialized read view may start inside this extent. An empty one needs no bytes.
+    pub(crate) open spec fn shows_read(self, p: *const T, view: Seq<T>) -> bool {
+        view.len() == 0 || self.shows(p, view) || {
+            let k = self.read_origin(p);
+            &&& 0 <= k && k + view.len() <= self.image().len()
+            &&& p as *mut T == place(self.start(), k)
+            &&& forall |i: int| 0 <= i < view.len() ==> self.image()[k+i] == Some(#[trigger] view[i])
+        }
+    }
+
+    pub(crate) proof fn read_window(tracked &self, p: *const T, view: Seq<T>)
+        requires self.shows_read(p, view),
+        ensures p@.addr + view.len() * width_of::<T>() <= usize::MAX,
+            in_allocation(p as *mut T, view.len() * width_of::<T>()),
+            forall |i: int| 0 <= i < view.len() ==>
+                #[trigger] place(p as *mut T, i) == place(self.start(), self.read_origin(p) + i),
+    {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        use_type_invariant(self);
+        if view.len() > 0 {
+            let k = self.read_origin(p);
+            let w = width_of::<T>();
+            assert((p as *mut T)@ == p@);
+            if self.shows(p, view) {
+                assert(p as *mut T == self.base && k == 0);
+                assert(k*w == 0) by (nonlinear_arith) requires k == 0;
+            } else {
+                assert(p as *mut T == place(self.base, k));
+                inside::<T>(self.base@.addr as int, k, self.n as int);
+                assert(place(self.base, k)@.addr == self.base@.addr + k*w);
+                assert(place(self.base, k)@.provenance == self.base@.provenance);
+            }
+            assert(p@.addr == self.base@.addr + k*w && p@.provenance == self.base@.provenance);
+            vstd::arithmetic::mul::lemma_mul_inequality(k+view.len(), self.n as int, w);
+            vstd::arithmetic::mul::lemma_mul_nonnegative(view.len() as int, w);
+            assert((k+view.len())*w == k*w + view.len()*w) by (nonlinear_arith);
+            assert forall |i: int| 0 <= i < view.len() implies
+                #[trigger] place(p as *mut T, i) == place(self.start(), k+i) by {
+                inside::<T>(self.base@.addr as int, k+i, self.n as int);
+                assert((k+i)*w == k*w+i*w) by (nonlinear_arith);
+            }
+        }
+    }
+
+    /// The same read loan covers a suffix at a different start.
+    pub(crate) proof fn lends_suffix(tracked &self, p: *const T, view: Seq<T>, k: int)
+        requires self.shows(p, view), 0 <= k <= view.len(), width_of::<T>() > 0,
+        ensures self.shows_read(place(p as *mut T, k) as *const T, view.skip(k)),
+    {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        use_type_invariant(self);
+        let w = width_of::<T>();
+        let tail = place(p as *mut T, k) as *const T;
+        inside::<T>(p@.addr as int, k, self.n as int);
+        if k > 0 {
+            assert(k*w > 0) by (nonlinear_arith) requires k > 0, w > 0;
+            assert(tail@.addr == p@.addr + k*w && tail@.addr > p@.addr);
+            assert(tail as *mut T != self.start());
+            assert(tail@.addr - self.start()@.addr == k*w);
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(k*w, w, k, 0);
+            assert(self.read_origin(tail) == k);
+        } else {
+            assert(k*w == 0) by (nonlinear_arith) requires k == 0;
+            assert(place(p as *mut T, k) == p as *mut T);
+            assert(tail as *mut T == self.start());
+        }
+        assert(self.read_origin(tail) == k);
+        assert forall |j: int| 0 <= j < view.skip(k).len() implies
+            self.image()[k+j] == Some(#[trigger] view.skip(k)[j]) by {
+            assert(view[k+j] == view.skip(k)[j]);
+        }
     }
 
     /// Only an array without elements can be at address zero, or unaligned.
@@ -200,26 +276,25 @@ impl Extent<i32> {
 impl Extent<u8> {
     /// Lend the scanner the existing permissions, including their provenance.
     pub(crate) proof fn read(tracked &self, p: *const u8, view: Seq<u8>) -> (tracked r: &crate::strings::length::Rights)
-        requires self.shows(p, view),
+        requires self.shows_read(p, view),
         ensures crate::strings::length::scan_right(*r, p, view),
     {
         broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        crate::caller::layouts();
         self.bytes_of();
+        self.read_window(p, view);
         use_type_invariant(self);
-        assert(p@.addr == self.start()@.addr);
-        assert(p@.addr + view.len() <= usize::MAX);
-        assert(width_of::<u8>() == 1) by { broadcast use vstd::layout::layout_of_primitives; }
-        assert(self.n * width_of::<u8>() == self.n) by (nonlinear_arith)
-            requires width_of::<u8>() == 1;
-        assert(in_allocation(p as *mut u8, view.len() as int));
-        assert forall|i: int| 0 <= i < view.len() implies self.cells.dom().contains(i) &&
-            self.cells[i].ptr() == crate::caller::place(p as *mut u8, i) &&
-            self.cells[i].is_init() && (#[trigger] self.cells[i]).value() == view[i] by {
-            assert(self.image()[i] == Some(view[i]));
-            assert(self.cells[i].ptr() == place(self.base, i));
-            assert(self.cells[i].opt_value() == MemContents::Init(view[i]));
+        let from = if view.len() == 0 { 0 } else { self.read_origin(p) };
+        assert forall|j: int| #![trigger self.cells.dom().contains(j)] #![trigger self.cells[j]]
+            from <= j < from + view.len() implies self.cells.dom().contains(j) &&
+            self.cells[j].ptr() == crate::caller::place(p as *mut u8, j-from) &&
+            self.cells[j].is_init() && self.cells[j].value() == view[j-from] by {
+            let i = j-from;
+            assert(self.image()[from+i] == Some(view[i]));
+            assert(self.cells[j].ptr() == place(self.base, j));
+            assert(self.cells[j].opt_value() == MemContents::Init(view[i]));
         }
-        assert(crate::strings::length::scan_right(self.cells, p, view));
+        assert(crate::strings::length::scan_lanes(self.cells, p, view, from));
         &self.cells
     }
 
@@ -260,14 +335,39 @@ pub(crate) fn element<T>(p: *mut T, i: usize, Tracked(mem): Tracked<&Extent<T>>)
 
 /// Element `i`.
 #[inline(always)]
+pub(crate) fn read_element<T>(p: *const T, i: usize, Tracked(mem): Tracked<&Extent<T>>,
+    Ghost(view): Ghost<Seq<T>>) -> (r: *mut T)
+    requires mem.shows_read(p, view), i < view.len(),
+    ensures r == place(p as *mut T, i as int),
+    opens_invariants none
+    no_unwind
+{
+    proof {
+        mem.read_window(p, view);
+        vstd::arithmetic::mul::lemma_mul_inequality(i as int, view.len() as int, width_of::<T>());
+        vstd::arithmetic::mul::lemma_mul_nonnegative(i as int, width_of::<T>());
+        assert(in_allocation(p as *mut T, i * width_of::<T>()));
+    }
+    // SAFETY: the checked view lies inside the original array.
+    unsafe { ptr_add(p as *mut T, i) }
+}
+
+/// Element `i` of a read view, sharing the owner's original cell permission.
+#[inline(always)]
 pub(crate) fn load<T: Copy>(p: *const T, i: usize, Tracked(mem): Tracked<&Extent<T>>,
     Ghost(view): Ghost<Seq<T>>) -> (v: T)
-    requires mem.shows(p, view), i < view.len(),
+    requires mem.shows_read(p, view), i < view.len(),
     ensures v == view[i as int],
 {
-    proof { use_type_invariant(mem); assert(mem.image()[i as int] == Some(view[i as int])); }
-    let q = element(p as *mut T, i, Tracked(mem));
-    *ptr_ref(q as *const T, Tracked(mem.cells.tracked_borrow(i as int)))
+    let ghost k = mem.read_origin(p) + i;
+    proof {
+        use_type_invariant(mem);
+        mem.read_window(p, view);
+        assert(mem.image()[k] == Some(view[i as int]));
+        assert(mem.cells[k].ptr() == place(p as *mut T, i as int));
+    }
+    let q = read_element(p, i, Tracked(mem), Ghost(view));
+    *ptr_ref(q as *const T, Tracked(mem.cells.tracked_borrow(k)))
 }
 
 /// Stores into element `i`. Nothing that was known of it before is true of `final(mem)`.

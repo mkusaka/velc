@@ -66,11 +66,11 @@ velc-lock/src/seen.rs	subtract_one	a	fetch_sub	1	$order	-	-	-	-	-	-	-	-	-
 velc-lock/src/seen.rs	latest	a	fetch_add	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-lock/src/seen.rs	read	a	load	1	$order	-	-	-	-	-	-	-	-	-
 velc-lock/src/seen.rs	write	a	store	1	$order	-	-	-	-	-	-	-	-	-
-velc-lock/src/sleeping.rs	attempt	a	compare_exchange via signed::exchange	1	Acquire/Relaxed	full/full __lock:a_cas	-	-	scenario:lock2,lock3,again_lock2,again_lock3	scenario:lock4,fork8	-	-	-	-
+velc-lock/src/sleeping.rs	attempt	a	compare_exchange via signed::exchange	1	Acquire/Relaxed	full/full __lock:a_cas	-	-	scenario:lock2,lock3,again_lock2,again_lock3	scenario:lock4,fork8	-	-	-	results:bounded directory::sets_position (uncontended)
 velc-lock/src/sleeping.rs	queue	a	load via signed::glance	1	Relaxed	different (__lock uses the results of a_cas/a_fetch_add)	-	-	scenario:lock2,lock3,again_lock2,again_lock3	scenario:lock4,fork8	-	-	-	-
 velc-lock/src/sleeping.rs	queue	a	swap via signed::swap	1	Acquire	full __lock:a_cas or a_fetch_add (different protocol)	-	-	scenario:lock2,lock3,again_lock2,again_lock3	scenario:lock4,fork8	-	-	-	-
-velc-lock/src/sleeping.rs	give_back	a	swap via signed::swap	1	Release	full __unlock:a_fetch_add	-	-	scenario:lock2,lock3,again_lock2,again_lock3	scenario:lock4,fork8	-	-	-	-
-velc-lock/src/sleeping.rs	held	self.0	load	1	Relaxed	none (internal observation)	-	-	-	scenario:fork8	-	-	-	-
+velc-lock/src/sleeping.rs	give_back	a	swap via signed::swap	1	Release	full __unlock:a_fetch_add	-	-	scenario:lock2,lock3,again_lock2,again_lock3	scenario:lock4,fork8	-	-	-	results:bounded directory::sets_position (uncontended)
+velc-lock/src/sleeping.rs	held	self.0	load	1	Relaxed	none (internal observation)	-	-	-	scenario:fork8	-	-	-	results:bounded directory::sets_position (uncontended)
 velc-lock/src/threads.rs	lock	self.word	fetch_or	1	Acquire	full __tl_lock:a_cas	-	-	scenario:list2,list3	-	-	-	-	-
 velc-lock/src/threads.rs	lock	self.word	fetch_add	1	Relaxed	full __wait:a_inc	-	-	scenario:list2,list3	-	-	-	-	-
 velc-lock/src/threads.rs	lock	self.word	fetch_or	2	Acquire	full __tl_lock:a_cas	-	-	scenario:list2,list3	-	-	-	-	-
@@ -301,7 +301,7 @@ velc-thread/src/signal.rs	__sigaction	__velc_handled_signals	fetch_or	1	SeqCst	-
 velc-thread/src/signal.rs	__sigaction	__velc_interrupts	store	1	SeqCst	-	-	-	-	-	-	-	-	-
 velc-thread_meta/src/standalone.rs	with_locked_tid	(*target).tid	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-thread_meta/src/standalone.rs	pthread_getattr_np	(*target).phase	load	1	Acquire	-	-	-	-	-	-	-	-	-
-velc-thread_meta/src/standalone.rs	pthread_getcpuclockid	field	load	1	Relaxed	-	-	-	-	-	-	-	-	-
+velc-thread_meta/src/standalone.rs	pthread_getcpuclockid	field	load	1	Relaxed	musl 1.2.6 src/thread/pthread_getcpuclockid.c	-	-	-	-	-	-	-	thread_meta::thread_clock_id (result only)
 velc-thread_sync_extra/src/standalone.rs	look	a	load via unsigned::recalled	1	Acquire	plain volatile then a_barrier on done __pthread_once (x86-64 compiler barrier; AArch64 DMB ISH)	-	-	scenario:once2,once3,again_once2	scenario:once4	-	opcode:ldar_keeps_release	-	-
 velc-thread_sync_extra/src/standalone.rs	begin_once	a	compare_exchange via unsigned::exchange	1	Relaxed/Relaxed	full/full __pthread_once_full:a_cas	-	-	scenario:once2,once3,again_once2	scenario:once4	-	-	-	-
 velc-thread_sync_extra/src/standalone.rs	begin_once	a	compare_exchange via unsigned::exchange	2	Acquire/Relaxed	full/full __pthread_once_full:a_cas	-	-	scenario:once2,once3,again_once2	scenario:once4	-	-	-	-

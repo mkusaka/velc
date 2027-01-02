@@ -1,6 +1,6 @@
-# Check native signal-set and descriptor results
+# 0220: Check native signal-set and descriptor results
 
-**2027-01-02 · Result checks**
+**2027-01-02 · Adopted**
 
 The signal-set entries execute in both native builds. Musl 1.2.6 uses a
 single 64-bit word of `sigset_t` on these targets, with `_NSIG == 65`.

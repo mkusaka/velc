@@ -123,7 +123,7 @@ crates/velc-dirfd/src/scan.rs:Choice::takes	common	f9344b1cd65f	dirfd/scandir_ch
 crates/velc-env/src/decisions.rs:enlarge	common	c4d67fc4b031	env/environment_grows	
 crates/velc-env/src/decisions.rs:environment	common	a039a248df87		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
 crates/velc-execpath/src/standalone.rs:start	common	98692f88d225	execpath/exec_attempt	
-crates/velc-ffi/src/lanes_x86_64.rs:borrowed_key_mask	x86_64	7a841457e4d0	core/zero_or_key	
+crates/velc-ffi/src/lanes_x86_64.rs:borrowed_key_mask	x86_64	066e9327d263	core/zero_or_key core/aligned_key	
 crates/velc-ftw/src/system.rs:Callback::visit	common	9b81b76a6af9	ftw/caller_function	
 crates/velc-ftw/src/system.rs:Dir::close	common	12f43b23db58	ftw/directory_stream	
 crates/velc-ftw/src/system.rs:Dir::open	common	9a8c098f820b	ftw/directory_stream	
@@ -224,28 +224,28 @@ crates/velc-mb/src/wide16_aarch64.rs:widen	aarch64	2588db1ba5dc	mb/widen_16
 crates/velc-mb/src/wide16_aarch64.rs:widen4	aarch64	94c3b8d975f1	mb/widen_two_4	
 crates/velc-mb/src/wide16_aarch64.rs:widen8	aarch64	0cda8a3a22f8	mb/widen_two_8	
 crates/velc-mb/src/wide16_aarch64.rs:zero_marks	aarch64	2041eabe2bf2	mb/marks_of_zeros	
-crates/velc-mem/src/compare.rs:equal_group	common	ebc9fccc7705	core/group128	
-crates/velc-mem/src/compare.rs:group_absent	aarch64	2ca210edd449	core/group_without	
-crates/velc-mem/src/compare.rs:key_marks	common	bde690bf6b7a	core/aligned_key	
-crates/velc-mem/src/compare.rs:observed	common	5c2266d0321e	core/one_byte	
-crates/velc-mem/src/compare.rs:odd16	aarch64	ec4c2d6b1192	core/odd16_marks	
-crates/velc-mem/src/compare.rs:odd16	x86_64	028b7f7334e8	core/odd16_marks	
-crates/velc-mem/src/compare.rs:odd2	common	78e3ff267224	core/odd2_4_8	
-crates/velc-mem/src/compare.rs:odd4	common	d1f280d45ecb	core/odd2_4_8	
-crates/velc-mem/src/compare.rs:odd8	common	54b9b3d4e1d5	core/odd2_4_8	
-crates/velc-mem/src/compare.rs:read_mask64	aarch64	ab4ce34c379b	core/mask64	
-crates/velc-mem/src/compare.rs:ymm_masks	x86_64	f5d3d962e30a	core/mask64	
-crates/velc-mem/src/compare.rs:zmm_mask	x86_64	c9bfa9643d64	core/mask64	
-crates/velc-mem/src/fill.rs:fill_rep	common	3854d3bc2fa0	core/bulk_fill core/line_fill	
-crates/velc-mem/src/fill.rs:pair	common	e60e50d0c3bc	core/endpoint_fill	
+crates/velc-mem/src/compare.rs:arm_key_mask	aarch64	1eaa5a8559b9	core/aligned_key core/group_without core/lacks	
+crates/velc-mem/src/compare.rs:equal_group	common	d43ac096e70b	core/group128	
+crates/velc-mem/src/compare.rs:observed	common	e0155307a792	core/one_byte	
+crates/velc-mem/src/compare.rs:odd16	aarch64	d0a3411c887f	core/odd16_marks	
+crates/velc-mem/src/compare.rs:odd16	x86_64	79651d6e80ce	core/odd16_marks	
+crates/velc-mem/src/compare.rs:odd2	common	09fa33f3ce7e	core/odd2_4_8	
+crates/velc-mem/src/compare.rs:odd4	common	27398251c9da	core/odd2_4_8	
+crates/velc-mem/src/compare.rs:odd8	common	3f1cd553274c	core/odd2_4_8	
+crates/velc-mem/src/compare.rs:read_mask64	aarch64	e89679a4a4c6	core/mask64	
+crates/velc-mem/src/compare.rs:search_block	common	4757508a4163	core/aligned_key	
+crates/velc-mem/src/compare.rs:ymm_masks	x86_64	453d6d6902aa	core/mask64	
+crates/velc-mem/src/compare.rs:zmm_mask	x86_64	5af01774cb13	core/mask64	
+crates/velc-mem/src/fill.rs:fill_rep	common	b5e5210df5ad	core/bulk_fill core/line_fill	
+crates/velc-mem/src/fill.rs:pair	common	b810ad017753	core/endpoint_fill	
 crates/velc-mem/src/lib.rs:identify	x86_64	bad28aa7845e	core/processor_answers	
 crates/velc-mem/src/lib.rs:remember	x86_64	96fd262ff05c	core/level_is_kept	
 crates/velc-mem/src/lib.rs:remembered	x86_64	c0afaf4540bd	core/level_is_kept	
 crates/velc-mem/src/lib.rs:saved_state	x86_64	7e921de55d94	core/processor_answers	
 crates/velc-mem/src/lib.rs:unlikely	aarch64	a3cfd4f2cf92		a hint for the compiler: no memory effect or unwind to exercise
-crates/velc-mem/src/transfer.rs:disjoint_rep	common	abd365917f88	core/bulk_copy	
-crates/velc-mem/src/transfer.rs:fixed	common	9d8ae689c799	core/fixed_group	
-crates/velc-mem/src/transfer.rs:pair	common	614d72916e40	core/endpoint_windows	
+crates/velc-mem/src/transfer.rs:disjoint_rep	common	6dc8cd517b24	core/bulk_copy	
+crates/velc-mem/src/transfer.rs:fixed	common	bbf5896204e3	core/fixed_group	
+crates/velc-mem/src/transfer.rs:pair	common	c0f29628ce66	core/endpoint_windows	
 crates/velc-msg/src/standalone.rs:clear_pads	common	8ad4bc48df41	msg/message_padding	
 crates/velc-msg/src/standalone.rs:send_one	common	8fdb88cf24fa	msg/one_message	
 crates/velc-net_unit/src/ether.rs:octet_at	common	ff0bbc62b94c	net/address_octet	
@@ -345,9 +345,10 @@ crates/velc-setxid/src/standalone.rs:ask	common	714a06637fb5	setxid/group_list
 crates/velc-setxid/src/standalone.rs:ask_array	common	9bb24cbdb528	setxid/group_list	
 crates/velc-setxid/src/standalone.rs:assign	common	7b0e62770683		it changes the identity of the process, which needs a right; gaps/ids.c runs it
 crates/velc-setxid/src/standalone.rs:assign_array	common	9540a6ccc023		it changes the identity of the process, which needs a right; gaps/ids.c runs it
-crates/velc-sort/src/lib.rs:answers	common	feedaead0045		ghost: it returns only the permission that stands for the promise of the caller; no value to compare
-crates/velc-sort/src/lib.rs:raw_compare	common	285010d15ae7	core/sort_callback	
-crates/velc-sort/src/lib.rs:raw_search_compare	common	623f6b42bb6a	core/search_callback	
+crates/velc-sort/src/lib.rs:bridge_address	common	745d4d5ff663	core/sort_callback	
+crates/velc-sort/src/lib.rs:call_plain	common	9958bf26f2b2	core/sort_callback	
+crates/velc-sort/src/lib.rs:raw_compare	common	12ad08f55d1a	core/sort_callback	
+crates/velc-sort/src/lib.rs:raw_search_compare	common	f32ce462f2b8	core/search_callback	
 crates/velc-sort/src/lib.rs:swap_bytes	common	0302001c51f3	core/swap_window	
 crates/velc-spawn/src/actions.rs:kept	common	5864fa3c798b	spawn/action_field	
 crates/velc-spawn/src/actions.rs:lent	common	641a799ee90c	spawn/action_field	
@@ -453,18 +454,17 @@ crates/velc-strftime/src/standalone.rs:seconds_of	common	d00e701dd5bd	strftime/d
 crates/velc-strftime/src/standalone.rs:words	common	5924a6bcafde	strftime/date_words	
 crates/velc-strftime/src/wide.rs:parse	common	36ae6928c94e	strftime/wide_width	
 crates/velc-strftime/src/wide.rs:widen	common	42bdde3ce6b7	strftime/wide_words	
-crates/velc-string/src/block_aarch64.rs:quiet_mask	aarch64	677adc94b20e	core/zero_or_key	
-crates/velc-string/src/block_aarch64.rs:stop_mask	aarch64	cbab85685ebe	core/stop	
+crates/velc-string/src/block_aarch64.rs:quiet_mask	aarch64	03dd036a63d0	core/zero_or_key	
+crates/velc-string/src/block_aarch64.rs:stop_mask	aarch64	cb5bc70b1abc	core/stop	
 crates/velc-string/src/block_aarch64.rs:zero_words	aarch64	3c603c501d48	core/zero_words	
-crates/velc-string/src/block_x86_64.rs:stop_mask	x86_64	cbab85685ebe	core/stop	
+crates/velc-string/src/block_x86_64.rs:stop_mask	x86_64	cb5bc70b1abc	core/stop	
 crates/velc-string/src/length.rs:block_rewind	common	429cfcb6ea3e	core/zero_or_key	
-crates/velc-string/src/verified_copy.rs:pad_at	common	93c75056e230	core/zero_tail	
-crates/velc-string/src/verified_copy.rs:put_at	common	dfc79f56cb13	core/one_store	
-crates/velc-string/src/verified_copy.rs:put_windows	aarch64	009c8340e7a7	core/copy_windows	
+crates/velc-string/src/verified_copy.rs:pad_at	common	27442fd0d5ec	core/zero_tail	
+crates/velc-string/src/verified_copy.rs:put_at	common	3f20bcaa9be6	core/one_store	
+crates/velc-string/src/verified_copy.rs:put_windows	aarch64	40e8f48c525a	core/copy_windows	
 crates/velc-string/src/verified_find.rs:both_marks	aarch64	e004eddf7868	core/first_and_last	
 crates/velc-string/src/verified_find.rs:observe	common	a0a101b5e743	core/sampled_byte	
-crates/velc-string/src/verified_scan.rs:group_lacks	aarch64	f6f3eb04981d	core/lacks	
-crates/velc-string/src/wide.rs:move4	aarch64	84417e5b690f	core/four_words	
+crates/velc-string/src/wide.rs:move4	aarch64	4f49a8bfe5ee	core/four_words	
 crates/velc-temp/src/entropy.rs:kernel_fill	common	a0a6f1cd011d	temp/kernel_entropy	
 crates/velc-temp/src/tempfile.rs:attempt	common	13c9c4985671	temp/temp_attempt	
 crates/velc-temp/src/tempfile.rs:writable	common	9aca13452932	temp/temp_template	

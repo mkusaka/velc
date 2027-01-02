@@ -3,8 +3,8 @@
 **2027-01-01 · Adopted**
 
 **Decision.** Use one bounded reader and musl 1.2.6's ordered x87 stage for
-binary32/64/80 text and scanner items. Narrow `strtold` receives ST0 directly
-and publishes the end pointer after the native stage. Keep the exact-IEEE
+binary32/64/80 text and scanner items. `strtold` and `wcstold` receive ST0
+directly and publish the end pointer after the native stage. Keep the exact-IEEE
 build and AArch64 policy. Keep the wide compact decimal front ahead of the
 hex probe. The rational fallback shares the sign/space cursor, skips
 irrelevant keyword probes, and bounds its digit loop by source length.
@@ -25,8 +25,7 @@ A further move of the wide status handling was not needed and is not shipped.
 musl and identical base A/A, with quartiles and two layouts. All 504 hex
 cohorts/layout improved (53213471373); median ratios to base were
 0.231/0.234 for frequent shapes and 0.473/0.485 for named rare shapes.
-Short narrow `strtold` was 0.466/0.450 of base, still 1.241/1.216 of musl.
-Decimal short and long rows were within A/A in the grid and the 64-round
+Short narrow `strtold` was 0.466/0.450 of base, 1.241/1.216 of musl. Decimal short and long rows were within A/A in the grid and the 64-round
 repeat (53213471357); all 20 scanner/static cohorts/layout were within A/A
 (53213620822). GNU text bytes, default/alternate: `fscanf` and `sscanf`
 −932/−932 each; narrow `strtof`/`strtod` +936/+952, wide +496/+504;
@@ -38,9 +37,8 @@ binary80 window-cut, or masked range-guard proof; decimal and explicit
 exact-IEEE retain their existing claims. [H10 (FP80-HEX-X87)][assumptions]
 is the native result/effect premise, not a proof of lexer composition,
 x87 effects or trap order. M111 remains decimal full-ring replacement
-only. `align` needed a local solver budget increase; obligations unchanged.
-Wrong fractional accumulation fails verification without an object; a
-reversed native subtraction fails the x87 suite (53202147757).
+only. `align` needed a local solver budget increase.
+Wrong fractional accumulation fails verification without an object; a reversed native subtraction fails the x87 suite (53202147757).
 
 **Cross-checks.** 8.64 million raw observations matched (53213622365).
 Static and same PIE matched 17,280 finite, 44,544 early and 4,608 control,
@@ -50,12 +48,12 @@ The verified shard passed 85/85, Cargo, ABI and fuzz replay (53213620419).
 Only the x86 `strtod.o` and rustc counterpart changed; dynamic ABI matched
 1,649 records (53213620786). Arm's 100 objects, archive and DSO matched
 (53211077006); its musl-policy trial cost +128 B/link and is not shipped
-(53189796325). All 74 affected public verdicts kept their class. Independent
-review, reviewed pins, derived tables and release CI remain integration work.
-
-```
-files: 4 new, 4 gone, 29 changed
-resource_limits	crates/velc-strtod/src/ring_words.rs	-null	+{"align": 20}
-```
+(53189796325). All 74 affected public verdicts kept their class. Review
+126 found two differences for an unmasked exception that stays pending: the
+end pointer was stored after the output cast, and `wcstold` passed its result
+through memory, so the trap came before the return. The stage now stores the
+pointer before the cast, and `wcstold` shares the entry of `strtold`. The
+trap fixture compares the slot and a mark set right after the return; a stage
+without the store (53225576099) and the earlier `wcstold` (53234252412) differ.
 
 [assumptions]: ../assumptions.md

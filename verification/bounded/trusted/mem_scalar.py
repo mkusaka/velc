@@ -9,11 +9,11 @@ ROWS = {
         "        (if left { c.d() } else { c.s() }) + p <= usize::MAX,\n"
         "    ensures v == (c.image())((if left { c.d() } else { c.s() }) + p).bits,",
         FRAME + " && r == if left || same { a_before[p] } else { b_before[p] }",
-        "raw::byte(a.add(p))", "raw::byte(a.add(p)) ^ 1"),
+        "raw::sample_byte!(a.add(p))", "raw::sample_byte!(a.add(p)) ^ 1"),
 }
 CLOBBER = {
     ("velc-mem", "compare", "observed"):
-        "{ let at = a.add(p); at.cast_mut().write(at.read() ^ 1); raw::byte(at) }",
+        "{ let at = a.add(p); at.cast_mut().write(at.read() ^ 1); raw::sample_byte!(at) }",
 }
 for width in (2, 4, 8):
     word = f"u{8*width}"
@@ -29,18 +29,18 @@ for width in (2, 4, 8):
 
 RAW_SHA = {
     "raw": (
-        "b95c8484255cf08f9dbc7e608fcc519023fb4b744886006a6f15dd967d6a330e",
+        "02ac73a15f575cb9ecd26745287a0657fe8294b3e9fb25eb808a300290653e06",
         "ee4cfdaa3dd90f9117ddb199f4115df8e0b4d9d3b689a6cf6cb8f25f2eaa62a2",
     ),
     "raw_aarch64": (
-        "65513b0410cef9d1f6c1104afeb48da067d7eb476948bd969751bc581343e22b",
+        "c6ce3803411a67232ddff93a29de5a80c305e598047aee1f9dcfb63d945d2f82",
         "ef1e4c767c53da9d45da278dd8ef88d78b16759e865275a8e4649fdc8c0e1545",
     ),
 }
 
 
 def raw_parts(text, module):
-    patterns = (r"(?ms)^pub\(super\) unsafe fn byte\(.*?^\}", r"(?ms)^macro_rules! odd \{.*?^odd!\(odd8,.*?\);")
+    patterns = (r"(?ms)^macro_rules! sample_byte \{.*?^\}", r"(?ms)^macro_rules! odd \{.*?^odd!\(odd8,.*?\);")
     fragments = [re.findall(pattern, text) for pattern in patterns]
     if any(len(matches) != 1 for matches in fragments):
         raise SystemExit(f"{module}: expected the scalar byte and word loads")
@@ -53,7 +53,7 @@ def raw_parts(text, module):
 def model(text, module, wrong):
     byte, words = raw_parts(text, module)
     flip = " ^ 1" if wrong == "observed" else ""
-    text = text.replace(byte, f"pub(super) unsafe fn byte(p: *const u8) -> u8 {{ unsafe {{ p.read(){flip} }} }}")
+    text = text.replace(byte, f"macro_rules! sample_byte {{ ($p:expr) => {{ ($p).read(){flip} }}; }}")
     made = []
     for width in (2, 4, 8):
         name, ty = f"odd{width}", f"u{8*width}"

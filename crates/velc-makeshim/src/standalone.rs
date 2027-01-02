@@ -158,3 +158,7 @@ pub unsafe extern "C" fn getloadavg(out: *mut f64, n: i32) -> i32 {
     give(&mut unsafe { Room::new(out, r as usize) }, &loads);
     r
 }
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/makeshim.rs"]
+mod bounded;

@@ -26,24 +26,28 @@ import crates  # noqa: E402
 from mutation_anchor import unique_anchor  # noqa: E402
 VERSION = "0.69.0"
 HARNESSES = {
+    "accounts": "group_list empty_databases",
     "aio": "answers",
     "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab pool::production_row pool::drawer_limits",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
-    "dirfd": "io::all io::third_descriptor io::is_terminal",
+    "cpuclock": "cpu_queries",
+    "makeshim": "terminal_name login_name tty_name",
+    "dirfd": "io::all io::third_descriptor io::is_terminal directory::metadata directory::closes_handle directory::sets_position",
     "ipc": "all semaphores",
     "event": "all size word_io",
-    "execpath": "all",
+    "execpath": "all resource_limits",
     "filexfer": "all",
-    "fsmeta": "all sync_all",
+    "fsmeta": "all sync_all date_wrappers",
     "fsstat": "native",
     "identity": "all",
     "inotify": "all",
-    "linux": "linux::all linux::protect linux::unmap linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner",
+    "linux": "linux::all linux::protect linux::unmap linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner locks::close_flags",
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
+    "netdb": "empty_databases",
     "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers",
-    "posix": "all rename_with_flags adjusted_clock waiting file_times",
+    "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base",
     "posixmq": "all",
     "postimer": "all",
     "process": "all",
@@ -57,12 +61,13 @@ HARNESSES = {
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "spawn": "attributes",
     "strtod": "scaled::quarters",
-    "sysadmin": "all secure",
-    "tmpfile": "file_or_directory",
+    "sysadmin": "all secure time_setters",
+    "temp": "random_bytes",
+    "tmpfile": "file_or_directory memory_descriptor",
     "termios": "all attributes speeds terminal_io",
-    "thread_meta": "all constants",
+    "thread_meta": "all constants thread_clock_id adjust_nice current_cpu",
     "thread_sync_extra": "spin",
-    "vector": "all write_at with_flags",
+    "vector": "all write_at with_flags timed_waits",
     "wait": "queue_keeps_the_order",
     "wctype": "locales",
     "xattr": "all",
@@ -71,12 +76,15 @@ HARNESSES = {
 LONG = {"quad": "add_far add_apart add_near scale"}
 # This allowlist is also the proof map's source of x86-64 attribution.
 X86 = {
+    "accounts": HARNESSES["accounts"],
     "aio": "answers",
     "velc-alloc": HARNESSES["velc-alloc"],
     "avl": HARNESSES["avl"],
+    "cpuclock": HARNESSES["cpuclock"],
+    "makeshim": HARNESSES["makeshim"],
     "dirfd": HARNESSES["dirfd"],
     "event": "all size fallbacks word_io",
-    "execpath": "all",
+    "execpath": HARNESSES["execpath"],
     "filexfer": "all",
     "fsmeta": HARNESSES["fsmeta"],
     "fsstat": "native",
@@ -87,6 +95,7 @@ X86 = {
     "mb": HARNESSES["mb"],
     "memadvice": HARNESSES["memadvice"],
     "net_unit": HARNESSES["net_unit"],
+    "netdb": HARNESSES["netdb"],
     "posix": HARNESSES["posix"],
     "posixmq": "all",
     "postimer": "all",
@@ -101,7 +110,8 @@ X86 = {
     "strtod": "scaled::quarters",
     "sysadmin": HARNESSES["sysadmin"],
     "termios": HARNESSES["termios"],
-    "tmpfile": "file_or_directory",
+    "temp": HARNESSES["temp"],
+    "tmpfile": HARNESSES["tmpfile"],
     "thread_meta": HARNESSES["thread_meta"],
     "thread_sync_extra": "spin",
     "vector": HARNESSES["vector"],
@@ -123,13 +133,18 @@ def enabled(arch, unit, harness, long=False):
 # read, and with every answer of the kernel: no assumption, size or loop leaves a value out. A row
 # of `calls!` is one too. That there are no other cases is not taken from here: see `kinds`.
 COMPLETE = {
+    "accounts": {"empty_databases": "setspent endspent endutxent setutxent updwtmpx"},
     "aio": {"answers": "aio_error aio_return"},
-    "dirfd": {"io::is_terminal": "isatty"},
+    "cpuclock": {"cpu_queries": "clock_getcpuclockid"},
+    "makeshim": {"terminal_name": "ctermid", "login_name": "getlogin", "tty_name": "ttyname"},
+    "dirfd": {"io::is_terminal": "isatty", "directory::metadata": "dirfd telldir", "directory::closes_handle": "closedir"},
     "event": {"size": "epoll_create", "word_io": "eventfd_read eventfd_write"},
-    "fsmeta": {"sync_all": "sync"},
+    "execpath": {"resource_limits": "getrlimit"},
+    "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat"},
     "fsstat": {"native": "stat_native fstat_native"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
-              "linux::polling": "poll"},
+              "linux::polling": "poll", "locks::close_flags": "posix_close"},
+    "netdb": {"empty_databases": "sethostent endhostent setservent endservent"},
     "velc-c": {
         "float_parts": "crealf cimagf conjf cprojf", "double_parts": "creal cimag conj cproj",
         "stdlib::seeds": "srand48 seed48 lcong48", "stdlib::numbers": "rand_r",
@@ -147,7 +162,8 @@ COMPLETE = {
         "word_getters": "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol "
                         "pthread_mutexattr_getpshared pthread_condattr_getclock pthread_condattr_getpshared "
                         "pthread_barrierattr_getpshared"},
-    "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime"},
+    "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime", "delays": "sleep usleep", "alarms": "alarm",
+              "link_target": "readlink readlinkat", "utc_base": "timespec_get"},
     "procfd": {"wait_any": "wait3"},
     "quad": {"parts": "creall cimagl conjl cprojl"},
     "spawn": {"attributes": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
@@ -155,13 +171,16 @@ COMPLETE = {
                             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
                             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
                             "posix_spawnattr_getschedparam posix_spawnattr_setschedparam"},
-    "sysadmin": {"secure": "issetugid"},
+    "sysadmin": {"secure": "issetugid", "time_setters": "settimeofday stime"},
     "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
                 "terminal_io": "tcdrain tcsetpgrp unlockpt"},
-    "thread_meta": {"constants": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
+    "temp": {"random_bytes": "getrandom"},
+    "thread_meta": {"thread_clock_id": "pthread_getcpuclockid", "adjust_nice": "nice", "current_cpu": "sched_getcpu",
+                    "constants": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
                                  "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam "
                                  "sched_setscheduler"},
     "thread_sync_extra": {"spin": "pthread_spin_init pthread_spin_destroy"},
+    "vector": {"timed_waits": "ppoll pselect"},
 }
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
 HARMLESS = {
@@ -169,13 +188,18 @@ HARMLESS = {
     ("velc-c", "signal_sets"): "representative aligned placements of three sets and an arbitrary observed word",
     ("termios", "terminal_io"): "zero-or-error replies only for the two limited PID queries",
     ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
+    ("posix", "link_target"): "a native readlink result is a Linux error or an int byte count bounded by the requested capacity",
+    ("thread_meta", "current_cpu"): "Linux getcpu returns zero or a negative errno",
     ("thread_sync_extra", "spin"): "about trylock and lock only",
 }
 SHORT = "the kernel answers an int or an error, and at most four calls"
 BEHIND = "the function behind the entry, not the entry itself"
 # Exported functions that harnesses check with a limit, and the limit.
 LIMITED = {
-    "dirfd": {"__dup3": f"different descriptors; {SHORT}"},
+    "dirfd": {"__dup3": f"different descriptors; {SHORT}",
+              **dict.fromkeys(("rewinddir", "seekdir"), "one repositioning call with an uncontended directory lock")},
+    "cpuclock": {"clock": "direct Linux process CPU clock syscall with normalized time; no vDSO route"},
+    "execpath": {"setrlimit": "single thread; no process-wide coordination on legacy fallback"},
     "ipc": {"semget": SHORT},
     "linux": {"__velc_fcntl": SHORT},
     "mb": {"mbrtowc": "explicit state only; at most five bytes and the states that the start of a character leaves",
@@ -187,7 +211,8 @@ LIMITED = {
                "srand": "one reseed from the initial state before thread creation",
                **dict.fromkeys(("pthread_mutexattr_setrobust", "pthread_mutexattr_setprotocol"),
                                "the kernel answers zero or an error; one call in one thread")},
-    "posix": {n: SHORT for n in ("__clock_nanosleep", "nanosleep", "utimensat")},
+    "posix": {**{n: SHORT for n in ("__clock_nanosleep", "nanosleep", "utimensat")},
+              "ualarm": "setitimer succeeds; musl may read an uninitialized old timer on failure"},
     "procfd": {"getpriority": "the kernel answers 1 to 40 or an error"},
     "quad": {**{n: BEHIND for n in "floorl ceill truncl modfl roundl rintl nearbyintl frexpl ilogbl scalbnl ldexpl nextafterl "
                 "nexttowardl logbl nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl".split()},
@@ -206,6 +231,7 @@ X86_LIMITED = {
               "fallbacks": dict.fromkeys("epoll_create1 epoll_pwait epoll_wait eventfd signalfd".split(), SHORT)},
     "inotify": {"fallbacks": dict.fromkeys(("inotify_init", "inotify_init1"), SHORT)},
     "termios": {"attributes": {"tcgetattr": "the kernel answers zero or an error"}},
+    "thread_meta": {"current_cpu": {"sched_getcpu": "direct getcpu syscall only; musl's x86-64 vDSO route is not modeled"}},
 }
 # Each control names the failed property: (harness file stem, assertion text).
 # A dict in the last column selects distinct properties on the two CPUs.
@@ -353,6 +379,54 @@ ROWS = [
      "wait_any", ("procfd", "wait3 native wait4 operands")),
     ("fsmeta", "fsmeta.rs", "raw(checks::flush_number(Writeback::Global), 0, 0, 0, 0, 0)",
      "raw(checks::flush_number(Writeback::Descriptor), 0, 0, 0, 0, 0)", "sync_all", NUMBER),
+    ("sysadmin", "standalone.rs", "sub: nsec,", "sub: nsec + 1,",
+     "time_setters", ("sysadmin", "time setter forwards realtime and timespec")),
+    ("thread_meta", "standalone.rs", "ptr_mut_write(out, Tracked(p), thread_cpu_clock(tid));",
+     "ptr_mut_write(out, Tracked(p), thread_cpu_clock(tid.wrapping_add(1)));",
+     "thread_clock_id", ("thread_meta", "pthread CPU clock ID uses native TID")),
+    ("thread_meta", "nice.rs", "let base = if need_base(inc) {", "let base = if !need_base(inc) {",
+     "adjust_nice", ("thread_meta", "nice query and set arguments")),
+    ("cpuclock", "standalone.rs", "cpu_error(raw_error(syscall(229, id, &mut t)))",
+     "cpu_error(raw_error(syscall(228, id, &mut t)))",
+     "cpu_queries", ("cpuclock", "CPU clock ID queries native clock_getres")),
+    ("cpuclock", "standalone.rs", "raw_error(syscall(228, 2, &mut t))",
+     "raw_error(syscall(228, 3, &mut t))", "cpu_queries", ("cpuclock", "clock selects the process CPU time clock")),
+    ("makeshim", "standalone.rs", "[47,100,101,118,47,116,116,121,0]",
+     "[47,100,101,118,47,116,116,122,0]", "terminal_name", ("makeshim", "ctermid static path on first use")),
+    ("posix", "posix.rs", "let (sec, nsec) = checks::subsecond(micros);",
+     "let (sec, nsec) = checks::subsecond(micros.wrapping_add(1));",
+     "delays", ("posix", "delay request and remainder alias")),
+    ("posix", "posix.rs", "sec: sec as i64,\n                usec: 0,",
+     "sec: 0,\n                usec: 0,", "alarms", ("posix", "alarm installs the requested timer")),
+    ("execpath", "standalone.rs", "raw(302, 0, resource as usize, 0, old as usize)",
+     "raw(302, 1, resource as usize, 0, old as usize)", "resource_limits", ("execpath", "resource limit native request")),
+    ("execpath", "standalone.rs", "unsafe { old.write(temp.assume_init()) };",
+     "unsafe { let got = temp.assume_init(); old.write(Rlimit { cur: got.max, max: got.cur }); };",
+     "resource_limits", ("execpath", "resource limit result, frame and errno")),
+    ("makeshim", "standalone.rs", 'getenv(c"LOGNAME".as_ptr())', 'getenv(c"GOGNAME".as_ptr())',
+     "login_name", ("makeshim", "getlogin asks for LOGNAME")),
+    ("makeshim", "standalone.rs", "static mut TTY: [c_char; 32] = [0; 32];",
+     "static mut TTY: [c_char; 32] = [1; 32];", "tty_name", ("makeshim", "ttyname buffer before its call")),
+    ("makeshim", "standalone.rs", "ttyname_r(fd, p, 32)", "ttyname_r(fd, p, 31)",
+     "tty_name", ("makeshim", "ttyname descriptor, extent and stable buffer")),
+    ("fsmeta", "checks.rs", "flags:AT_SYMLINK_NOFOLLOW,use_path:true", "flags:0,use_path:true",
+     "date_wrappers", ("fsmeta", "timestamp wrapper routing operands")),
+    ("fsmeta", "checks.rs", "Timespec{sec:t.mtime,nsec:0}", "Timespec{sec:t.atime,nsec:0}",
+     "date_wrappers", ("fsmeta", "timestamp wrapper forwards both timespecs")),
+    ("accounts", "standalone.rs", "fn getgroups(n: i32, out: *mut u32) -> i32 {", "fn getgroups(n: i32, out: *mut u32) -> i32 {\n    let n = n ^ 1;", "group_list", REGISTER),
+    ("temp", "tempfile.rs", "buf.expose_provenance(),\n            n,\n            flags as usize,", "buf.expose_provenance(),\n            n,\n            (flags ^ 1) as usize,", "random_bytes", REGISTER),
+    ("tmpfile", "standalone.rs", "ret(raw(319, name as usize, flags as usize, 0))", "ret(raw(319, name as usize, 0, 0))", "memory_descriptor", REGISTER),
+    ("posix", "posix.rs", "let size = checks::readlink_len(n);", "let size = n;", "link_target", ("posix", "readlink forwards the path and effective capacity")),
+    ("posix", "posix.rs", "let out = if n == 0 { &raw mut dummy } else { out };", "let out = if n == 0 && out.is_null() { &raw mut dummy } else { out };", "link_target", ("posix", "readlink isolates the caller from the private scratch write")),
+    ("posix", "posix.rs", "unsafe { __clock_gettime(checks::CLOCK_REALTIME, out) }", "unsafe { __clock_gettime(1, out) }", "utc_base", ("posix", "timespec_get requests realtime only for TIME_UTC")),
+    ("thread_meta", "standalone.rs", "[(&raw mut cpu).expose_provenance(), 0, 0, 0, 0, 0]", "[(&raw mut cpu).expose_provenance(), 1, 0, 0, 0, 0]", "current_cpu", ("thread_meta", "getcpu requests only the CPU index")),
+    ("vector", "checks.rs", "pub const KERNEL_SIGSET_SIZE:usize=8;", "pub const KERNEL_SIGSET_SIZE:usize=16;", "timed_waits", ("vector", "timed wait passes the native signal mask and size")),
+    ("dirfd", "directory.rs", "    state::descriptor(d)\n", "    d.tell as c_int\n", "directory::metadata", ("directory", "directory accessors return the cached descriptor and position")),
+    ("dirfd", "directory.rs", "Some(fd) => unsafe { close(fd.fd) },", "Some(fd) => unsafe { close(fd.fd ^ 1) },", "directory::closes_handle", ("directory", "closedir closes the descriptor and frees the handle")),
+    ("dirfd", "directory.rs", "state::descriptor(meta), plan.offset, plan.whence", "state::descriptor(meta), plan.offset, plan.whence + 1", "directory::sets_position", ("directory", "directory repositioning uses SEEK_SET")),
+    ("accounts", "utmp.rs", "fn endutxent() {}", "fn endutxent() { crate::set_errno(7); }", "empty_databases", ("accounts", "empty account database entries preserve errno")),
+    ("netdb", "reference_empty.rs", "fn sethostent(_stay: i32) {}", "fn sethostent(_stay: i32) { crate::set_errno(7); }", "empty_databases", ("netdb", "empty network database entries preserve errno")),
+    ("linux", "locks.rs", "    unsafe { close(fd) }\n}", "    unsafe { close(fd ^ 1) }\n}", "locks::close_flags", ("locks", "posix_close forwards only the descriptor to close")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [
@@ -463,8 +537,8 @@ def kinds(unit, arch):
     if not path.exists():
         return {}
     text = path.read_text()
-    if unit == "velc-c":
-        text += path.with_name("rng.rs").read_text()
+    if extra := {"dirfd": "directory.rs", "linux": "locks.rs", "velc-c": "rng.rs"}.get(unit):
+        text += path.with_name(extra).read_text()
     text = re.sub(r"//.*", "", text)
     found = {}
     for harness, rows in re.findall(r"^calls! \{ (\w+),[^\n]*\n(.*?)^\}", text, re.M | re.S):

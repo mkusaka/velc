@@ -14,28 +14,27 @@ ROOT = Path(__file__).resolve().parents[1]
 TRUST = {
     "length": {"block_rewind"},
     "lanes_x86_64": {"borrowed_key_mask"},
+    "key_read": {"Memory"},
     "block_aarch64": {"stop_mask", "quiet_mask", "zero_words"},
     "block_x86_64": {"stop_mask"},
     "verified_find": {"observe"},
-    "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
+    "sort": {"Answers", "bridge_address", "call_plain", "raw_search_compare", "raw_compare", "swap_bytes"},
     "fnmatch": set(),
     "representation": {"encode_transport32", "decode_binary32", "encode_transport64", "decode_binary64"},
     "decomp_sse": {"fp_effect32", "fp_effect64"},
     "rounding": {"mx_round32", "mx_round64"},
     "path": {"literal_ptr"},
     "verified_copy": {"put_at", "pad_at"},
-    "mem": {"Memory"},  # the right to the memory of a call
     "transfer": {"pair", "disjoint_rep", "fixed"},
     "fill": {"pair", "fill_rep"},
-    "compare": {"odd2", "odd4", "odd8", "observed", "equal_group", "key_marks"},
+    "compare": {"odd2", "odd4", "odd8", "observed", "equal_group", "search_block"},
 }
 # Bodies that only the AArch64 build compiles.
 AARCH64 = {
     "mem": {"unlikely"},
-    "compare": {"odd16", "read_mask64", "group_absent"},
+    "compare": {"odd16", "read_mask64", "arm_key_mask"},
     "verified_copy": {"put_windows"},
     "verified_find": {"both_marks"},
-    "verified_scan": {"group_lacks"},
     "wide": {"move4"},
 }
 # The same for x86-64.
@@ -117,14 +116,14 @@ for module, items in {
     "strings::verified_copy": "copy_string copy_return put put_zeros" + ("" if arm else " copy_block"),
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
     "strings::extended": "memmem strcasestr strstr strlcat strlcpy",
-    "memory::extra": "memchr",
+    "memory::extra": "memchr memrchr",
     "strings::length": "observe length probe within skip_quiet quiet16 quiet_in_block quiet_marks quiet_marked block_in_page",
     "lanes": "first_byte first_byte_from",
     "memory::compare": "skip_absent absent16 absent_in_block absent_marks",
     "strings::verified_scan": "stop_marks skip_equal equal16 equal_marked",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname basename_of dirname_of base_nonempty dir_nonempty",
-    "strings::wide": "wcslen wcscmp wcsncmp wcschr wcsnlen wcscoll wcscoll_l wcsxfrm wcsxfrm_l forward width length order cmp search copying window counted_window debit resume_words suffix_until_nul first_short first_tail first_tail_budget substring compare find copying_end key_plan transform collate",
+    "strings::wide": "wcslen wcscmp wcsncmp wcschr wcsrchr wcsnlen wcscoll wcscoll_l wcsxfrm wcsxfrm_l forward width length order cmp search copying window counted_window debit resume_words suffix_until_nul first_short first_tail first_tail_budget substring compare find copying_end key_plan transform collate",
     "strings::verified_find::wide_two_way": "critical_words word_pivot word_plan word_right word_left find_words",
     "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
     "strings::wide::column_width": "classify narrowing span wcwidth columns wcswidth",
@@ -140,7 +139,7 @@ for module, items in {
     "fnmatch": "fold matches inside next leading_ok find_closing matched retry_star",
     "math::bits": "abs64 sign_copy64 sign64 finite64 classify64 abs32 sign_copy32 sign32 finite32 classify32",
     "path::scans": "given read width reverse fill_byte",
-    "sort": "bounds window record_at search_pointer windows left sift traced_compare credit_spend credit_total bottom_up heap_depth_word_cap up_heap_band insert limited_insert repair ascending_sample extract reorder sort_cells sort_array search_array rows compare find monotone reverse exchange exchange_bytes",
+    "sort": "bounds window record_at search_pointer windows left sift traced_compare credit_spend credit_total bottom_up heap_depth_word_cap up_heap_band insert limited_insert repair ascending_sample extract reorder sort_cells sort_array search_array rows compare find monotone reverse exchange exchange_bytes bsearch qsort __qsort_r compare_bridge",
     "integer": "magnitude from_magnitude signed_image division swap_pairs rank_at first abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll swab",
 }.items():
     missing.extend(f"velc::{module}::{item}" for item in items.split()
