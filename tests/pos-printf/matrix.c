@@ -59,6 +59,10 @@ int main(int argc,char **argv) {
  if(argc>1)return malformed();
  char test[32];int reveal=-1;
  if(snprintf(test,sizeof test,"%2$s %1$d %3$n %1$d",12,"x",&reveal)!=8||strcmp(test,"x 12  12")||reveal!=5)return 2;
+ char sequential[32]; int count=-1; reveal=-1;
+ int nseq=v(sequential,sizeof sequential,"%c/%ls/%d/%.1f/%.1Lf%n!",'x',L"W",-42,1.5,2.5L,&count);
+ int npos=v(test,sizeof test,"%1$c/%2$ls/%3$d/%4$.1f/%5$.1Lf%6$n!",'x',L"W",-42,1.5,2.5L,&reveal);
+ if(nseq!=16||npos!=nseq||strcmp(sequential,"x/W/-42/1.5/2.5!")||strcmp(test,sequential)||count!=15||reveal!=count)return 6;
  for(int locale=0;locale<2;locale++){
   if(!setlocale(LC_ALL,locale?"C.UTF-8":"C"))return 5;
   for(int i=0;i<64;i++){

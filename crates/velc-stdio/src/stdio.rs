@@ -20,6 +20,7 @@ use arguments::{Args, error_text, message, save_count, text_promised};
 use core::{ffi::c_void, ptr};
 use narrow_wide::Here;
 use narrow_wide::locale;
+use pos_printf::{Value, Values};
 use vstd::prelude::*;
 use vstd::raw_ptr::expose_provenance;
 #[path = "arguments.rs"]
@@ -489,12 +490,13 @@ fn is_float(conv:u8)->(r:bool)
     ensures r==matches!(conv,b'a'|b'A'|b'e'|b'E'|b'f'|b'F'|b'g'|b'G'),
 {matches!(conv,b'f'|b'F'|b'e'|b'E'|b'g'|b'G'|b'a'|b'A')}
 
-/// Follows a format without positions.
+/// Follows a format, using cached arguments when preflight found positions.
 ///
 /// # Safety
 /// The arguments are of the kinds that the format names, and those that are
 /// pointers lead to the strings and objects that it names.
-unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,Tracked(here):Tracked<&Here<'_>>)->Res
+#[inline(never)]
+unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,values:Option<&Values>,Tracked(here):Tracked<&Here<'_>>)->Res
 {
     loop
         decreases input.rest().len(),
@@ -509,67 +511,66 @@ unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,Tracked(her
         if delimiter==0 {break;}
         if text.len()!=0 {continue;}
         input.pop();
-        let sp=unsafe{Spec::read(&mut input,args)}?;
-        out.check()?;
-        if sp.len!=BIG_L && conversion(sp.conv,sp.len)==INTEGER {
-            let signed=matches!(sp.conv,b'd'|b'i');
-            let v=match sp.len {
-                PLAIN|H|HH=>unsafe{args.int()}? as u32 as u64,
-                _=>unsafe{args.word()}?,
-            };
-            sp.integer(out,narrow(sp.len,v,signed),true)?;
-            continue;
-        }
-        if is_float(sp.conv) && (sp.len==PLAIN||sp.len==L) {
-            let bits=unsafe{args.double_bits()}?;
-            double(&sp,out,bits)?;
-            continue;
-        }
-        if sp.len==BIG_L && sp.conv!=b'n' {
-            if !is_float(sp.conv) {return Err(EINVAL);}
-            let (sig,se)=unsafe{args.long_double_bits()};
-            long_double(&sp,out,sig,se)?;
-            continue;
-        }
+        let (sp,value)=if let Some(values)=values {
+            pos_printf::prepare(out,&mut input,values)?
+        } else {
+            let sp=unsafe{Spec::read(&mut input,args)}?;
+            out.check()?;
+            (sp,unsafe{next_argument(&sp,args)}?)
+        };
         let limit=match sp.prec {Some(p)=>p,None=>usize::MAX};
         let kind=narrow_wide::route(sp.conv,sp.len);
-        if kind==1 {
-            let wc=unsafe{args.int()}?;
-            narrow_wide::character(&sp,out,wc,Tracked(here))?;
-            continue;
-        }
-        if kind==2 {
-            let p=unsafe{args.pointer()}?;
-            unsafe{narrow_wide::string(&sp,out,p as *const i32,Tracked(here))}?;
-            continue;
-        }
-        if pos_printf::takes_errno(sp.conv,sp.len) {
-            sp.pad_word(out,message(limit))?;
-            continue;
-        }
-        if sp.conv==b'n' {
-            if !pos_printf::stores_count(sp.len) {return Err(EINVAL);}
-            let p=unsafe{args.pointer()}?;
-            unsafe{save_count(p,sp.len,out.len())}?;
-            continue;
-        }
-        match conversion(sp.conv,sp.len) {
-            POINTER=>{
-                let p=unsafe{args.pointer()}?;
-                sp.integer(out,address(p),true)?;
+        match value {
+            Value::Word(v)=>{
+                if kind==1 {narrow_wide::character(&sp,out,v as i32,Tracked(here))?;}
+                else if sp.conv==b'c' {sp.pad_word(out,&[v as u8])?;}
+                else {sp.integer(out,narrow(sp.len,v,matches!(sp.conv,b'd'|b'i')),true)?;}
             }
-            CHARACTER=>{
-                let ch=unsafe{args.int()}? as u8;
-                sp.pad_word(out,&[ch])?;
+            Value::Pointer(p)=>{
+                if kind==2 {unsafe{narrow_wide::string(&sp,out,p as *const i32,Tracked(here))}?;}
+                else if sp.conv==b'n' {unsafe{save_count(p,sp.len,out.len())}?;}
+                else if sp.conv==b'p' {sp.integer(out,address(p),true)?;}
+                else {sp.pad_word(out,unsafe{word(p,limit)})?;}
             }
-            STRING=>{
-                let p=unsafe{args.pointer()}?;
-                sp.pad_word(out,unsafe{word(p,limit)})?;
+            Value::Float(v)=>double(&sp,out,v)?,
+            Value::Extended(sig,se)=>long_double(&sp,out,sig,se)?,
+            Value::Unused=>{
+                if !pos_printf::takes_errno(sp.conv,sp.len) {return Err(EINVAL);}
+                sp.pad_word(out,message(limit))?;
             }
-            _=>return Err(EINVAL),
         }
     }
     Ok(())
+}
+/// # Safety
+/// The next argument matches the conversion.
+#[inline(always)]
+unsafe fn next_argument(sp:&Spec,args:&mut Args)->Result<Value,i32> {
+    let c=sp.conv;
+    let len=sp.len;
+    let conversion=conversion(c,len);
+    if len!=BIG_L && conversion==INTEGER {
+        return Ok(Value::Word(match len {
+            PLAIN|H|HH=>unsafe{args.int()}? as u32 as u64,
+            _=>unsafe{args.word()}?,
+        }));
+    }
+    if is_float(c) && (len==PLAIN||len==L) {
+        return Ok(Value::Float(unsafe{args.double_bits()}?));
+    }
+    if len==BIG_L && c!=b'n' {
+        if !is_float(c) {return Err(EINVAL);}
+        let (sig,se)=unsafe{args.long_double_bits()};
+        return Ok(Value::Extended(sig,se));
+    }
+    let kind=narrow_wide::route(c,len);
+    if kind==1 || conversion==CHARACTER {return Ok(Value::Word(unsafe{args.int()}? as u32 as u64));}
+    if c==b'n' && !pos_printf::stores_count(len) {return Err(EINVAL);}
+    if kind==2 || c==b'n' || conversion==POINTER || conversion==STRING {
+        return Ok(Value::Pointer(unsafe{args.pointer()}?));
+    }
+    if pos_printf::takes_errno(c,len) {return Ok(Value::Unused);}
+    Err(EINVAL)
 }
 /// The number that `%p` prints. A program can make a pointer of it again.
 #[inline(always)]
@@ -617,7 +618,7 @@ unsafe fn write<'a>(target:Target<'a>,fmt:Input<'_>,args:&mut Args,plan:Plan)->(
     let Tracked(here)=unsafe{locale(Tracked(&mut call))};
     let result=match plan {
         Ok(Some(plan))=>unsafe{pos_printf::render(&mut out,fmt,args,plan,Tracked(&here))},
-        Ok(None)=>unsafe{format(&mut out,fmt,args,Tracked(&here))},
+        Ok(None)=>unsafe{format(&mut out,fmt,args,None,Tracked(&here))},
         Err(e)=>Err(e),
     };
     let len=out.terminate();

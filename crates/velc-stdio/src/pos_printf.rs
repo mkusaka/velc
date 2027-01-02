@@ -1,17 +1,15 @@
 //! Positional conversions for the narrow printf family. Planning performs
 //! zero va_arg reads and writes no bytes until the argument map is complete.
 #![allow(clippy::collapsible_if, clippy::len_zero)] // as the verifier reads them
+#[cfg(verus_keep_ghost)]
+use super::MAX;
 use super::narrow_wide::Here;
 use super::{
-    Args, EINVAL, EOVERFLOW, Input, Out, Res, Significand, Spec, address, double, given_precision,
-    long_double, message, save_count, star_width, word,
+    Args, EINVAL, EOVERFLOW, Input, Out, Res, Significand, Spec, given_precision, star_width,
 };
-#[cfg(verus_keep_ghost)]
-use super::{MAX, printed};
 use crate::format_grammar::{ALT, BIG_L, H, HH, J, L, LEFT, LL, PLAIN, T, Z};
 #[cfg(verus_keep_ghost)]
 use crate::output_bounds::decimal_byte;
-use crate::vararg_verified::narrow;
 use vstd::prelude::*;
 
 unsafe extern "C" {
@@ -388,7 +386,7 @@ enum Field {
 }
 /// The argument at a position.
 #[derive(Clone,Copy)]
-enum Value {
+pub(super) enum Value {
     Unused,
     Word(u64),
     Pointer(*const u8),
@@ -433,7 +431,7 @@ pub(super) fn plan(mut input:Input<'_>)->Result<Option<Plan>,i32> {
     Ok(Some(marks.kinds))
 }
 
-type Values=[Value;MAX_POSITION+1];
+pub(super) type Values=[Value;MAX_POSITION+1];
 
 /// Reads the arguments in their order.
 ///
@@ -488,67 +486,42 @@ fn counts_precision(conv:u8)->bool {
     matches!(conv,b'd'|b'i'|b'o'|b'u'|b'x'|b'X'|b'p')
 }
 
-/// Follows a format with positions.
+/// Resolves the positional fields after the preceding literal is written.
+#[cold]
+pub(super) fn prepare(out:&Out<'_>,input:&mut Input<'_>,values:&Values)->(r:Result<(Spec,Value),i32>)
+    ensures final(input).rest().len()<=old(input).rest().len(),
+        r matches Ok((sp,_)) ==> sp.fits(),
+{
+    let mut saw=true;
+    let d=directive(input,&mut saw)?;
+    out.check()?;
+    let Some((width,left))=star_width(width_precision(values,d.width)?) else {return Err(EOVERFLOW);};
+    let prec=match d.prec {
+        None=>None,
+        Some(f)=>if matches!(f,Field::Overflow) && ignores_overflow(d.conv) {None}
+            else if matches!(f,Field::Overflow) && replaces_overflow(d.flags,d.conv) {Some(0)}
+            else {given_precision(width_precision(values,f)?)},
+    };
+    let len=out.len();
+    if let Some(p)=prec {
+        if counts_precision(d.conv) && !width_fits(p,len) {return Err(EOVERFLOW);}
+    }
+    let sp=Spec{flags:if left {d.flags|LEFT} else {d.flags},width,prec,len:d.len,conv:d.conv};
+    // The reference counts a floating number or wide text behind its output.
+    let kind=super::narrow_wide::route(sp.conv,sp.len);
+    if kind==0 && sp.conv!=b'n' && !super::is_float(sp.conv) && !width_fits(width,len) {return Err(EOVERFLOW);}
+    let value=if d.conv==b'm' {Value::Unused} else {selected(values,d.pos)?};
+    Ok((sp,value))
+}
+
+/// Keeps the cached argument array out of the sequential call's frame.
 ///
 /// # Safety
-/// As for `values`, and the arguments that are pointers lead to the strings and
-/// objects that the format names.
+/// As for `values`, and pointers lead to the strings and objects named by
+/// the format.
 #[cold]
-pub(super) unsafe fn render(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,plan:Plan,Tracked(here):Tracked<&Here<'_>>)->Res
-{
+pub(super) unsafe fn render(out:&mut Out<'_>,input:Input<'_>,args:&mut Args,plan:Plan,Tracked(here):Tracked<&Here<'_>>)->Res {
     let values=unsafe{values(args,&plan)}?;
-    loop
-        decreases input.rest().len(),
-    {
-        let ghost before=input.rest();
-        let (text,delimiter)=input.literal();
-        proof {
-            let (n,pairs)=choose |n:int,pairs:int| printed(before,input.rest(),n,pairs,text@,delimiter);
-            assert(text.len()==n+pairs && input.rest().len()==before.len()-n-2*pairs);
-        }
-        out.bytes(text)?;
-        if delimiter==0 {return Ok(());}
-        if text.len()!=0 {continue;}
-        input.pop();
-        let mut saw=true;
-        let d=directive(&mut input,&mut saw)?;
-        out.check()?;
-        let Some((width,left))=star_width(width_precision(&values,d.width)?) else {return Err(EOVERFLOW);};
-        let prec=match d.prec {
-            None=>None,
-            Some(f)=>if matches!(f,Field::Overflow) && ignores_overflow(d.conv) {None}
-                else if matches!(f,Field::Overflow) && replaces_overflow(d.flags,d.conv) {Some(0)}
-                else {given_precision(width_precision(&values,f)?)},
-        };
-        let len=out.len();
-        if let Some(p)=prec {
-            if counts_precision(d.conv) && !width_fits(p,len) {return Err(EOVERFLOW);}
-        }
-        let sp=Spec{flags:if left {d.flags|LEFT} else {d.flags},width,prec,len:d.len,conv:d.conv};
-        // The reference counts a floating number or wide text behind its output.
-        let kind=super::narrow_wide::route(sp.conv,sp.len);
-        if kind==0 && sp.conv!=b'n' && !super::is_float(sp.conv) && !width_fits(width,len) {return Err(EOVERFLOW);}
-        let limit=match prec {Some(p)=>p,None=>usize::MAX};
-        if d.conv==b'm' {
-            sp.pad_word(out,message(limit))?;
-            continue;
-        }
-        match selected(&values,d.pos)? {
-            Value::Word(v)=>{
-                if kind==1 {super::narrow_wide::character(&sp,out,v as i32,Tracked(here))?;}
-                else if d.conv==b'c' {sp.pad_word(out,&[v as u8])?;}
-                else {sp.integer(out,narrow(sp.len,v,matches!(sp.conv,b'd'|b'i')),true)?;}
-            }
-            Value::Pointer(p)=>{
-                if kind==2 {unsafe{super::narrow_wide::string(&sp,out,p as *const i32,Tracked(here))}?;}
-                else if d.conv==b'n' {unsafe{save_count(p,d.len,len)}?;}
-                else if d.conv==b'p' {sp.integer(out,address(p),true)?;}
-                else {sp.pad_word(out,unsafe{word(p,limit)})?;}
-            }
-            Value::Float(v)=>double(&sp,out,v)?,
-            Value::Extended(sig,se)=>long_double(&sp,out,sig,se)?,
-            Value::Unused=>return Err(EINVAL),
-        }
-    }
+    unsafe{super::format(out,input,args,Some(&values),Tracked(here))}
 }
 }
