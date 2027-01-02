@@ -135,6 +135,8 @@ GMTIME_ADDRESS = ("civil", "standalone.rs", "__gmtime_r", "ptr_mut_write(out,", 
 ARM_SUBSTRING_KEYS = ("core", STRING + "verified_find.rs", "both_marks", "both_key_mask(p,q,first,last,", "both_key_mask(p,q,last,last,")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", STRING + "wide.rs", "wcschr", "find::<false>(s,c,Tracked(ma)", "find::<true>(s,c,Tracked(ma)"),
+    ("core", STRING + "wide.rs", "wcsrchr", "find::<true>(s, c, Tracked(ma)", "find::<false>(s, c, Tracked(ma)"),
     ("core", "velc-sort/src/lib.rs", "bsearch",
      "unsafe {search_array(key as *const u8,base as *const Raw,n,size,cmp,cells,answers) as P}",
      "let hit = unsafe {search_array(key as *const u8,base as *const Raw,n,size,cmp,cells,answers) as P}; hit.with_addr(hit.addr() ^ 1)"),
@@ -2660,7 +2662,6 @@ spec"""),
     *POST_ONLY,
     ("core", STRING + "wide.rs", "wcsncmp", "compare(s,t,n,1", "compare(s,t,n.saturating_add(1),1"),
     ("core", STRING + "wide.rs", "cmp", "i+=step;", "i+=step+1;"),
-    ("core", STRING + "wide.rs", "wcschr", "find::<false>(s,c,Tracked(ma)", "find::<true>(s,c,Tracked(ma)"),
     ("core", STRING + "wide.rs", "forward", "if c==key{return Some(at+k);}", "if c==key{return None;}"),
     ("core", STRING + "wide.rs", "forward", "at+=k;", "at+=k+1;"),
     ("core", STRING + "wide.rs", "cmp", "if x!=y||x==0", "if x!=y"),
@@ -3546,7 +3547,6 @@ spec"""),
     ("ldso", "tables.rs", "own", "protected && self.kind()", "self.kind()"),
     ("ldso", "tables.rs", "own", "self.bind() == 0 ||", "self.bind() == 1 ||"),
     ("core", STRING + "wide.rs", "wcsnlen", "length(s, n, Tracked(ma)", "length(ptr(s, 1), n, Tracked(ma)"),
-    ("core", STRING + "wide.rs", "wcsrchr", "find::<true>(s, c, Tracked(ma)", "find::<true>(ptr(s, 1), c, Tracked(ma)"),
 ]
 # Code that only exists on x86-64.
 ROWS += [

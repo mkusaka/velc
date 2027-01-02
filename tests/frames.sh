@@ -19,6 +19,7 @@ names=(
     strings/append-frame
     strings/copy-pad
     strings/key-mask
+    wide/key-frame
     civil/frame
     stdio-ext/config-frame
     stdio-ext/status-frame

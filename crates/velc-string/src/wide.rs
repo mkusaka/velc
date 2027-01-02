@@ -4,11 +4,13 @@
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
 #[cfg(verus_keep_ghost)]
 use crate::extent::width_of;
-use crate::extent::{copy_prefix, load as read, store as write, Extent};
+use crate::extent::{Extent, copy_prefix, load as read, load_at, store as write};
 #[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use crate::lanes::word_mark;
 #[cfg(target_arch = "aarch64")]
 use crate::lanes::{first_word, first_word_from};
+#[cfg(verus_keep_ghost)]
+use velc_base::caller::place;
 use vstd::prelude::*;
 verus! {
 pub open spec fn ceiling()->int {isize::MAX as int / 4}
@@ -279,6 +281,20 @@ spec fn searched(a:Seq<i32>,key:i32,reverse:bool,r:Option<usize>)->bool {
 spec fn placed_at(p:*const i32,r:*mut i32,found:Option<usize>)->bool {
     match found { Some(i)=>r as usize!=0&&source_pos(p,r,i as int), None=>r as usize==0 }
 }
+#[inline(always)]
+fn read_key(p:*const i32,i:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:i32)
+    requires ma.shows(p,a),i<a.len(),
+    ensures r==a[i as int],
+{
+    proof { ma.place_of(); inside_array(p,i,ma.image().len() as int); }
+    let q=ptr(p,i);
+    proof {
+        broadcast use vstd::layout::layout_of_primitives;
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        assert(q == place(p as *mut i32,i as int));
+    }
+    load_at(q,Ghost(p),Ghost(i as int),Tracked(ma),Ghost(a))
+}
 // Unroll without loading any word until its predecessor is known to be nonzero.
 #[inline(always)]
 fn forward<const STEP:usize>(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:Option<usize>)
@@ -298,7 +314,7 @@ fn forward<const STEP:usize>(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i3
             decreases STEP-k
         {
             proof{if at+k==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
-            let c=read(p,at+k,Tracked(ma),Ghost(a));
+            let c=read_key(p,at+k,Tracked(ma),Ghost(a));
             if c==0{
                 if key==0{return Some(at+k);}
                 proof{assert(forall|j:int|0<=j<=at+k ==> #[trigger] a[j]!=key);}
@@ -328,7 +344,7 @@ unsafe fn search<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&E
         decreases a.len()-i
     {
         proof{if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
-        let c=read(p,i,Tracked(ma),Ghost(a));
+        let c=read_key(p,i,Tracked(ma),Ghost(a));
         if c==key{
             if !REVERSE||c==0{
                 proof{
@@ -1075,8 +1091,9 @@ verus! {
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-unsafe extern "C" fn wcsrchr(s: *const i32, c: i32, Tracked(ma): Tracked<&Extent<i32>>, Ghost(a): Ghost<Seq<i32>>) -> *mut i32
+unsafe extern "C" fn wcsrchr(s: *const i32, c: i32, Tracked(ma): Tracked<&Extent<i32>>, Ghost(a): Ghost<Seq<i32>>) -> (r: *mut i32)
     requires ma.shows(s, a), z(a, usize::MAX),
+    ensures exists|found:Option<usize>| #[trigger] placed_at(s,r,found)&&searched(a,c,true,found),
 {
     unsafe { find::<true>(s, c, Tracked(ma), Ghost(a)) }
 }

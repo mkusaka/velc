@@ -3923,34 +3923,22 @@
   },
   {
     "symbols": [
-      "wcschr"
+      "wcschr", "wcsrchr"
     ],
     "classification": "checked-logic",
     "anchors": [
       "strings::wide::wcschr",
-      "strings::wide::forward",
-      "strings::wide::find",
-      "strings::wide::ptr",
-      "extent::element"
-    ],
-    "property": "First occurrence or absence, including a NUL key. The scalar search proves the input element addresses in bounds; the returned address and provenance follow from the pinned with_addr primitive.",
-    "trust": "Caller-owned initialized word view, Rust pointer addition (O2), and the existing pointer-result lowering.",
-    "remaining": "Connect the proved address and provenance to the C pointer representation and the caller's live object."
-  },
-  {
-    "symbols": [
-      "wcsrchr"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
       "strings::wide::wcsrchr",
+      "strings::wide::forward",
       "strings::wide::search",
       "strings::wide::find",
-      "strings::wide::ptr"
+      "strings::wide::ptr",
+      "strings::wide::read_key",
+      "extent::load_at"
     ],
-    "property": "Bounds and provenance of the loads from the caller's terminated wide view and of any non-null returned pointer.",
-    "trust": "Initialized caller words through NUL (I14), erased loans (U3), scalar addressing (O2), and with_addr pointer result materialization.",
-    "remaining": "The entry makes no whole C result claim."
+    "property": "First or last matching wchar_t through the first NUL, inclusive, or null when absent. A hit carries the address and provenance of the actual input word. The measured scalar routes terminate without passing the first NUL.",
+    "trust": "Initialized caller words through NUL (I14), erased loans (U3), and the Verus standard library's scalar pointer operations. The read uses the original cell and does not use the O2 pointer-add body.",
+    "remaining": "None for the pinned search result."
   },
   {
     "symbols": [

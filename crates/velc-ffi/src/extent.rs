@@ -9,10 +9,10 @@ use core::marker::PhantomData;
 use velc_base::caller::in_allocation;
 use velc_base::caller::ptr_add;
 #[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::{ptr_mut_from_data, MemContents, PtrData};
+use vstd::raw_ptr::{MemContents, PtrData, ptr_mut_from_data};
 use vstd::{
     prelude::*,
-    raw_ptr::{ptr_mut_write, ptr_ref, PointsTo},
+    raw_ptr::{PointsTo, ptr_mut_write, ptr_ref},
 };
 
 /// Without the verifier the ghost state has no fields.
@@ -393,14 +393,24 @@ pub(crate) fn load<T: Copy>(p: *const T, i: usize, Tracked(mem): Tracked<&Extent
     requires mem.shows_read(p, view), i < view.len(),
     ensures v == view[i as int],
 {
+    let q = read_element(p, i, Tracked(mem), Ghost(view));
+    load_at(q, Ghost(p), Ghost(i as int), Tracked(mem), Ghost(view))
+}
+
+/// Look up the original cell for an address already computed by the caller.
+#[inline(always)]
+pub(crate) fn load_at<T: Copy>(q: *mut T, Ghost(p): Ghost<*const T>, Ghost(i): Ghost<int>,
+    Tracked(mem): Tracked<&Extent<T>>, Ghost(view): Ghost<Seq<T>>) -> (v: T)
+    requires mem.shows_read(p, view), 0 <= i < view.len(), q == place(p as *mut T, i),
+    ensures v == view[i],
+{
     let ghost k = mem.read_origin(p) + i;
     proof {
         use_type_invariant(mem);
         mem.read_window(p, view);
-        assert(mem.image()[k] == Some(view[i as int]));
-        assert(mem.cells[k].ptr() == place(p as *mut T, i as int));
+        assert(mem.image()[k] == Some(view[i]));
+        assert(mem.cells[k].ptr() == place(p as *mut T, i));
     }
-    let q = read_element(p, i, Tracked(mem), Ghost(view));
     *ptr_ref(q as *const T, Tracked(mem.cells.tracked_borrow(k)))
 }
 

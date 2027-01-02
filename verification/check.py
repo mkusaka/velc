@@ -111,7 +111,7 @@ x86_items = {
 for module, items in {
     **({"math::rounding": "lrint lrintf llrint llrintf lround lroundf llround llroundf",
         "math::selection": "fmax fmaxf fmin fminf"} if arm else x86_items),
-    "extent": "element load store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
+    "extent": "element load load_at store copy_prefix Extent::split_off Extent::join Extent::place_of Extent::read",
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strncpy stpncpy strcat strncat strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string copy_return put put_zeros" + ("" if arm else " copy_block"),
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
@@ -123,7 +123,7 @@ for module, items in {
     "strings::verified_scan": "stop_marks skip_equal equal16 equal_marked",
     "ctype": "isalnum isalpha isascii isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower toupper toascii __isalnum_l __isalpha_l __isblank_l __iscntrl_l __isdigit_l __isgraph_l __islower_l __isprint_l __ispunct_l __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l",
     "path": "basename dirname basename_of dirname_of base_nonempty dir_nonempty",
-    "strings::wide": "wcslen wcscmp wcsncmp wcschr wcsrchr wcsnlen wcscoll wcscoll_l wcsxfrm wcsxfrm_l forward width length order cmp search copying window counted_window debit resume_words suffix_until_nul first_short first_tail first_tail_budget substring compare find copying_end key_plan transform collate",
+    "strings::wide": "wcslen wcscmp wcsncmp wcschr wcsrchr wcsnlen wcscoll wcscoll_l wcsxfrm wcsxfrm_l read_key forward width length order cmp search copying window counted_window debit resume_words suffix_until_nul first_short first_tail first_tail_budget substring compare find copying_end key_plan transform collate",
     "strings::verified_find::wide_two_way": "critical_words word_pivot word_plan word_right word_left find_words",
     "strings::wide::wide_ops": "c_extent append_at concatenate has span span_entry pbrk plan materialize apply_token token",
     "strings::wide::column_width": "classify narrowing span wcwidth columns wcswidth",
