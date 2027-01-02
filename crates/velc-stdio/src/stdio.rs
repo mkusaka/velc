@@ -583,7 +583,8 @@ fn address(p:*const u8)->(r:u64)
 ///
 /// # Safety
 /// `p` is null or as for `caller::limited`.
-#[inline(always)]
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(not(target_arch = "x86_64"), inline(always))]
 unsafe fn word<'a>(p:*const u8,limit:usize)->(r:&'a [u8])
     ensures r.len()<=limit,
 {
