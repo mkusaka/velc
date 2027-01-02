@@ -4,6 +4,9 @@
 use super::*;
 use velc_os::rng::state48;
 
+// musl 1.2.6 src/prng/__seed48.c, in low-word-first order.
+const INITIAL48: [u16; 7] = [0, 0, 0, 0xe66d, 0xdeec, 5, 11];
+
 static mut ASKED: (u64, u64, u16) = (0, 0, 0);
 static mut ANSWER: u64 = 0;
 fn next(s: u64) -> u64 {
@@ -52,6 +55,16 @@ fn seeds() {
     kani::assume(at < 7);
     let parameters = || assert!(at < 3 || unsafe { (*state48())[at] == all[at] });
     unsafe {
+        if kani::any() {
+            let old = seed48(first.as_ptr()).cast::<[u16; 3]>();
+            kani::assert(
+                number(*old) == number([INITIAL48[0], INITIAL48[1], INITIAL48[2]])
+                    && (at < 3 || (*state48())[at] == INITIAL48[at]),
+                "first seed48 uses musl's initial image",
+            );
+            same(state(), first);
+            return;
+        }
         lcong48(prior.as_ptr());
         let old = seed48(first.as_ptr()).cast::<[u16; 3]>();
         lcong48(all.as_ptr());
@@ -92,19 +105,24 @@ fn seeds() {
 #[cfg_attr(target_arch = "x86_64", kani::stub(velc_os::rng::sub64, difference))]
 fn numbers48() {
     let mut own: [u16; 3] = kani::any();
-    let all: [u16; 7] = kani::any();
+    let first: bool = kani::any();
+    let all: [u16; 7] = if first { INITIAL48 } else { kani::any() };
     let before = own;
     let global: bool = kani::any();
-    let saved_input = !global && kani::any();
+    let saved_input = !first && !global && kani::any();
     let saved: [u16; 3] = kani::any();
     unsafe {
-        seed48(saved.as_ptr());
-        let previous = seed48(saved.as_ptr()).cast::<[u16; 3]>();
-        lcong48(all.as_ptr());
-        let p = if saved_input {
-            previous.cast()
+        let previous = if first {
+            None
         } else {
-            own.as_mut_ptr()
+            seed48(saved.as_ptr());
+            let previous = seed48(saved.as_ptr()).cast::<[u16; 3]>();
+            lcong48(all.as_ptr());
+            Some(previous)
+        };
+        let p = match previous {
+            Some(previous) if saved_input => previous.cast(),
+            _ => own.as_mut_ptr(),
         };
         ROUND_DOWN = kani::any();
         let float = |r: f64| {
@@ -133,8 +151,14 @@ fn numbers48() {
         } else {
             before
         };
-        assert!(ASKED.0 == number(input));
-        assert!(ASKED.1 == number([all[3], all[4], all[5]]) && ASKED.2 == all[6]);
+        let asked = ASKED.0 == number(input)
+            && ASKED.1 == number([all[3], all[4], all[5]])
+            && ASKED.2 == all[6];
+        if first {
+            kani::assert(asked, "first rand48 draw uses musl's initial image");
+        } else {
+            assert!(asked);
+        }
         assert!(
             number(own)
                 == if global || saved_input {
@@ -143,7 +167,9 @@ fn numbers48() {
                     ANSWER
                 }
         );
-        assert!(number(*previous) == if saved_input { ANSWER } else { number(saved) });
+        if let Some(previous) = previous {
+            assert!(number(*previous) == if saved_input { ANSWER } else { number(saved) });
+        }
         assert!(number(state()) == if global { ANSWER } else { number(start) });
         let at: usize = kani::any();
         kani::assume((3..7).contains(&at));

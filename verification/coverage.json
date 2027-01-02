@@ -4834,9 +4834,9 @@
       "os::rng::ieee48",
       "os::rng::seed_words48"
     ],
-    "property": "Exact little-word composition and inverse, modular 48-bit affine step, integer output bounds and exact binary64 encoding before subtraction, low-32-bit srand seed initialization. Kani checks composed results on both targets over a modeled subtraction; the x86-64 model includes either sign of exact zero as selected by the rounding mode.",
-    "trust": "FFI pointer bounds/lifetime, externally serialized C state and saved seed access, x86-64 SSE2 exact subtraction and rounding-mode fenv effects. No security claim.",
-    "remaining": "Verify global pointer transitions with a C memory model and SSE2 instruction behavior."
+    "property": "Exact little-word composition and inverse, modular 48-bit affine step, integer output bounds and exact binary64 encoding before subtraction, low-32-bit srand seed initialization. On both targets Kani checks first use against musl's initial seed and parameters, later draws and seed exchanges, and the sign of exact zero in the subtraction model.",
+    "trust": "FFI pointer bounds/lifetime, externally serialized C state and saved seed access, and the native subtraction and rounding-mode models. No security claim.",
+    "remaining": "Verify global pointer transitions with a C memory model and native instruction behavior."
   },
   {
     "symbols": [

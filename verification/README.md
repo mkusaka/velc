@@ -305,6 +305,8 @@ The unit table below states the original AArch64 scopes. The target split is:
   x86-64 binary80, and stays AArch64-only. `stdlib::numbers48` reuses the
   Rust statement with separate stubs at the `fsub` and `subsd` boundaries;
   both check the negative zero of exact cancellation in downward rounding.
+  The seed and draw harnesses also make their first call without setup, using
+  the initial seed and parameters from musl's `src/prng/__seed48.c`.
   Assembly entries are not attributed to Rust harnesses that bypass them.
 
 The shared support files are `calls.rs` and the per-architecture number tables.
