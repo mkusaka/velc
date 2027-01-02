@@ -17,4 +17,9 @@ costs. Instead try bounded slice copies in the canonical setter and the
 search-domain join. They use the existing slice copy contract and
 compiler lowering, retain the original terminator, dot and untouched
 tail, and need no new C hook. Keep controls for a wrong terminator and
-wrong join separator.
+wrong join separator. The combined revision verified all named bodies
+with 215 items but failed the 218-item inventory floor (53302692086);
+its linked build kept `panic_fmt` under `from_dns_search` (53302686364).
+Keep the original proved join loops. Prove the canonical copy prefix
+and unchanged tail as its own obligation, and use a nonpanicking
+checked range for the destination. Do not change the inventory floor.

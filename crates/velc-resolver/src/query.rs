@@ -313,11 +313,29 @@ pub(super) fn join(to: &mut [u8], a: &[u8], b: &[u8])
             if i < a.len() { a@[i] } else if i == a.len() { 46 }
             else if i <= a.len() + b.len() { b@[i - a.len() - 1] } else { 0 }),
 {
-    let (head, rest) = to.split_at_mut(a.len());
-    head.copy_from_slice(a);
-    let (dot, rest) = rest.split_at_mut(1);
-    dot[0] = 46;
-    rest.split_at_mut(b.len()).0.copy_from_slice(b);
+    let ghost size = to.len();
+    let mut i = 0usize;
+    while i < a.len()
+        invariant i <= a.len(), a.len() + b.len() + 1 < size, to.len() == size,
+            forall|j: int| 0 <= j < size ==> #[trigger] to@[j] == if j < i { a@[j] } else { 0 },
+        decreases a.len() - i,
+    {
+        *caller::at_mut(to, i) = a[i];
+        i += 1;
+    }
+    *caller::at_mut(to, i) = 46;
+    let start = i + 1;
+    i = 0;
+    while i < b.len()
+        invariant i <= b.len(), a.len() + b.len() + 1 < size, to.len() == size, start == a.len() + 1,
+            forall|j: int| 0 <= j < size ==> #[trigger] to@[j] == (
+                if j < a.len() { a@[j] } else if j == a.len() { 46 }
+                else if j < start + i { b@[j - start] } else { 0 }),
+        decreases b.len() - i,
+    {
+        *caller::at_mut(to, start + i) = b[i];
+        i += 1;
+    }
 }
 
 /// # Safety

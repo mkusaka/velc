@@ -150,6 +150,16 @@ fn text(buf: &[u8]) -> (r: &[u8])
     match buf.get(..n) { Some(r) => r, None => buf }
 }
 
+/// Copy only the destination prefix selected by the source length.
+#[inline(always)]
+fn copy_name_prefix(to: &mut [u8], from: &[u8])
+    requires from.len() <= old(to).len(),
+    ensures final(to)@ == from@ + old(to)@.subrange(from.len() as int, old(to).len() as int),
+{
+    let Some(head) = to.get_mut(..from.len()) else { return; };
+    head.copy_from_slice(from);
+}
+
 /// Store at most 255 bytes and a zero byte. The rest of `to` stays.
 fn set_text(to: &mut Canon, from: &[u8])
     ensures ({
@@ -159,10 +169,8 @@ fn set_text(to: &mut Canon, from: &[u8])
     }),
 {
     let i = if from.len() < 255 { from.len() } else { 255 };
-    let to: &mut [u8] = to;
-    let (head, rest) = to.split_at_mut(i);
-    head.copy_from_slice(caller::head(from, i));
-    rest[0] = 0;
+    copy_name_prefix(to, caller::head(from, i));
+    to[i] = 0;
 }
 
 /// Store the addresses of type `kind` in an answer behind the first `count` of
