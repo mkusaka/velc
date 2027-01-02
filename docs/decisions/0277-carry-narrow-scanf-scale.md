@@ -1,4 +1,4 @@
-# Keep the narrow scanf text bridge
+# 0277: Keep the narrow scanf text bridge
 
 **2027-01-02 · Trial, not adopted**
 
