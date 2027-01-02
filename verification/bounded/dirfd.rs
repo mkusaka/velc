@@ -38,6 +38,203 @@ calls! { all, native => model, velc_base::errno::__errno_location:
     call __velc_ioctl(f, r, a) => ioctl [f, r, a];
 }
 
+// musl src/linux/{brk,sbrk}.c: only a zero-increment break query is allowed.
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(native, model)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn process_break() {
+    use calls::Argument;
+    let (change, delta, before): (bool, isize, i32) = kani::any();
+    unsafe {
+        calls::ERRNO = before;
+    }
+    if change {
+        assert!(brk(Argument::free()) == -1 && unsafe { calls::COUNT == 0 && calls::ERRNO == 12 });
+    } else {
+        let p = sbrk(delta);
+        if delta == 0 {
+            calls::one_request("plain", numbers::brk, &[0]);
+            assert!(p.addr() == unsafe { calls::ANSWERS[0] } && unsafe { calls::ERRNO } == before);
+        } else {
+            assert!(p.addr() == usize::MAX && unsafe { calls::COUNT == 0 && calls::ERRNO == 12 });
+        }
+    }
+}
+
+// musl src/stat/__xstat.c forwards the word at dev, not its address.
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(native, model)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn legacy_device() {
+    use calls::Argument;
+    let path: *const c_char = Argument::free();
+    let (at, version, fd, mode, dev, before): (bool, i32, i32, u32, u64, i32) = kani::any();
+    unsafe {
+        calls::ERRNO = before;
+    }
+    let result = unsafe {
+        if at {
+            __xmknodat(version, fd, path, mode, &dev)
+        } else {
+            __xmknod(version, path, mode, &dev)
+        }
+    };
+    let at_words = [
+        if at {
+            fd.register()
+        } else {
+            (-100i32).register()
+        },
+        path.addr(),
+        mode.register(),
+        dev.register(),
+    ];
+    #[cfg(target_arch = "aarch64")]
+    let want = calls::one_call("call", numbers::mknodat, &at_words, before);
+    #[cfg(target_arch = "x86_64")]
+    let want = if at {
+        calls::one_call("call", numbers::mknodat, &at_words, before)
+    } else {
+        calls::one_call("call", numbers::mknod, &at_words[1..], before)
+    };
+    assert!(result == want as i32);
+}
+
+// musl src/dirent/posix_getdents.c rejects flags before the kernel request.
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(native, model)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn directory_records() {
+    use crate::scan::posix_getdents;
+    use calls::Argument;
+    let (fd, flags, n, before): (i32, i32, usize, i32) = kani::any();
+    let out: *mut c_void = Argument::free();
+    unsafe {
+        calls::ERRNO = before;
+    }
+    let result = unsafe { posix_getdents(fd, out, n, flags) };
+    if flags == 0 {
+        let want = calls::one_call(
+            "call",
+            numbers::getdents64,
+            &[fd.register(), out.addr(), n.min(i32::MAX as usize)],
+            before,
+        );
+        assert!(result == want as isize);
+    } else {
+        kani::assert(
+            result == -1 && unsafe { calls::COUNT == 0 && calls::ERRNO == 95 },
+            "posix_getdents refuses flags before calling Linux",
+        );
+    }
+}
+
+static mut CHMOD_FD: Option<u32> = None;
+static mut CHMOD_PATH: [u8; 25] = [0; 25];
+
+unsafe extern "C" fn chmod_name(out: *mut c_char, fd: u32) {
+    unsafe {
+        let before = CHMOD_FD;
+        assert!(before.is_none());
+        CHMOD_FD = Some(fd);
+        out.cast::<[u8; 25]>().write(CHMOD_PATH);
+    }
+}
+
+unsafe fn chmod_kernel(
+    n: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    unsafe {
+        #[cfg(target_arch = "aarch64")]
+        let path = (n == numbers::fchmodat).then_some(b);
+        #[cfg(target_arch = "x86_64")]
+        let path = (n == numbers::chmod).then_some(a);
+        if let Some(path) = path {
+            let at = usize::from(kani::any::<u8>() % 25);
+            assert!(path != 0);
+            assert!(
+                core::ptr::with_exposed_provenance::<u8>(path)
+                    .add(at)
+                    .read()
+                    == CHMOD_PATH[at]
+            );
+        }
+        calls::kernel(n, a, b, c, d, e, f)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn chmod_x86(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
+    unsafe { chmod_kernel(n, a, b, c, d, 0, 0) }
+}
+
+// musl src/stat/fchmod.c, including the O_PATH fallback.
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, chmod_kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(super::raw, chmod_x86))]
+#[kani::stub(crate::io::__procfdname, chmod_name)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn descriptor_mode() {
+    use calls::Argument;
+    let (fd, mode, before): (i32, u32, i32) = kani::any();
+    unsafe {
+        calls::BEFORE = before;
+        calls::ERRNO = before;
+        CHMOD_PATH = kani::any();
+    }
+    let result = fchmod(fd, mode);
+    let [n, d, m, ..] = unsafe { calls::CALLS[0] };
+    kani::assert(
+        (n, d, m) == (numbers::fchmod, fd.register(), mode.register()),
+        "fchmod sends the original descriptor and mode",
+    );
+    let built_for = unsafe { CHMOD_FD };
+    calls::same(result as isize, |m| {
+        let initial = m.call(numbers::fchmod, &[fd.register(), mode.register()]);
+        kani::assume(initial == 0 || (-4095..0).contains(&initial));
+        if initial != -9 {
+            assert!(built_for.is_none());
+            return m.ret(initial);
+        }
+        let probe = m.call(numbers::fcntl, &[fd.register(), 1]);
+        kani::assume(probe >= 0 || (-4095..0).contains(&probe));
+        if probe < 0 {
+            assert!(built_for.is_none());
+            return m.ret(initial);
+        }
+        assert!(built_for == Some(fd as u32));
+        #[cfg(target_arch = "aarch64")]
+        let status = m.call(
+            numbers::fchmodat,
+            &[
+                (-100i32).register(),
+                unsafe { calls::CALLS[2][2] },
+                mode.register(),
+            ],
+        );
+        #[cfg(target_arch = "x86_64")]
+        let status = m.call(
+            numbers::chmod,
+            &[unsafe { calls::CALLS[2][1] }, mode.register()],
+        );
+        kani::assume(status == 0 || (-4095..0).contains(&status));
+        m.ret(status)
+    });
+}
+
 unsafe fn terminal_window(
     n: usize,
     fd: usize,

@@ -31,13 +31,15 @@ HARNESSES = {
     "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab pool::production_row pool::drawer_limits",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
     "cpuclock": "cpu_queries",
+    "confquery": "string_setting kernel_page_size",
     "makeshim": "terminal_name login_name tty_name",
-    "dirfd": "io::all io::third_descriptor io::is_terminal directory::metadata directory::closes_handle directory::sets_position",
+    "dirfd": "io::all io::third_descriptor io::is_terminal io::descriptor_mode io::process_break io::legacy_device io::directory_records "
+             "directory::metadata directory::closes_handle directory::sets_position",
     "ipc": "all semaphores",
     "event": "all size word_io",
     "execpath": "all resource_limits",
     "filexfer": "all",
-    "fsmeta": "all sync_all date_wrappers",
+    "fsmeta": "all sync_all date_wrappers descriptor_owner",
     "fsstat": "native filesystem_view",
     "identity": "all",
     "inotify": "all",
@@ -60,7 +62,7 @@ HARNESSES = {
     "rt": "all closing second_descriptor write_at",
     "scan": "scanner::window scanner::decimal_field",
     "search": "queue_links linear_search table_of_any_keys table_grows",
-    "spawn": "attributes",
+    "spawn": "attributes actions::init_list actions::descriptor_actions",
     "stdio": "streams::stdio_ext::native_words streams::stdio_ext::buffer_config streams::stdio_ext::flush_all "
              "streams::stdio_ext::unread_window streams::stdio_ext::discard_windows streams::stdio_ext::set_error_bit",
     "strtod": "scaled::quarters",
@@ -70,6 +72,7 @@ HARNESSES = {
     "termios": "all attributes speeds terminal_io",
     "thread_meta": "all constants thread_clock_id adjust_nice current_cpu",
     "thread_sync_extra": "spin",
+    "thread_unit": "c11_sleep c11_yield",
     "vector": "all write_at with_flags timed_waits",
     "wait": "queue_keeps_the_order",
     "wctype": "locales",
@@ -84,6 +87,7 @@ X86 = {
     "velc-alloc": HARNESSES["velc-alloc"],
     "avl": HARNESSES["avl"],
     "cpuclock": HARNESSES["cpuclock"],
+    "confquery": HARNESSES["confquery"],
     "makeshim": HARNESSES["makeshim"],
     "dirfd": HARNESSES["dirfd"],
     "event": "all size fallbacks word_io",
@@ -109,7 +113,7 @@ X86 = {
     "rt": HARNESSES["rt"],
     "scan": HARNESSES["scan"],
     "search": HARNESSES["search"],
-    "spawn": "attributes",
+    "spawn": HARNESSES["spawn"],
     "stdio": HARNESSES["stdio"],
     "strtod": "scaled::quarters",
     "sysadmin": HARNESSES["sysadmin"],
@@ -118,6 +122,7 @@ X86 = {
     "tmpfile": HARNESSES["tmpfile"],
     "thread_meta": HARNESSES["thread_meta"],
     "thread_sync_extra": "spin",
+    "thread_unit": HARNESSES["thread_unit"],
     "vector": HARNESSES["vector"],
     "wait": "queue_keeps_the_order",
     "wctype": "locales",
@@ -140,11 +145,14 @@ COMPLETE = {
     "accounts": {"empty_databases": "setspent endspent endutxent setutxent updwtmpx"},
     "aio": {"answers": "aio_error aio_return"},
     "cpuclock": {"cpu_queries": "clock_getcpuclockid"},
+    "confquery": {"string_setting": "confstr", "kernel_page_size": "getpagesize"},
     "makeshim": {"terminal_name": "ctermid", "login_name": "getlogin", "tty_name": "ttyname"},
-    "dirfd": {"io::is_terminal": "isatty", "directory::metadata": "dirfd telldir", "directory::closes_handle": "closedir"},
+    "dirfd": {"io::is_terminal": "isatty", "io::descriptor_mode": "fchmod", "io::process_break": "brk sbrk",
+              "io::legacy_device": "__xmknod __xmknodat", "io::directory_records": "posix_getdents",
+              "directory::metadata": "dirfd telldir", "directory::closes_handle": "closedir"},
     "event": {"size": "epoll_create", "word_io": "eventfd_read eventfd_write"},
     "execpath": {"resource_limits": "getrlimit"},
-    "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat"},
+    "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat", "descriptor_owner": "fchown"},
     "fsstat": {"native": "stat_native fstat_native", "filesystem_view": "statvfs fstatvfs"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
               "linux::polling": "poll", "locks::close_flags": "posix_close"},
@@ -176,7 +184,9 @@ COMPLETE = {
                             "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
                             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
                             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
-                            "posix_spawnattr_getschedparam posix_spawnattr_setschedparam"},
+                            "posix_spawnattr_getschedparam posix_spawnattr_setschedparam",
+              "actions::init_list": "posix_spawn_file_actions_init",
+              "actions::descriptor_actions": "posix_spawn_file_actions_addclose posix_spawn_file_actions_adddup2 posix_spawn_file_actions_addfchdir_np"},
     "stdio": {"streams::stdio_ext::native_words": "getw putw", "streams::stdio_ext::buffer_config": "setbuf setbuffer setlinebuf",
               "streams::stdio_ext::flush_all": "_flushlbf", "streams::stdio_ext::unread_window": "__freadptr",
               "streams::stdio_ext::discard_windows": "__fpurge", "streams::stdio_ext::set_error_bit": "__fseterr"},
@@ -190,6 +200,7 @@ COMPLETE = {
                                  "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam "
                                  "sched_setscheduler"},
     "thread_sync_extra": {"spin": "pthread_spin_init pthread_spin_destroy"},
+    "thread_unit": {"c11_sleep": "thrd_sleep", "c11_yield": "thrd_yield"},
     "vector": {"timed_waits": "ppoll pselect"},
 }
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
@@ -203,6 +214,9 @@ HARMLESS = {
     ("posix", "link_target"): "a native readlink result is a Linux error or an int byte count bounded by the requested capacity",
     ("fsstat", "filesystem_view"): "the native statfs status is zero or a negative errno",
     ("tmpfile", "directory_descriptor"): "the acyclic native and procfd routes, with zero/error statuses and all nonnegative F_GETFD replies",
+    ("dirfd", "io::descriptor_mode"): "acyclic native and procfd paths, zero/error statuses and all nonnegative F_GETFD replies",
+    ("fsmeta", "descriptor_owner"): "acyclic native and procfd paths; F_GETFD on a negative descriptor cannot succeed",
+    ("thread_unit", "c11_sleep"): "Linux nanosleep returns zero or a negative errno",
     ("thread_meta", "current_cpu"): "Linux getcpu returns zero or a negative errno",
     **{("stdio", f"streams::stdio_ext::{h}"): "well-formed native cursor address image; no buffer bytes are accessed"
        for h in ("unread_window", "discard_windows", "set_error_bit")},
@@ -481,6 +495,24 @@ ROWS = [
      ("fsstat", "statvfs converts every native result word and preserves the caller frame")),
     ("tmpfile", "standalone.rs", "let r = raw(81, fd as usize, 0, 0);", "let r = raw(81, (fd ^ 1) as usize, 0, 0);",
      "directory_descriptor", ("tmpfile", "fchdir sends the original descriptor first")),
+    ("spawn", "actions.rs", "ptr_mut_write(head, Tracked(&mut cell), null_mut());", "ptr_mut_write(head, Tracked(&mut cell), core::ptr::without_provenance_mut(8));",
+     "actions::init_list", ("spawn_actions", "spawn action init clears the head")),
+    ("spawn", "standalone.rs", "source: s,\n        ..NOTHING", "source: d,\n        ..NOTHING", "actions::descriptor_actions",
+     ("spawn_actions", "spawn descriptor action preserves kind and both operands")),
+    ("fsmeta", "fsmeta.rs", "checks::chown_number(ChownCall::Descriptor),\n        fd as usize,", "checks::chown_number(ChownCall::Descriptor),\n        (fd ^ 1) as usize,",
+     "descriptor_owner", ("fsmeta", "fchown sends the descriptor and both ownership words")),
+    ("dirfd", "io.rs", "let r = raw(91, d, mode as usize, 0, 0);", "let r = raw(91, d, (mode ^ 1) as usize, 0, 0);",
+     "io::descriptor_mode", ("dirfd", "fchmod sends the original descriptor and mode")),
+    ("thread_unit", "standalone.rs", "4 => -1,\n        _ => -2,", "4 => -2,\n        _ => -2,",
+     "c11_sleep", ("thread_unit", "thrd_sleep maps interruption separately")),
+    ("thread_unit", "standalone.rs", "fn thrd_yield() {\n    raw(24, [0; 6]);", "fn thrd_yield() {\n    raw(39, [0; 6]);", "c11_yield", NUMBER),
+    ("dirfd", "io.rs", "Some(arg) => raw(12, arg, 0, 0, 0)", "Some(_arg) => raw(12, 1, 0, 0, 0)", "io::process_break", REGISTER),
+    ("dirfd", "io.rs", "mknod(path, mode, dev.read())", "mknod(path, mode, dev.read() ^ 1)", "io::legacy_device", REGISTER),
+    ("dirfd", "scan.rs", "let Some(sz) = get_plan(flags, n) else", "let Some(sz) = get_plan(0, n) else", "io::directory_records",
+     ("dirfd", "posix_getdents refuses flags before calling Linux")),
+    ("confquery", "standalone.rs", "    total\n}\n#[verifier::assume_unsupported_attributes]", "    total.saturating_sub(1)\n}\n#[verifier::assume_unsupported_attributes]",
+     "string_setting", ("confquery", "confstr returns the complete length with its terminator")),
+    ("confquery", "standalone.rs", "page_size(auxv::find(6).0)", "page_size(auxv::find(5).0)", "kernel_page_size", ("confquery", "getpagesize queries AT_PAGESZ")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [
@@ -592,7 +624,8 @@ def kinds(unit, arch):
     if not path.exists():
         return {}
     text = path.read_text()
-    for extra in {"dirfd": ("directory.rs",), "linux": ("locks.rs",), "velc-c": ("rng.rs", "native_signals.rs")}.get(unit, ()):
+    for extra in {"dirfd": ("directory.rs",), "linux": ("locks.rs",), "spawn": ("spawn_actions.rs",),
+                  "velc-c": ("rng.rs", "native_signals.rs")}.get(unit, ()):
         text += path.with_name(extra).read_text()
     text = re.sub(r"//.*", "", text)
     found = {}
