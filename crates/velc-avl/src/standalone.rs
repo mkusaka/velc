@@ -360,13 +360,13 @@ spec fn traced(by: Order, key: Key, path: Seq<u8>, trail: Seq<Tree>, n: int) -> 
 /// Follow the comparator once. A miss records the choices for insertion without calling it again.
 #[inline(always)]
 fn trace(key: Key, root: N, by: Order, path: &mut [u8], Tracked(tree): Tracked<&Tree>)
-    -> (r: (N, Ghost<(int, Seq<Tree>)>))
+    -> (r: (N, usize, Ghost<Seq<Tree>>))
     requires tree.wf(root), 0 <= tree.height() <= ROUTE, old(path).len() == ROUTE,
         by.takes(key), by.takes_all(tree.items()),
     ensures
         r.0@.addr != 0 ==> exists|i: int| inserted(by, key, tree.items(), tree.items(), r.0, i),
         r.0@.addr == 0 ==> {
-            let (n, trail) = r.1@;
+            let (n, trail) = (r.1 as int, r.2@);
             traced(by, key, final(path)@, trail, n) && trail[0] == *tree && trail[n] is Leaf
         },
 {
@@ -392,7 +392,7 @@ fn trace(key: Key, root: N, by: Order, path: &mut [u8], Tracked(tree): Tracked<&
         let c = by.compare(key, tree::key(x, Tracked(cell)), Ghost(x), Tracked(cell));
         if c == 0 {
             assert(inserted(by, key, tree.items(), tree.items(), x, m));
-            return (x, Ghost((depth as int, trail)));
+            return (x, depth, Ghost(trail));
         }
         let k = side(c);
         let ghost prior = *here;
@@ -424,17 +424,17 @@ fn trace(key: Key, root: N, by: Order, path: &mut [u8], Tracked(tree): Tracked<&
         }
         depth += 1;
     }
-    (x, Ghost((depth as int, trail)))
+    (x, depth, Ghost(trail))
 }
 
 /// Replay a miss and repair the same ancestors as recursive comparator-driven insertion.
 #[cold]
-fn insert(key: Key, slot: Slot, path: &[u8], at: usize,
+fn insert(key: Key, slot: Slot, path: &[u8], at: usize, end: usize,
     Ghost(route): Ghost<(Order, int, Seq<Tree>)>,
     Tracked(cell): Tracked<&mut PointsTo<N>>, Tracked(tree): Tracked<&mut Tree>)
     -> (r: (N, bool, Ghost<int>))
     requires placed(*old(cell), slot, *old(tree)),
-        traced(route.0, key, path@, route.2, route.1), at <= route.1,
+        traced(route.0, key, path@, route.2, route.1), at <= end == route.1,
         route.2[at as int] == *old(tree), route.2[route.1] is Leaf,
     ensures
         placed(*final(cell), slot, *final(tree)),
@@ -446,7 +446,9 @@ fn insert(key: Key, slot: Slot, path: &[u8], at: usize,
     let ghost (by, n, trail) = route;
     let ghost before = *tree;
     let x = *ptr_ref(slot, Tracked(&*cell));
-    if x.addr() == 0 {
+    // Arm can test the trace depth without waiting for a child-pointer load.
+    let leaf = if cfg!(target_arch = "aarch64") { at == end } else { x.addr() == 0 };
+    if leaf {
         let (p, Tracked(one)) = tree::new(key);
         if p.addr() != 0 {
             ptr_mut_write(slot, Tracked(&mut *cell), p);
@@ -464,11 +466,12 @@ fn insert(key: Key, slot: Slot, path: &[u8], at: usize,
         }
         return (p, p.addr() != 0, Ghost(0));
     }
+    assert(at < n);
+    assert(step(by, key, trail[at as int], path@[at as int] as int, trail[at + 1]));
     proof { tree::shallow(tree, x); }
     let tracked (mut xc, mut xb) = Tree::take(tree).open();
     proof { before.spread(); }
     let ghost here = before.below(0).items().len() as int;
-    assert(at < n);
     let k = *caller::at(path, at) as usize;
     assert(step(by, key, trail[at as int], k as int, trail[at + 1]));
     let ghost kk = k as int;
@@ -478,7 +481,7 @@ fn insert(key: Key, slot: Slot, path: &[u8], at: usize,
         before.below(0).natural();
         before.below(1).natural();
     }
-    let (p, changed, Ghost(i)) = insert(key, tree::link(x, k), path, at + 1, Ghost(route),
+    let (p, changed, Ghost(i)) = insert(key, tree::link(x, k), path, at + 1, end, Ghost(route),
         Tracked(&mut link), Tracked(&mut under));
     proof {
         xc.links.tracked_insert(kk, link);
@@ -879,11 +882,11 @@ unsafe fn search(key: Key, slot: Slot, by: Order) -> (r: N)
     let root = *ptr_ref(slot, Tracked(&cell));
     proof { tree::shallow(&mut tree, root); }
     let mut path = [0u8; ROUTE];
-    let (hit, Ghost(route)) = trace(key, root, by, &mut path, Tracked(&tree));
+    let (hit, end, Ghost(trail)) = trace(key, root, by, &mut path, Tracked(&tree));
     if hit.addr() != 0 {
         return hit;
     }
-    insert(key, slot, &path, 0, Ghost((by, route.0, route.1)), Tracked(&mut cell), Tracked(&mut tree)).0
+    insert(key, slot, &path, 0, end, Ghost((by, end as int, trail)), Tracked(&mut cell), Tracked(&mut tree)).0
 }
 
 /// # Safety
