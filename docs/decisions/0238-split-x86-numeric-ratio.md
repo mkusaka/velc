@@ -1,4 +1,4 @@
-# Keep the x86 narrow numeric fallback in its current body
+# 0238: Keep the x86 narrow numeric fallback in its current body
 
 **2027-01-02 · Trial, not adopted**
 

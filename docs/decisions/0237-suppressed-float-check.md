@@ -1,4 +1,4 @@
-# Keep the suppressed float integer check inline
+# 0237: Keep the suppressed float integer check inline
 
 **2027-01-02 · Trial, not adopted**
 

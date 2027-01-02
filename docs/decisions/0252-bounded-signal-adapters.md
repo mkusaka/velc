@@ -1,6 +1,6 @@
-# Check native signal mask and single-call adapters
+# 0252: Check native signal mask and single-call adapters
 
-**2027-01-02 · Result checks**
+**2027-01-02 · Adopted**
 
 Compare musl 1.2.6's native routes and operands. `killpg` rejects negative
 process groups before the kernel call. `pthread_sigmask` returns an error

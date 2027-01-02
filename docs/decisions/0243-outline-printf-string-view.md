@@ -1,4 +1,4 @@
-# Keep the printf string view inline
+# 0243: Keep the printf string view inline
 
 **2027-01-02 · Trial, not adopted**
 

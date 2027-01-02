@@ -1,6 +1,6 @@
-# Check native filesystem view and directory-descriptor results
+# 0253: Check native filesystem view and directory-descriptor results
 
-**2027-01-02 · Result checks**
+**2027-01-02 · Adopted**
 
 `statvfs` and `fstatvfs` execute their shipped native statfs route. Start
 with arbitrary caller storage, check the zeroed kernel scratch object and

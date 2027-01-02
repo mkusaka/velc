@@ -1,4 +1,4 @@
-# Reject the wide case palette with a lower-bound-only search
+# 0246: Reject the wide case palette with a lower-bound-only search
 
 **2027-01-02 · Trial, not adopted**
 
