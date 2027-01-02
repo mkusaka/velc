@@ -185,8 +185,8 @@ __lxstat	aarch64	posix	partly: the entry is ordinary Rust; ordinary Rust: <*cons
 __lxstat	x86_64	posix	partly: the entry is ordinary Rust; ordinary Rust: __fstatat, errno, lstat and 3 more	checked completely by Kani	partly: a system call returns: sys5	E15
 __mo_lookup	aarch64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, <Records as Iterator>::next and 8 more	partly: No behavior claim for malformed/undefined pinned catalogs.	partly: a loop without a measure: Mo::translation, lookup	A9 I11 M9
 __mo_lookup	x86_64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: <Records as Iterator>::next, Mo::entry, Mo::parse and 5 more	partly: No behavior claim for malformed/undefined pinned catalogs.	partly: a loop without a measure: Mo::translation, lookup	A9 I11 M9
-__month_to_secs	aarch64	civil	proven by Verus	partly: Undefined reference inputs are excluded; no compatibility claim for out-of-domain calls.	proven by Verus	-
-__month_to_secs	x86_64	civil	proven by Verus	partly: Undefined reference inputs are excluded; no compatibility claim for out-of-domain calls.	proven by Verus	-
+__month_to_secs	aarch64	civil	proven by Verus	proven by Verus	proven by Verus	-
+__month_to_secs	x86_64	civil	proven by Verus	proven by Verus	proven by Verus	-
 __newlocale	aarch64	mb	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, <Guard as Drop>::drop and 45 more; trusted without a named assumption: Text::slice, Tier::new, measured and 4 more	partly: A contract for the whole function.	partly: may run for ever: queue; a loop without a measure: Locale::replace, Mo::translation, Text::slice and 6 more; calls that may go round: Cell::new, Class::configured, Class::new and 5 more; a system call returns: native_syscall	A1 A3 A4 A5 A6 A7 A9 C1 E7 E14 E16 I1 I7 I8 I11 M2 M3 M4 M8 M9 U3
 __newlocale	x86_64	mb	partly: the entry is ordinary Rust; ordinary Rust: <Guard as Drop>::drop, <Records as Iterator>::next, Locale::all and 37 more; trusted without a named assumption: Text::slice, Tier::new, measured and 4 more	partly: A contract for the whole function.	partly: may run for ever: queue; a loop without a measure: Locale::replace, Mo::translation, Text::slice and 6 more; calls that may go round: Cell::new, Class::configured, Class::new and 5 more; a system call returns: map, raw, unmap	A1 A3 A4 A5 A6 A7 A9 C1 E7 E15 I1 I7 I8 I11 M2 M3 M4 M8 M9 U3
 __nl_langinfo	aarch64	mb	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, <Records as Iterator>::next and 17 more	partly: Verify complete table contents, references and lifetimes.	partly: a loop without a measure: Mo::translation, lookup	A9 E14 E16 I7 I11 M9
@@ -297,8 +297,8 @@ __xpg_strerror_r	aarch64	core	partly: assembly of __velc_lctrans; the entry is o
 __xpg_strerror_r	x86_64	core	partly: assembly of __velc_lctrans; the entry is ordinary Rust; ordinary Rust: <Records as Iterator>::next, Locale::map, Mo::entry and 17 more	partly: Refine storage contracts and non-C locale behavior.	partly: assembly of __velc_lctrans; a loop without a measure: Mo::translation, __velc_lctrans, error_pointer and 1 more	A9 I7 I11 I14 I16 M9 O2 O3 O6 O7 V4 V6
 __xstat	aarch64	posix	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 11 more	checked completely by Kani	partly: a system call returns: native_syscall	E14 E16
 __xstat	x86_64	posix	partly: the entry is ordinary Rust; ordinary Rust: __fstatat, errno, ret and 3 more	checked completely by Kani	partly: a system call returns: sys5	E15
-__year_to_secs	aarch64	civil	proven by Verus	partly: Undefined reference inputs are excluded; no compatibility claim for out-of-domain calls.	proven by Verus	I1 U3
-__year_to_secs	x86_64	civil	proven by Verus	partly: Undefined reference inputs are excluded; no compatibility claim for out-of-domain calls.	proven by Verus	I1 U3
+__year_to_secs	aarch64	civil	proven by Verus	proven by Verus	proven by Verus	I1 U3
+__year_to_secs	x86_64	civil	proven by Verus	proven by Verus	proven by Verus	I1 U3
 _dl_debug_addr	aarch64	ldso	not applicable: an object, no function	not applicable: an object, no function	not applicable: an object, no function	-
 _dl_debug_addr	x86_64	ldso	not applicable: an object, no function	not applicable: an object, no function	not applicable: an object, no function	-
 _dl_debug_state	aarch64	ldso	not proven: the entry is ordinary Rust	not proven: no contract about it	by form, not by Verus	-
@@ -1471,8 +1471,8 @@ inotify_init1	aarch64	inotify	partly: the entry is ordinary Rust; ordinary Rust:
 inotify_init1	x86_64	inotify	partly: the entry is ordinary Rust; ordinary Rust: finish, native_call, raw	checked within limits by Kani: the kernel answers an int or an error, and at most four calls	partly: a system call returns: native_call	A9 E15
 inotify_rm_watch	aarch64	inotify	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 7 more	checked completely by Kani	partly: a system call returns: native_syscall	A9 E14 E16
 inotify_rm_watch	x86_64	inotify	partly: the entry is ordinary Rust; ordinary Rust: finish, native_call, raw	checked completely by Kani	partly: a system call returns: native_call	A9 E15
-insque	aarch64	search	proven by Verus	partly: Global list order over a sequence of operations.	proven by Verus	I1 U3
-insque	x86_64	search	proven by Verus	partly: Global list order over a sequence of operations.	proven by Verus	I1 U3
+insque	aarch64	search	proven by Verus	proven by Verus	proven by Verus	I1 U3
+insque	x86_64	search	proven by Verus	proven by Verus	proven by Verus	I1 U3
 ioctl	aarch64	dirfd	partly: assembly of ioctl; the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 7 more	partly: Verify syscall argument/return adapters including the variadic ioctl ABI.	partly: assembly of ioctl; a system call returns: native_syscall	A9 E14 E16
 ioctl	x86_64	dirfd	partly: assembly of ioctl; the entry is ordinary Rust; ordinary Rust: raw, ret	partly: Verify syscall argument/return adapters including the variadic ioctl ABI.	partly: assembly of ioctl; a system call returns: raw	A9 E15
 ioperm	aarch64	-	not applicable: not in the library of this target	not applicable: not in the library of this target	not applicable: not in the library of this target	-
@@ -2419,8 +2419,8 @@ remove	aarch64	tmpfile	partly: the entry is ordinary Rust; ordinary Rust: <*cons
 remove	x86_64	tmpfile	partly: the entry is ordinary Rust; ordinary Rust: raw, ret, set_error	checked within limits by Kani: the kernel answers an int or an error, and at most four calls	partly: a system call returns: raw	E15
 removexattr	aarch64	xattr	partly: the entry is ordinary Rust; ordinary Rust: <*constT as Word>::word, <*mutT as Word>::word, Word::word and 6 more	checked completely by Kani	partly: a system call returns: native_syscall	E14 E16
 removexattr	x86_64	xattr	partly: the entry is ordinary Rust; ordinary Rust: invoke, native_call	checked completely by Kani	partly: a system call returns: native_call	E15
-remque	aarch64	search	proven by Verus	partly: Global list order over a sequence of operations.	proven by Verus	I1 U3
-remque	x86_64	search	proven by Verus	partly: Global list order over a sequence of operations.	proven by Verus	I1 U3
+remque	aarch64	search	proven by Verus	proven by Verus	proven by Verus	I1 U3
+remque	x86_64	search	proven by Verus	proven by Verus	proven by Verus	I1 U3
 remquo	aarch64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: binary!::$name, compare!::$name, split and 2 more	partly: Model the SSE signed-zero and exceptional status semantics and connect binary encoding to a full nearest-even rational specification.	by form, not by Verus; by Verus only the loops of normalize, quotient	-
 remquo	x86_64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: split, unpack, wrap!::$inner	partly: Model the SSE signed-zero and exceptional status semantics and connect binary encoding to a full nearest-even rational specification.	by form, not by Verus; by Verus only the loops of normalize, quotient	-
 remquof	aarch64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: binary!::$name, compare!::$name, split and 2 more	partly: Model the SSE signed-zero and exceptional status semantics and connect binary encoding to a full nearest-even rational specification.	by form, not by Verus; by Verus only the loops of normalize, quotient	-
