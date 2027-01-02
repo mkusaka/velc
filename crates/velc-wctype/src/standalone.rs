@@ -45,6 +45,7 @@ struct Table {
     deltas: [i32; table::DELTAS.len()],
 }
 
+#[verifier::opaque]
 spec fn indices_fit(ends: Seq<u32>, codes: Seq<(u16, u8, u8)>, n: nat, i: int) -> bool {
     let slot = (ends[i] & 255) as int;
     0 <= slot < codes.len() && codes[slot].1 < n && codes[slot].2 < n
@@ -135,10 +136,12 @@ proof fn row_before(t:Seq<Row>,i:int,j:int)
     ensures t[i].1<t[j].0
     decreases j-i
 {
-    assert(t[j].0 as int==t[j-1].1 as int+1);
+    let before = t[j-1];
+    assert(t[j].0 as int == before.1 as int + 1);
     if i<j-1 {
         row_before(t,i,j-1);
-        assert(row_valid(t[j-1]));
+        assert(row_valid(before));
+        assert(before.0 <= before.1);
     }
 }
 proof fn certificate_order(t:Seq<Row>)
@@ -239,7 +242,10 @@ macro_rules! certify_slots {
         verus! {
         $(proof fn $check()
             ensures valid_chunk(table::ENDS@, $lo, $hi),
-        { assert(valid_chunk(table::ENDS@, $lo, $hi)) by(compute_only); })+
+        {
+            reveal(indices_fit);
+            assert(valid_chunk(table::ENDS@, $lo, $hi)) by(compute_only);
+        })+
 
         proof fn packed_slot(i: int)
             requires 0 <= i < table::ENDS.len(),
@@ -285,7 +291,10 @@ proof fn packed_certificate()
     reveal(packed_rows);
     let t = packed_rows();
     let e = table::ENDS@;
+    assert(t.len() == e.len() == 3179);
+    assert(t[0].0 == 0);
     assert(table::ENDS[3178] >> 8 == 0x10ffffu32) by(compute_only);
+    assert(t[3178].1 == 0x10ffff);
     assert forall |i: int| 0 <= i < t.len() implies row_valid(#[trigger] t[i]) by {
         decoded_row_valid(i);
     }
@@ -307,7 +316,10 @@ fn unpack(table: &Table, i: usize, Ghost(t): Ghost<Seq<Row>>) -> (row: Option<Ro
         (prev >> 8) + 1
     };
     let end = *table.ends.get(i)?;
-    assert(indices_fit(table.ends@, table.codes@, table.deltas@.len(), i as int));
+    proof {
+        assert(indices_fit(table.ends@, table.codes@, table.deltas@.len(), i as int));
+        reveal(indices_fit);
+    }
     let (mask, l, u) = *table.codes.get((end & 255) as usize)?;
     let lower = *table.deltas.get(l as usize)?;
     let upper = *table.deltas.get(u as usize)?;

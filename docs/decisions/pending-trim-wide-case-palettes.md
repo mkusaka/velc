@@ -24,3 +24,8 @@ Use the sequence view's length in the new index check. The first x86-64
 size (53280720595) and regex pair (53280799397) finished successfully;
 read their output before inferring the size or timing deltas. All 3,314
 source-map rows were identical before the proof-only length fix.
+The length fix reached SMT; x86-64 verify 53281540783 hit the default
+budget in `row_before` and `packed_certificate`. Hide the index
+predicate except in the table computation and decoder, and state
+intermediate order and partition facts locally. No limits or contracts
+are weakened. The focused unpack controls passed in 53281553049.
