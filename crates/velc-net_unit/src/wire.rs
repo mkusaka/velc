@@ -1,15 +1,15 @@
 //! In-memory legacy DNS integer encodings. No resolver or transport.
-#[cfg(verus_keep_ghost)]
-use super::caller::lendable;
-use super::caller::{at, bytes};
+use super::caller::at;
 use vstd::{
     prelude::*,
-    raw_ptr::{PointsTo, ptr_mut_write},
+    raw_ptr::{PointsTo, ptr_mut_write, ptr_ref},
 };
 
 const _: () = {
     assert!(size_of::<Tracked<&mut PointsTo<[u8; 2]>>>() == 0);
     assert!(size_of::<Tracked<&mut PointsTo<[u8; 4]>>>() == 0);
+    assert!(size_of::<Tracked<&PointsTo<[u8; 2]>>>() == 0);
+    assert!(size_of::<Tracked<&PointsTo<[u8; 4]>>>() == 0);
 };
 verus! {
 #[inline(always)]
@@ -59,24 +59,31 @@ fn encode32(x:u64)->(r:(u8,u8,u8,u8))
         requires a as u64==(x>>24)&255, b as u64==(x>>16)&255, c as u64==(x>>8)&255, d as u64==x&255;
     (a,b,c,d)
 }
-/// # Safety
-/// As for `ns_get16`.
+spec fn big16(s: [u8; 2]) -> int {
+    256 * s[0] as int + s[1] as int
+}
+
+spec fn big32(s: [u8; 4]) -> int {
+    0x1000000 * s[0] as int + 0x10000 * s[1] as int + 256 * s[2] as int + s[3] as int
+}
+
 #[inline(always)]
-unsafe fn load16(p: *const u8) -> u32
-    requires lendable(p as *mut u8, 2),
+fn load16(p: *const u8, Tracked(input): Tracked<&PointsTo<[u8; 2]>>) -> (r: u32)
+    requires input.ptr() == p as *mut [u8; 2], input.is_init(),
+    ensures r == big16(input.value()),
+    opens_invariants none
 {
-    // SAFETY: caller contract.
-    let s = unsafe { bytes(p, 2) };
+    let s: &[u8] = ptr_ref(p as *const [u8; 2], Tracked(input));
     decode16(*at(s, 0), *at(s, 1))
 }
-/// # Safety
-/// As for `ns_get32`.
+
 #[inline(always)]
-unsafe fn load32(p: *const u8) -> u64
-    requires lendable(p as *mut u8, 4),
+fn load32(p: *const u8, Tracked(input): Tracked<&PointsTo<[u8; 4]>>) -> (r: u64)
+    requires input.ptr() == p as *mut [u8; 4], input.is_init(),
+    ensures r == big32(input.value()),
+    opens_invariants none
 {
-    // SAFETY: caller contract.
-    let s = unsafe { bytes(p, 4) };
+    let s: &[u8] = ptr_ref(p as *const [u8; 4], Tracked(input));
     decode32(*at(s, 0), *at(s, 1), *at(s, 2), *at(s, 3)) as u64
 }
 
@@ -111,18 +118,31 @@ pub unsafe extern "C" fn ns_put32(x: u64, p: *mut u8, Tracked(out): Tracked<&mut
     let (a, b, c, d) = encode32(x);
     ptr_mut_write(p as *mut [u8; 4], Tracked(out), [a, b, c, d]);
 }
-}
+
 /// # Safety
 /// p points to two readable, initialized bytes. No alignment requirement.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ns_get16(p: *const u8) -> u32 {
-    // SAFETY: the same contract.
-    unsafe { load16(p) }
+pub unsafe extern "C" fn ns_get16(p: *const u8, Tracked(input): Tracked<&PointsTo<[u8; 2]>>) -> (r: u32)
+    requires input.ptr() == p as *mut [u8; 2], input.is_init(),
+    ensures r == big16(input.value()),
+    opens_invariants none
+{
+    load16(p, Tracked(input))
 }
+
 /// # Safety
-/// p points to four readable bytes. The C ABI return is unsigned long (LP64).
+/// p points to four readable, initialized bytes. No alignment requirement.
+/// The C ABI return is unsigned long (LP64).
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ns_get32(p: *const u8) -> u64 {
-    // SAFETY: the same contract.
-    unsafe { load32(p) }
+pub unsafe extern "C" fn ns_get32(p: *const u8, Tracked(input): Tracked<&PointsTo<[u8; 4]>>) -> (r: u64)
+    requires input.ptr() == p as *mut [u8; 4], input.is_init(),
+    ensures r == big32(input.value()),
+    opens_invariants none
+{
+    load32(p, Tracked(input))
+}
 }

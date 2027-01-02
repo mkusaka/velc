@@ -21,6 +21,7 @@ names=(
     strings/key-mask
     civil/frame
     search/queue-frame
+    wire/read-frame
     stdio-ext/config-frame
     stdio-ext/status-frame
     math-edges/nan-frame
