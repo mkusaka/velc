@@ -12,7 +12,7 @@ from elf import defined_export, refuse
 
 COLLATION = {'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l'}
 HOSTED_STRINGS = {'stpcpy': '__stpcpy', 'stpncpy': '__stpncpy', 'strchrnul': '__strchrnul', 'memrchr': '__memrchr'}
-PRIVATE = {'__velc_equal', '__qsort_r', '__gmtime_r', *HOSTED_STRINGS.values()}
+PRIVATE = {'__velc_equal', '__velc_self', '__qsort_r', '__gmtime_r', *HOSTED_STRINGS.values()}
 WIDE = {'wctype_l': '__wctype_l', 'wctrans_l': '__wctrans_l'}
 WIDE.update({f'isw{kind}_l': f'__isw{kind}_l' for kind in
              'alnum alpha blank cntrl ctype digit graph lower print punct space upper xdigit'.split()})
@@ -24,6 +24,7 @@ LEGACY = {
     'gmtime_r': '__gmtime_r', 'fpurge': '__fpurge',
     **COLLATION, **HOSTED_STRINGS,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
+    'pthread_self': '__velc_self', 'thrd_current': '__velc_self',
 }
 LEGACY.update({f'__{name}_internal': name for name in 'strtol strtoll strtoimax strtoul strtoull strtoumax'.split()})
 
