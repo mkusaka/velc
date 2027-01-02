@@ -1,5 +1,8 @@
 //! Verified control flow over a byte-addressed memory model. The machine operations of
 //! raw.rs and the C entries other than memchr are trusted.
+use crate::key_read::Memory;
+#[cfg(verus_keep_ghost)]
+use crate::key_read::{Cell, Image};
 use core::ffi::{c_int, c_void};
 use vstd::prelude::*;
 
@@ -17,33 +20,6 @@ verus! {
 #[verifier::external_type_specification]
 #[allow(dead_code)]
 pub struct CVoidSpec(core::ffi::c_void);
-/// Model byte. Copies preserve not just an observed value but initialization
-/// and abstract provenance. Padding bytes need not be initialized.
-#[allow(dead_code)]
-struct Cell {
-    bits: u8,
-    initialized: bool,
-    provenance: int,
-}
-
-#[allow(dead_code)] // Only specifications use it.
-type Image = spec_fn(int) -> Cell;
-
-/// The right to use the memory of one call of a C function. There is one for all its
-/// arrays, since they may overlap, and it cannot be copied: what a store changes is
-/// changed for every later load. Verified code cannot make one.
-///
-/// The image is only true of the bytes that can be read.
-#[verifier::external_body]
-#[allow(dead_code)]
-tracked struct Memory { no_copy: vstd::prelude::NoCopy }
-
-impl Memory {
-    uninterp spec fn image(self) -> Image;
-    uninterp spec fn readable(self) -> spec_fn(int) -> bool;
-    uninterp spec fn writable(self) -> spec_fn(int) -> bool;
-}
-
 /// What the processor says of itself: CPUID leaf 0 EAX, leaf 1 ECX, leaf 7 EBX, and the
 /// register XCR0.
 #[cfg(target_arch = "x86_64")]
@@ -314,9 +290,5 @@ mod tests;
 pub(crate) unsafe fn sample(p: *const u8) -> u8 {
     unsafe { raw::byte(p) }
 }
-/// Whether none of 16 readable bytes is equal to key.
 #[cfg(target_arch = "aarch64")]
-#[inline(always)]
-pub(crate) unsafe fn group_lacks(p: *const u8, key: u8) -> bool {
-    unsafe { raw::equal_mask16(p, key) == 0 }
-}
+pub(crate) use compare::arm_key_mask;

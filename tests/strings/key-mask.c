@@ -30,6 +30,8 @@ int main(void)
                 if (strchr(s, c) != first || index(s, c) != first ||
                     strchrnul(s, c) != (first ? first : s + n) ||
                     strrchr(s, c) != last || rindex(s, c) != last) return 1;
+                if (memchr(s, c, n + 1) != first || memrchr(s, c, n + 1) != last ||
+                    memrchr(s, c, 0) || (first && memchr(s, c, (size_t)page) != first)) return 6;
                 char set[] = { (char)c, 0 };
                 if (n && set[0] && (c & 1)) {
                     char pair[] = { set[0], s[0], 0 };

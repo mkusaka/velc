@@ -11,7 +11,7 @@ import time
 from elf import defined_export, refuse
 
 COLLATION = {'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l'}
-HOSTED_STRINGS = {'stpcpy': '__stpcpy', 'stpncpy': '__stpncpy', 'strchrnul': '__strchrnul'}
+HOSTED_STRINGS = {'stpcpy': '__stpcpy', 'stpncpy': '__stpncpy', 'strchrnul': '__strchrnul', 'memrchr': '__memrchr'}
 PRIVATE = {'__velc_equal', *HOSTED_STRINGS.values()}
 WIDE = {'wctype_l': '__wctype_l', 'wctrans_l': '__wctrans_l'}
 WIDE.update({f'isw{kind}_l': f'__isw{kind}_l' for kind in

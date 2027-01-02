@@ -95,7 +95,8 @@ __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __f
 cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
-strchr strchrnul index strspn strcspn strpbrk
+strchr strchrnul index strrchr rindex strspn strcspn strpbrk
+memchr memrchr
 strcat strncat strlcpy strlcat strcpy stpcpy
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
@@ -127,7 +128,7 @@ wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 # Arm conjugation and rand_r retain their complete Kani results.
-WHOLE_X86 = {"conj", "conjf", "rand_r", "rindex", "stpncpy", "strncpy", "strrchr"}
+WHOLE_X86 = {"conj", "conjf", "rand_r", "stpncpy", "strncpy"}
 ID = re.compile(r"\b[A-Z]\d+\b")
 CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and
@@ -1184,6 +1185,11 @@ def check_result_slice_premises(right):
             if (result, ends) != (NATIVE, NATIVE) or safety == NATIVE or not need <= set(assumptions.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks its scoped native verdict or premises")
     for arch in ledger.ARCHES:
+        for name in ("memchr", "memrchr"):
+            _, safety, result, _, used = right.verdicts(name, arch)
+            need = {"I15", "I16", "O8", "O9", "V9" if arch == "aarch64" else "V6"}
+            if (safety, result) != (PROVEN, PROVEN) or not need <= set(used.split()):
+                raise SystemExit(f"--test: {name} on {arch} lacks the scoped key-search proof")
         need = {"V7", "V8"} if arch == "aarch64" else {"V6"}
         for name in ("strcat", "strncat", "strlcpy", "strlcat", "strcpy", "stpcpy"):
             _, safety, result, _, used = right.verdicts(name, arch)

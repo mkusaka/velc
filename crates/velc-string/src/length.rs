@@ -110,20 +110,24 @@ pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, 
     let mask = unsafe { super::block::quiet_mask::<KEYED>(block, key, Ghost(s), Ghost(i as int - left as int), Tracked(mv), Ghost(view)) };
     #[cfg(target_arch = "x86_64")]
     let mask = {
+        let tracked loan = crate::key_read::KeyRead::String { bytes: mv, base: s, view };
+        let ghost first = i - left;
+        let ghost lane = if first < 0 { -first } else { 0 };
         proof {
             crate::caller::layouts();
-            assert forall |k: int| 0 <= k < view.len() implies #[trigger] mv.dom().contains(k) &&
-                mv[k].ptr()@.addr == s@.addr + k && mv[k].ptr()@.provenance == s@.provenance &&
-                mv[k].is_init() && mv[k].value() == #[trigger] view[k] by {
-                assert(mv.dom().contains(k));
+            assert(mv.dom().contains(first + lane));
+            assert(loan.key_reads(block@.addr + lane));
+            assert forall |j: int| 0 <= j < 16 && 0 <= first + j < view.len() implies
+                #[trigger] loan.key_reads(block@.addr + j) by {
+                assert(mv.dom().contains(first + j));
             }
         }
         // SAFETY: the aligned load includes a byte of the borrowed view.
         unsafe {
             if KEYED {
-                crate::lanes::borrowed_key_mask::<true>(block, key, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
+                crate::lanes::borrowed_key_mask::<true>(block, key, Ghost(lane), Tracked(&loan))
             } else {
-                crate::lanes::borrowed_key_mask::<false>(block, 0, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
+                crate::lanes::borrowed_key_mask::<false>(block, 0, Ghost(lane), Tracked(&loan))
             }
         }
     };

@@ -13,6 +13,7 @@
 compile_error!("velc requires Linux x86_64 or AArch64 with LP64 pointers");
 
 mod extent;
+mod key_read;
 #[cfg(target_arch = "aarch64")]
 mod lanes;
 #[cfg(target_arch = "x86_64")]

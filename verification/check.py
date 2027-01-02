@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TRUST = {
     "length": {"block_rewind"},
     "lanes_x86_64": {"borrowed_key_mask"},
+    "key_read": {"Memory"},
     "block_aarch64": {"stop_mask", "quiet_mask", "zero_words"},
     "block_x86_64": {"stop_mask"},
     "verified_find": {"observe"},
@@ -24,18 +25,16 @@ TRUST = {
     "rounding": {"mx_round32", "mx_round64"},
     "path": {"literal_ptr"},
     "verified_copy": {"put_at", "pad_at"},
-    "mem": {"Memory"},  # the right to the memory of a call
     "transfer": {"pair", "disjoint_rep", "fixed"},
     "fill": {"pair", "fill_rep"},
-    "compare": {"odd2", "odd4", "odd8", "observed", "equal_group", "key_marks"},
+    "compare": {"odd2", "odd4", "odd8", "observed", "equal_group", "search_block"},
 }
 # Bodies that only the AArch64 build compiles.
 AARCH64 = {
     "mem": {"unlikely"},
-    "compare": {"odd16", "read_mask64", "group_absent"},
+    "compare": {"odd16", "read_mask64", "arm_key_mask"},
     "verified_copy": {"put_windows"},
     "verified_find": {"both_marks"},
-    "verified_scan": {"group_lacks"},
     "wide": {"move4"},
 }
 # The same for x86-64.
@@ -117,7 +116,7 @@ for module, items in {
     "strings::verified_copy": "copy_string copy_return put put_zeros" + ("" if arm else " copy_block"),
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
     "strings::extended": "memmem strcasestr strstr strlcat strlcpy",
-    "memory::extra": "memchr",
+    "memory::extra": "memchr memrchr",
     "strings::length": "observe length probe within skip_quiet quiet16 quiet_in_block quiet_marks quiet_marked block_in_page",
     "lanes": "first_byte first_byte_from",
     "memory::compare": "skip_absent absent16 absent_in_block absent_marks",

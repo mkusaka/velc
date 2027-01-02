@@ -130,6 +130,9 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", MEM + "extra.rs", "memrchr", "searching(&span, x, true)", "searching(&span, x ^ 1, true)"),
+    ("core", MEM + "extra.rs", "memchr", "searching(&span, x, false)",
+     "{ let r = searching(&span, x, false); r.with_addr(r.addr() ^ 1) }"),
     ("core", STRING + "lib.rs", "strcat", "\n    d\n}", "\n    s as *mut c_char\n}"),
     ("core", STRING + "lib.rs", "strncat", "\n    d\n}", "\n    s as *mut c_char\n}"),
     ("core", STRING + "extended.rs", "strlcpy", "Ghost(src)) }", "Ghost(src)) ^ 1 }"),
@@ -3515,8 +3518,8 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
-    ("core", STRING + "length.rs", "quiet_marks", "let mask = {\n        proof {",
-     "let mask = {\n        let block = block.with_addr(block.addr() | 1);\n        proof {"),
+    ("core", STRING + "length.rs", "quiet_marks", "borrowed_key_mask::<true>(block, key,",
+     "borrowed_key_mask::<true>(block.with_addr(block.addr() | 1), key,"),
     X86_RECORD_HEAD,
     ("strtod", "hex.rs", "head_digit", "{ x*16+d }", "{ x*15+d }"),
     ("strtod", "hex.rs", "push_exp", "{ 10*e+d as i64 }", "{ 9*e+d as i64 }"),

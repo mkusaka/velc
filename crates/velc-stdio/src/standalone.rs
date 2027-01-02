@@ -19,6 +19,10 @@ mod float_fmt;
 mod fmtmsg;
 mod format_grammar;
 mod fragments;
+#[cfg(target_arch = "x86_64")]
+#[allow(dead_code)]
+#[path = "../../velc-ffi/src/key_read.rs"]
+mod key_read;
 #[cfg(target_arch = "aarch64")]
 #[allow(dead_code)]
 #[path = "../../velc-ffi/src/lanes.rs"]
