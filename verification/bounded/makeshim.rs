@@ -42,7 +42,8 @@ fn terminal_name() {
 }
 
 static mut LOGIN_SEEN: bool = false;
-static mut LOGIN_REPLY: (usize, i32) = (0, 0);
+static mut LOGIN_REPLY: usize = 0;
+static mut BEFORE: i32 = 0;
 
 unsafe extern "C" fn login_env(name: *const c_char) -> *mut c_char {
     unsafe {
@@ -54,9 +55,8 @@ unsafe extern "C" fn login_env(name: *const c_char) -> *mut c_char {
             name.cast::<u8>().add(at).read() == b"LOGNAME\0"[at],
             "getlogin asks for LOGNAME",
         );
-        let (reply, errno) = LOGIN_REPLY;
-        calls::ERRNO = errno;
-        core::ptr::without_provenance_mut(reply)
+        assert!(calls::ERRNO == BEFORE);
+        core::ptr::without_provenance_mut(LOGIN_REPLY)
     }
 }
 
@@ -64,17 +64,18 @@ unsafe extern "C" fn login_env(name: *const c_char) -> *mut c_char {
 #[kani::stub(super::getenv, login_env)]
 #[kani::stub(super::__errno_location, calls::errno)]
 fn login_name() {
-    let (reply, before, after): (usize, i32, i32) = kani::any();
+    let (reply, before): (usize, i32) = kani::any();
     unsafe {
-        LOGIN_REPLY = (reply, after);
+        LOGIN_REPLY = reply;
+        BEFORE = before;
         calls::ERRNO = before;
     }
     let result = getlogin();
-    assert!(result.addr() == reply && unsafe { LOGIN_SEEN && calls::ERRNO == after });
+    assert!(result.addr() == reply && unsafe { LOGIN_SEEN && calls::ERRNO == before });
 }
 
 static mut TTY_REQUEST: Option<(i32, *mut u8, usize)> = None;
-static mut TTY_REPLY: (i32, i32, [u8; 32]) = (0, 0, [0; 32]);
+static mut TTY_REPLY: (i32, bool, usize, u8) = (0, false, 0, 0);
 static mut TTY_PRIOR: (usize, u8) = (0, 0);
 
 unsafe extern "C" fn tty_reply(fd: i32, p: *mut c_char, n: usize) -> i32 {
@@ -85,9 +86,14 @@ unsafe extern "C" fn tty_reply(fd: i32, p: *mut c_char, n: usize) -> i32 {
         TTY_REQUEST = Some((fd, out, n));
         let (i, old) = TTY_PRIOR;
         kani::assert(out.add(i).read() == old, "ttyname buffer before its call");
-        let (r, errno, bytes) = TTY_REPLY;
-        out.cast::<[u8; 32]>().write(bytes);
-        calls::ERRNO = errno;
+        assert!(calls::ERRNO == BEFORE);
+        let (r, writes_errno, count, byte) = TTY_REPLY;
+        if i < count {
+            out.add(i).write(byte);
+        }
+        if r != 0 && writes_errno {
+            calls::ERRNO = r;
+        }
         r
     }
 }
@@ -99,23 +105,55 @@ unsafe extern "C" fn tty_reply(fd: i32, p: *mut c_char, n: usize) -> i32 {
 fn tty_name() {
     let at: usize = kani::any();
     kani::assume(at < 32);
-    let (fd, r, before, after): (i32, i32, i32, i32) = kani::any();
-    let bytes: [u8; 32] = kani::any();
+    let (fd, before): (i32, i32) = kani::any();
+    let r = calls::possible_errno().unwrap_or(0);
+    let count = if r == 0 {
+        usize::from(kani::any::<u8>() % 32) + 1
+    } else {
+        usize::from(kani::any::<u8>() % 33)
+    };
+    let byte: u8 = if r == 0 && at + 1 == count {
+        0
+    } else {
+        kani::any()
+    };
     unsafe {
+        calls::ERRNO = before;
+        BEFORE = before;
         TTY_PRIOR = (at, 0);
         let prior = if kani::any() {
-            let old: [u8; 32] = kani::any();
-            TTY_REPLY = (0, 0, old);
-            let p = ttyname(kani::any()).cast::<u8>();
-            assert!(!p.is_null() && p.add(at).read() == old[at]);
-            TTY_PRIOR = (at, old[at]);
+            let prior_error = calls::possible_errno().unwrap_or(0);
+            let old_count = if prior_error == 0 {
+                usize::from(kani::any::<u8>() % 32) + 1
+            } else {
+                usize::from(kani::any::<u8>() % 33)
+            };
+            let old = if at >= old_count || (prior_error == 0 && at + 1 == old_count) {
+                0
+            } else {
+                kani::any()
+            };
+            TTY_REPLY = (prior_error, kani::any(), old_count, old);
+            let result = ttyname(kani::any()).cast::<u8>();
+            let (_, p, _) = TTY_REQUEST.unwrap();
+            assert!(
+                result
+                    == if prior_error == 0 {
+                        p
+                    } else {
+                        core::ptr::null_mut()
+                    }
+            );
+            assert!(p.add(at).read() == old);
+            TTY_PRIOR = (at, old);
             TTY_REQUEST = None;
             Some(p)
         } else {
             None
         };
+        // A failed first call may have set errno; the second caller's value is independent.
         calls::ERRNO = before;
-        TTY_REPLY = (r, after, bytes);
+        TTY_REPLY = (r, kani::any(), count, byte);
         let result = ttyname(fd).cast::<u8>();
         let Some((got, p, count)) = TTY_REQUEST else {
             panic!()
@@ -124,8 +162,10 @@ fn tty_name() {
             got == fd && count == 32 && prior.is_none_or(|old| old == p),
             "ttyname descriptor, extent and stable buffer",
         );
+        let (_, old) = TTY_PRIOR;
+        assert!(p.add(at).read() == if at < count { byte } else { old });
         if r == 0 {
-            assert!(result == p && calls::ERRNO == after && result.add(at).read() == bytes[at]);
+            assert!(result == p && calls::ERRNO == before);
         } else {
             assert!(result.is_null() && calls::ERRNO == r);
         }
