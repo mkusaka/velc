@@ -17,10 +17,18 @@ scratch only on success. Check caller words and canaries on initialized paths
 and enable the pinned Kani uninitialized-memory check on the untouched paths.
 A bad failure-path store must reach the caller-frame assertion.
 
-The unread-window model now also admits an uninitialized length when no bytes
-are available. Signal masks already used optional uninitialized output; turn
-on the same check and preserve the input image. Add initialized and
-uninitialized output storage to the alternate-stack adapter's existing
-opaque kernel model. Neither signal test proves what the real kernel writes.
-The other step-128 calls are status-only, model their I/O at the delegate, or
-have no caller-owned output frame to read. No runtime code or trust changes.
+The unread-window model also admits an uninitialized length when no bytes
+are available. Signal masks already used optional uninitialized output;
+keep it and preserve the input image. Check initialized and uninitialized
+output storage with the alternate-stack adapter's opaque kernel model.
+The procfd builder model writes only a terminated prefix, not the unused
+suffix. A control corrupts the path after the delegate returns.
+
+Trial 53252228275 passed the stdio and short-item controls. Kani 0.69
+panicked on `TerminatorKind::InlineAsm` in its initialization pass for the
+x86-64 filesystem and signal routes. Do not count compilation as a refusal.
+For the filesystem-view proof alone, stage a fail-closed replacement of the
+already stubbed x86-64 instruction; keep the initialization check on both
+CPUs. The signal frames retain their native checks and do not claim that
+Kani's initialization pass covered those routes or that the real kernel was
+proved. No runtime code or trust changes.

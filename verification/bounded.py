@@ -486,6 +486,9 @@ ROWS = [
     ("fsstat", "standalone.rs", "if unsafe { fstat_native(fd, &raw mut fs) } < 0 {\n        return -1;",
      "if unsafe { fstat_native(fd, &raw mut fs) } < 0 {\n        unsafe { out.cast::<u64>().write(0) };\n        return -1;",
      "filesystem_view", ("fsstat", "statvfs converts every native result word and preserves the caller frame")),
+    ("tmpfile", "standalone.rs", "ret(raw(80, buf.as_ptr() as usize, 0, 0))",
+     "buf[0] ^= 1;\n    ret(raw(80, buf.as_ptr() as usize, 0, 0))", "directory_descriptor",
+     ("tmpfile", "fchdir forwards the procfd path unchanged")),
     ("fsstat", "standalone.rs", "favail:f.ffree,fsid", "favail:f.free,fsid", "filesystem_view",
      ("fsstat", "statvfs converts every native result word and preserves the caller frame")),
     ("tmpfile", "standalone.rs", "let r = raw(81, fd as usize, 0, 0);", "let r = raw(81, (fd ^ 1) as usize, 0, 0);",
@@ -645,7 +648,7 @@ def command(kani, tree, target, harness):
     path = "::".join(filter(None, (module, "bounded", name)))
     # Values in these frames may be legally uninitialized on a non-writing route.
     uninit = ["-Z", "uninit-checks"] if harness in {
-        "filesystem_view", "streams::stdio_ext::unread_window", "signal::change_mask", "signal::alt_stack",
+        "filesystem_view", "streams::stdio_ext::unread_window",
     } else []
     run = subprocess.run([f"{kani}/bin/cargo-kani", "kani", "-Z", "stubbing", "-Z", "unstable-options",
                           *uninit, "--ignore-global-asm", "--exact", "--harness", path],
@@ -686,7 +689,23 @@ def wrong_source(root, unit, file):
     return root / f"crates/velc-{unit.removeprefix('velc-')}/src/{file}"
 
 
+# Kani 0.69's initialization pass cannot lower a local inline-asm terminator
+# even when the containing function is stubbed. This leaf is already stubbed
+# by filesystem_view. Fail closed if the native instruction changes or runs.
+FSSTAT_ASM = '''asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
+ lateout("rcx")_,lateout("r11")_,options(nostack));'''
+
+
+def stage_fsstat_instruction(root):
+    source = wrong_source(root, "fsstat", "standalone.rs")
+    text = source.read_text()
+    at = unique_anchor(text, FSSTAT_ASM)
+    source.write_text(text[:at] + 'r = unreachable!("the filesystem_view harness must stub raw");'
+                      + text[at + len(FSSTAT_ASM):])
+
+
 def check_anchors():
+    unique_anchor(wrong_source(ROOT, "fsstat", "standalone.rs").read_text(), FSSTAT_ASM)
     for unit, file, right, _, harness, _ in ROWS + X86_ROWS:
         source = wrong_source(ROOT, unit, file)
         try:
@@ -744,7 +763,13 @@ def main():
     def good(name):
         unit, harness = name.split("::", 1)
         place = out / name.replace("::", "-")
-        crate(place, ROOT / "crates", unit, vstd)
+        tree = ROOT
+        if name == "fsstat::filesystem_view" and args.arch == "x86_64":
+            for part in ("crates", "verification/bounded"):
+                shutil.copytree(ROOT / part, place / part, dirs_exist_ok=True)
+            stage_fsstat_instruction(place)
+            tree = place
+        crate(place, tree / "crates", unit, vstd)
         code, log = command(kani, place, out / "target", harness)
         (place / "log").write_text(log)
         done = "Complete - 1 successfully verified harnesses, 0 failures, 1 total." in log
@@ -765,6 +790,8 @@ def main():
         except ValueError as error:
             return row, f"stale row: {error}"
         source.write_text(text[:start] + bad + text[start + len(right):])
+        if unit == "fsstat" and harness == "filesystem_view" and args.arch == "x86_64":
+            stage_fsstat_instruction(place)
         crate(place, place / "crates", unit, vstd)
         # A changed dependency has the same package name as the original. Cargo can
         # reuse the original artifact when the copied sources have older timestamps.
