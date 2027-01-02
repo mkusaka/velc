@@ -1,6 +1,6 @@
-# Verify the bounded wide-length entry
+# 0231: Verify the bounded wide-length entry
 
-**2027-01-01 · Adopted**
+**2027-01-02 · Adopted**
 
 `wcsnlen` is tied for the next eligible one-body safety gain after V6:
 one public name and two target rows. It now passes the actual pointer

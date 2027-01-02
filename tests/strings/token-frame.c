@@ -8,13 +8,14 @@ int main(void)
 {
     long page = sysconf(_SC_PAGESIZE);
     if (page <= 0) return 1;
-    char **slot = mmap(NULL, (size_t)page, PROT_READ | PROT_WRITE,
+    char **slot = mmap(NULL, (size_t)page * 2, PROT_READ | PROT_WRITE,
                        MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
     if (slot == MAP_FAILED) return 2;
     *slot = NULL;
-    if (mprotect(slot, (size_t)page, PROT_READ)) return 3;
-    if (strsep(slot, (const char *)slot) != NULL || *slot != NULL) return 4;
-    if (munmap(slot, (size_t)page)) return 5;
+    char *guard = (char *)slot + page;
+    if (mprotect(slot, (size_t)page, PROT_READ) || mprotect(guard, (size_t)page, PROT_NONE)) return 3;
+    if (strsep(slot, guard) != NULL || *slot != NULL) return 4;
+    if (munmap(slot, (size_t)page * 2)) return 5;
     const char unchanged[] = "word";
     char *p = (char *)unchanged;
     if (strsep(&p, ",") != unchanged || p != NULL) return 6;

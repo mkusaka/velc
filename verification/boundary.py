@@ -211,7 +211,8 @@ OPAQUE_TYPES = {"crates/velc-aio/src/standalone.rs": "pub struct Aiocb",
 OPAQUE_TABLES = {"crates/velc-strftime/src/standalone.rs": "DAYS|MONTHS|HALVES|FORMATS"}
 # Types of ordinary Rust that a contract names, without a statement about them.
 NAMED_TYPES = {
-    "crates/velc-mem/src/lib.rs": ("CVoidSpec", r"#\[allow\(dead_code\)\]\s*pub struct CVoidSpec\(core::ffi::c_void\);"),
+    **{path: ("CVoidSpec", r"#\[allow\(dead_code\)\]\s*pub struct CVoidSpec\(core::ffi::c_void\);")
+       for path in ("crates/velc-mem/src/lib.rs", "tests/sort-search/entry.rs")},
     "crates/velc-stdio/src/output_bounds.rs": ("ExFile", r"#\[verifier::external_body\]\s*pub\(super\) struct ExFile\(File\);"),
 }
 # Loops whose proof sees the facts from before the loop. This takes nothing for
@@ -346,7 +347,8 @@ def files():
     selected.update(["docs/baselines/musl-x86_64-gaps-760cf9b.json","docs/release-criteria.md"])
     selected.update(p.relative_to(ROOT).as_posix() for n in ("hex-tiny","gnu-make","xstat","cvt","renameat2","fmtmsg","wire-records","account-output","math-fma64","cancel-tcb") for p in (ROOT/"tests"/n).glob("*") if p.is_file())
     selected.update({"docs/reproduce-release.md","tests/release-replay/smoke.py","tests/release-replay/runner.py","tools/reproduce_release.py"})
-    selected.update({"tests/civil/THEOREM.md","tests/civil/proof-negative.sh","tests/sort-search/floyd-negative.sh"})
+    selected.update({"tests/civil/THEOREM.md","tests/civil/proof-negative.sh","tests/sort-search/floyd-negative.sh",
+                     "tests/sort-search/entry.rs"})
     selected.update(p.relative_to(ROOT).as_posix() for component in ("floyd","bzip2") for p in (ROOT/"benches"/component).iterdir() if p.is_file())
     selected.update(p.relative_to(ROOT).as_posix() for p in (ROOT/"tests/printable-long").iterdir() if p.is_file())
     selected.update(['tests/host-error/check.sh', 'tests/host-error/fixture.c'])

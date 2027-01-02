@@ -55,8 +55,6 @@ check!(zero_or_key, 20000, |d| {
     {
         ensure!(keyed == crate::lanes::borrowed_key_mask::<true>(start, c, ghost(), tracked()));
         ensure!(plain == crate::lanes::borrowed_key_mask::<false>(start, 0, ghost(), tracked()));
-        ensure!(keyed == crate::lanes::key_mask::<true>(start, c));
-        ensure!(plain == crate::lanes::key_mask::<false>(start, 0));
     }
     for j in 0..16 {
         let k = (first + j) as usize;

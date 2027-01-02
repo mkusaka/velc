@@ -1,6 +1,6 @@
-# Pending: Bind forward and reverse byte searches to their actual loads
+# 0227: Bind forward and reverse byte searches to their actual loads
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 `memchr` needs bytes only through the first match or the bound. `memrchr`
 needs the full span; neither needs a byte at zero length. The C entries
@@ -32,3 +32,5 @@ x86 run verified the core but refused the unassigned shared file. The first Arm 
 mapping the zero mask back to the indices of the borrowed window. ELF identity is required for `memrchr` in the archive, owned DSO,
 and hosted x86-64 DSO. Do not promote the entries until the exact native
 runs pass, including whole-object comparisons with the validated base.
+
+The legacy `key_mask` wrapper of 0214 has no caller left and is removed.

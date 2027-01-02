@@ -61,7 +61,7 @@ sys.path[:0] = [str(ROOT / "tools/ledger"), str(ROOT / "verification")]
 import bounded  # noqa: E402
 import contracts  # noqa: E402
 import ledger  # noqa: E402
-from asm import string_pad  # noqa: E402
+from asm import quad_leaf_termination, string_pad  # noqa: E402
 from rust_text import block_end, mask  # noqa: E402
 
 TABLE = "docs/porting/proof-map.tsv"
@@ -760,7 +760,10 @@ class Everything:
             borrows = (any("&" in t and not ERASED_ARG.match(t) for t in args)
                        or any(re.match(r"\*\s*(?:const|mut)\b", t) and re.search(rf"\b{re.escape(arg)}\b", requires)
                               for arg, t in f["parameters"]))
-            if borrows and not any(n.startswith("I") for n in named):
+            if f["path"] in ("bsearch", "qsort", "__qsort_r"):
+                if "I18" not in named:
+                    missing.append("I18")
+            elif borrows and not any(n.startswith("I") and n != "I19" for n in named):
                 missing.append("a caller-object premise (group I)")
             if missing:
                 raise SystemExit(f"{symbol} on {arch}: {f['path']} lacks {' and '.join(missing)} for its erased C arguments")
@@ -929,6 +932,14 @@ class Everything:
                     ends += f"; checked native bound: {named(native)}"
             if symbol == "mbsnrtowcs" and arch == "aarch64" and kind(ends) in (FORM, PROVEN):
                 ends = f"{PARTLY}: the shipped C entry has no direct termination evidence"
+        if arch == "aarch64" and symbol in quad_leaf_termination.PREMISES:
+            if owner != "quad" or entry["kind"] != "code" or entry["code names"] != "-":
+                raise SystemExit(f"{symbol} on {arch}: native leaf entry or call scope changed")
+            premise = quad_leaf_termination.PREMISES[symbol]
+            if (symbol, "crates/velc-quad/src/abi.rs", arch) not in self.places.get(premise, ()):
+                raise SystemExit(f"{symbol} on {arch}: native return bound must disclose {premise}")
+            ends = NATIVE
+            used.add(premise)
         if symbol in NATIVE_MEMORY:
             if owner != "core" or entry["kind"] != "code" or marks & {"!system-call", "!pointer-call"}:
                 raise SystemExit(f"{symbol} on {arch}: native proof entry or call scope changed")
@@ -1222,10 +1233,17 @@ def check_result_slice_premises(right):
             _, safety, result, ends, assumptions = right.verdicts(name, arch)
             if (result, ends) != (NATIVE, NATIVE) or safety == NATIVE or not need <= set(assumptions.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks its scoped native verdict or premises")
+    for name, premise in quad_leaf_termination.PREMISES.items():
+        _, safety, result, ends, assumptions = right.verdicts(name, "aarch64")
+        if safety == NATIVE or kind(result) not in (COMPLETE, LIMITS) or ends != NATIVE or premise not in assumptions.split():
+            raise SystemExit(f"--test: {name} lost its termination-only native evidence")
+        if premise in right.verdicts(name, "x86_64")[4].split():
+            raise SystemExit(f"--test: {name} on x86-64 received the Arm leaf premise")
     for arch in ledger.ARCHES:
         for name in ("strstr", "strcasestr"):
             _, safety, result, _, used = right.verdicts(name, arch)
-            if (safety, result) != (PROVEN, PROVEN) or not {"I14", "O2", "O9", "U3"} <= set(used.split()):
+            need = {"I14", "O2", "O9", "U3"} | ({"V12"} if arch == "aarch64" else set())
+            if (safety, result) != (PROVEN, PROVEN) or not need <= set(used.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks the checked text-search result")
         for name in ("gmtime_r", "timegm"):
             _, safety, result, _, used = right.verdicts(name, arch)
@@ -1327,6 +1345,26 @@ def wrong():
     wrong_attribution(rows, right)
     wrong_decomposition(right)
     check_result_slice_premises(right)
+    # Remove the entry loan alone; callback leaves still name I18 and the result may still name I19.
+    loans = right.places["I18"]
+    try:
+        for name in ("bsearch", "qsort", "__qsort_r"):
+            entry_loan = (name, "crates/velc-sort/src/lib.rs", "")
+            if entry_loan not in loans:
+                raise SystemExit(f"--test: missing I18 control premise for {name}")
+            right.places["I18"] = loans - {entry_loan}
+            right.named.cache_clear()
+            for arch in ledger.ARCHES:
+                try:
+                    right.verdicts(name, arch)
+                except SystemExit as failure:
+                    if str(failure) != f"{name} on {arch}: {name} lacks I18 for its erased C arguments":
+                        raise
+                else:
+                    raise SystemExit(f"--test: {name} on {arch} accepted a missing entry-local I18 loan")
+    finally:
+        right.places["I18"] = loans
+        right.named.cache_clear()
     check_float_text_premises(right, rows)
     for arch in ledger.ARCHES:
         for name in ("fgetc", "exit", "fork", "bsearch"):
@@ -1441,11 +1479,12 @@ def wrong():
     refused("an object with a system call that the source does not show", lambda: verdict("abs", 3, rows=marked))
     padding = str(string_pad.SOURCE.relative_to(ROOT))
     for arch in ledger.ARCHES:
-        if "checked native bound: pad_at" not in right.verdicts("strcpy", arch)[3]:
-            raise SystemExit(f"--test: strcpy on {arch} lost its checked padding bound")
-        for name in ("strncat", "strlcat", "strlcpy"):
-            if not right.verdicts(name, arch)[3].startswith(f"{PARTLY}: caller scope"):
-                raise SystemExit(f"--test: {name} on {arch} is missing the caller-scope hold")
+        for name in ("strcpy", "strlcat", "strlcpy"):
+            ends = right.verdicts(name, arch)[3]
+            if kind(ends) != FORM or "checked native bound: pad_at" not in ends:
+                raise SystemExit(f"--test: {name} on {arch} lost its checked padding bound or gained a scope hold")
+        if not right.verdicts("strncat", arch)[3].startswith(f"{PARTLY}: caller scope"):
+            raise SystemExit(f"--test: strncat on {arch} is missing the shared-prefix scope hold")
     original_padding = right.source.text[padding]
     try:
         right.source.text[padding] = original_padding.replace('"subs {n}, {n}, #1"', '"subs {n}, {n}, #0"')

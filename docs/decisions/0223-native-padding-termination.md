@@ -1,4 +1,4 @@
-# Bound the native string padding loops
+# 0223: Bound the native string padding loops
 
 **2027-01-02 · Adopted**
 
@@ -37,17 +37,17 @@ proof of the assembly.
   the destination only when the key fits. No write or destination loan
   is required with `n = 0` or on insufficient capacity. Their modeled
   locale and result scope are unchanged.
-* Keep `strlcat` partly: for example, the bounded no-write call
-  `strlcat(buf, buf, 2)` with `buf` initially `"abcd"` has shared reads
-  but no appending. Its exclusive full-capacity destination loan cannot
-  represent that case. Keep `strncat` and `strlcpy` partly as well: the
-  contracts have not established the read-only alias cases (respectively
-  a destination prefix outside the copied interval, and an untouched
-  destination tail when no source characters are copied). Do not use
-  `restrict` to infer disjointness of read-only accesses. See the overlap
-  and return-value wording in POSIX.1-2024 `strncat` and `strlcat`.
+* `strlcat(buf, buf, 2)` with `buf` initially `"abcd"` borrows two
+  overlapping readable views and does not append. `strlcat` needs a
+  write loan only on the append path. `strlcpy(dst, "", SIZE_MAX)` needs
+  only one writable byte for the NUL and does not read the untouched
+  tail. Neither case blocks the native padding bound. Keep `strncat`
+  partial: its contract does not establish shared prefix reads with
+  disjoint copied ranges. Do not use `restrict` to infer disjointness
+  of read-only accesses.
 
-Eight of the ranked rows can lose the partial termination verdict. Eight
+The bound removes the partial termination verdict wherever padding was
+its only blocker, including `strlcat` and `strlcpy` on both targets. Eight
 additional rows outside that ranking gain the bounded-loop evidence:
 Arm `strncpy` and `stpncpy`, and both targets for `strxfrm`, `strxfrm_l`
 and `__strxfrm_l`. Four strerror rows retain other blockers. Safety,

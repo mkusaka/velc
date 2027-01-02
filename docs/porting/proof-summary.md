@@ -15,12 +15,12 @@ and any additional premises they need, are not counted here. An indirect marker 
 
 | target | question | proven by Verus | proven on emitted bytes | checked completely by Kani | by form | checked within limits by Kani | partly | not proven | not applicable |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| aarch64 | safety | 376 | 0 | 0 | 0 | 0 | 1201 | 44 | 36 |
-| aarch64 | result | 255 | 5 | 220 | 0 | 68 | 1020 | 53 | 36 |
-| aarch64 | termination | 258 | 5 | 0 | 333 | 0 | 1000 | 8 | 53 |
-| x86_64 | safety | 373 | 0 | 0 | 0 | 0 | 1205 | 46 | 33 |
-| x86_64 | result | 262 | 5 | 204 | 0 | 50 | 1043 | 60 | 33 |
-| x86_64 | termination | 258 | 5 | 0 | 318 | 0 | 997 | 29 | 50 |
+| aarch64 | safety | 385 | 0 | 0 | 0 | 0 | 1192 | 44 | 36 |
+| aarch64 | result | 263 | 5 | 282 | 0 | 75 | 957 | 39 | 36 |
+| aarch64 | termination | 258 | 14 | 0 | 341 | 0 | 983 | 8 | 53 |
+| x86_64 | safety | 380 | 0 | 0 | 0 | 0 | 1198 | 46 | 33 |
+| x86_64 | result | 266 | 5 | 265 | 0 | 58 | 984 | 46 | 33 |
+| x86_64 | termination | 258 | 5 | 0 | 326 | 0 | 989 | 29 | 50 |
 
 ## What is missing alone
 
@@ -28,5 +28,5 @@ Functions whose safety lacks one thing only. An entry that is moved into `verus!
 
 | target | only its entry inside `verus!` | only other ordinary Rust inside `verus!` | only a named assumption for trusted places | only assembly |
 | --- | ---: | ---: | ---: | ---: |
-| aarch64 | 23 | 2 | 10 | 6 |
-| x86_64 | 31 | 2 | 18 | 37 |
+| aarch64 | 21 | 2 | 10 | 6 |
+| x86_64 | 29 | 2 | 18 | 37 |

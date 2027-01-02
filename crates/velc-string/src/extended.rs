@@ -152,8 +152,13 @@ unsafe extern "C" fn strsep(next: *mut *mut c_char, delimiters: *const c_char,
     ensures token_frame(null_mut::<u8>(), false, view, set, *old(md), *final(md), *rd,
         *old(slot), *final(slot), *read, r as *mut u8),
 {
-    unsafe { token_slot(null_mut(), next as *mut *mut u8, delimiters as *const u8, false,
-        Tracked(slot), Tracked(read), Tracked(md), Tracked(rd), Ghost(view), Tracked(ms), Ghost(set), Ghost(same)) as *mut c_char }
+    let p = unsafe { token_slot(null_mut(), next as *mut *mut u8, delimiters as *const u8, false,
+        Tracked(slot), Tracked(read), Tracked(md), Tracked(rd), Ghost(view), Tracked(ms), Ghost(set), Ghost(same)) };
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        assert(p as *mut c_char as *mut u8 == p);
+    }
+    p as *mut c_char
 }
 
 /// # Safety
@@ -172,8 +177,13 @@ pub(super) unsafe extern "C" fn strtok_r(s: *mut c_char, delimiters: *const c_ch
     ensures token_frame(s as *mut u8, true, view, set, *old(md), *final(md), *rd,
         *old(slot), *final(slot), *read, r as *mut u8),
 {
-    unsafe { token_slot(s as *mut u8, next as *mut *mut u8, delimiters as *const u8, true,
-        Tracked(slot), Tracked(read), Tracked(md), Tracked(rd), Ghost(view), Tracked(ms), Ghost(set), Ghost(same)) as *mut c_char }
+    let p = unsafe { token_slot(s as *mut u8, next as *mut *mut u8, delimiters as *const u8, true,
+        Tracked(slot), Tracked(read), Tracked(md), Tracked(rd), Ghost(view), Tracked(ms), Ghost(set), Ghost(same)) };
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        assert(p as *mut c_char as *mut u8 == p);
+    }
+    p as *mut c_char
 }
 
 spec fn substring(hay: *const u8, h: Seq<u8>, n: Seq<u8>, fold: bool, binary: bool, r: *mut u8) -> bool {

@@ -1,6 +1,8 @@
-# Keep the wide whitespace predicate independent of the packed table
+# 0230: Keep the wide whitespace predicate independent of the packed table
 
-**Trial.** `wcstod` calls `iswspace`, which retains the full x86-64
+**2027-01-02 · Adopted**
+
+`wcstod` calls `iswspace`, which retains the full x86-64
 wide classification and case table (15,836 read-only bytes in the
 LAND 126 survey). Implement the 21 whitespace points without a runtime
 lookup. Keep the public call, locale forwards, weak aliases and exact

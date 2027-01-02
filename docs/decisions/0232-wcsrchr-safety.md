@@ -1,4 +1,4 @@
-# Verify the reverse wide-character search entry
+# 0232: Verify the reverse wide-character search entry
 
 **2027-01-02 · Adopted**
 
