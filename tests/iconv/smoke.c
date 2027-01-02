@@ -28,7 +28,7 @@ int main(void){
  C(open_("bad-codeset","ASCII")== (iconv_t)-1 && errno==EINVAL,102);
  C(open_("UTF-8","EUC-KR/")== (iconv_t)-1 && errno==EINVAL,139);
  C(open_("UTF-8","windows-12529")== (iconv_t)-1 && errno==EINVAL,140);
- iconv_t alias=open_("uTf-8","WiNdOwS_1252");C(alias!=(iconv_t)-1,141);
+ iconv_t alias=open_("-uTf-8","WiNdOwS_1252");C(alias!=(iconv_t)-1,141);
  r=one(alias,"\x80",1,area,4,&used,&written);
  C(!r&&used==1&&written==3&&!memcmp(area,"\xe2\x82\xac",3)&&!iconv_close(alias),142);
  iconv_t a=open_("UTF--8","utf_32le"), b=open_("UCS-4LE",""),u=open_("UTF-16LE","wchar_t");

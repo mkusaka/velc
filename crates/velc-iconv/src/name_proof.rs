@@ -64,14 +64,28 @@ pub fn alias(t:&[Alias],name:&[u8])->(r:Option<usize>)
        None=>forall|j:int|0<=j<t.len() ==> !spells_alias(name@,#[trigger] t@[j]),
     },
 {
+    let first=if let Some(&a)=name.get(0) {
+        if take_term(a) {Some(a|32)} else {None}
+    } else {None};
     let mut i=0;
     while i<t.len()
         invariant i<=t.len(),forall|j:int|0<=j<i ==> !spells_alias(name@,#[trigger] t@[j]),
+            first.is_some() ==> name.len()>0 && significant(name@[0]) && first.unwrap()==(name@[0]|32u8),
         decreases t.len()-i
     {
         let Some(row)=t.get(i)else{proof{assert(false);}return None;};
         let len=row.1 as usize;
-        if len<=11 && fuzzy(name,&row.0,len){return Some(i);}
+        let possible=match first {Some(a)=>row.0[0]==a,None=>true};
+        if !possible {
+            proof {
+                if len<=11 {
+                    let prefix=row.0@.take(len as int);
+                    reveal_with_fuel(spelling,2);
+                    assert(prefix.len()==0 || prefix[0]==row.0@[0]);
+                    assert(!spells_alias(name@,*row));
+                }
+            }
+        } else if len<=11 && fuzzy(name,&row.0,len){return Some(i);}
         i+=1;
     }
     None
