@@ -325,6 +325,7 @@ spec fn orient(v:Seq<int>, reverse:bool) -> Seq<int> {
 proof fn byte_loan(tracked m:&Extent<u8>, s:*const u8, raw:Seq<u8>) -> (tracked loan:KeyRead<'_>)
     requires m.shows_read(s, raw),
     ensures s@.addr+raw.len()<=usize::MAX,
+        match loan { KeyRead::String { base, .. } => base == s, _ => false },
         forall |i:int| 0<=i<raw.len() ==> #[trigger] loan.key_reads(s@.addr+i) &&
             loan.key_value(s@.addr+i)==raw[i],
 {
@@ -1023,7 +1024,12 @@ unsafe fn skip_starts(hay:*const u8, needle:*const u8, pos:usize, m:usize, n:usi
 #[inline(always)]
 unsafe fn both_key_mask(p:*const u8,q:*const u8,first:u8,last:u8,
                         Tracked(m):Tracked<&crate::key_read::KeyRead<'_>>) -> (mask:u64)
-    requires forall |j:int| 0<=j<16 ==> #[trigger] m.key_reads(p@.addr+j) && #[trigger] m.key_reads(q@.addr+j),
+    requires match *m {
+        KeyRead::String { base, .. } => p@.provenance == base@.provenance && q@.provenance == base@.provenance,
+        _ => false,
+    },
+        forall |j:int| 0<=j<16 ==> #[trigger] m.key_reads(p@.addr+j),
+        forall |j:int| 0<=j<16 ==> #[trigger] m.key_reads(q@.addr+j),
     ensures forall |j:int| 0<=j<16 ==>
         #[trigger] byte_mark(mask,j)==(m.key_value(p@.addr+j)==first && m.key_value(q@.addr+j)==last)
 {
@@ -1049,16 +1055,21 @@ unsafe fn both_marks(hay:*const u8, pos:usize, gap:usize, first:u8, last:u8,
         #[trigger] byte_mark(mask,j)==(hraw[pos+j]==first && hraw[pos+j+gap]==last)
 {
     let tracked loan = byte_loan(mh,hay,hraw);
-    proof { assert(pos + gap < hraw.len() <= usize::MAX); }
+    proof { assert(pos as int + (gap as int) < hraw.len() <= usize::MAX); }
+    let end = pos + gap;
     let p = read_element(hay,pos,Tracked(mh),Ghost(hraw)) as *const u8;
-    let q = read_element(hay,pos+gap,Tracked(mh),Ghost(hraw)) as *const u8;
+    let q = read_element(hay,end,Tracked(mh),Ghost(hraw)) as *const u8;
     proof {
         broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
         crate::caller::layouts();
-        assert(p@.addr == hay@.addr + pos && q@.addr == hay@.addr + pos + gap);
-        assert forall |j:int| 0<=j<16 implies
-            #[trigger] loan.key_reads(p@.addr+j) && #[trigger] loan.key_reads(q@.addr+j) by {
-            assert(loan.key_reads(hay@.addr+(pos+j)) && loan.key_reads(hay@.addr+(pos+gap+j)));
+        assert(hay@.addr as int + hraw.len() <= usize::MAX);
+        assert(p@.addr as int == hay@.addr as int + pos as int);
+        assert(q@.addr as int == hay@.addr as int + end as int);
+        assert forall |j:int| 0<=j<16 implies #[trigger] loan.key_reads(p@.addr+j) by {
+            assert(loan.key_reads(hay@.addr+(pos as int+j)));
+        }
+        assert forall |j:int| 0<=j<16 implies #[trigger] loan.key_reads(q@.addr+j) by {
+            assert(loan.key_reads(hay@.addr+(end as int+j)));
         }
     }
     unsafe { both_key_mask(p,q,first,last,Tracked(&loan)) }
