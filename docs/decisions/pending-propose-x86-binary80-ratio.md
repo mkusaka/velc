@@ -31,3 +31,15 @@ were unchanged. `normal_cut80` is 945 B in either scanner layout.
 Verify 53321607560 passed. Restore the native floating-input harness,
 include the corrected-binade witness under all x87 PC/RC settings,
 and pair both scanner and public `strtold` cases before adoption.
+
+Native x86-64 pair 53322762425 confirmed those same sizes and passed all
+52 joint timing rows. Seven missed only the 1 ns limit: default
+threaded `sscanf` fallback (+0.35%/+3.688 ns), both default hex rows
+(up to +3.69%/+2.986 ns), and all four `strtold` fallback rows (up to
++0.60%/+6.001 ns). All `strtold` compact and binade rows improved.
+The 1,224 PC/RC records, static/owned PIE, IEEE witness, 16 KiB stacks,
+pinned upstream `strtold`, and 1,200 shipped corpus inputs passed with
+the existing exclusions. Assembly 53321616693 and certificate controls
+53322770190 passed. All 3,314 map verdicts and premises are unchanged;
+four explanations differ. No change to the C ABI or the existing
+workspace divider's code or nonzero-divisor premise.
