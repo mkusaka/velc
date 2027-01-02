@@ -281,7 +281,7 @@ impl Power {
     }
 }
 #[cfg(target_arch = "x86_64")]
-fn div_word(n: u128, divisor: core::num::NonZeroU64) -> u128 {
+pub(crate) fn div_word(n: u128, divisor: core::num::NonZeroU64) -> u128 {
     let d = divisor.get();
     let high = (n >> 64) as u64;
     let q_hi = high / d;
