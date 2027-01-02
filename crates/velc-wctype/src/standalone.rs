@@ -41,19 +41,33 @@ type Properties = (u32, i32, i32);
 // mask and two indices into the shared case-delta palette.
 struct Table {
     ends: [u32; table::ENDS.len()],
-    codes: [(u16, u8, u8); 256],
-    deltas: [i32; 256],
+    codes: [(u16, u8, u8); table::CODES.len()],
+    deltas: [i32; table::DELTAS.len()],
+}
+
+spec fn indices_fit(ends: Seq<u32>, codes: Seq<(u16, u8, u8)>, n: nat, i: int) -> bool {
+    let slot = (ends[i] & 255) as int;
+    0 <= slot < codes.len() && codes[slot].1 < n && codes[slot].2 < n
 }
 
 #[verifier::opaque]
 spec fn encodes(table: &Table, t: Seq<Row>) -> bool {
-    t == rows(table.ends@, decoded(table.codes@, table.deltas@))
+    &&& t == rows(table.ends@, decoded(table.codes@, table.deltas@))
+    &&& forall |i: int| 0 <= i < table.ends.len()
+        ==> #[trigger] indices_fit(table.ends@, table.codes@, table.deltas.len() as nat, i)
 }
 
 exec static PACKED: Table
     ensures encodes(&PACKED, packed_rows()),
 {
-    proof { reveal(encodes); reveal(packed_rows); }
+    proof {
+        reveal(encodes);
+        reveal(packed_rows);
+        assert forall |i: int| 0 <= i < table::ENDS.len()
+            implies #[trigger] indices_fit(table::ENDS@, table::CODES@, table::DELTAS.len() as nat, i) by {
+            packed_slot(i);
+        }
+    }
     Table { ends: table::ENDS, codes: table::CODES, deltas: table::DELTAS }
 }
 
@@ -185,7 +199,8 @@ spec fn valid_slot(ends: Seq<u32>, i: int) -> bool {
     let (mask, l, u) = table::CODES@[(ends[i] & 255u32) as int];
     let mask = mask as u32;
     let (lower, upper) = (table::DELTAS@[l as int], table::DELTAS@[u as int]);
-    lo <= hi <= 0x10ffff && mask <= 0xfff
+    indices_fit(ends, table::CODES@, table::DELTAS.len() as nat, i)
+        && lo <= hi <= 0x10ffff && mask <= 0xfff
         && 0 <= lo + lower as int && hi + lower as int <= 0x10ffff
         && 0 <= lo + upper as int && hi + upper as int <= 0x10ffff
         && (if mask & 512u32 != 0 { space_inside(lo as u32, hi as u32) }
@@ -292,10 +307,10 @@ fn unpack(table: &Table, i: usize, Ghost(t): Ghost<Seq<Row>>) -> (row: Option<Ro
         (prev >> 8) + 1
     };
     let end = *table.ends.get(i)?;
-    assert(end & 255u32 <= 255u32) by(bit_vector);
-    let (mask, l, u) = table.codes[(end & 255) as usize];
-    let lower = table.deltas[l as usize];
-    let upper = table.deltas[u as usize];
+    assert(indices_fit(table.ends@, table.codes@, table.deltas.len() as nat, i as int));
+    let (mask, l, u) = *table.codes.get((end & 255) as usize)?;
+    let lower = *table.deltas.get(l as usize)?;
+    let upper = *table.deltas.get(u as usize)?;
     Some((lo, end >> 8, mask as u32, lower, upper))
 }
 
