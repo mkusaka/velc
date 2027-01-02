@@ -2485,9 +2485,10 @@ crates/velc-stdio/src/streams.rs:clearerr:unsafe-block:1c516ece76	7854358e25	D	b
 crates/velc-stdio/src/streams.rs:__velc_raw_fflush:unsafe-block:ec43320a66	b157822345	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:fflush:unsafe-block:e459827b11	c2cbf68f07	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:fflush:unsafe-block:ca7db30b7d	c2cbf68f07	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/streams.rs:setvbuf:unsafe-block:ec43320a66	820616e411	D	boundary: C caller	C caller		high	reading	the stream and the array of the C caller, which it leaves to the stream
-crates/velc-stdio/src/streams.rs:setvbuf:unsafe-block:cb92d045c6	820616e411	D	boundary: C caller	C caller		high	reading	the stream and the array of the C caller, which it leaves to the stream
-crates/velc-stdio/src/streams.rs:setbuf:unsafe-block:5b5961af7e	5079fd3d5f	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
+crates/velc-stdio/src/streams.rs:setvbuf:unsafe-fn:23aa055f3f	743ab01b32	D	boundary: C caller; I38 of docs/assumptions.md	C caller		high	reading	lends the serialized fields and only the replacement storage used
+crates/velc-stdio/src/streams.rs:setvbuf:unchecked-attribute:743ab01b32	743ab01b32	D	boundary: linker	none		high	reading	the attribute only names the entry
+crates/velc-stdio/src/streams.rs:setbuf:unsafe-fn:746e5eb264	049388fdfa	D	boundary: C caller; I38 of docs/assumptions.md	C caller		high	reading	lends the serialized fields and the fixed-size replacement when supplied
+crates/velc-stdio/src/streams.rs:setbuf:unchecked-attribute:049388fdfa	049388fdfa	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-stdio/src/streams.rs:__velc_raw_fileno:unsafe-block:ec43320a66	efbac4c914	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:fileno:unsafe-block:e459827b11	60e7bf9674	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:fileno:unsafe-block:6a52a81afa	60e7bf9674	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
@@ -2877,8 +2878,10 @@ crates/velc-stdio/src/stdio_ext.rs:__fpending:unsafe-fn:601a398c8f	c66409b104	D	
 crates/velc-stdio/src/stdio_ext.rs:__freadahead:unchecked-attribute:0679dab11a	0679dab11a	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-stdio/src/stdio_ext.rs:__freadahead:unsafe-fn:5f2501f78e	0679dab11a	D	boundary: C caller; I31 of docs/assumptions.md	C caller		high	reading	loans only the initialized buffer metadata of a live serialized stream
 crates/velc-stdio/src/stdio_ext.rs:_flushlbf:unsafe-block:e425300751	af232f0043	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/stdio_ext.rs:setlinebuf:unsafe-block:5ca72c1b60	70193b112f	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/stdio_ext.rs:setbuffer:unsafe-block:dbdab3a227	5558b314b5	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
+crates/velc-stdio/src/stdio_ext.rs:setlinebuf:unsafe-fn:90b94524f5	1b98d3aa8b	D	boundary: C caller; I38 of docs/assumptions.md	C caller		high	reading	lends serialized metadata without any replacement storage
+crates/velc-stdio/src/stdio_ext.rs:setlinebuf:unchecked-attribute:1b98d3aa8b	1b98d3aa8b	D	boundary: linker	none		high	reading	the attribute only names the entry
+crates/velc-stdio/src/stdio_ext.rs:setbuffer:unsafe-fn:e4b16a1916	ad2e383859	D	boundary: C caller; I38 of docs/assumptions.md	C caller		high	reading	lends the serialized fields and only the replacement storage used
+crates/velc-stdio/src/stdio_ext.rs:setbuffer:unchecked-attribute:ad2e383859	ad2e383859	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-stdio/src/stdio_ext.rs:fgetln:unsafe-block:e459827b11	cc33c322c8	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/stdio_ext.rs:fgetln:unsafe-block:b8d3005967	cc33c322c8	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/stdio_ext.rs:fgetln:unsafe-block:2b2d8e4e48	cc33c322c8	B	other: reading; the pinned Verus cannot follow the reference out of an UnsafeCell	stream data		high	reading	one borrow, whose bytes are used only by the search, which is proven
@@ -3333,8 +3336,8 @@ crates/velc-stdio/src/buffer.rs:wanted:unsafe-fn:f49d37704a	f1fc23671a	D	boundar
 crates/velc-stdio/src/buffer.rs:wanted:unsafe-block:c207022428	f1fc23671a	D	boundary: C caller	stream data		high	reading	the promise of lend, for a place where the C caller wants to read to
 crates/velc-stdio/src/buffer.rs:valued:unsafe-fn:73b6dd1e2e	466b95ee8d	D	boundary: C caller	stream data		high	reading	trusted: the array of fmemopen has room and is only used by the stream; the empty assembly gives every byte some value, which Rust has no other means to say for memory that C never wrote
 crates/velc-stdio/src/buffer.rs:valued:tracked-assume-new:1832e9435f	466b95ee8d	D	boundary: C caller	stream data		high	reading	trusted: the array of fmemopen has room and is only used by the stream; the empty assembly gives every byte some value, which Rust has no other means to say for memory that C never wrote
-crates/velc-stdio/src/buffer.rs:Buffer::new:unsafe-fn:6716837bce	69a04c21c7	A+D	boundary: C caller	stream data		high	reading	the memory is the promise of lend; that the empty cursors fit it is proven
-crates/velc-stdio/src/buffer.rs:Buffer::new:unsafe-block:343a6abd3b	69a04c21c7	A+D	boundary: C caller	stream data		high	reading	the memory is the promise of lend; that the empty cursors fit it is proven
+crates/velc-stdio/src/buffer.rs:Buffer::new:unsafe-fn:2cedf9b41a	449ae592ce	A+D	boundary: C caller	stream data		high	reading	the promised memory is installed at the actual backing pointer; the empty cursors fit it
+crates/velc-stdio/src/buffer.rs:Buffer::new:unsafe-block:343a6abd3b	449ae592ce	A+D	boundary: C caller	stream data		high	reading	the memory is the promise of lend; that the empty cursors fit it is proven
 crates/velc-stdio/src/memstream.rs:Fixed::new:unsafe-fn:bd6e20a87a	506323c9bc	D	boundary: C caller	stream data		high	reading	the promise of valued; that the length and the position fit is proven
 crates/velc-stdio/src/output_bounds.rs:read_line:unsafe-fn:53dc750798	9ee0669453	A+D	verus: proven here	stream data		high	reading	every byte lands inside the array that the C caller promised; that promise and the buffer of the stream are trusted
 crates/velc-stdio/src/streams.rs:__velc_raw_fgets:unsafe-block:5250881316	d80f2cd038	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
@@ -3363,9 +3366,9 @@ crates/velc-stdio/src/wide_print.rs:convert:unsafe-block:0feb722782~4	35bfb727fc
 crates/velc-stdio/src/wide_print.rs:convert:unsafe-block:ac48328ac2	35bfb727fc	D	boundary: C caller; B10 of docs/assumptions.md	format string, C caller		high	reading	the format names the arguments that the C caller gave; reading and writing are proven
 crates/velc-stdio/src/buffer.rs:lend:unsafe-fn:26df334a9b	3dadafe206	D	boundary: C caller, the allocator or the owner of an array	stream data		high	reading	trusted: memory with room for the reserve in front, which only the stream uses; what was held before stays
 crates/velc-stdio/src/buffer.rs:lend:external-body:3dadafe206	3dadafe206	D	boundary: C caller, the allocator or the owner of an array	stream data		high	reading	trusted: memory with room for the reserve in front, which only the stream uses; what was held before stays
-crates/velc-stdio/src/buffer.rs:Buffer::replace:unsafe-fn:56c84d08ba	65c91a9678	A+D	boundary: C caller	stream data		high	reading	the memory is the promise of lend; that the window in use stays valid is proven
-crates/velc-stdio/src/buffer.rs:Buffer::replace:unsafe-block:6462e597bd	65c91a9678	A+D	boundary: C caller	stream data		high	reading	the memory is the promise of lend; that the window in use stays valid is proven
-crates/velc-stdio/src/buffer.rs:Buffer::replace:unsafe-block:bd3e577874	65c91a9678	A+D	boundary: C caller	stream data		high	reading	the memory is the promise of lend; that the window in use stays valid is proven
+crates/velc-stdio/src/buffer.rs:Buffer::replace:unsafe-fn:e7ae189919	751ab73c5b	A+D	boundary: C caller	stream data		high	reading	the promised replacement pointer is installed; the active window stays valid
+crates/velc-stdio/src/buffer.rs:Buffer::replace:unsafe-block:6462e597bd	751ab73c5b	A+D	boundary: C caller	stream data		high	reading	the memory is the promise of lend; that the window in use stays valid is proven
+crates/velc-stdio/src/buffer.rs:Buffer::replace:unsafe-block:bd3e577874	751ab73c5b	A+D	boundary: C caller	stream data		high	reading	the memory is the promise of lend; that the window in use stays valid is proven
 crates/velc-ftw/src/system.rs:Callback::visit:external-body:69e8133db1	69e8133db1	D	boundary: C callback	C callback		high	reading	trusted: the callback gets a string, a record and a level that live during the call; what it does is its promise
 crates/velc-spawn/src/actions.rs:kept:unsafe-fn:4e84d2a0e2	f2de912069	D	boundary: C caller; I22 of docs/assumptions.md	C caller		high	reading	trusted: the field of the object, and `List::whole`, which `init` and `add` prove of what they leave
 crates/velc-spawn/src/actions.rs:kept:external-body:f2de912069	f2de912069	D	boundary: C caller; I22 of docs/assumptions.md	C caller		high	reading	trusted: the field of the object, and `List::whole`, which `init` and `add` prove of what they leave

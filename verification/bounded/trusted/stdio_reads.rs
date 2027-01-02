@@ -62,7 +62,10 @@ fn check_line_byte() {
     let line: bool = kani::any();
     File::borrowed(kani::any(), |file| {
         if line {
-            assert!(unsafe { streams::setvbuf(core::ptr::from_ref(file).cast(), storage.as_mut_ptr(), 1, storage.len()) } == 0);
+            assert!(unsafe {
+                streams::setvbuf(core::ptr::from_ref(file).cast(), storage.as_mut_ptr(), 1, storage.len(),
+                    Tracked::assume_new(), Tracked::assume_new(), Tracked::assume_new())
+            } == 0);
         }
         let stream = unsafe { Stream::new(file) };
         let r = stream.line_byte();
