@@ -1135,8 +1135,8 @@ crates/velc-string/src/verified_copy.rs:token_pointers:unsafe-fn:db694431f3	d85b
 crates/velc-string/src/verified_copy.rs:token_slot:unsafe-block:d3d9a28ec5	2a81c67c7e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:token_slot:unsafe-fn:5341997402	2a81c67c7e	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_copy.rs:writable_offset:unsafe-fn:e3e51cb8f8	3ac638e0a4	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_find.rs:both_marks:unsafe-block:34aa0c7c87	35374b39d6	A	verus: checks both load operands	C caller		high	reading	passes the real windows to the machine mask
-crates/velc-string/src/verified_find.rs:both_marks:unsafe-fn:b7d2893081	35374b39d6	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
+crates/velc-string/src/verified_find.rs:both_marks:unsafe-block:34aa0c7c87	ede2ac3737	A	verus: checks both load operands	C caller		high	reading	passes the real windows to the machine mask
+crates/velc-string/src/verified_find.rs:both_marks:unsafe-fn:b7d2893081	ede2ac3737	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/verified_find.rs:choose_pivot:unsafe-fn:f4897bc06e	8213118998	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_find.rs:choose_pivot:unsafe-block:1c901ba1c0	8213118998	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_find.rs:choose_pivot:unsafe-block:af4bf3349e	8213118998	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
