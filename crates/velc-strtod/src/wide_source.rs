@@ -1,5 +1,7 @@
 //! Wide C input backed by the original wchar_t window; no translated buffer
 //! and no allocation proportional to an input's valid length.
+#[cfg(not(velc_fp_exact_ieee))]
+use super::binary80::NativeHex80;
 #[cfg(verus_keep_ghost)]
 use super::dec_byte;
 use super::{
@@ -7,8 +9,6 @@ use super::{
     binary80::{Result80, convert_source80},
     conversion, digit, feraiseexcept, lower,
 };
-#[cfg(not(velc_fp_exact_ieee))]
-use super::binary80::NativeHex80;
 use vstd::prelude::*;
 
 verus! {
