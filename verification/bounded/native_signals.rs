@@ -153,7 +153,7 @@ fn change_mask() {
                 -1
             }
     );
-    assert!(source == initial_set);
+    assert!(source[at] == initial_set[at]);
     assert!(unsafe { calls::ERRNO } == if pthread || error == 0 { before } else { error });
 }
 
@@ -257,9 +257,10 @@ fn alt_stack() {
     #[cfg(target_arch = "x86_64")]
     let traditional = 2048;
     let min = (frame.max(traditional - 1024) as u32).wrapping_add(1024) as usize;
-    assert!(words == initial);
+    let at = usize::from(kani::any::<u8>() % 3);
+    assert!(words[at] == initial[at]);
     if use_room && initialized {
-        assert!(unsafe { room.assume_init() } == old);
+        assert!(unsafe { room.assume_init() }[at] == old[at]);
     }
     let (flags, len) = (initial[1] as u32, initial[2]);
     let rejection = if !has_input {

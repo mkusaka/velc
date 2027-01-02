@@ -700,7 +700,7 @@ def stage_fsstat_instruction(root):
     source = wrong_source(root, "fsstat", "standalone.rs")
     text = source.read_text()
     at = unique_anchor(text, FSSTAT_ASM)
-    source.write_text(text[:at] + 'r = unreachable!("the filesystem_view harness must stub raw");'
+    source.write_text(text[:at] + '{ r = unreachable!("the filesystem_view harness must stub raw"); }'
                       + text[at + len(FSSTAT_ASM):])
 
 

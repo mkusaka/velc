@@ -29,6 +29,8 @@ panicked on `TerminatorKind::InlineAsm` in its initialization pass for the
 x86-64 filesystem and signal routes. Do not count compilation as a refusal.
 For the filesystem-view proof alone, stage a fail-closed replacement of the
 already stubbed x86-64 instruction; keep the initialization check on both
-CPUs. The signal frames retain their native checks and do not claim that
-Kani's initialization pass covered those routes or that the real kernel was
-proved. No runtime code or trust changes.
+CPUs. Trial 53253327320 rejected the staged assignment's bare `cfg` and
+exhausted the unwind in signal-frame `memcmp`; use a block and compare an
+arbitrary selected word without increasing a bound. The signal frames retain
+their native checks and do not claim initialization instrumentation covered
+those routes or that the real kernel was proved. No runtime or trust changes.
