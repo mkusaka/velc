@@ -26,8 +26,18 @@ def render(rows):
            f"pub(super) const ENDS: [u32; {len(ends)}] = ["]
     for i in range(0, len(ends), 8):
         out.append("    " + ", ".join(f"0x{word:07x}" for word in ends[i:i+8]) + ",")
-    out += ["];", "pub(super) const PROPERTIES: [(u32, i32, i32); 256] = ["]
-    out += [f"    (0x{mask:x}, {lower}, {upper})," for mask, lower, upper in props]
+    palette = list(dict.fromkeys(d for _, lower, upper in props for d in (lower, upper)))
+    assert len(palette) <= 256
+    indices = {d: i for i, d in enumerate(palette)}
+    codes = [(m, indices[l], indices[u]) for m, l, u in props]
+    assert all((m, palette[l], palette[u]) == prop and 0 <= m <= 0xfff
+               for (m, l, u), prop in zip(codes, props, strict=True))
+    palette += [0] * (256 - len(palette))
+    out += ["];", "pub(super) const CODES: [(u16, u8, u8); 256] = ["]
+    out += [f"    (0x{m:x}, {l}, {u})," for m, l, u in codes]
+    out += ["];", "pub(super) const DELTAS: [i32; 256] = ["]
+    for i in range(0, len(palette), 8):
+        out.append("    " + ", ".join(map(str, palette[i:i+8])) + ",")
     return "\n".join(out + ["];", "}", ""])
 
 
