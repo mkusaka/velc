@@ -42,9 +42,9 @@ python3 - "$d/trig80/tangent.S" <<'PY'
 import sys
 from pathlib import Path
 p=Path(sys.argv[1]); s=p.read_text()
-old="    fmul st(0),st(1)\n    fadd qword ptr [rip+.Ltan_t29]"
+old="    fmul st(0),st(3)\n    fstp st(2)"
 assert s.count(old)==1
-p.write_text(s.replace(old,old.replace("st(1)","st(0)")))
+p.write_text(s.replace(old,old.replace("fmul st(0),st(3)","fmul st(0),st(2)")))
 PY
 verus --compile --crate-name velc_trig80 --crate-type lib --edition 2024 -Cpanic=abort \
     -Copt-level=3 -Crelocation-model=pic -Ccodegen-units=1 --emit obj -o "$d/mutant.o" "$d/standalone.rs"

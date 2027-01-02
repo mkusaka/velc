@@ -48,13 +48,11 @@
     fstp tbyte ptr [rsp+16]
 .Ltan_poly:
     fld tbyte ptr [rsp+0]
-    fld tbyte ptr [rsp+0]
+    fld st(0)
     fmulp st(1),st(0)
-    fstp tbyte ptr [rsp+32]
-    fld tbyte ptr [rsp+32]
-    fld tbyte ptr [rsp+32]
-    fmulp st(1),st(0)
-    // Keep the rounded fourth power below the active Horner accumulator.
+    fld st(0)
+    fmul st(0),st(1)
+    // Retain the rounded fourth power and square under the accumulators.
     fld qword ptr [rip+.Ltan_t33]
     fmul st(0),st(1)
     fadd qword ptr [rip+.Ltan_t29]
@@ -71,47 +69,42 @@
     fmul st(0),st(1)
     fld tbyte ptr [rip+.Ltan_t5]
     faddp st(1),st(0)
-    fstp tbyte ptr [rsp+64]
     fld qword ptr [rip+.Ltan_t31]
-    fmul st(0),st(1)
+    fmul st(0),st(2)
     fadd qword ptr [rip+.Ltan_t27]
-    fmul st(0),st(1)
+    fmul st(0),st(2)
     fadd qword ptr [rip+.Ltan_t23]
-    fmul st(0),st(1)
+    fmul st(0),st(2)
     fadd qword ptr [rip+.Ltan_t19]
-    fmul st(0),st(1)
+    fmul st(0),st(2)
     fadd qword ptr [rip+.Ltan_t15]
-    fmul st(0),st(1)
+    fmul st(0),st(2)
     fadd qword ptr [rip+.Ltan_t11]
-    fmul st(0),st(1)
+    fmul st(0),st(2)
     fld tbyte ptr [rip+.Ltan_t7]
     faddp st(1),st(0)
-    fstp st(1)
-    fld tbyte ptr [rsp+32]
-    fmulp st(1),st(0)
-    fstp tbyte ptr [rsp+80]
-    fld tbyte ptr [rsp+32]
+    fmul st(0),st(3)
+    fstp st(2)
     fld tbyte ptr [rsp+0]
-    fmulp st(1),st(0)
-    fstp tbyte ptr [rsp+96]
-    fld tbyte ptr [rsp+16]
-    fld tbyte ptr [rsp+32]
-    fld tbyte ptr [rsp+96]
-    fld tbyte ptr [rsp+64]
-    fld tbyte ptr [rsp+80]
-    faddp st(1),st(0)
-    fmulp st(1),st(0)
+    fmul st(0),st(3)
+    // s, r, v, z; r + v replaces the spent second accumulator.
+    fxch st(1)
+    fadd st(0),st(2)
+    fstp st(2)
+    fmul st(1),st(0)
+    fxch st(1)
     fld tbyte ptr [rsp+16]
     faddp st(1),st(0)
-    fmulp st(1),st(0)
+    fmul st(0),st(2)
+    fld tbyte ptr [rsp+16]
     faddp st(1),st(0)
+    fstp st(2)
     fld tbyte ptr [rip+.Ltan_t3]
-    fld tbyte ptr [rsp+96]
     fmulp st(1),st(0)
     faddp st(1),st(0)
+    fld st(0)
     fstp tbyte ptr [rsp+64]
     fld tbyte ptr [rsp+0]
-    fld tbyte ptr [rsp+64]
     faddp st(1),st(0)
     fstp tbyte ptr [rsp+48]
     cmp dword ptr [rsp+148],0
