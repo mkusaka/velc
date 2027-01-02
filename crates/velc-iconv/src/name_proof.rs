@@ -39,8 +39,7 @@ pub fn fuzzy(s:&[u8],p:&[u8;11],len:usize)->(r:bool)
     {
         if j==len{return i==s.len();}
         if i==s.len(){return false;}
-        let Some(&a)=s.get(i) else{proof{assert(false);}return false;};
-        let b=p[j];
+        let (Some(&a),Some(&b))=(s.get(i),p.get(j)) else{proof{assert(false);}return false;};
         let keep=take_term(a);
         proof {
             let sv=s@.skip(i as int);
