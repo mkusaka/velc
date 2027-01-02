@@ -6,6 +6,7 @@
     "classification": "checked-logic",
     "anchors": [
       "cryptmd5::legacy::padding_position",
+      "cryptmd5::legacy::feed_span",
       "cryptmd5::legacy::step",
       "cryptmd5::legacy::formatted",
       "cryptmd5::legacy::crypt",
@@ -13,7 +14,7 @@
       "cryptmd5::common::Line::digits",
       "cryptmd5::common::Line::close"
     ],
-    "property": "Only the string of the setting and at most 30001 bytes of the key are read. For every setting the salt and the refusal are those of a specification of musl's rules. The result is the front with the salt, the digits and the zero, and nothing is written for a refused key or setting.",
+    "property": "Only the string of the setting and at most 30001 bytes of the key are read. For every setting the salt and the refusal are those of a specification of musl's rules. The feed span stops at the current block boundary and requests compression only when the block is full. The result is the front with the salt, the digits and the zero, and nothing is written for a refused key or setting.",
     "trust": "The strings of the C caller end and the result has room (I1). That the arithmetic is that of the hash is tested, not proved: by the self-test in each call and by a comparison with musl.",
     "remaining": "State the hash function itself."
   },
@@ -183,12 +184,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "stdio::streams::__fmodeflags",
       "stdio::output_bounds::raw_mode_flags",
       "stdio::output_bounds::build_mode"
     ],
-    "property": "Scans all bytes up to the first NUL, folds plus/exclusive/close-on-exec presence including the first byte, and computes Linux flags by leading-byte class.",
-    "trust": "That the C caller gives a mode that ends is trusted, once at the entry; read-only guarded fixtures check actual accesses.",
-    "remaining": "Connect the raw C pointer provenance and source memory view to the logical byte sequence."
+    "property": "Reads the caller's mode through its first NUL, folds plus/exclusive/close-on-exec presence including the first byte, and returns the exact Linux flags. The remaining length decreases on each scan step.",
+    "trust": "I1 lends the initialized bytes through the first NUL at the actual C pointer and U3 erases the loan. Read-only guard-page fixtures check the native access and errno frame.",
+    "remaining": "No claim about the file opened or the enclosing freopen operation."
   },
   {
     "symbols": [
@@ -385,7 +387,10 @@
     ],
     "property": "Least occurrence or absence in bounded byte windows, including embedded NUL. Critical factorization in opposite orders and safe jumps. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; prefix filters and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
     "trust": "O2/O9 bind the actual scalar reads, U3 erases the loans, I16/V6 cover the SSE2 prefix filter, and V12 covers Arm's two endpoint windows. The common scanner's views require initialized bytes.",
-    "remaining": "Partial for C object representations: an initialized byte loan cannot describe indeterminate padding. Empty and longer needles do not need a byte loan. No instruction-count or timing theorem."
+    "remaining": "Partial for C object representations: an initialized byte loan cannot describe indeterminate padding. Empty and longer needles do not need a byte loan. No instruction-count or timing theorem.",
+    "caller_scope": {
+      "memmem": "the contract admits initialized bytes only, not the padding of an object"
+    }
   },
   {
     "symbols": [
@@ -621,7 +626,29 @@
     ],
     "property": "Skip policy, token and continuation provenance, and the exact delimiter and continuation-slot updates.",
     "trust": "I36 lends the slot and the selected input. I14, I16 and U3 apply, with O2/O3/O6 and the existing target scanner assumptions.",
-    "remaining": "The global atomic state of strtok is not part of this entry claim."
+    "remaining": "strsep has no restrict: lend the continuation cell and the bytes that share it as one. The global atomic state of strtok is not part of this entry claim.",
+    "caller_scope": {
+      "strsep": "the contract does not admit an input or delimiters that share bytes with the continuation cell"
+    }
+  },
+  {
+    "symbols": [
+      "strtok"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::verified_scan::scan_set",
+      "strings::verified_scan::scan_reject",
+      "strings::verified_scan::materialize",
+      "strings::verified_copy::mark_token",
+      "strings::verified_copy::token_pointers",
+      "strings::verified_copy::token_slot",
+      "extent::load",
+      "extent::store"
+    ],
+    "property": "Skip policy, token and continuation, and the exact delimiter update.",
+    "trust": "The process-wide continuation pointer is an atomic cell outside the checked tokenizer.",
+    "remaining": "State the global continuation as a loan and carry the result to the entry."
   },
   {
     "symbols": [
@@ -2808,6 +2835,23 @@
     "property": "Exact supported UTC half-open interval for i32 tm_year (both success and refusal), Euclidean day split, Gregorian containing January interval with leap-sensitive day count, and derived weekday and yday.",
     "trust": "I35 lends the input and the conditional output; U3 erases the loans. A9 identifies the thread-local errno history and O12 names the UTC literal. ELF binds gmtime_r to the private checked entry.",
     "remaining": "No independent uniqueness theorem for arbitrary date triples or specified padding value. The static gmtime wrapper is not promoted."
+  },
+  {
+    "symbols": [
+      "gmtime"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "civil::tm_at",
+      "civil::decompose",
+      "civil::date_at",
+      "civil::split_day",
+      "civil::clock_fields",
+      "civil::weekday"
+    ],
+    "property": "The conversion of gmtime_r: the supported UTC interval, the day split, the Gregorian date, the weekday and the day of the year.",
+    "trust": "The static result record belongs to the entry, as in C.",
+    "remaining": "State the ownership of the static record and carry the result to the entry."
   },
   {
     "symbols": [
@@ -7590,6 +7634,8 @@
       "iconv::word16",
       "iconv::pair",
       "iconv::split_pair",
+      "iconv::decode_16",
+      "iconv::encode_16",
       "iconv::budget",
       "iconv::direct_source",
       "iconv::single_byte",
@@ -7600,7 +7646,7 @@
       "iconv::bom16",
       "iconv::bom32"
     ],
-    "property": "Actual UTF-8 validity/range and byte composition, scalar and surrogate transforms, verified first matching codepage index, output/substitution, BOM and transactional byte budgets. For direct conversion, the packed descriptor test, single-byte decoding against the supplied page, and exact remaining counts for one complete UTF-8 character.",
+    "property": "Actual UTF-8 validity/range and byte composition, UTF-16 scalar range, consumed byte bounds, endian encoding and surrogate composition, verified first matching codepage index, output/substitution, BOM and transactional byte budgets. For direct conversion, the packed descriptor test, single-byte decoding against the supplied page, and exact remaining counts for one complete UTF-8 character.",
     "trust": "Raw C pointers, descriptor lifetime, committed copy operations and table mapping accuracy; locale-independent standalone scalar adapters.",
     "remaining": "Prove end-to-end raw pointer/sequence mutation and descriptor lifecycle, add non-supported encodings only with appropriate proofs."
   },
@@ -9195,25 +9241,32 @@
   },
   {
     "symbols": [
-      "__fseterr",
-      "__fpurge",
-      "fpurge",
       "_flushlbf",
       "setlinebuf"
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Both native checks cover the stream error bit and both purge cursor windows. The flush and line-buffer adapters pass the same operands as musl to fflush and setvbuf. The native ELF gate checks fpurge identity.",
+    "property": "The flush and line-buffer adapters pass the same operands as musl to fflush and setvbuf.",
     "trust": "Caller supplies a live FILE; delegated stream effects are modeled.",
     "remaining": "No end-to-end FILE or I/O refinement."
   },
   {
-    "symbols": ["getw", "putw", "setbuf", "setbuffer", "__freadptr"],
+    "symbols": ["getw", "putw", "setbuf", "setbuffer"],
     "classification": "unverified",
     "anchors": [],
-    "property": "Both native harnesses compare the exact one-int transfer, buffer setup operands, and unread pointer/count, including the empty case and caller frame.",
+    "property": "The native harnesses compare the exact one-int transfer and buffer setup operands.",
     "trust": "A live stream and valid C objects; underlying fread, fwrite and setvbuf effects are modeled.",
     "remaining": "No end-to-end FILE or kernel I/O refinement."
+  },
+  {
+    "symbols": ["__freadptr", "__freadptrinc", "__fseterr", "__fpurge", "fpurge"],
+    "classification": "checked-logic",
+    "anchors": ["stdio::streams::stdio_ext::__freadptr", "stdio::streams::stdio_ext::__freadptrinc",
+      "stdio::streams::stdio_ext::__fseterr", "stdio::streams::stdio_ext::__fpurge",
+      "stdio::streams::stdio_ext::read_field", "stdio::buffer::Buffer::skip"],
+    "property": "The actual unread cursor and size are returned; an empty window leaves the size slot unchanged. The other entries skip the bounded prefix, set only the error flag bit, or empty both windows and return zero. ELF binds fpurge to its checked owner. Native Kani checks the unread pointer and size, both discarded cursor windows, and the error flag update, including caller frames and errno preservation.",
+    "trust": "I37 lends the relevant serialized FILE field and only an accessed size slot; U3 erases those loans.",
+    "remaining": "No lifetime after the next stream operation, locking, or native I/O claim."
   },
   {
     "symbols": ["__freadable"],
@@ -11870,7 +11923,6 @@
   },
   {
     "symbols": [
-      "__freadptrinc",
       "fread",
       "fread_unlocked"
     ],

@@ -30,6 +30,10 @@ int main(void)
     if (strtok_r(c, ":", &next) != c + 1 || next != c + 3) return 10;
     if (strtok_r(NULL, ":", &next) != c + 4 || next != c + 6) return 11;
     if (strtok_r(NULL, ":", &next) != NULL || next != NULL) return 12;
+    /* strsep has no restrict: an empty delimiter string read from the cell itself. */
+    static _Alignas(256) char d[] = "abc";
+    p = d;
+    if (strsep(&p, (const char *)&p) != d || p != NULL || memcmp(d, "abc", sizeof d)) return 13;
     puts("Tokenizer frames: null slot, shared reads, first call and continuation");
     return 0;
 }

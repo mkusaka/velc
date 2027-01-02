@@ -1140,6 +1140,8 @@ ROWS = [
                 assert(0x80000001u32 & 0x7fffffff == 1 && 1u32 & 0x7fffffff == 1) by (bit_vector);
                 assert(sound(room(c), inv.constant().initial));
             }"""),
+    ("stdio", "streams.rs", "__fmodeflags", "Text::known(mode,", "Text::known(mode.with_addr(mode.addr() ^ 1),"),
+    ("stdio", "streams.rs", "__fmodeflags", "\n    plan.flags\n}", "\n    plan.flags ^ 1\n}"),
     ("stdio", "output_bounds.rs", "build_mode", "ModePlan{access,", "ModePlan{access:access & WR,"),
     ("stdio", "output_bounds.rs", "build_mode", "0o2100i32", "0o100i32"),
     ("stdio", "buffer_math.rs", "write_step", "Some((true,first-sent,second))", "Some((true,first,second))"),
@@ -2595,6 +2597,12 @@ spec"""),
     ("core", STRING + "extended.rs", "strstr", "false, false, Tracked(mh)", "true, false, Tracked(mh)"),
     ("core", STRING + "extended.rs", "strcasestr", "true, false, Tracked(mh)", "false, false, Tracked(mh)"),
     ("core", STRING + "verified_find.rs", "observe", "byte_at(s, i,", "byte_at(s, 0,"),
+    ("stdio", "stdio_ext.rs", "__freadptr", "ptr_mut_write(out_size, Tracked(slot.tracked_borrow_mut()), n)",
+     "ptr_mut_write(out_size, Tracked(slot.tracked_borrow_mut()), n ^ 1)"),
+    ("stdio", "stdio_ext.rs", "__freadptr", "returned as *const u8", "returned.with_addr(0) as *const u8"),
+    ("stdio", "stdio_ext.rs", "__freadptrinc", "skip_borrowed_window(f, n);", "skip_borrowed_window(f, 0);"),
+    ("stdio", "stdio_ext.rs", "__fseterr", "f | ERROR_BIT", "f & !ERROR_BIT"),
+    ("stdio", "stdio_ext.rs", "purge_borrowed_windows", "    f.stop_writing();\n", ""),
     *(("core", STRING + "extended.rs", entry, "\n    p as *mut c_char\n}", "\n    p.with_addr(1) as *mut c_char\n}")
       for entry in ("strsep", "strtok_r")),
     ("core", STRING + "verified_copy.rs", "mark_token", "put(buf, end, 0,", "put(buf, end, 1,"),

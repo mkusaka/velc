@@ -201,7 +201,13 @@ fn unread_window() {
         } else {
             calls::Argument::free()
         };
-        let p = __freadptr((&raw const f).cast(), size);
+        let p = __freadptr(
+            (&raw const f).cast(),
+            size,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+        );
         if unread == 0 {
             assert!(p.is_null() && out[1].assume_init() == old);
         } else {
@@ -233,7 +239,7 @@ fn discard_windows() {
     want[5] = 0;
     unsafe {
         calls::ERRNO = before;
-        let status = __fpurge((&raw const f).cast());
+        let status = __fpurge((&raw const f).cast(), Tracked::assume_new());
         let at = usize::from(kani::any::<u8>() & 7);
         kani::assert(
             status == 0 && crate::buffer::bounded_image::image(f.buffer())[at] == want[at],
@@ -251,7 +257,7 @@ fn set_error_bit() {
     let before: i32 = kani::any();
     unsafe {
         calls::ERRNO = before;
-        __fseterr((&raw const f).cast());
+        __fseterr((&raw const f).cast(), Tracked::assume_new());
         kani::assert(
             f.flags.get() == (flags | 32),
             "__fseterr changes only the error bit",

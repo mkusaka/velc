@@ -92,12 +92,13 @@ __sched_cpucount
 htons ntohs htonl ntohl inet_lnaof inet_netof inet_makeaddr
 gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
 ether_line ether_hostton ether_ntohost
-__freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking
+__freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking __fmodeflags
+__freadptr __freadptrinc __fseterr __fpurge fpurge
 cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
 strchr strchrnul index strrchr rindex strspn strcspn strpbrk
-memchr memrchr bsearch qsort strstr strcasestr gmtime_r timegm strsep strtok_r
+memchr memrchr bsearch qsort strstr strcasestr gmtime_r timegm strtok_r
 strcat strncat strlcpy strlcat strcpy stpcpy strncpy stpncpy
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
@@ -546,6 +547,8 @@ class Everything:
         groups = json.loads((ROOT / "verification/coverage.json").read_text())
         self.left = result_notes(groups)
         self.termination_scope = {name: note for group in groups for name, note in group.get("termination_scope", {}).items()}
+        # Calls that C allows and the entry contract does not admit: neither safety nor the result is proven for them.
+        self.caller_scope = {name: note for group in groups for name, note in group.get("caller_scope", {}).items()}
 
     def function(self, key):
         return self.source.facts[key[0]]["functions"][key[1]]
@@ -884,6 +887,8 @@ class Everything:
         credit = self.closure(symbol, arch, entry, common=True)[1]
         helped = any(self.verified(key) for _, key in credit)
         lacks, used = self.gaps(own, nodes, assembly, lost, arch)
+        if symbol in self.caller_scope:
+            lacks.append(self.caller_scope[symbol])
         safety = self.verdict(lacks, helped)
         if safety == PROVEN:
             self.check_entry_premises(own, symbol, arch)
@@ -1189,7 +1194,7 @@ def wrong_decomposition(right):
 
 
 def check_result_slice_premises(right):
-    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp cfgetispeed cfgetospeed cfmakeraw".split()
+    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp cfgetispeed cfgetospeed cfmakeraw __fmodeflags".split()
     descriptors = [f"{prefix}{stem}{suffix}" for stem in ("wctype", "wctrans")
                    for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
     case = [f"{prefix}{stem}{suffix}" for stem in ("towlower", "towupper", "towctrans")
@@ -1214,12 +1219,15 @@ def check_result_slice_premises(right):
                               ("__freadable __fwritable __flbf".split(), "I29 U3"),
                               ("__fbufsize __fpending __freadahead".split(), "I31 U3"),
                               ("__freading __fwriting".split(), "I32 U3"),
+                              ("__freadptr __freadptrinc __fseterr __fpurge fpurge".split(), "I37 U3"),
                               (locale + "htonl htons ntohl ntohs inet_lnaof inet_netof inet_makeaddr __fsetlocking".split() + [spawn + "destroy"], "-")):
             for name in names:
                 _, safety, result, _, assumptions = right.verdicts(name, arch)
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):
                     raise SystemExit(f"--test: {name} on {arch} needs full result and premises {wanted}, got {safety}; {result}; {assumptions}")
     for arch in ledger.ARCHES:
+        if right.verdicts("__fmodeflags", arch)[3] != PROVEN:
+            raise SystemExit(f"--test: __fmodeflags on {arch} lost its checked scan measure")
         mask = "O4 U3 V1" if arch == "aarch64" else "U3 V2"
         for name in "strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp".split():
             expected = "I14 O2 O3 U3" if name == "strverscmp" else f"I14 I16 O2 O3 {mask}"
@@ -1249,14 +1257,16 @@ def check_result_slice_premises(right):
             _, safety, result, _, used = right.verdicts(name, arch)
             if (safety, result) != (PROVEN, PROVEN) or not {"I35", "U3", "A9", "O12"} <= set(used.split()):
                 raise SystemExit(f"--test: {name} on {arch} lost its UTC entry and errno proof")
-        for name in ("strsep", "strtok_r"):
-            _, safety, result, _, used = right.verdicts(name, arch)
-            if (safety, result) != (PROVEN, PROVEN) or not {"I36", "U3", "O6"} <= set(used.split()):
-                raise SystemExit(f"--test: {name} on {arch} lost its actual slot and delimiter frame")
+        _, safety, result, _, used = right.verdicts("strtok_r", arch)
+        if (safety, result) != (PROVEN, PROVEN) or not {"I36", "U3", "O6"} <= set(used.split()):
+            raise SystemExit(f"--test: strtok_r on {arch} lost its actual slot and delimiter frame")
+        # C allows more callers of these two than their contracts admit.
+        for name in ("strsep", "memmem"):
+            _, safety, result, _, _ = right.verdicts(name, arch)
+            if kind(safety) != PARTLY or kind(result) != PARTLY or "the contract" not in safety:
+                raise SystemExit(f"--test: {name} on {arch} hides the callers that its contract leaves out")
         if right.verdicts("strtok", arch)[2] == PROVEN:
             raise SystemExit(f"--test: strtok on {arch} does not have a global-state proof")
-        if right.verdicts("memmem", arch)[2] == PROVEN:
-            raise SystemExit(f"--test: memmem on {arch} still excludes indeterminate padding")
         for name, extra in (("bsearch", set()), ("qsort", {"O10", "O11"})):
             _, safety, result, ends, used = right.verdicts(name, arch)
             if (safety, result) != (PROVEN, PROVEN) or kind(ends) != PARTLY or not (

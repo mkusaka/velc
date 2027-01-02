@@ -4,6 +4,7 @@
 #include <wchar.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
 static int window(FILE *f, const char *tag, const char *expected, size_t n) {
     size_t extent=101;
@@ -55,7 +56,21 @@ static int cases(void) {
     }
     return 0;
 }
+static int size_in_backing(void) {
+    FILE *f = tmpfile();
+    size_t backing[128];
+    if (!f || setvbuf(f, (char *)backing, _IOFBF, sizeof backing) ||
+        fputs("hello", f) < 0 || fseek(f, 0, SEEK_SET) || fgetc(f) != 'h') return 1;
+    size_t n = 0;
+    const char *p = __freadptr(f, &n);
+    if (!p || n != 4 || (uintptr_t)p < (uintptr_t)backing ||
+        (uintptr_t)p >= (uintptr_t)backing + sizeof backing) return 2;
+    if (__freadptr(f, &backing[0]) != p || backing[0] != n || fclose(f)) return 3;
+    puts("size in backing 4");
+    return 0;
+}
 int main(void) {
+    if (size_in_backing()) return 30;
     int s=cases();if(s)return 32+s;
     if(!setlocale(LC_ALL,"C.UTF-8"))return 80;
     s=cases();return s?80+s:0;
