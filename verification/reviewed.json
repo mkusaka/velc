@@ -4338,7 +4338,7 @@
       "wcswidth",
       "wcwidth"
     ],
-    "sha256": "caf34b26d08f703e0c3ab014d660b6cbfc70c59358a03e165ee4b044698f4c9d"
+    "sha256": "ca0d6041f239469fa03823dfa3fe8566dbd5aa4ed19f3b85add9dd4be7d4ea70"
   },
   "crates/velc-string/src/width_cells.rs": {
     "sha256": "cc5acd011414b3dc7b2ffdb8eadd96a66242a8c4c1ac4c0ec497841c6593b7c8"
