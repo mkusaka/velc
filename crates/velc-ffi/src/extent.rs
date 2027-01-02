@@ -9,10 +9,10 @@ use core::marker::PhantomData;
 use velc_base::caller::in_allocation;
 use velc_base::caller::ptr_add;
 #[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::{MemContents, PtrData, ptr_mut_from_data};
+use vstd::raw_ptr::{ptr_mut_from_data, MemContents, PtrData};
 use vstd::{
     prelude::*,
-    raw_ptr::{PointsTo, ptr_mut_write, ptr_ref},
+    raw_ptr::{ptr_mut_write, ptr_ref, PointsTo},
 };
 
 /// Without the verifier the ghost state has no fields.

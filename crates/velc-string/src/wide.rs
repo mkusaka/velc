@@ -4,7 +4,7 @@
 #![allow(clippy::too_many_arguments)] // Rights and ghost views are erased.
 #[cfg(verus_keep_ghost)]
 use crate::extent::width_of;
-use crate::extent::{Extent, copy_prefix, load as read, load_at, store as write};
+use crate::extent::{copy_prefix, load as read, load_at, store as write, Extent};
 #[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use crate::lanes::word_mark;
 #[cfg(target_arch = "aarch64")]
@@ -287,7 +287,7 @@ fn read_key(p:*const i32,i:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghos
     ensures r==a[i as int],
 {
     proof { ma.place_of(); inside_array(p,i,ma.image().len() as int); }
-    let q=ptr(p,i);
+    let q=(p as *mut i32).with_addr(p.addr()+4*i);
     proof {
         broadcast use vstd::layout::layout_of_primitives;
         broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
