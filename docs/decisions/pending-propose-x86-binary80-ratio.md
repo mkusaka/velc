@@ -1,6 +1,6 @@
-# Try an exact ratio proposal for the short binary80 cut
+# Use an exact ratio proposal for the short binary80 cut
 
-**2027-01-02 · Trial in progress**
+**2027-01-02 · Adopted**
 
 The x86-64 `fscanf` link retains a separate 65-bit specialization of
 `scaled::parts` inside `normal_cut80`. For the existing −27 through +27
@@ -43,3 +43,11 @@ the existing exclusions. Assembly 53321616693 and certificate controls
 53322770190 passed. All 3,314 map verdicts and premises are unchanged;
 four explanations differ. No change to the C ABI or the existing
 workspace divider's code or nonzero-divisor premise.
+
+Arm pair 53327119786 compared byte-identical scan/strtod objects and
+archives and recorded no size deltas. All 52 timing rows met both
+limits; 600,000 cases and 12,000 long items matched with the existing
+M27 exclusion, and 1,200 corpus inputs passed. Arm asm 53321643419
+passed. Both focused Arm verify requests eventually passed
+(53321651178 and 53328623816). The runtime and harness are identical
+to the tested tree; this is not independent full landing CI.
