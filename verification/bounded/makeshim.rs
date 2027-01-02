@@ -155,11 +155,11 @@ fn tty_name() {
         calls::ERRNO = before;
         TTY_REPLY = (r, kani::any(), count, byte);
         let result = ttyname(fd).cast::<u8>();
-        let Some((got, p, count)) = TTY_REQUEST else {
+        let Some((got, p, capacity)) = TTY_REQUEST else {
             panic!()
         };
         kani::assert(
-            got == fd && count == 32 && prior.is_none_or(|old| old == p),
+            got == fd && capacity == 32 && prior.is_none_or(|old| old == p),
             "ttyname descriptor, extent and stable buffer",
         );
         let (_, old) = TTY_PRIOR;

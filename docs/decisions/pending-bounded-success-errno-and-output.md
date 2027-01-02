@@ -25,6 +25,11 @@ wait may leave its scratch timeout unchanged. Raw syscalls do not write
 libc errno. Unchanged kernel-only passthroughs, pure metadata, no-op
 entries and sigset operations did not overwrite it in their models.
 
+The first x86-64 trial (53240607504) passed all 44 mutation controls but
+failed the ttyname byte-frame check: the requested capacity shadowed the
+actual byte count in the harness. Keep both values distinct; the frame
+assertion still uses the byte count, not the capacity.
+
 The repaired checks still execute the shipped entry. No product code,
 new trust, reviewed pins, or atomic operations change. Signals, kernel
 writes not modeled here, runtime speed and size are not new proof claims.
