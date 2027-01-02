@@ -32,4 +32,8 @@ native fixtures and wrong versions on both CPUs. Its x86 full matrix
 stopped at a pre-existing C string literal lint in `velc-makeshim`; use
 the updated step 127 base carrying the independent fix. A subsequent
 run (53237081242) encountered stale annotations for the removed FFI key
-mask wrapper. The final step 127 pin includes that separate ledger fix.
+mask wrapper. The step 127 pin includes that separate ledger fix.
+53238572355 found the inherited key-mask assembly pin and failed sort
+and leaf gates. After their independent fixes, 53242463264 passed Arm
+qualification but stopped at x86's inherited `getlogin` name row. The
+subsequent landing tip supplies the corresponding runtime entry row.
