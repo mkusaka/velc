@@ -127,7 +127,7 @@ impl Ast {
     }
 
     pub fn union(&mut self, left: Option<NodeId>, right: NodeId) -> Result<NodeId, i32> {
-        self.join(left, right, true)
+        self.join(left, right, false)
     }
 
     #[inline(never)]
