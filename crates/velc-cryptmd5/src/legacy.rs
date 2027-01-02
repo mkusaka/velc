@@ -2,7 +2,7 @@
 //! See ../NOTICE.md for the original work and redistribution terms.
 #[cfg(verus_keep_ghost)]
 use crate::caller::layouts;
-use crate::caller::{Room, Text, head, limited};
+use crate::caller::{Room, Text, head, limited, tail, tail_mut};
 #[cfg(verus_keep_ghost)]
 use crate::common::result;
 use crate::common::{Line, failed};
@@ -87,11 +87,17 @@ impl Digest {
     }
 
     fn feed(&mut self, data: &[u8]) {
-        for byte in data {
+        let mut data = data;
+        while !data.is_empty()
+            decreases data.len(),
+        {
             let slot = (self.len % 64) as usize;
-            self.buf[slot] = *byte;
-            self.len = self.len.wrapping_add(1);
-            if slot == 63 {
+            let room = 64 - slot;
+            let n = if data.len() < room { data.len() } else { room };
+            tail_mut(&mut self.buf, slot).split_at_mut(n).0.copy_from_slice(head(data, n));
+            data = tail(data, n);
+            self.len = self.len.wrapping_add(n as u64);
+            if n == room {
                 Self::block(&mut self.h, &self.buf);
             }
         }
