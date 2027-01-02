@@ -1,4 +1,6 @@
-# Prove the network-order integer reads at their C entries
+# 0306: Prove the network-order integer reads at their C entries
+
+**2027-01-03 · Adopted**
 
 `ns_get16` and `ns_get32` now pass the original read permission to the
 same two- or four-octet decoder. The result is the unsigned big-endian
@@ -30,3 +32,6 @@ executables and under both interpreters with the same PIE. Check archive and
 owned dynamic exports against wrong owners and require the objects to stay
 identical on both targets. The existing write entries and their proofs are
 unchanged.
+
+Adopted with run 53339001623: full Verus and the refused wrong versions on both
+CPUs, 196,608 records per CPU compared with pinned musl, and identical objects.

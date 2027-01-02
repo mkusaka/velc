@@ -319,3 +319,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-03 | [0303 Run the bounded checks in parts](0303-split-bounded-jobs.md) | Adopted | the Kani jobs of CI run in parts: AArch64 50 to about 21 minutes, x86-64 25 to about 16 |
 | 2027-01-02 | [0304 Share concatenation and alternation node construction on x86-64](0304-share-regex-ast-join.md) | Adopted | one body joins the nodes of an expression on x86-64: 1,872 B less; AArch64 keeps the inlined form |
 | 2027-01-03 | [0305 Shorten the step of the back reference matcher](0305-regex-backtrack-speed.md) | Adopted with refusals | fewer state lookups: long back references 3 to 7 % faster, still about twice the time of musl |
+| 2027-01-03 | [0306 Prove the network-order integer reads at their C entries](0306-wire-integer-reads.md) | Adopted | `ns_get16` and `ns_get32` have a complete result proof at the C entry on both CPUs; objects unchanged |
