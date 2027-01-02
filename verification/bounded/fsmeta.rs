@@ -45,6 +45,122 @@ fn sync_all() {
     assert!(unsafe { calls::ERRNO } == before);
 }
 
+// musl src/unistd/fchown.c and src/internal/procfdname.c.
+unsafe fn owner_kernel(
+    n: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    unsafe {
+        #[cfg(target_arch = "aarch64")]
+        let path = (n == numbers::fchownat).then_some(b);
+        #[cfg(target_arch = "x86_64")]
+        let path = (n == numbers::chown).then_some(a);
+        if let Some(path) = path {
+            let fd = calls::CALLS[0][1] as u32;
+            let at = usize::from(kani::any::<u8>() % 25);
+            let mut digits = 1;
+            let mut value = fd;
+            while value >= 10 {
+                digits += 1;
+                value /= 10;
+            }
+            if at <= 14 + digits {
+                let want = if at < 14 {
+                    b"/proc/self/fd/"[at]
+                } else if at == 14 + digits {
+                    0
+                } else {
+                    let offset = 14 + digits - at - 1;
+                    b'0' + (fd / 10u32.pow(offset as u32) % 10) as u8
+                };
+                assert!(
+                    core::ptr::with_exposed_provenance::<u8>(path)
+                        .add(at)
+                        .read()
+                        == want
+                );
+            }
+        }
+        calls::kernel(n, a, b, c, d, e, f)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn owner_x86(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
+    unsafe { owner_kernel(n, a, b, c, d, e, 0) }
+}
+
+#[kani::proof]
+#[kani::unwind(12)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, owner_kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(crate::fsmeta::raw, owner_x86))]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn descriptor_owner() {
+    use calls::Argument;
+    let (fd, uid, gid, before): (i32, u32, u32, i32) = kani::any();
+    unsafe {
+        calls::BEFORE = before;
+        calls::ERRNO = before;
+    }
+    let result = fchown(fd, uid, gid);
+    let [n, d, u, g, ..] = unsafe { calls::CALLS[0] };
+    kani::assert(
+        (n, d, u, g)
+            == (
+                numbers::fchown,
+                fd.register(),
+                uid.register(),
+                gid.register(),
+            ),
+        "fchown sends the descriptor and both ownership words",
+    );
+    calls::same(result as isize, |m| {
+        let initial = m.call(
+            numbers::fchown,
+            &[fd.register(), uid.register(), gid.register()],
+        );
+        kani::assume(initial == 0 || (-4095..0).contains(&initial));
+        if initial != -9 {
+            return m.ret(initial);
+        }
+        let probe = m.call(numbers::fcntl, &[fd.register(), 1]);
+        kani::assume((-4095..0).contains(&probe) || probe >= 0 && fd >= 0);
+        if probe < 0 {
+            return m.ret(initial);
+        }
+        #[cfg(target_arch = "aarch64")]
+        let status = m.call(
+            numbers::fchownat,
+            &[
+                (-100i32).register(),
+                unsafe { calls::CALLS[2][2] },
+                uid.register(),
+                gid.register(),
+                0,
+            ],
+        );
+        #[cfg(target_arch = "x86_64")]
+        let status = m.call(
+            numbers::chown,
+            &[
+                unsafe { calls::CALLS[2][1] },
+                uid.register(),
+                gid.register(),
+            ],
+        );
+        kani::assume(status == 0 || (-4095..0).contains(&status));
+        m.ret(status)
+    });
+}
+
 use crate::checks::{Timespec, Timeval, Utimbuf};
 use core::ffi::c_char;
 

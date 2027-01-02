@@ -38,6 +38,104 @@ calls! { all, native => model, velc_base::errno::__errno_location:
     call __velc_ioctl(f, r, a) => ioctl [f, r, a];
 }
 
+static mut CHMOD_NAME: Option<(usize, u32)> = None;
+static mut CHMOD_PATH: [u8; 25] = [0; 25];
+
+unsafe extern "C" fn chmod_name(out: *mut c_char, fd: u32) {
+    unsafe {
+        let before = CHMOD_NAME;
+        assert!(before.is_none());
+        CHMOD_NAME = Some((out.addr(), fd));
+        out.cast::<[u8; 25]>().write(CHMOD_PATH);
+    }
+}
+
+unsafe fn chmod_kernel(
+    n: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    unsafe {
+        #[cfg(target_arch = "aarch64")]
+        let path = (n == numbers::fchmodat).then_some(b);
+        #[cfg(target_arch = "x86_64")]
+        let path = (n == numbers::chmod).then_some(a);
+        if let Some(path) = path {
+            let at = usize::from(kani::any::<u8>() % 25);
+            let (generated, _) = CHMOD_NAME.unwrap();
+            assert!(path == generated);
+            assert!(
+                core::ptr::with_exposed_provenance::<u8>(path)
+                    .add(at)
+                    .read()
+                    == CHMOD_PATH[at]
+            );
+        }
+        calls::kernel(n, a, b, c, d, e, f)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn chmod_x86(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
+    unsafe { chmod_kernel(n, a, b, c, d, 0, 0) }
+}
+
+// musl src/stat/fchmod.c, including the O_PATH fallback.
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, chmod_kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(super::raw, chmod_x86))]
+#[kani::stub(crate::io::__procfdname, chmod_name)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn descriptor_mode() {
+    use calls::Argument;
+    let (fd, mode, before): (i32, u32, i32) = kani::any();
+    unsafe {
+        calls::BEFORE = before;
+        calls::ERRNO = before;
+        CHMOD_PATH = kani::any();
+    }
+    let result = fchmod(fd, mode);
+    let [n, d, m, ..] = unsafe { calls::CALLS[0] };
+    kani::assert(
+        (n, d, m) == (numbers::fchmod, fd.register(), mode.register()),
+        "fchmod sends the original descriptor and mode",
+    );
+    let name = unsafe { CHMOD_NAME };
+    calls::same(result as isize, |m| {
+        let initial = m.call(numbers::fchmod, &[fd.register(), mode.register()]);
+        kani::assume(initial == 0 || (-4095..0).contains(&initial));
+        if initial != -9 {
+            assert!(name.is_none());
+            return m.ret(initial);
+        }
+        let probe = m.call(numbers::fcntl, &[fd.register(), 1]);
+        kani::assume(probe >= 0 || (-4095..0).contains(&probe));
+        if probe < 0 {
+            assert!(name.is_none());
+            return m.ret(initial);
+        }
+        let (path, slot) = name.unwrap();
+        assert!(slot == fd as u32);
+        #[cfg(target_arch = "aarch64")]
+        let status = m.call(
+            numbers::fchmodat,
+            &[(-100i32).register(), path, mode.register()],
+        );
+        #[cfg(target_arch = "x86_64")]
+        let status = m.call(numbers::chmod, &[path, mode.register()]);
+        kani::assume(status == 0 || (-4095..0).contains(&status));
+        m.ret(status)
+    });
+}
+
 unsafe fn terminal_window(
     n: usize,
     fd: usize,
