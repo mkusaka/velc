@@ -334,7 +334,8 @@ fn compact_binary128(raw: u16) -> (yes: bool)
             -60 <= shift <= 4 && SEEDS + (if shift < 0 { (-shift + 8) / 9 } else { 1 }) + 1 <= COMPACT_SLOTS
         },
 {
-    16351 <= raw && raw <= 16415
+    if raw < 16351 { return false; }
+    raw <= 16415
 }
 
 fn decimal_notation(form:u8,exp:i32,p:i32)->(sci:bool)

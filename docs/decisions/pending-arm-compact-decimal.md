@@ -23,4 +23,6 @@ truncation and status on static and owned PIE links against musl.
 The first exact attempt (53215948740) found the selector's workspace
 constants were outside `verus!`; keep the same constants inside it. The
 initial base also had unrelated contract-table drift on x86-64 and a
-stale derived trust ledger; neither is a change to this slice.
+stale derived trust ledger; neither is a change to this slice. On the
+updated base 53219582717 proved the Arm selector but Clippy refused the
+range idiom. Keep the same bounds with an early return.
