@@ -131,17 +131,32 @@ impl<'a> Token<'a> {
 
 /// Take letters while they spell `word`, whatever their case. Returns their
 /// number. `b` is the next byte, or the last one after the whole word.
-fn spell<S:Source,const N:usize>(c:&mut Item<S>,b:&mut i32,word:[u8;N])->(r:usize)
-    ensures r<=N
+#[inline(always)]
+fn spell<S:Source>(c:&mut Item<S>,b:&mut i32,word:&[u8])->(r:usize)
+    requires !word.is_empty()
+    ensures r<=word.len()
+{
+    if S::BUFFERED {
+        if *b|32==word[0] as i32 { spell_buffered(c,b,word) } else { 0 }
+    } else { spell_bytes(c,b,word) }
+}
+#[cold]
+#[inline(never)]
+fn spell_buffered<S:Source>(c:&mut Item<S>,b:&mut i32,word:&[u8])->(r:usize)
+    ensures r<=word.len()
+{ spell_bytes(c,b,word) }
+#[inline(always)]
+fn spell_bytes<S:Source>(c:&mut Item<S>,b:&mut i32,word:&[u8])->(r:usize)
+    ensures r<=word.len()
 {
     let mut n=0;
-    while n<N
-        invariant n<=N
-        decreases N-n
+    while n<word.len()
+        invariant n<=word.len()
+        decreases word.len()-n
     {
         if *b|32!=word[n] as i32 {break;}
         n+=1;
-        if n<N {*b=c.get();}
+        if n<word.len() {*b=c.get();}
     }
     n
 }
@@ -348,7 +363,7 @@ fn lex<S:Source>(c:&mut Item<S>,extended:bool,out:&mut Token<'_>)->Result<Option
         if negative {out.push(45);}
         b=c.get();
     }
-    let n=spell(c,&mut b,[105,110,102,105,110,105,116,121]);
+    let n=spell(c,&mut b,b"infinity");
     if n!=0 {
         if n==3 {
             c.unget();
@@ -360,7 +375,7 @@ fn lex<S:Source>(c:&mut Item<S>,extended:bool,out:&mut Token<'_>)->Result<Option
         out.push(102);
         return Ok(None);
     }
-    let n=spell(c,&mut b,[110,97,110]);
+    let n=spell(c,&mut b,b"nan");
     if n!=0 {
         if n!=3 {return refuse(c);}
         if c.get()!=40 {
