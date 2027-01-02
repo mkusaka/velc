@@ -735,7 +735,7 @@ proof fn terminated_tail(view: Seq<u8>, start: usize)
 }
 
 pub(super) open spec fn token_step(
-    view: Seq<u8>, delimiters: Seq<u8>, old: Image, new: Image, skip_empty: bool, step: TokenStep,
+    view: Seq<u8>, delimiters: Seq<u8>, old: Image, new: Image, origin: int, skip_empty: bool, step: TokenStep,
 ) -> bool {
     let skip = step.skipped@;
     let tail = step.tail@;
@@ -751,22 +751,51 @@ pub(super) open spec fn token_step(
             step.next.is_none() && new == old
         } else {
             step.next == Some((offset + 1) as usize) &&
-                new == old.update(offset, Some(0u8))
+                new == old.update(origin + offset, Some(0u8))
         }
     }
 }
 
+pub(super) open spec fn token_reader<T>(writer: Option<Extent<T>>, reader: Extent<T>) -> Extent<T> {
+    if writer is Some { writer->0 } else { reader }
+}
+
+pub(super) open spec fn mark_candidate(view: Seq<u8>, set: Seq<u8>, skip_empty: bool, at: usize, span: usize) -> bool {
+    (if skip_empty { span_result(view, set, true, at) } else { at == 0 }) &&
+        at < view.len() && (skip_empty ==> view[at as int] != 0) &&
+        span_result(view.skip(at as int), set, false, span) &&
+        at + span < view.len() && view[at + span] != 0
+}
+
+pub(super) open spec fn mark_needed(view: Seq<u8>, set: Seq<u8>, skip_empty: bool) -> bool {
+    exists |at: usize, span: usize| #[trigger] mark_candidate(view, set, skip_empty, at, span)
+}
+
+pub(super) open spec fn token_loan(buf: *mut u8, delimiter: *const u8, view: Seq<u8>, set: Seq<u8>,
+    writer: Option<Extent<u8>>, reader: Extent<u8>, other: Extent<u8>, same: bool, skip_empty: bool) -> bool {
+    let bytes = token_reader(writer, reader);
+    &&& bytes.shows_read(buf as *const u8, view) && terminated(view)
+    &&& (if same { bytes } else { other }).shows_read(delimiter, set) && terminated(set)
+    &&& (mark_needed(view, set, skip_empty) ==> writer is Some)
+}
+
 #[inline(always)]
-unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool, Tracked(md): Tracked<&mut Extent<u8>>,
-    Ghost(view): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (step: TokenStep)
-    requires old(md).shows(buf as *const u8, view), ms.shows(delimiters, set), terminated(view), terminated(set),
-    ensures final(md).start() == buf, token_step(view, set, old(md).image(), final(md).image(), skip_empty, step),
+unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool,
+    Tracked(md): Tracked<&mut Option<Extent<u8>>>, Tracked(rd): Tracked<&Extent<u8>>,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>, Ghost(same): Ghost<bool>) -> (step: TokenStep)
+    requires token_loan(buf, delimiters, view, set, *old(md), *rd, *ms, same, skip_empty),
+    ensures final(md) is Some <==> old(md) is Some,
+        final(md) is Some ==> final(md)->0.start() == old(md)->0.start(),
+        token_step(view, set, token_reader(*old(md), *rd).image(), token_reader(*final(md), *rd).image(),
+            token_reader(*old(md), *rd).read_origin(buf as *const u8), skip_empty, step),
         step.token matches Some(i) ==> i < view.len(),
         step.next matches Some(i) ==> i < view.len() && terminated(view.subrange(i as int, view.len() as int))
 {
-    let ghost old = md.image();
+    let tracked bytes = match &*md { Some(w) => w, None => rd };
+    let tracked keys = if same { bytes } else { ms };
+    let ghost old = bytes.image();
     let skip = if skip_empty {
-        unsafe { scan_set(buf as *const u8, delimiters, true, Tracked(&*md), Ghost(view), Tracked(ms), Ghost(set)) }
+        unsafe { scan_set(buf as *const u8, delimiters, true, Tracked(bytes), Ghost(view), Tracked(keys), Ghost(set)) }
     } else { 0 };
     proof {
         if !skip_empty { assert(view.len() > 0); }
@@ -774,19 +803,18 @@ unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool, Trac
         if skip_empty { assert(nonnul_prefix(view, skip as int)); }
         terminated_tail(view, skip);
     }
-    if skip_empty && unsafe { observe(buf as *const u8, skip, Tracked(&*md), Ghost(view)) } == 0 {
+    if skip_empty && unsafe { observe(buf as *const u8, skip, Tracked(bytes), Ghost(view)) } == 0 {
         return TokenStep { token: None, next: None, skipped: Ghost(skip), tail: Ghost(0) };
     }
-    let tail_ptr = unsafe { writable_offset(buf, skip, Tracked(&*md)) };
-    let ghost tail_view = view.subrange(skip as int, view.len() as int);
-    let tracked rest = md.split_off(skip as int);
-    let suffix = unsafe { scan_reject(tail_ptr as *const u8, delimiters, Tracked(&rest), Ghost(tail_view), Tracked(ms), Ghost(set)) };
+    let tail_ptr = crate::extent::read_element(buf as *const u8, skip, Tracked(bytes), Ghost(view));
+    let ghost tail_view = view.skip(skip as int);
     proof {
-        rejoin(md, rest);
-        assert(md.image() =~= old);
+        bytes.lends_read_bytes(buf as *const u8, view, skip as int);
+        assert(tail_view =~= view.subrange(skip as int, view.len() as int));
     }
+    let suffix = unsafe { scan_reject(tail_ptr as *const u8, delimiters, Tracked(bytes), Ghost(tail_view), Tracked(keys), Ghost(set)) };
     let end = skip + suffix;
-    if unsafe { observe(buf as *const u8, end, Tracked(&*md), Ghost(view)) } == 0 {
+    if unsafe { observe(buf as *const u8, end, Tracked(bytes), Ghost(view)) } == 0 {
         return TokenStep { token: Some(skip), next: None, skipped: Ghost(skip), tail: Ghost(suffix) };
     }
     proof {
@@ -802,7 +830,22 @@ unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool, Trac
         assert(end + 1 < view.len());
         terminated_tail(view, (end + 1) as usize);
     }
-    unsafe { put(buf, end, 0, Tracked(&mut *md)); }
+    proof {
+        assert(mark_candidate(view, set, skip_empty, skip, suffix));
+        assert(mark_needed(view, set, skip_empty));
+        assert(*md is Some);
+    }
+    let tracked writer = md.tracked_borrow_mut();
+    let ghost at = writer.read_origin(buf as *const u8);
+    proof {
+        crate::caller::layouts();
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        writer.read_window(buf as *const u8, view);
+        assert(crate::extent::place(writer.start(), at) == buf);
+    }
+    let tracked mut tail = writer.split_off(at);
+    unsafe { put(buf, end, 0, Tracked(&mut tail)); }
+    proof { rejoin(writer, tail); }
     TokenStep { token: Some(skip), next: Some(end + 1), skipped: Ghost(skip), tail: Ghost(suffix) }
 }
 }
@@ -831,19 +874,23 @@ pub(super) struct TokenPointers {
 }
 
 pub(super) open spec fn token_taken(buf: *mut u8, view: Seq<u8>, set: Seq<u8>, old: Image, new: Image,
-    skip_empty: bool, r: TokenPointers) -> bool {
-    &&& token_step(view, set, old, new, skip_empty, r.plan)
+    origin: int, skip_empty: bool, r: TokenPointers) -> bool {
+    &&& token_step(view, set, old, new, origin, skip_empty, r.plan)
     &&& r.token.found@ == r.plan.token && selected(buf, r.token)
     &&& r.next.found@ == r.plan.next && selected(buf, r.next)
 }
 
 #[inline(always)]
-unsafe fn token_pointers(buf: *mut u8, delimiters: *const u8, skip_empty: bool, Tracked(md): Tracked<&mut Extent<u8>>,
-    Ghost(view): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (r: TokenPointers)
-    requires old(md).shows(buf as *const u8, view), ms.shows(delimiters, set), terminated(view), terminated(set)
-    ensures final(md).start() == buf, token_taken(buf, view, set, old(md).image(), final(md).image(), skip_empty, r)
+unsafe fn token_pointers(buf: *mut u8, delimiters: *const u8, skip_empty: bool,
+    Tracked(md): Tracked<&mut Option<Extent<u8>>>, Tracked(rd): Tracked<&Extent<u8>>,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>, Ghost(same): Ghost<bool>) -> (r: TokenPointers)
+    requires token_loan(buf, delimiters, view, set, *old(md), *rd, *ms, same, skip_empty),
+    ensures final(md) is Some <==> old(md) is Some,
+        final(md) is Some ==> final(md)->0.start() == old(md)->0.start(),
+        token_taken(buf, view, set, token_reader(*old(md), *rd).image(), token_reader(*final(md), *rd).image(),
+            token_reader(*old(md), *rd).read_origin(buf as *const u8), skip_empty, r)
 {
-    let plan = unsafe { mark_token(buf, delimiters, skip_empty, Tracked(&mut *md), Ghost(view), Tracked(ms), Ghost(set)) };
+    let plan = unsafe { mark_token(buf, delimiters, skip_empty, Tracked(&mut *md), Tracked(rd), Ghost(view), Tracked(ms), Ghost(set), Ghost(same)) };
     TokenPointers {
         token: materialize(buf, plan.token), next: materialize(buf, plan.next), plan,
     }
@@ -853,40 +900,58 @@ pub(super) open spec fn selected_input(source: *mut u8, slot: Seq<Option<*mut u8
     if source as usize != 0 { source } else { slot[0].unwrap() }
 }
 
-pub(super) open spec fn slot_effect(used: *mut u8, view: Seq<u8>, set: Seq<u8>, old: Image, new: Image, skip_empty: bool,
+pub(super) open spec fn slot_effect(used: *mut u8, view: Seq<u8>, set: Seq<u8>, old: Image, new: Image, origin: int, skip_empty: bool,
     slot: Seq<Option<*mut u8>>, next: Seq<Option<*mut u8>>, r: *mut u8) -> bool
 {
     if used as usize == 0 {
         r as usize == 0 && next == slot && new == old
     } else {
-        exists |p: TokenPointers| #[trigger] token_taken(used, view, set, old, new, skip_empty, p) &&
+        exists |p: TokenPointers| #[trigger] token_taken(used, view, set, old, new, origin, skip_empty, p) &&
             r == p.token.ptr && next == seq![Some(p.next.ptr)]
     }
 }
 
-/// The slot is read only if no string is given. If neither leads to a string, nothing
-/// else is used and nothing changes.
+pub(super) open spec fn slot_loan(given: *mut u8, raw_slot: *mut *mut u8, slot: Option<Extent<*mut u8>>, read: Extent<*mut u8>,
+    delim: *const u8, view: Seq<u8>, set: Seq<u8>, writer: Option<Extent<u8>>, reader: Extent<u8>, other: Extent<u8>,
+    same: bool, skip_empty: bool) -> bool {
+    let held = token_reader(slot, read);
+    let used = selected_input(given, held.image());
+    &&& held.start() == raw_slot && held.image().len() == 1
+    &&& (given as usize == 0 ==> held.image()[0] is Some)
+    &&& (used as usize != 0 ==> slot is Some && token_loan(used, delim, view, set, writer, reader, other, same, skip_empty))
+}
+
+pub(super) open spec fn token_frame(given: *mut u8, skip_empty: bool, view: Seq<u8>, set: Seq<u8>,
+    before: Option<Extent<u8>>, after: Option<Extent<u8>>, reader: Extent<u8>,
+    old_slot: Option<Extent<*mut u8>>, new_slot: Option<Extent<*mut u8>>, read: Extent<*mut u8>, r: *mut u8) -> bool {
+    let old = token_reader(before, reader);
+    let slot = token_reader(old_slot, read);
+    let used = selected_input(given, slot.image());
+    &&& (before is Some <==> after is Some) && (before is Some ==> before->0.start() == after->0.start())
+    &&& (old_slot is Some <==> new_slot is Some) && (old_slot is Some ==> old_slot->0.start() == new_slot->0.start())
+    &&& slot_effect(used, view, set, old.image(), token_reader(after, reader).image(), old.read_origin(used as *const u8),
+        skip_empty, slot.image(), token_reader(new_slot, read).image(), r)
+}
+
+/// A supplied string bypasses the initial slot load. A null saved pointer needs no write right.
 #[inline(always)]
-pub(super) unsafe fn token_slot(given: *mut u8, raw_slot: *mut *mut u8,
-    delimiter: *const u8, skip_empty: bool, Tracked(slot): Tracked<&mut Extent<*mut u8>>, Tracked(md): Tracked<&mut Extent<u8>>,
-    Ghost(view): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (r: *mut u8)
-    requires old(slot).start() == raw_slot, old(slot).image().len() == 1,
-        given as usize == 0 ==> old(slot).image()[0] is Some,
-        selected_input(given, old(slot).image()) as usize != 0 ==>
-            old(md).shows(selected_input(given, old(slot).image()) as *const u8, view) &&
-            ms.shows(delimiter, set) && terminated(view) && terminated(set)
-    ensures final(slot).start() == raw_slot,
-        slot_effect(selected_input(given, old(slot).image()), view, set, old(md).image(), final(md).image(),
-            skip_empty, old(slot).image(), final(slot).image(), r)
+pub(super) unsafe fn token_slot(given: *mut u8, raw_slot: *mut *mut u8, delimiter: *const u8, skip_empty: bool,
+    Tracked(slot): Tracked<&mut Option<Extent<*mut u8>>>, Tracked(read): Tracked<&Extent<*mut u8>>,
+    Tracked(md): Tracked<&mut Option<Extent<u8>>>, Tracked(rd): Tracked<&Extent<u8>>,
+    Ghost(view): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>, Ghost(same): Ghost<bool>) -> (r: *mut u8)
+    requires slot_loan(given, raw_slot, *old(slot), *read, delimiter, view, set, *old(md), *rd, *ms, same, skip_empty),
+    ensures token_frame(given, skip_empty, view, set, *old(md), *final(md), *rd, *old(slot), *final(slot), *read, r)
 {
-    let ghost held = if slot.image()[0] is Some { seq![slot.image()[0].unwrap()] } else { Seq::empty() };
-    let used = if given as usize == 0 { load(raw_slot as *const *mut u8, 0, Tracked(&*slot), Ghost(held)) } else { given };
+    let tracked current = match &*slot { Some(w) => w, None => read };
+    let ghost held = if current.image()[0] is Some { seq![current.image()[0].unwrap()] } else { Seq::empty() };
+    let used = if given as usize == 0 { load(raw_slot as *const *mut u8, 0, Tracked(current), Ghost(held)) } else { given };
     if used as usize == 0 {
         return core::ptr::null_mut();
     }
-    let p = unsafe { token_pointers(used, delimiter, skip_empty, Tracked(&mut *md), Ghost(view), Tracked(ms), Ghost(set)) };
-    store(raw_slot, 0, p.next.ptr, Tracked(&mut *slot));
-    proof { assert(slot.image() =~= seq![Some(p.next.ptr)]); }
+    let p = unsafe { token_pointers(used, delimiter, skip_empty, Tracked(&mut *md), Tracked(rd), Ghost(view), Tracked(ms), Ghost(set), Ghost(same)) };
+    let tracked writer = slot.tracked_borrow_mut();
+    store(raw_slot, 0, p.next.ptr, Tracked(&mut *writer));
+    proof { assert(writer.image() =~= seq![Some(p.next.ptr)]); }
     p.token.ptr
 }
 }

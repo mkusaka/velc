@@ -129,7 +129,21 @@ static TOKEN: AtomicPtr<c_char> = AtomicPtr::new(null_mut());
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub unsafe extern "C" fn strtok(s: *mut c_char, delimiters: *const c_char) -> *mut c_char {
     let mut continuation = TOKEN.load(Ordering::Relaxed);
-    let token = unsafe { strtok_r(s, delimiters, &mut continuation) };
+    let token = unsafe {
+        strtok_r(
+            s,
+            delimiters,
+            &mut continuation,
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Tracked::assume_new(),
+            Ghost::assume_new(),
+            Ghost::assume_new(),
+        )
+    };
     TOKEN.store(continuation, Ordering::Relaxed);
     token
 }

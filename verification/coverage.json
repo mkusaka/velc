@@ -609,11 +609,11 @@
   {
     "symbols": [
       "strsep",
-      "strtok_r",
-      "strtok"
+      "strtok_r"
     ],
     "classification": "checked-logic",
     "anchors": [
+      "strings::extended::strsep", "strings::extended::strtok_r",
       "strings::verified_scan::scan_set",
       "strings::verified_scan::scan_reject",
       "strings::verified_scan::materialize",
@@ -623,9 +623,9 @@
       "extent::load",
       "extent::store"
     ],
-    "property": "Skip policy, token and continuation, exact delimiter update and logical slot transition.",
-    "trust": "Pointer slot reads/writes and global atomic serialization are external.",
-    "remaining": "Model concurrent tokenizer state, alias rules and slot memory ownership."
+    "property": "Skip policy, token and continuation provenance, and the exact delimiter and continuation-slot updates.",
+    "trust": "I36 lends the slot and the selected input. I14, I16 and U3 apply, with O2/O3/O6 and the existing target scanner assumptions.",
+    "remaining": "The global atomic state of strtok is not part of this entry claim."
   },
   {
     "symbols": [
