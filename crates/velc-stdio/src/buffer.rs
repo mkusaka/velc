@@ -202,6 +202,7 @@ proof fn moved(c: Cursors, bytes: Bytes, rpos: *mut u8)
     assert(bytes.holds(c.rpos, c.floor@.addr as int, c.rend@.addr as int));
     assert forall |a: int| c.floor@.addr <= a < c.rend@.addr implies
         #[trigger] bytes.at.dom().contains(a) && bytes.at[a].ptr() == there(rpos, a) by {
+        assert(bytes.at.dom().contains(a));
         assert(bytes.at[a].ptr() == there(c.rpos, a));
         assert(there(c.rpos, a) == there(rpos, a));
     }
