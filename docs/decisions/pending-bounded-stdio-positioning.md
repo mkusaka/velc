@@ -14,6 +14,9 @@ backing storage. Include the other live FILE-frame harnesses in focus.
 Wrong bodies cover seek origin, position word selection, signed tell
 result and a write on tell failure.
 
-Do not promote these names until both targets pass the exact checks.
+Trial 53284953199 stopped on an ambiguous buffer pointer cast and a
+missing unsafe block for an owned FILE buffer view. These are compile
+failures, not refusals. Do not promote the names until both targets pass
+the exact checks.
 The C ABI, valid caller storage and native checker assumptions in
 `docs/assumptions.md` apply. No new runtime code or trust.

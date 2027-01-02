@@ -282,7 +282,7 @@ fn stream_setup() {
     let mut room = [MaybeUninit::<u8>::uninit(); 34];
     room[pos].write(old);
     let (buf, size) = if backed {
-        (room.as_mut_ptr().wrapping_add(1).cast(), size % 33)
+        (room.as_mut_ptr().wrapping_add(1).cast::<u8>(), size % 33)
     } else {
         (ptr::without_provenance_mut(address), size)
     };
@@ -582,7 +582,7 @@ fn positioning() {
     }
     let at = usize::from(kani::any::<u8>() & 7);
     assert!(
-        crate::buffer::bounded_image::image(file.buffer())[at] == expect[at]
+        crate::buffer::bounded_image::image(unsafe { file.buffer() })[at] == expect[at]
             && file.flags.get() == next_flags
     );
     frame(&file, next_meta, after);

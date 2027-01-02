@@ -12,7 +12,7 @@ from elf import defined_export, refuse
 
 COLLATION = {'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l'}
 HOSTED_STRINGS = {'stpcpy': '__stpcpy', 'stpncpy': '__stpncpy', 'strchrnul': '__strchrnul', 'memrchr': '__memrchr'}
-PRIVATE = {'__velc_equal', '__velc_self', '__qsort_r', '__gmtime_r', '__fstat', '__fstatat', *HOSTED_STRINGS.values()}
+PRIVATE = {'__velc_equal', '__velc_self', '__qsort_r', '__gmtime_r', '__fstat', '__fstatat', '__ptsname_r', *HOSTED_STRINGS.values()}
 WIDE = {'wctype_l': '__wctype_l', 'wctrans_l': '__wctrans_l'}
 WIDE.update({f'isw{kind}_l': f'__isw{kind}_l' for kind in
              'alnum alpha blank cntrl ctype digit graph lower print punct space upper xdigit'.split()})
@@ -22,7 +22,7 @@ LEGACY = {
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
     'endnetent': 'endhostent', 'setnetent': 'sethostent', 'qsort_r': '__qsort_r',
     'gmtime_r': '__gmtime_r', 'fpurge': '__fpurge', 'fstat': '__fstat', 'fstatat': '__fstatat',
-    '__freelocale': 'freelocale', 'uselocale': '__uselocale',
+    '__freelocale': 'freelocale', 'uselocale': '__uselocale', 'ptsname_r': '__ptsname_r',
     **COLLATION, **HOSTED_STRINGS,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
     'pthread_self': '__velc_self', 'thrd_current': '__velc_self',
