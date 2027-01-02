@@ -13,5 +13,10 @@ Keep mapping, tzset globals, signed weekday and wrapped day semantics.
 The contracts still state the March-based Gregorian formula. Prove
 January-relative offsets and preserve the existing transition/year
 controls, adding a wrong post-February leap offset and a leap-February
-runtime case. Measure numeric size and date lookup speed before
-adoption; this uses no new C hook or trusted body.
+runtime case. Measure link size and date lookup speed before adoption;
+this uses no new C hook or trusted body.
+
+The first expanded fixture (53275844238) stopped at the original fixed
+output-size guard. Keep the original matrix exactly; exercise six leap
+boundary rows in a separate mode with its own output-size and musl
+comparison checks.
