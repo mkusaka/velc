@@ -3881,6 +3881,7 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::wide::wcsnlen",
+      "extent::Extent::empty",
       "strings::wide::width",
       "strings::wide::length"
     ],

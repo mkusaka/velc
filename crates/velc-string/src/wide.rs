@@ -1067,8 +1067,10 @@ unsafe extern "C" fn wcsnlen(s: *const i32, n: usize,
     requires n != 0 ==> ma is Some && ma->0.shows(s, a) && z(a, n),
     ensures r <= n, n != 0 ==> prefix(a, r as int), r < n ==> r < a.len() && a[r as int] == 0,
 {
-    if n == 0 { return 0; }
-    unsafe { length(s, n, Tracked(ma.tracked_unwrap()), Ghost(a)) }
+    let ghost view = if n == 0 { Seq::empty() } else { a };
+    let tracked empty = Extent::empty(s as *mut i32);
+    let tracked words = if n == 0 { &empty } else { ma.tracked_unwrap() };
+    unsafe { length(s, n, Tracked(words), Ghost(view)) }
 }
 }
 

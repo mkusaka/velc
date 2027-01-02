@@ -56,6 +56,14 @@ impl<T> Extent<T> {
             0 <= i < self.n ==> self.cells.dom().contains(i) && self.cells[i].ptr() == place(self.base, i)
     }
 
+    /// A zero-length extent does not own a cell, even at an arbitrary address.
+    pub(crate) proof fn empty(p: *mut T) -> (tracked r: Self)
+        ensures r.start() == p, r.image().len() == 0,
+    {
+        assert(0 * width_of::<T>() == 0) by(nonlinear_arith);
+        Self { cells: Map::tracked_empty(), base: p, n: 0 }
+    }
+
     /// The pointer to the first element.
     pub(crate) closed spec fn start(self) -> *mut T {
         self.base
