@@ -12,6 +12,11 @@ contract says only how long it is. Readers can share the bytes; no caller
 array object type, alignment beyond a byte, or extra storage is required.
 U3 erases the permission, with no change to the names or return ABI.
 
+Trial 53332066021 rejected private specification references from public
+C contracts on x86-64; make the predicates public, closed and inline.
+On AArch64 the scoped job must select `net`, not the x86-64 `net_unit`.
+Neither first job reached differential testing.
+
 Reject wrong entry results and a read one byte beyond the four-octet extent.
 Run the pinned integer matrix and read-only guard fixture in native static
 executables and under both interpreters with the same PIE. Check archive and

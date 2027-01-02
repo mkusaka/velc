@@ -59,11 +59,13 @@ fn encode32(x:u64)->(r:(u8,u8,u8,u8))
         requires a as u64==(x>>24)&255, b as u64==(x>>16)&255, c as u64==(x>>8)&255, d as u64==x&255;
     (a,b,c,d)
 }
-spec fn big16(s: [u8; 2]) -> int {
+#[inline(always)]
+pub closed spec fn big16(s: [u8; 2]) -> int {
     256 * s[0] as int + s[1] as int
 }
 
-spec fn big32(s: [u8; 4]) -> int {
+#[inline(always)]
+pub closed spec fn big32(s: [u8; 4]) -> int {
     0x1000000 * s[0] as int + 0x10000 * s[1] as int + 256 * s[2] as int + s[3] as int
 }
 
