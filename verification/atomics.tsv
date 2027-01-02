@@ -192,7 +192,7 @@ velc-rt/src/loaded.rs	__velc_ld_publish	DYNAMIC	store	1	Release	-	-	-	-	-	-	-	-	
 velc-rt/src/loaded.rs	__velc_ld_publish	STARTUP	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	futex_wait	{&__velc_interrupts}	load	1	Relaxed	plain volatile __timedwait_cp:__eintr_valid_flag	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	pause	-	dmb ish (AArch64) via arch::pause	1	full barrier	-	-	-	-	-	-	-	-	-
-velc-sem/src/standalone.rs	read	s.value	load	1	SeqCst	plain volatile sem_getvalue/sem_post:__val[0]	-	-	-	-	-	-	-	-
+velc-sem/src/standalone.rs	read	s.value	load	1	SeqCst	plain volatile sem_getvalue/sem_post:__val[0]	-	-	-	-	-	-	-	results:bounded sem::observe_count (one loaded word)
 velc-sem/src/standalone.rs	read_waiters	s.waiters	load	1	SeqCst	plain volatile sem_post/sem_timedwait:__val[1]	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	try_take	s.value	load	1	SeqCst	plain volatile sem_trywait:__val[0]	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	try_take	s.value	compare_exchange_weak	1	SeqCst/SeqCst	full/full sem_trywait:a_cas	-	-	-	-	-	-	-	-

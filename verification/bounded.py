@@ -35,7 +35,7 @@ HARNESSES = {
     "makeshim": "terminal_name login_name tty_name",
     "dirfd": "io::all io::third_descriptor io::is_terminal io::descriptor_mode io::process_break io::legacy_device io::directory_records "
              "directory::metadata directory::closes_handle directory::sets_position",
-    "ipc": "all semaphores",
+    "ipc": "all semaphores file_key",
     "event": "all size word_io",
     "execpath": "all resource_limits",
     "filexfer": "all",
@@ -50,7 +50,7 @@ HARNESSES = {
     "netdb": "empty_databases",
     "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers "
               "signal::group_signal signal::change_mask signal::legacy_mask signal::suspend signal::alt_stack error_slots",
-    "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base",
+    "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base stat_compat",
     "posixmq": "all",
     "postimer": "all",
     "process": "all",
@@ -62,6 +62,7 @@ HARNESSES = {
     "rt": "all closing second_descriptor write_at",
     "scan": "scanner::window scanner::decimal_field",
     "search": "queue_links linear_search table_of_any_keys table_grows",
+    "sem": "initialize destroy observe_count",
     "spawn": "attributes actions::init_list actions::descriptor_actions",
     "stdio": "streams::stdio_ext::native_words streams::stdio_ext::buffer_config streams::stdio_ext::flush_all "
              "streams::stdio_ext::unread_window streams::stdio_ext::discard_windows streams::stdio_ext::set_error_bit",
@@ -75,7 +76,7 @@ HARNESSES = {
     "thread_unit": "c11_sleep c11_yield reads_self cleanup_record",
     "vector": "all write_at with_flags timed_waits",
     "wait": "queue_keeps_the_order",
-    "wctype": "locales",
+    "wctype": "locales byte_conversions",
     "xattr": "all",
 }
 # These need 2 to 20 minutes each and run only if they are named.
@@ -113,6 +114,7 @@ X86 = {
     "rt": HARNESSES["rt"],
     "scan": HARNESSES["scan"],
     "search": HARNESSES["search"],
+    "sem": HARNESSES["sem"],
     "spawn": HARNESSES["spawn"],
     "stdio": HARNESSES["stdio"],
     "strtod": "scaled::quarters",
@@ -125,7 +127,7 @@ X86 = {
     "thread_unit": HARNESSES["thread_unit"],
     "vector": HARNESSES["vector"],
     "wait": "queue_keeps_the_order",
-    "wctype": "locales",
+    "wctype": HARNESSES["wctype"],
     "xattr": "all",
 }
 
@@ -154,6 +156,7 @@ COMPLETE = {
     "execpath": {"resource_limits": "getrlimit"},
     "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat", "descriptor_owner": "fchown"},
     "fsstat": {"native": "stat_native fstat_native", "filesystem_view": "statvfs fstatvfs"},
+    "ipc": {"file_key": "ftok"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
               "linux::polling": "poll", "locks::close_flags": "posix_close"},
     "netdb": {"empty_databases": "sethostent endhostent setservent endservent"},
@@ -178,9 +181,11 @@ COMPLETE = {
                         "pthread_mutexattr_getpshared pthread_condattr_getclock pthread_condattr_getpshared "
                         "pthread_barrierattr_getpshared"},
     "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime", "delays": "sleep usleep", "alarms": "alarm",
-              "link_target": "readlink readlinkat", "utc_base": "timespec_get"},
+              "link_target": "readlink readlinkat", "utc_base": "timespec_get",
+              "stat_compat": "__xstat __lxstat __fxstat __fxstatat"},
     "procfd": {"wait_any": "wait3"},
     "quad": {"parts": "creall cimagl conjl cprojl"},
+    "sem": {"initialize": "sem_init", "destroy": "sem_destroy", "observe_count": "sem_getvalue"},
     "spawn": {"attributes": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
                             "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
                             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
@@ -204,6 +209,7 @@ COMPLETE = {
     "thread_unit": {"c11_sleep": "thrd_sleep", "c11_yield": "thrd_yield",
                     "reads_self": "__velc_self", "cleanup_record": "_pthread_cleanup_push _pthread_cleanup_pop"},
     "vector": {"timed_waits": "ppoll pselect"},
+    "wctype": {"byte_conversions": "btowc wctob"},
 }
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
 HARMLESS = {
@@ -308,6 +314,21 @@ ROWS = [
      "thread_setters", ("velc-c", "r == want && new[at] == expected[at]")),
     ("velc-c", "pthread.rs", "update_word(a, WordAttr::Kind, n, 0)", "update_word(a, WordAttr::Kind, n & 1, 0)",
      "word_attributes", ("velc-c", "r == want && a == if want == 0 { new } else { old }")),
+    ("wctype", "standalone.rs", "btow(c as u8, c == -1,", "btow(c as u8, false,",
+     "byte_conversions", ("wctype", "btowc follows musl's byte and EOF policy")),
+    ("wctype", "standalone.rs", "wtob(c, unsafe { __ctype_get_mb_cur_max() } == 1)", "wtob(c, true)",
+     "byte_conversions", ("wctype", "wctob follows musl's code-unit policy")),
+    ("ipc", "standalone.rs", "key_bits(st.ino, st.dev, id as u32)", "key_bits(st.dev, st.ino, id as u32)",
+     "file_key", ("ipc", "ftok joins the inode, device and project bits")),
+    ("sem", "standalone.rs", "unsafe { place(p, count, waiters, flag, inv) };", "unsafe { place(p, count, waiters, flag ^ 128, inv) };",
+     "initialize", ("sem", "sem_init writes only the three musl words")),
+    ("sem", "standalone.rs", "fn sem_destroy(_p: *mut Sem) -> (r: i32)\n    ensures r == 0,\n{\n    0\n}",
+     "fn sem_destroy(_p: *mut Sem) -> (r: i32)\n    ensures r == 0,\n{\n    -1\n}",
+     "destroy", ("sem", "sem_destroy is a no-op")),
+    ("sem", "standalone.rs", "unsafe { store(out, value) };", "unsafe { store(out, value ^ 1) };",
+     "observe_count", ("sem", "sem_getvalue drops the waiter bit")),
+    ("posix", "posix.rs", "unsafe { __fstatat(fd, path, out, flags) }", "unsafe { __fstatat(fd, path, out, flags ^ 0x100) }",
+     "stat_compat", ("posix", "legacy stat forwards to the matching C entry")),
     ("posix", "posix.rs", "(old_fd, old, new_fd, new);", "(new_fd, old, old_fd, new);", "all", REGISTER),
     ("posixmq", "standalone.rs", "mq_timedsend(fd, msg, len, prio, core::ptr::null())", "mq_timedsend(fd, msg, len, 0, core::ptr::null())", "all", REGISTER),
     ("process", "standalone.rs", "ret(raw(\n        61,\n        pid_arg(pid) as usize,\n        status as usize,\n        options as usize,\n        usage as usize,\n        0,\n    ))",

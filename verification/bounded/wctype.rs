@@ -2,6 +2,34 @@
 //! classes themselves are compared with musl in `tests/aarch64/every`.
 use super::*;
 
+// musl src/multibyte/{btowc,wctob,internal.h}; locales allow one or four bytes.
+static mut LOCALE_WIDTH: usize = 0;
+unsafe extern "C" fn locale_width() -> usize {
+    unsafe { LOCALE_WIDTH }
+}
+
+#[kani::proof]
+#[kani::stub(crate::__ctype_get_mb_cur_max, locale_width)]
+fn byte_conversions() {
+    let (byte_input, wide_input, single): (i32, u32, bool) = kani::any();
+    unsafe { LOCALE_WIDTH = if single { 1 } else { 4 } };
+    let byte = byte_input as u8;
+    let codepoint = if byte < 128 {
+        u32::from(byte)
+    } else if single && byte_input != -1 {
+        0xdfff & (byte as i8 as i32 as u32)
+    } else {
+        u32::MAX
+    };
+    kani::assert(btowc(byte_input) == codepoint, "btowc follows musl's byte and EOF policy");
+    let low_byte = if wide_input < 128 || (single && wide_input.wrapping_sub(0xdf80) < 128) {
+        i32::from(wide_input as u8)
+    } else {
+        -1
+    };
+    kani::assert(wctob(wide_input) == low_byte, "wctob follows musl's code-unit policy");
+}
+
 /// One answer for one question, in place of the search in the table.
 static mut ASKED: [(u32, usize); 2] = [(0, 0); 2];
 static mut COUNT: usize = 0;

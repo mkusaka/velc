@@ -248,6 +248,84 @@ fn utc_base() {
     }
 }
 
+// musl src/stat/__xstat.c ignores the version and calls the matching C entry.
+static mut OLD_STAT: Option<(u8, i32, usize, usize, i32)> = None;
+static mut STAT_ERROR: Option<i32> = None;
+static mut STAT_BEFORE: i32 = 0;
+static mut STAT_BYTE: (usize, u8) = (0, 0);
+
+unsafe fn stat_reply(kind: u8, fd: i32, path: *const core::ffi::c_char, out: *mut Stat, flags: i32) -> i32 {
+    unsafe {
+        let previous = OLD_STAT;
+        assert!(previous.is_none() && calls::ERRNO == STAT_BEFORE);
+        OLD_STAT = Some((kind, fd, path.addr(), out.addr(), flags));
+        if let Some(error) = STAT_ERROR {
+            calls::ERRNO = error;
+            -1
+        } else {
+            let (at, byte) = STAT_BYTE;
+            out.cast::<u8>().add(at).write(byte);
+            0
+        }
+    }
+}
+
+unsafe extern "C" fn stat_path(path: *const core::ffi::c_char, out: *mut Stat) -> i32 {
+    unsafe { stat_reply(0, 0, path, out, 0) }
+}
+unsafe extern "C" fn stat_link(path: *const core::ffi::c_char, out: *mut Stat) -> i32 {
+    unsafe { stat_reply(1, 0, path, out, 0) }
+}
+unsafe extern "C" fn stat_fd(fd: i32, out: *mut Stat) -> i32 {
+    unsafe { stat_reply(2, fd, core::ptr::null(), out, 0) }
+}
+unsafe extern "C" fn stat_at(fd: i32, path: *const core::ffi::c_char, out: *mut Stat, flags: i32) -> i32 {
+    unsafe { stat_reply(3, fd, path, out, flags) }
+}
+
+#[kani::proof]
+#[kani::stub(crate::posix::stat, stat_path)]
+#[kani::stub(crate::posix::lstat, stat_link)]
+#[kani::stub(crate::posix::__fstat, stat_fd)]
+#[kani::stub(crate::posix::__fstatat, stat_at)]
+#[kani::stub(crate::posix::__errno_location, calls::errno)]
+fn stat_compat() {
+    use calls::Argument;
+    let (fd, flags, version, before): (i32, i32, i32, i32) = kani::any();
+    let path: *const core::ffi::c_char = Argument::free();
+    let kind = kani::any::<u8>() & 3;
+    let error = calls::possible_errno();
+    let (sample, byte, old): (u8, u8, u8) = kani::any();
+    let written = usize::from(sample) % size_of::<Stat>();
+    let at = usize::from(kani::any::<u8>()) % 160;
+    let mut bytes = core::mem::MaybeUninit::<[u64; 20]>::uninit();
+    const _: () = assert!(size_of::<Stat>() <= 144 && align_of::<Stat>() <= 8);
+    unsafe {
+        let p = bytes.as_mut_ptr().cast::<u8>();
+        p.add(at).write(old);
+        let out = p.add(8).cast::<Stat>();
+        STAT_ERROR = error;
+        STAT_BEFORE = before;
+        STAT_BYTE = (written, byte);
+        calls::ERRNO = before;
+        let result = match kind {
+            0 => __xstat(version, path, out),
+            1 => __lxstat(version, path, out),
+            2 => __fxstat(version, fd, out),
+            _ => __fxstatat(version, fd, path, out, flags),
+        };
+        let got = OLD_STAT;
+        let descriptor = if kind < 2 { 0 } else { fd };
+        let pathname = if kind == 2 { 0 } else { path.addr() };
+        let options = if kind == 3 { flags } else { 0 };
+        kani::assert(got == Some((kind, descriptor, pathname, out.addr(), options)),
+                     "legacy stat forwards to the matching C entry");
+        assert!(p.add(at).read() == if error.is_none() && at == 8 + written { byte } else { old });
+        assert!(result == if error.is_some() { -1 } else { 0 });
+        assert!(calls::ERRNO == error.unwrap_or(before));
+    }
+}
+
 /// The older call takes no flags.
 #[kani::proof]
 #[kani::unwind(8)]
