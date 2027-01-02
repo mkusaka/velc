@@ -1052,10 +1052,10 @@ def main():
         unit, _, harness = name.partition("::")
         if not (enabled(args.arch, unit, harness, args.long) or args.harnesses and enabled(args.arch, unit, harness, True)):
             cli.error(f"{name} is not listed for {args.arch}")
-    if not names:
-        cli.error(f"no harnesses selected for {args.arch}")
     if not (args.harnesses or args.long):
         names = part_of(names, os.environ.get("BOUNDED_PART") or "0/1")
+    if not names:
+        cli.error(f"no harnesses selected for {args.arch}")
 
     def good(name):
         unit, harness = name.split("::", 1)

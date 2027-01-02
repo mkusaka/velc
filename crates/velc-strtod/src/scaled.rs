@@ -496,8 +496,8 @@ mod exact_cut80 {
     use vstd::prelude::*;
 
     verus! {
-    // Only the certificate is used as a proof of the answer. The shared scaled
-    // kernel proposes a candidate without changing the binary32/64 route.
+    // Only the certificate is used as a proof of the answer. candidate80
+    // proposes one integer quotient without changing the binary32/64 route.
     #[inline(always)]
     pub(super) fn pow5(n: u32) -> (r: u64)
         requires n <= 27,

@@ -419,7 +419,8 @@ reallocation retirement, privilege handling, GP advancement, reserved
 signals, static PIE relocation, dynamic relocation and jump return normalization. Each must fail before object emission.
 These tests do not imply that every possible misuse of a verifier is caught.
 
-The trusted computing base includes the verifier and its libraries, Rust/LLVM,
+The trusted computing base includes the verifier and its libraries, Kani with CBMC
+and its solvers (CaDiCaL, Kissat) for the bounded checks, Rust/LLVM,
 assembler and linker, CPU, machine ABI and kernel; foreign memory must remain
 valid, stable and appropriately non-overlapping. No concurrent conflicting
 access, MMIO, invalid pointers or misuse of the allocation family is in scope.
