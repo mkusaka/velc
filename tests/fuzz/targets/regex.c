@@ -88,22 +88,59 @@ static int refers_without_end(const unsigned char *p, size_t n, int cflags)
  *   \(\(\2*\)*a\)*              5 / 10      0.0003 / 0.3  never
  *   \(\(\2*\)*a\)**             5 / 7       0.08 / 16     never
  *   \(\(\2*\)*a\)***            4 / 5       0.09 / 2.9    never
- *   \(\2\(\|\)\|\w\)**\1*      5 / 7       0.01 / 2.4    never from 2 characters on */
+ *   \(\2\(\|\)\|\w\)**\1*      5 / 7       0.01 / 2.4    never from 2 characters on
+ * With a self-reference and two grouped .* siblings, 2 bytes took 0.011–0.020 s, but
+ * 3 did not end within 4 s on either CPU (53269914385). A required final literal in
+ * the repeated group moved the cliff to 4 bytes. With three stacked stars after a
+ * self-referencing group, even 1 byte took 1.55–2.81 s. For the slow inputs musl ran
+ * out of memory under a 1 GiB cap rather than returning a match result. */
 static size_t changes_itself(const unsigned char *p, size_t n, int cflags)
 {
 	int extended = !!(cflags & REG_EXTENDED), early = 0, repeats = 0, references = 0;
 	unsigned char closed[201] = {0};
-	size_t open[200], depth = 0, groups = 0;
+	struct group { size_t name, body, dots; int self, alternative; } open[200];
+	size_t depth = 0, groups = 0, limit = 24, bracket = 0;
+	int literal = 0;
 	for (size_t i = 0; i < n; i++) {
 		int plain = p[i] != '\\' || i + 1 == n;
+		size_t token = i;
 		i += !plain;
 		repeats += p[i] == '*' ? plain : (p[i] == '+' || p[i] == '{') && plain == extended;
-		if (p[i] == '(' && plain == extended && depth < 200) open[depth++] = ++groups;
-		if (p[i] == ')' && plain == extended && depth) closed[open[--depth]] = 1;
-		if (!plain && p[i] >= '1' && p[i] <= '9') references++, early |= !closed[p[i] - '0'];
+		if (plain && p[i] == '[' && i >= bracket) {
+			bracket = i;
+			alike(p, n, &bracket);
+			bracket++;
+		}
+		if (i >= bracket && p[i] == '(' && plain == extended && depth < 200)
+			open[depth++] = (struct group){++groups, i + 1, 0, 0, 0};
+		if (i >= bracket && p[i] == ')' && plain == extended && depth) {
+			struct group g = open[--depth];
+			closed[g.name] = 1;
+			if (g.self && i + 1 < n && p[i + 1] == '*') {
+				repeats += g.dots;
+				if (i + 3 < n && p[i + 2] == '*' && p[i + 3] == '*') limit = 0;
+				else if (g.dots >= 2) {
+					size_t bound = 2 + (literal && !g.alternative);
+					if (bound < limit) limit = bound;
+				}
+			}
+			if (depth) {
+				int dot = token == g.body + 2 && p[g.body] == '.' && p[g.body + 1] == '*';
+				open[depth - 1].dots += g.dots + dot;
+				open[depth - 1].self |= g.self;
+			}
+		}
+		if (i >= bracket && depth && p[i] == '|' && plain == extended) open[depth - 1].alternative = 1;
+		if (!plain && p[i] >= '1' && p[i] <= '9') {
+			size_t name = p[i] - '0';
+			references++, early |= !closed[name];
+			if (i >= bracket && depth && name <= groups && !closed[name]) open[depth - 1].self = 1;
+		}
+		literal = plain && i >= bracket && ((p[i] >= 'a' && p[i] <= 'z') || (p[i] >= 'A' && p[i] <= 'Z') || (p[i] >= '0' && p[i] <= '9'));
 	}
 	if (!early || !repeats) return 24;
-	return repeats > 6 ? 3 : repeats > 4 ? 4 : repeats > 2 || references > 1 ? 5 : 10;
+	size_t bound = repeats > 6 ? 3 : repeats > 4 ? 4 : repeats > 2 || references > 1 ? 5 : 10;
+	return limit < bound ? limit : bound;
 }
 /* With REG_ICASE a range has a transition for each letter in it, so one that goes to a character
  * above 127 has more than a thousand, and each step looks at all of them. Seconds as above for
