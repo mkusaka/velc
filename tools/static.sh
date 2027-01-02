@@ -35,6 +35,7 @@ build_one() {
     if [[ $module == thread_unit ]]; then unit=thread; fi
     if [[ $module == net_unit ]]; then unit=net; fi
     opts=(--crate-name "velc_$module" "${flags[@]}" "$path")
+    if [[ $module == strtod ]]; then opts+=(-Cforce-unwind-tables=no); fi
     rustfmt --edition 2024 --check "$path"
     clippy-driver "${opts[@]}" "${plain[@]}" "${deps[@]}" -o "$stage/lint-$unit.o"
     local -a verify_mode=()
