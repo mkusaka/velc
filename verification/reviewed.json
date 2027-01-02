@@ -3446,10 +3446,10 @@
     "sha256": "f353fe56423e2e396631759be5786aaeee807bb6dec2310c6c7770f028c22155"
   },
   "crates/velc-regex/src/ast.rs": {
-    "sha256": "f6e71285843dd49acb315ed68a2345ad9cdd668189891e2930b08756fd4b904f"
+    "sha256": "eb1a5e7d017d6b8ac71bd258e8e175a41c325afa174dfff15365fc40eaa3a90c"
   },
   "crates/velc-regex/src/backtrack.rs": {
-    "sha256": "96fef4650b331ca7f34c1b739a8aedff9817fc5ea611b09c0ef1a97d58be7535"
+    "sha256": "5879db5b3446345d1d9c217d48fc8e6bc9d9dde463e385a7b2a0fe7e2745a2f9"
   },
   "crates/velc-regex/src/bounds.rs": {
     "sha256": "395b9ac7ec84d29f827eaa145091af3f3b5645fd8b43adc5393b9d617515f949"
