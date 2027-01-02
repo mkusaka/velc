@@ -237,7 +237,7 @@ unsafe extern "C" fn __fseterr(p: *const u8, Tracked(flags): Tracked<&mut Points
     ensures final(flags).ptr() == old(flags).ptr(), final(flags).is_init(),
         final(flags).value() == old(flags).value() | ERROR_BIT,
 {
-    let f = read_field(p, FLAG_OFFSET, Tracked(&*flags));
+    let f = read_field::<u32>(p, FLAG_OFFSET, Tracked(&*flags));
     let at = p.with_addr(p.addr() + FLAG_OFFSET) as *mut u32;
     ptr_mut_write(at, Tracked(flags), f | ERROR_BIT);
 }
