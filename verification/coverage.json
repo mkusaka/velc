@@ -364,7 +364,7 @@
       "strings::verified_scan::byte_position"
     ],
     "property": "Least occurrence or absence for terminated strings, including the short-window path. Critical factorization in opposite orders and safe jumps for long needles. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; prefix filters, NUL discovery and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
-    "trust": "I14 permits overlapping initialized views; U3 erases their loans. O2/O9 bind the actual scalar addresses and bytes, I16 and V6/V7 cover the page-local prefix filter, and V10 covers Arm's two endpoint windows.",
+    "trust": "I14 permits overlapping initialized views; U3 erases their loans. O2/O9 bind the actual scalar addresses and bytes, I16 and V6/V7 cover the page-local prefix filter, and V12 covers Arm's two endpoint windows.",
     "remaining": "No instruction-count or timing theorem; NUL discovery and prefix-filter loads are outside the pair count."
   },
   {
@@ -384,7 +384,7 @@
       "strings::verified_scan::byte_position"
     ],
     "property": "Least occurrence or absence in bounded byte windows, including embedded NUL. Critical factorization in opposite orders and safe jumps. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; prefix filters and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
-    "trust": "O2/O9 bind the actual scalar reads, U3 erases the loans, I16/V6 cover the SSE2 prefix filter, and V10 covers Arm's two endpoint windows. The common scanner's views require initialized bytes.",
+    "trust": "O2/O9 bind the actual scalar reads, U3 erases the loans, I16/V6 cover the SSE2 prefix filter, and V12 covers Arm's two endpoint windows. The common scanner's views require initialized bytes.",
     "remaining": "Partial for C object representations: an initialized byte loan cannot describe indeterminate padding. Empty and longer needles do not need a byte loan. No instruction-count or timing theorem."
   },
   {

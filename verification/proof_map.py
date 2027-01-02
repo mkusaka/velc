@@ -1242,7 +1242,8 @@ def check_result_slice_premises(right):
     for arch in ledger.ARCHES:
         for name in ("strstr", "strcasestr"):
             _, safety, result, _, used = right.verdicts(name, arch)
-            if (safety, result) != (PROVEN, PROVEN) or not {"I14", "O2", "O9", "U3"} <= set(used.split()):
+            need = {"I14", "O2", "O9", "U3"} | ({"V12"} if arch == "aarch64" else set())
+            if (safety, result) != (PROVEN, PROVEN) or not need <= set(used.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks the checked text-search result")
         if right.verdicts("memmem", arch)[2] == PROVEN:
             raise SystemExit(f"--test: memmem on {arch} still excludes indeterminate padding")
