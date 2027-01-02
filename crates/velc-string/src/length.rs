@@ -17,9 +17,9 @@ pub(crate) type Rights = Map<int, vstd::raw_ptr::PointsTo<u8>>;
 verus! {
 pub(crate) open spec fn scan_lanes(m: Rights, p: *const u8, view: Seq<u8>, from: int) -> bool {
     &&& 0 <= from
-    &&& forall|i: int| #![trigger m.dom().contains(from+i)] #![trigger m[from+i]]
-        0 <= i < view.len() ==> m.dom().contains(from+i) &&
-        m[from+i].ptr() == place(p as *mut u8, i) && m[from+i].is_init() && m[from+i].value() == #[trigger] view[i]
+    &&& forall|j: int| #![trigger m.dom().contains(j)] #![trigger m[j]]
+        from <= j < from + view.len() ==> m.dom().contains(j) &&
+        m[j].ptr() == place(p as *mut u8, j-from) && m[j].is_init() && m[j].value() == view[j-from]
 }
 
 pub(crate) open spec fn scan_right(m: Rights, p: *const u8, view: Seq<u8>) -> bool {
@@ -39,6 +39,7 @@ pub(super) proof fn scan_cell(m: Rights, p: *const u8, view: Seq<u8>, from: int,
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
     crate::caller::layouts();
     assert(m.dom().contains(from+i));
+    assert(m[from+i].ptr() == place(p as *mut u8, i));
 }
 
 pub(crate) open spec fn covers(view: Seq<u8>, limit: usize) -> bool {
