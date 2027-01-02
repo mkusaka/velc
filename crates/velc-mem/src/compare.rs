@@ -742,6 +742,17 @@ unsafe fn group_absent(c: &Span, p: usize, byte: u8) -> (r: bool)
             #[trigger] byte_mark(mask, j) == hit(c, p + j, byte) by {
             assert(loan.key_reads(block@.addr + j));
         }
+        if mask == 0 {
+            assert forall |k: int| p <= k < p + 16 implies !#[trigger] hit(c, k, byte) by {
+                assert(!byte_mark(mask, k - p));
+            }
+            assert(absent(c, p as int, p + 16, byte));
+        } else if absent(c, p as int, p + 16, byte) {
+            assert forall |j: int| 0 <= j < 16 implies !#[trigger] byte_mark(mask, j) by {
+                assert(!hit(c, p + j, byte));
+            }
+            assert(mask == 0);
+        }
     }
     mask == 0
 }

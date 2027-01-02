@@ -3695,6 +3695,7 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    ("core", STRING + "verified_scan.rs", "group_lacks", "arm_key_mask(p, c,", "arm_key_mask(p, c ^ 1,"),
     ("core", STRING + "verified_copy.rs", "put16", "if k == 16 { 16 }", "if k == 16 { 4 }"),
     ("core", STRING + "wide.rs", "zero_marks", "zero_words(block, Ghost(p)",
      "zero_words(block.with_addr(block.addr() | 4), Ghost(p)"),

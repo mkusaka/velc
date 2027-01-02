@@ -777,8 +777,8 @@ crates/velc-mem/src/compare.rs:search_block:external-body:6fa96e992e	6fa96e992e	
 crates/velc-mem/src/compare.rs:arm_key_mask:external-body:e2c8b61ae1	e2c8b61ae1	D	boundary: Advanced SIMD mask; I16 and V9 of docs/assumptions.md	C caller		high	reading	marks equality for the borrowed bytes and checks page locality or a full window
 crates/velc-mem/src/compare.rs:arm_key_mask:unsafe-fn:5e10a63426	e2c8b61ae1	D	boundary: Advanced SIMD mask; I16 and V9 of docs/assumptions.md	C caller		high	reading	the actual loan covers the required bytes
 crates/velc-mem/src/compare.rs:arm_key_mask:unsafe-block:12b32085b4	e2c8b61ae1	D	boundary: Advanced SIMD mask; I16 and V9 of docs/assumptions.md	C caller		high	reading	passes the checked block and key to native instructions
-crates/velc-mem/src/compare.rs:group_absent:unsafe-block:036516e19b	32e518dd65	A	verus: checked reverse window	C caller		high	reading	proves all bytes of the actual window readable before the load
-crates/velc-mem/src/compare.rs:group_absent:unsafe-fn:ffbea3d950	32e518dd65	A	verus: checked reverse window	C caller		high	reading	derives absence from the exact key mask
+crates/velc-mem/src/compare.rs:group_absent:unsafe-block:036516e19b	963b2f5d96	A	verus: checked reverse window	C caller		high	reading	proves all bytes of the actual window readable before the load
+crates/velc-mem/src/compare.rs:group_absent:unsafe-fn:ffbea3d950	963b2f5d96	A	verus: checked reverse window	C caller		high	reading	derives absence from the exact key mask
 crates/velc-mem/src/compare.rs:key_marks:unsafe-block:6a0364f439	f5dcad858f	A	verus: checked forward block	C caller		high	reading	passes the aligned block and readable-byte witness
 crates/velc-mem/src/compare.rs:key_marks:unsafe-block:2444978f54	f5dcad858f	A	verus: checked forward block	C caller		high	reading	passes the aligned block and readable-byte witness
 crates/velc-mem/src/compare.rs:key_marks:unsafe-fn:a46bf7f961	f5dcad858f	A	verus: checked forward block	C caller		high	reading	only the readable lanes have specified matches
@@ -1249,8 +1249,8 @@ crates/velc-string/src/verified_scan.rs:find_last:unsafe-block:e35674a914	c13cd9
 crates/velc-string/src/verified_scan.rs:find_last:unsafe-block:fa74c1d7aa	c13cd96c93	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:find_last:unsafe-fn:c0a58f619b	c13cd96c93	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/verified_scan.rs:find_last:unsafe-fn:c0a58f619b~2	ee1eade1f8	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-block:15bcc4f10c	bc4a92b820	A	verus: checked reverse window; V9 of docs/assumptions.md	C caller		high	reading	passes the actual address and all sixteen readable lanes
-crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-fn:63fc12c87f	bc4a92b820	A	verus: checked reverse window	C caller		high	reading	proves absence using the shared Arm mask
+crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-block:15bcc4f10c	233fdd8007	A	verus: checked reverse window; V9 of docs/assumptions.md	C caller		high	reading	passes the actual address and all sixteen readable lanes
+crates/velc-string/src/verified_scan.rs:group_lacks:unsafe-fn:63fc12c87f	233fdd8007	A	verus: checked reverse window	C caller		high	reading	proves absence using the shared Arm mask
 crates/velc-string/src/verified_scan.rs:observe:unsafe-fn:8a37154f56	752c95aeb4	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
 crates/velc-string/src/verified_scan.rs:observe:unsafe-block:0a7264b267	752c95aeb4	A	verus: proven here			high	reading	the index is in the view borrowed from the extent
 crates/velc-string/src/verified_scan.rs:length:unsafe-fn:81036a0bda	099b8c2cdd	A	verus: proven here			high	reading	the extent covers the bound or the terminator

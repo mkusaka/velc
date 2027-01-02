@@ -382,7 +382,10 @@ unsafe fn group_lacks(s: *const u8, i: usize, c: u8, Tracked(mv): Tracked<&Exten
     let tracked bytes = mv.read(s, view);
     let tracked loan = crate::key_read::KeyRead::String { bytes, base: s, view };
     proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        crate::caller::layouts();
         mv.bytes_of();
+        assert(p@.addr == s@.addr + i);
         assert forall |j: int| 0 <= j < 16 implies #[trigger] loan.key_reads(p@.addr + j) by {
             assert(bytes.dom().contains(i + j));
         }
@@ -392,6 +395,16 @@ unsafe fn group_lacks(s: *const u8, i: usize, c: u8, Tracked(mv): Tracked<&Exten
         assert forall |j: int| 0 <= j < 16 implies
             #[trigger] byte_mark(mask, j) == (view[i + j] == c) by {
             assert(loan.key_reads(p@.addr + j));
+        }
+        if mask == 0 {
+            assert forall |k: int| i <= k < i + 16 implies #[trigger] view[k] != c by {
+                assert(!byte_mark(mask, k - i));
+            }
+        } else if (forall |k: int| i <= k < i + 16 ==> #[trigger] view[k] != c) {
+            assert forall |j: int| 0 <= j < 16 implies !#[trigger] byte_mark(mask, j) by {
+                assert(view[i + j] != c);
+            }
+            assert(mask == 0);
         }
     }
     mask == 0

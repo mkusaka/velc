@@ -19,6 +19,8 @@ wrapping address movement; O9 stays limited to the one-byte machine probe.
 The native assembly templates are shared with the model fixtures. The
 bounded checker now replaces the shared template, not an uncalled facade.
 Its wrong byte, wrong key, wrong result and clobber controls remain
-separate. ELF identity is required for `memrchr` in the archive, owned DSO,
+separate. The first x86 run verified the core but refused the unassigned
+shared file. The first Arm run also required explicit quantifier proofs
+mapping the zero mask back to the indices of the borrowed window. ELF identity is required for `memrchr` in the archive, owned DSO,
 and hosted x86-64 DSO. Do not promote the entries until the exact native
 runs pass, including whole-object comparisons with the validated base.

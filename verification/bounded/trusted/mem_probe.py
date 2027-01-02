@@ -13,7 +13,7 @@ ROWS = {
     ("velc-mem", "compare", "group_absent"): (
         "requires c.reads(c.s()), p + 16 <= c.n,\n    ensures r == absent(c, p as int, p + 16, byte),",
         "r == before[p..p + 16].iter().all(|&x| x != byte) && data[frame] == before[frame]",
-        "mask == 0", "mask != 0"),
+        "\n    mask == 0", "\n    mask != 0"),
     ("velc-mem", "lib", "identify"): (
         "requires leaf == 0 || leaf == 1 || leaf == 7 && processor().leaves >= 7\n"
         "    ensures leaf == 0 ==> r.0 == processor().leaves,\n"
