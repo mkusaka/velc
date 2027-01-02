@@ -176,7 +176,9 @@ x86-64 verify took about 7½ minutes, AArch64 verify about 12 minutes, and
 AArch64 bounded about 18 minutes (job elapsed times, not per-function budgets).
 The native x86-64 work run checked 90 harnesses and refused 102 wrong
 versions in 10m22s (10m45s with job setup; [53202056042](https://github.com/mkusaka/velc/actions/runs/53202056042)).
-It was shorter than that AArch64 bounded job, so x86-64 uses one bounded job.
+The expanded suite uses two x86-64 shards and three AArch64 shards. The
+landing gate checks that successful shards cover the entire native default
+and every applicable wrong version on each target.
 The default Python litmus search takes seconds; its `--long` sweep is documented
 as about half an hour. Some [long Kani harnesses](../verification/README.md#bounded-checks)
 can take up to an hour each. Measure new checks on four cores: keep added

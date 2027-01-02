@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check shipped code with Kani, whether or not Verus also checks it.
 
-usage: bounded.py --arch aarch64|x86_64 --kani DIR --vstd DIR --out DIR [--jobs N] [--long | HARNESS ...]
+usage: bounded.py --arch aarch64|x86_64 --kani DIR --vstd DIR --out DIR [--jobs N] [--shard N | --long | HARNESS ...]
 
 A harness is in verification/bounded and is part of its unit in a build with
 cfg(kani) only. Kani checks every value of the inputs within the harness's
@@ -969,14 +969,25 @@ def main():
         parts = partition(args.arch, catalog(sys.modules[__name__], args.arch))
         if not 0 <= args.shard < len(parts):
             cli.error(f"--shard must be in 0..{len(parts) - 1} for {args.arch}")
-        selected = set(parts[args.shard])
-        names = [n for n in names if n in selected]
+        names = parts[args.shard]
     for name in names:
         unit, _, harness = name.partition("::")
         if not (enabled(args.arch, unit, harness, args.long) or args.harnesses and enabled(args.arch, unit, harness, True)):
             cli.error(f"{name} is not listed for {args.arch}")
     if not names:
         cli.error(f"no harnesses selected for {args.arch}")
+
+    def target_for(place, name, changed_dependency=False):
+        if changed_dependency:
+            return place / "target"
+        stage = INIT_ASM.get((name, args.arch), ())
+        if ARM_GATE in stage:
+            owner = name.split("::", 1)[0].removeprefix("velc-")
+            if all(site == ARM_GATE or site[0] == owner for site in stage):
+                # These cases share the same gated dependency, never the shipped one.
+                return out / "target-arm-gate"
+            return place / "target"
+        return out / "target"
 
     def good(name):
         unit, harness = name.split("::", 1)
@@ -989,8 +1000,7 @@ def main():
             stage_bounded_boundary(place, name, args.arch)
             tree = place
         crate(place, tree / "crates", unit, vstd)
-        target = place / "target" if ARM_GATE in INIT_ASM.get((name, args.arch), ()) else out / "target"
-        code, log = command(kani, place, target, harness)
+        code, log = command(kani, place, target_for(place, name), harness)
         (place / "log").write_text(log)
         done = "Complete - 1 successfully verified harnesses, 0 failures, 1 total." in log
         return name, None if code == 0 and done else log[-1500:]
@@ -1016,7 +1026,7 @@ def main():
         crate(place, place / "crates", unit, vstd)
         # A changed dependency has the same package name as the original. Cargo can
         # reuse the original artifact when the copied sources have older timestamps.
-        target = place / "target" if ARM_GATE in INIT_ASM.get((name, args.arch), ()) or ".." in pathlib.Path(file).parts else out / "target"
+        target = target_for(place, name, changed_dependency=".." in pathlib.Path(file).parts)
         code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         failed = ("0 successfully verified harnesses, 1 failures, 1 total" in log
@@ -1024,11 +1034,19 @@ def main():
         return row, None if code > 0 and failed else f"expected assertion {expected}: " + log[-1000:]
 
     # With names, the wrong versions of these harnesses.
-    wrong_ids = [i for i, row in enumerate(controls) if not args.long and f"{row[0]}::{row[4]}" in names]
+    wrong_names = [f"{row[0]}::{row[4]}" for row in controls]
+    wrong_ids = [i for i, name in enumerate(wrong_names) if not args.long and name in names]
     bad = 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
-        checks = [pool.submit(good, n) for n in names]
-        checks += [pool.submit(wrong, i) for i in wrong_ids]
+        if args.shard is None:
+            checks = [pool.submit(good, n) for n in names]
+            checks += [pool.submit(wrong, i) for i in wrong_ids]
+        else:
+            # Start the most expensive harness groups before the cheap tail.
+            checks = []
+            for n in names:
+                checks.append(pool.submit(good, n))
+                checks.extend(pool.submit(wrong, i) for i in wrong_ids if wrong_names[i] == n)
         for check in checks:
             what, problem = check.result()
             if problem is not None:

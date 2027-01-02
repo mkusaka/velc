@@ -62,24 +62,32 @@ unsafe fn owner_kernel(
         let path = (n == numbers::chown).then_some(a);
         if let Some(path) = path {
             let fd = calls::CALLS[0][1] as u32;
-            let at = usize::from(kani::any::<u8>() % 25);
-            let mut value = fd;
-            let mut last = 0;
-            let mut reversed = [b'0'; 10];
-            for (i, digit) in reversed.iter_mut().enumerate() {
-                if value != 0 {
-                    last = i;
-                }
-                *digit = b'0' + (value % 10) as u8;
-                value /= 10;
+            let at = usize::from(kani::any::<u8>());
+            kani::assume(at < 25);
+            let mut end = 15;
+            for cutoff in [
+                10,
+                100,
+                1_000,
+                10_000,
+                100_000,
+                1_000_000,
+                10_000_000,
+                100_000_000,
+                1_000_000_000,
+            ] {
+                end += usize::from(fd >= cutoff);
             }
-            let end = 15 + last;
             let want = if at < 14 {
                 b"/proc/self/fd/"[at]
             } else if at >= end {
                 0
             } else {
-                reversed[end - at - 1]
+                let mut value = fd;
+                for _ in 0..end - at - 1 {
+                    value /= 10;
+                }
+                b'0' + (value % 10) as u8
             };
             assert!(
                 core::ptr::with_exposed_provenance::<u8>(path)

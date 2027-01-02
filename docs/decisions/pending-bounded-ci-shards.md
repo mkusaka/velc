@@ -14,7 +14,8 @@ and upcoming [x86-64](https://github.com/mkusaka/velc/actions/runs/53292205418)
 and [Arm](https://github.com/mkusaka/velc/actions/runs/53292740410) results.
 These seconds estimate balance, not wall time. Put the heaviest remaining
 harness on the lightest shard, breaking ties by name and shard number.
-Unmeasured harnesses get five seconds per proof or control.
+Unmeasured harnesses get five seconds per proof or control. Schedule the
+heaviest groups first within a shard, including their wrong versions.
 
 The CI gate checks all successful shard receipts against the live catalog,
 including target-specific control indices. It rejects a missing shard,
@@ -23,8 +24,17 @@ negative self-test with `python3 verification/bounded_shards.py --self-test`.
 The same `passed` job preserves the previous reuse and prose skip rules.
 
 Before, the reference bounded jobs took 28m22s on x86-64 and 54m39s on
-AArch64. Exact-source native shard measurement is pending. Compare wall
-time of the slowest shard, not the sum of proof times or the workflow time.
+AArch64. Sharding alone at 9b634b41 brought x86-64 to 14m59s, but the
+first completed Arm shard still took 25m01s. Compare wall time of the
+slowest shard, not the sum of proof times or the workflow time.
+
+On Arm, the initialization-checked filesystem and timer runs can reuse
+identically gated dependencies in a cache separate from unmodified ones.
+A wrong version that edits a dependency still has an isolated target.
+The `fchown` proof checks the same arbitrary procfd name byte with one
+decimal remainder instead of computing all digits. Its native call,
+25 reachable byte positions, assertion and existing wrong version stay
+unchanged. Native measurements of these adjustments are pending.
 Extra runners and repeated tool setup trade additional runner time for
 lower critical-path latency. Rebalance from fresh logs if a shard grows.
 No runtime source, ABI, proof scope or trust assumption changes.
