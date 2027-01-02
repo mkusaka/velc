@@ -213,8 +213,8 @@ __iswprint_l	aarch64	wctype	code	iswprint_l	velc_wctype::lookup
 __iswprint_l	x86_64	wctype	code	iswprint_l	velc_wctype::lookup
 __iswpunct_l	aarch64	wctype	code	iswpunct_l	velc_wctype::lookup
 __iswpunct_l	x86_64	wctype	code	iswpunct_l	velc_wctype::lookup
-__iswspace_l	aarch64	wctype	code	iswspace_l	velc_wctype::lookup
-__iswspace_l	x86_64	wctype	code	iswspace_l	velc_wctype::lookup
+__iswspace_l	aarch64	wctype	code	iswspace_l	-
+__iswspace_l	x86_64	wctype	code	iswspace_l	-
 __iswupper_l	aarch64	wctype	code	iswupper_l	velc_wctype::lookup
 __iswupper_l	x86_64	wctype	code	iswupper_l	velc_wctype::lookup
 __iswxdigit_l	aarch64	wctype	code	iswxdigit_l	velc_wctype::lookup
@@ -2169,10 +2169,10 @@ iswpunct	aarch64	wctype	code	-	velc_wctype::lookup
 iswpunct	x86_64	wctype	code	-	velc_wctype::lookup
 iswpunct_l	aarch64	wctype	code	__iswpunct_l	velc_wctype::lookup
 iswpunct_l	x86_64	wctype	code	__iswpunct_l	velc_wctype::lookup
-iswspace	aarch64	wctype	code	-	velc_wctype::lookup
-iswspace	x86_64	wctype	code	-	velc_wctype::lookup
-iswspace_l	aarch64	wctype	code	__iswspace_l	velc_wctype::lookup
-iswspace_l	x86_64	wctype	code	__iswspace_l	velc_wctype::lookup
+iswspace	aarch64	wctype	code	-	-
+iswspace	x86_64	wctype	code	-	-
+iswspace_l	aarch64	wctype	code	__iswspace_l	-
+iswspace_l	x86_64	wctype	code	__iswspace_l	-
 iswupper	aarch64	wctype	code	-	velc_wctype::lookup
 iswupper	x86_64	wctype	code	-	velc_wctype::lookup
 iswupper_l	aarch64	wctype	code	__iswupper_l	velc_wctype::lookup
