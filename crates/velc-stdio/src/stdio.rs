@@ -583,7 +583,7 @@ fn address(p:*const u8)->(r:u64)
 ///
 /// # Safety
 /// `p` is null or as for `caller::limited`.
-#[inline(always)]
+#[inline(never)]
 unsafe fn word<'a>(p:*const u8,limit:usize)->(r:&'a [u8])
     ensures r.len()<=limit,
 {
