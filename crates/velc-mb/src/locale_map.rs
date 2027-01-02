@@ -154,7 +154,7 @@ pub(super) fn join(out: &mut [u8; JOINED], names: &[[u8; NAME_ROOM]; CATEGORIES]
 /// Copy at most 23 name bytes into a zeroed, hence terminated, field.
 pub(super) fn field(name: &[u8]) -> [u8; NAME_ROOM] {
     let mut out = [0; NAME_ROOM];
-    let len = name.len().min(NAME_ROOM - 1);
+    let len = name.len().min(NAME_ROOM - 2);
     // Fixed endpoint windows cover the prefix without a general memcpy call.
     macro_rules! ends {
         ($width:literal) => {{
