@@ -223,6 +223,7 @@ proof fn quotient(n: int, unit: int, q: int, rest: int)
 }
 
 /// The nine digits of a limb.
+#[inline(never)]
 fn limb_text(limb: u32) -> (r: [u8; 9])
     requires limb < BASE,
     ensures forall|i: int| 0 <= i < 9 ==> #[trigger] r[i] == 48 + limb as int / ten(8 - i) % 10,
