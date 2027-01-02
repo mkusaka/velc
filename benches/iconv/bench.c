@@ -20,6 +20,9 @@ static const struct {
     CASE("replacement", "IBM1047", "UTF-8", "A\xf0\x9f\x98\x80" "BCD", 5, 1),
     CASE("ibm1047", "UTF-8", "IBM1047", "\xc1\xc2\xc3\xc4\xc5\xc6\xc7\xc8", 8, 0),
     CASE("utf16-control", "UTF-16LE", "UTF-8", "Header: abcdefgh", 32, 0),
+    CASE("jis-forward", "UTF-8", "EUC-JP", "\xa4\xa2\xb0\xa1\xa4\xa2\xb0\xa1", 12, 0),
+    CASE("jis-reverse", "SHIFT_JIS", "UTF-8", "\xe3\x81\x82\xe4\xba\x9c\xe3\x81\x82\xe4\xba\x9c", 8, 0),
+    CASE("ksc-forward", "UTF-8", "EUC-KR", "\xb0\xa1\xc7\xd1\xb1\xdb", 9, 0),
 };
 
 static void *sleeper(void *unused)

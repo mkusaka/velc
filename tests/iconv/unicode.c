@@ -48,6 +48,34 @@ static void guard(iconv_t cd,unsigned char *src,unsigned char *dst,const unsigne
     for(size_t i=0;i<cap;i++)printf(" %02x",(dst-cap)[i]);
     putchar('\n');
 }
+static void asian_rows(unsigned char *src,unsigned char *dst)
+{
+    const char *names[]={"EUC-JP","EUC-KR","SHIFT_JIS","ISO-2022-JP"};
+    iconv_t reverse[3];
+    for(size_t i=0;i<3;i++){
+        reverse[i]=iconv_open(names[i==0?0:i+1],"UTF-32LE");
+        assert(reverse[i]!=(iconv_t)-1);
+    }
+    for(size_t k=0;k<2;k++){
+        iconv_t dec=iconv_open("UTF-32LE",names[k]);
+        assert(dec!=(iconv_t)-1);
+        for(unsigned row=0;row<(k?93u:84u);row++)for(unsigned col=0;col<94;col++){
+            unsigned char bytes[]={0xa1+row,0xa1+col};
+            guard(dec,src,dst,bytes,2,4);
+            if(k==0){
+                unsigned char scalar[4];
+                char *in=(char *)bytes,*out=(char *)scalar;
+                size_t left=2,room=sizeof scalar;
+                size_t rc=iconv(dec,&in,&left,&out,&room);
+                if(rc==(size_t)-1)continue;
+                assert(!rc&&!left&&!room);
+                for(size_t i=0;i<3;i++)guard(reverse[i],src,dst,scalar,sizeof scalar,8);
+            }
+        }
+        assert(!iconv_close(dec));
+    }
+    for(size_t i=0;i<3;i++)assert(!iconv_close(reverse[i]));
+}
 int main(void)
 {
     size_t page=(size_t)sysconf(_SC_PAGESIZE);
@@ -95,5 +123,6 @@ int main(void)
         assert(!iconv(dec,&p,&left,&q,&room)&&!left&&!room&&!memcmp(both,"abc",3));
         assert(!iconv_close(enc)&&!iconv_close(dec));
     }
+    asian_rows(mem+page,mem+3*page);
     assert(!munmap(mem,4*page));
 }

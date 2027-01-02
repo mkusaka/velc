@@ -70,6 +70,16 @@ def table(name, values, width):
     yield "];"
 
 
+def omit_rows(values, width, empty):
+    assert len(values) % width == 0
+    original = [values[i:i + width] for i in range(0, len(values), width)]
+    assert [i for i, row in enumerate(original) if not any(row)] == list(empty)
+    dense = [row for i, row in enumerate(original) if i not in empty]
+    stored = iter(dense)
+    assert [[0] * width if i in empty else next(stored) for i in range(len(original))] == original
+    return [value for row in dense for value in row]
+
+
 def main():
     src = pathlib.Path(sys.argv[1]) / "src/locale"
     legacy = numbers(src / "legacychars.h")
@@ -100,13 +110,16 @@ def main():
     out += table("PAGES", [x for p in pages[:-1] for x in p[128:]], 128)
     out += ["#[rustfmt::skip]", "pub(super) static IBM1047: [u16; 256] = [",
             *rows(pages[-1], 4), "];"]
-    out += table("JIS0208", jis, 94)
+    out += table("JIS0208", omit_rows(jis, 94, range(8, 15)), 94)
+    assert all(0 <= at >> 8 < 84 and not 8 <= at >> 8 < 15 and at & 255 < 94 for at in rev)
+    dense_order = [at - 7 * 256 if at >> 8 >= 15 else at for at in rev]
+    assert [at + 7 * 256 if at >> 8 >= 8 else at for at in dense_order] == rev
     out += table("GB18030", gb, 190)
     out += table("BIG5", big5, 157)
     out += table("HKSCS", hkscs[:cells], 157)
-    out += table("KSC", ksc, 94)
+    out += table("KSC", omit_rows(ksc, 94, (12, 13, 14, 40)), 94)
     for text, name, values in (("Bit 17 of the characters of HKSCS.", "HKSCS_HIGH", hkscs[cells:]),
-                               ("Cells of JIS0208, 256 * row + column, by character.", "JIS_ORDER", rev)):
+                               ("Cells of compact JIS0208 by character, 256 * row + column.", "JIS_ORDER", dense_order)):
         out += [f"/// {text}", "#[rustfmt::skip]", f"pub(super) static {name}: [u16; {len(values)}] = ["]
         out += [*rows(values, 4), "];"]
     text = "\n".join(out) + "\n"

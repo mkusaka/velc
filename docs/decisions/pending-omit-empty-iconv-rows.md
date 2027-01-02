@@ -1,0 +1,19 @@
+# Try omitting empty JIS and Korean iconv rows
+
+**2027-01-02 · Trial in progress**
+
+Pinned musl's JIS X 0208 table has seven consecutive empty rows (8–14),
+and KS X 1001 has four empty rows (12–14 and 40). Omit only those rows.
+The generator checks their exact positions and reconstructs all 16,638
+cells. Encode the JIS reverse table in compact row coordinates so the
+binary-search comparisons still read a table cell directly. Restoring
+the row on a hit gives exactly the same 6,879 reverse entries, in order.
+This removes 2,068 value bytes before linking. Zero cannot contribute to
+the Korean supplementary Hangul scan, whose first value is U+AC00.
+
+The verified row helpers preserve invalid-cell rejection and reverse
+row recovery; exercise a wrong boundary for each. Use the existing
+native static and owned-PIE comparison, extended to every affected
+EUC-JP and EUC-KR cell and the three JIS reverse encoders, and add
+paired forward and reverse timing witnesses. The host reconstruction
+is not an executing proof. No new trust, ABI or descriptor change.

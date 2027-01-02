@@ -377,6 +377,10 @@ fn cell<const W: usize>(table: &[[u16; W]], at: Option<(usize, usize)>) -> Resul
             .map_or(0, |&c| c.into()),
     )
 }
+fn jis_decode(at: Option<(usize, usize)>) -> Result<u32, i32> {
+    let (row, column) = at.ok_or(84)?;
+    cell(&pages::JIS0208, Some((jis_dense(row).ok_or(84)?, column)))
+}
 /// The character `n` places after `first`, not counting the ones in `table`.
 fn unlisted<const W: usize>(table: &[[u16; W]], first: u32, n: u32, surrogates: bool) -> u32 {
     let (mut low, mut last) = (first, first + n);
@@ -411,7 +415,7 @@ fn decode_wide(bytes: [u8; 4], avail: usize, from: u8, set: u8) -> Result<(Text,
             1 if a == b'\\' => char(0xa5, 1),
             1 if a == b'~' => char(0x203e, 1),
             2 | 3 if avail < 2 => Err(22),
-            2 | 3 => char(cell(&pages::JIS0208, grid(a, b, 0x21, 84, 94))?, 2),
+            2 | 3 => char(jis_decode(grid(a, b, 0x21, 84, 94))?, 2),
             4 => kana(a).map_or(Err(84), |c| char(c, 1)),
             _ => char(a.into(), 1),
         };
@@ -430,14 +434,14 @@ fn decode_wide(bytes: [u8; 4], avail: usize, from: u8, set: u8) -> Result<(Text,
         return Err(22);
     }
     let c = match from {
-        SJIS => cell(&pages::JIS0208, sjis_cell(a, b))?,
+        SJIS => jis_decode(sjis_cell(a, b))?,
         EUCJP if a == 0x8e => {
             if !(0xa1..=0xdf).contains(&b) {
                 return Err(84);
             }
             u32::from(b) + 0xfec0
         }
-        EUCJP => cell(&pages::JIS0208, grid(a, b, 0xa1, 84, 94))?,
+        EUCJP => jis_decode(grid(a, b, 0xa1, 84, 94))?,
         BIG5 => {
             let column = big5_column(b).ok_or(84)?;
             if (0xa1..0xfa).contains(&a) {
@@ -461,7 +465,7 @@ fn decode_wide(bytes: [u8; 4], avail: usize, from: u8, set: u8) -> Result<(Text,
             }
         }
         EUCKR => match grid(a, b, 0xa1, 93, 94) {
-            Some(at) => cell(&pages::KSC, Some(at))?,
+            Some((row, column)) => cell(&pages::KSC, Some((ksc_dense(row).ok_or(84)?, column)))?,
             None => unlisted(&pages::KSC, 0xac00, hangul(a, b).ok_or(84)?, false),
         },
         _ => {
@@ -564,7 +568,7 @@ fn jis_cell(c: u32) -> Option<(usize, usize)> {
     };
     let at = pages::JIS_ORDER.partition_point(|at| get(at) < c);
     let found = pages::JIS_ORDER.get(at).filter(|at| get(at) == c)?;
-    Some(split(*found))
+    Some((jis_original((*found >> 8) as u8), usize::from(*found & 255)))
 }
 const MOST: usize = 8;
 fn encode_wide(c: u32, to: u8) -> ([u8; MOST], usize, bool) {

@@ -20,6 +20,6 @@ done
 "$cc" -pie unicode.o -o pair
 env -i LC_ALL=C "$musl/lib/libc.so" ./pair > musl.pie
 env -i LC_ALL=C "$lib/libc.so" ./pair > velc.pie
-[[ $(wc -l <musl.static) == 1502 ]]
+[[ $(wc -l <musl.static) == $((1502 + 84*94 + 93*94 + 3*6879)) ]]
 for file in velc.static musl.pie velc.pie; do cmp musl.static "$file"; done
-echo 'PASS fixed UTF-8/UTF-16: every scalar in four directions, 1502 guarded cursor/error rows and overlapping data in each static and owned PIE run'
+echo 'PASS UTF-8/UTF-16 and JIS/KSC: every scalar, guarded cells and JIS reverse mappings, and overlapping UTF input in static and owned PIE'
