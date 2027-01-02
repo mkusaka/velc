@@ -30,4 +30,6 @@ malformed, short, overlapping, and output-limited cases. The first
 exact qualification (53234600926) passed the scoped proof, assembly,
 native fixtures and wrong versions on both CPUs. Its x86 full matrix
 stopped at a pre-existing C string literal lint in `velc-makeshim`; use
-the updated step 127 base carrying the independent fix.
+the updated step 127 base carrying the independent fix. A subsequent
+run (53237081242) encountered stale annotations for the removed FFI key
+mask wrapper. The final step 127 pin includes that separate ledger fix.
