@@ -97,7 +97,7 @@ cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
 strchr strchrnul index strrchr rindex strspn strcspn strpbrk
-memchr memrchr bsearch qsort strstr strcasestr gmtime_r timegm strsep strtok_r
+memchr memrchr bsearch qsort strstr strcasestr gmtime_r timegm strtok_r
 strcat strncat strlcpy strlcat strcpy stpcpy strncpy stpncpy
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
@@ -546,6 +546,8 @@ class Everything:
         groups = json.loads((ROOT / "verification/coverage.json").read_text())
         self.left = result_notes(groups)
         self.termination_scope = {name: note for group in groups for name, note in group.get("termination_scope", {}).items()}
+        # Calls that C allows and the entry contract does not admit: neither safety nor the result is proven for them.
+        self.caller_scope = {name: note for group in groups for name, note in group.get("caller_scope", {}).items()}
 
     def function(self, key):
         return self.source.facts[key[0]]["functions"][key[1]]
@@ -884,6 +886,8 @@ class Everything:
         credit = self.closure(symbol, arch, entry, common=True)[1]
         helped = any(self.verified(key) for _, key in credit)
         lacks, used = self.gaps(own, nodes, assembly, lost, arch)
+        if symbol in self.caller_scope:
+            lacks.append(self.caller_scope[symbol])
         safety = self.verdict(lacks, helped)
         if safety == PROVEN:
             self.check_entry_premises(own, symbol, arch)
@@ -1249,14 +1253,16 @@ def check_result_slice_premises(right):
             _, safety, result, _, used = right.verdicts(name, arch)
             if (safety, result) != (PROVEN, PROVEN) or not {"I35", "U3", "A9", "O12"} <= set(used.split()):
                 raise SystemExit(f"--test: {name} on {arch} lost its UTC entry and errno proof")
-        for name in ("strsep", "strtok_r"):
-            _, safety, result, _, used = right.verdicts(name, arch)
-            if (safety, result) != (PROVEN, PROVEN) or not {"I36", "U3", "O6"} <= set(used.split()):
-                raise SystemExit(f"--test: {name} on {arch} lost its actual slot and delimiter frame")
+        _, safety, result, _, used = right.verdicts("strtok_r", arch)
+        if (safety, result) != (PROVEN, PROVEN) or not {"I36", "U3", "O6"} <= set(used.split()):
+            raise SystemExit(f"--test: strtok_r on {arch} lost its actual slot and delimiter frame")
+        # C allows more callers of these two than their contracts admit.
+        for name in ("strsep", "memmem"):
+            _, safety, result, _, _ = right.verdicts(name, arch)
+            if kind(safety) != PARTLY or kind(result) != PARTLY or "the contract" not in safety:
+                raise SystemExit(f"--test: {name} on {arch} hides the callers that its contract leaves out")
         if right.verdicts("strtok", arch)[2] == PROVEN:
             raise SystemExit(f"--test: strtok on {arch} does not have a global-state proof")
-        if right.verdicts("memmem", arch)[2] == PROVEN:
-            raise SystemExit(f"--test: memmem on {arch} still excludes indeterminate padding")
         for name, extra in (("bsearch", set()), ("qsort", {"O10", "O11"})):
             _, safety, result, ends, used = right.verdicts(name, arch)
             if (safety, result) != (PROVEN, PROVEN) or kind(ends) != PARTLY or not (

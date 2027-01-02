@@ -386,7 +386,10 @@
     ],
     "property": "Least occurrence or absence in bounded byte windows, including embedded NUL. Critical factorization in opposite orders and safe jumps. The Two-Way factorization, planner and matcher use at most 3H + 5N paired-symbol visits; prefix filters and hardware cost are separate. Pointer offset and provenance follow from the pinned with_addr primitive.",
     "trust": "O2/O9 bind the actual scalar reads, U3 erases the loans, I16/V6 cover the SSE2 prefix filter, and V12 covers Arm's two endpoint windows. The common scanner's views require initialized bytes.",
-    "remaining": "Partial for C object representations: an initialized byte loan cannot describe indeterminate padding. Empty and longer needles do not need a byte loan. No instruction-count or timing theorem."
+    "remaining": "Partial for C object representations: an initialized byte loan cannot describe indeterminate padding. Empty and longer needles do not need a byte loan. No instruction-count or timing theorem.",
+    "caller_scope": {
+      "memmem": "the contract admits initialized bytes only, not the padding of an object"
+    }
   },
   {
     "symbols": [
@@ -622,7 +625,10 @@
     ],
     "property": "Skip policy, token and continuation provenance, and the exact delimiter and continuation-slot updates.",
     "trust": "I36 lends the slot and the selected input. I14, I16 and U3 apply, with O2/O3/O6 and the existing target scanner assumptions.",
-    "remaining": "The global atomic state of strtok is not part of this entry claim."
+    "remaining": "strsep has no restrict: lend the continuation cell and the bytes that share it as one. The global atomic state of strtok is not part of this entry claim.",
+    "caller_scope": {
+      "strsep": "the contract does not admit an input or delimiters that share bytes with the continuation cell"
+    }
   },
   {
     "symbols": [
