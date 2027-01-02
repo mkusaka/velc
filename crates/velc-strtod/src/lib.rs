@@ -3571,6 +3571,7 @@ fn decimal_guard(two: &mut Big, d: &Big, negative: bool, mode: u32, q: u64, cmp:
     guard.cmp(&envelope) < 0 && !exact_guard_boundary
 }
 
+#[inline(never)]
 fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
     let hex = !MUSL_COMPAT && a.hex;
     let sign = f.sign(a.negative);
@@ -3595,6 +3596,12 @@ fn numeric(a: &mut Num, f: F, mode: u32, narrow: bool) -> (u64, i32, i32) {
             return (sign | magnitude, 0, exception_policy(inexact, false, false));
         }
     }
+    numeric_ratio(a, f, mode, narrow, sign, min_sub)
+}
+
+#[inline(never)]
+fn numeric_ratio(a: &mut Num, f: F, mode: u32, narrow: bool, sign: u64, min_sub: i64) -> (u64, i32, i32) {
+    let hex = !MUSL_COMPAT && a.hex;
     let dpos = a.scale.saturating_add(a.digits as i64);
     let hscale = a
         .scale
