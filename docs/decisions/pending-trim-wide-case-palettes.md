@@ -34,3 +34,7 @@ and missed result facts. Instead model the missing tails as implicit
 zeros in both the decoder and the spec, retaining the same chunk
 validity checks, including the live indices. The two 256-entry arrays
 reconstructed byte-for-byte from the shorter arrays and implicit zeros.
+X86-64 verify 53284211513 reached the default limit only in the final
+certificate assembly. Check row validity and interval partition in
+separate lemmas, then require both to establish the same certificate.
+The implicit-zero unpack controls passed in 53284222341.

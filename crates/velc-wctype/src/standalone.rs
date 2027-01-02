@@ -274,20 +274,39 @@ proof fn decoded_row_valid(i: int)
     }
 }
 
-proof fn packed_certificate()
-    ensures certificate(packed_rows()),
+proof fn packed_rows_valid()
+    ensures forall |i: int| 0 <= i < packed_rows().len() ==> row_valid(#[trigger] packed_rows()[i]),
+{
+    let t = packed_rows();
+    assert forall |i: int| 0 <= i < t.len() implies row_valid(#[trigger] t[i]) by {
+        decoded_row_valid(i);
+    }
+}
+
+proof fn packed_partition()
+    ensures packed_rows().len() > 0, packed_rows()[0].0 == 0,
+        packed_rows()[packed_rows().len() as int - 1].1 == 0x10ffff,
+        forall |i: int| 0 < i < packed_rows().len()
+            ==> (#[trigger] packed_rows()[i]).0 as int == packed_rows()[i-1].1 as int + 1,
 {
     reveal(packed_rows);
     let t = packed_rows();
     let e = table::ENDS@;
+    assert(t.len() == e.len() == 3179);
+    assert(t[0].0 == 0);
     assert(table::ENDS[3178] >> 8 == 0x10ffffu32) by(compute_only);
-    assert forall |i: int| 0 <= i < t.len() implies row_valid(#[trigger] t[i]) by {
-        decoded_row_valid(i);
-    }
+    assert(t[3178].1 == 0x10ffff);
     assert forall |i: int| 0 < i < t.len() implies (#[trigger] t[i]).0 as int == t[i-1].1 as int + 1 by {
         let w = e[i - 1];
         assert(w >> 8 <= 0x00ffffffu32) by(bit_vector);
     }
+}
+
+proof fn packed_certificate()
+    ensures certificate(packed_rows()),
+{
+    packed_rows_valid();
+    packed_partition();
 }
 
 #[inline(always)]
