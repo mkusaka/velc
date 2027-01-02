@@ -31,6 +31,9 @@ For the filesystem-view proof alone, stage a fail-closed replacement of the
 already stubbed x86-64 instruction; keep the initialization check on both
 CPUs. Trial 53253327320 rejected the staged assignment's bare `cfg` and
 exhausted the unwind in signal-frame `memcmp`; use a block and compare an
-arbitrary selected word without increasing a bound. The signal frames retain
-their native checks and do not claim initialization instrumentation covered
-those routes or that the real kernel was proved. No runtime or trust changes.
+arbitrary selected word without increasing a bound. Trial 53254433205 then
+passed the other 12 harnesses but refused initialization tracking through
+an array-map shim. Keep the initialized and uninitialized buffers separate
+and select their raw addresses instead. The signal frames retain their
+native checks without claiming initialization instrumentation or a proof of
+the real kernel. No runtime or trust changes.

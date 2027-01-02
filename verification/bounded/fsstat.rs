@@ -70,14 +70,16 @@ fn filesystem_view() {
     let path: *const c_char = Argument::free();
     let input: [u64; 15] = kani::any();
     let old: [u64; 16] = kani::any();
-    let mut room = if initialized { old.map(MaybeUninit::new) } else { [MaybeUninit::uninit(); 16] };
-    room[0].write(old[0]);
-    room[15].write(old[15]);
+    let mut canaries = old;
+    let mut empty = [MaybeUninit::<u64>::uninit(); 16];
+    empty[0].write(old[0]);
+    empty[15].write(old[15]);
+    let room = if initialized { canaries.as_mut_ptr() } else { empty.as_mut_ptr().cast() };
     unsafe {
         WRITTEN = input;
         calls::ERRNO = before;
     }
-    let out = unsafe { room.as_mut_ptr().add(1) }.cast::<Vfs>();
+    let out = unsafe { room.add(1) }.cast::<Vfs>();
     let result = unsafe {
         if by_fd {
             fstatvfs(fd, out)
@@ -129,9 +131,9 @@ fn filesystem_view() {
     let at = usize::from(kani::any::<u8>() & 15);
     let output_word = (1..15).contains(&at);
     let preserved = if status == 0 && output_word {
-        unsafe { room[at].assume_init() == want[at - 1] }
+        unsafe { room.add(at).read() == want[at - 1] }
     } else if !output_word || initialized {
-        unsafe { room[at].assume_init() == old[at] }
+        unsafe { room.add(at).read() == old[at] }
     } else {
         // On failure the uninitialized destination must never be read.
         true
