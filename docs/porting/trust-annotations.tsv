@@ -2042,10 +2042,10 @@ crates/velc-net_unit/src/query.rs:__res_mkquery:unsafe-block:2d73ad17ec	e1fe25a0
 crates/velc-net_unit/src/sockets.rs:point:unsafe-block:678ab942f0	462d0e2023	D	boundary: C caller	C caller		high	reading	the address and its length, which the kernel uses
 crates/velc-net_unit/src/sockets.rs:accept4:unsafe-block:bf04f076f6	5f3019ec4c	D	boundary: C caller	C caller		high	reading	the address and its length, which the kernel uses
 crates/velc-net_unit/src/sockets.rs:accept4:unsafe-block:bf04f076f6~2	5f3019ec4c	D	boundary: C caller	C caller		high	reading	the address and its length, which the kernel uses
-crates/velc-net_unit/src/wire.rs:ns_get16:unsafe-fn:4545a06184	d79b3dc141	D	boundary: C caller	network		high	reading	I1 shares two initialized byte-aligned octets with the original C pointer
-crates/velc-net_unit/src/wire.rs:ns_get16:unchecked-attribute:d79b3dc141	d79b3dc141	D	boundary: C entry ABI	network		high	reading	Only no_mangle; U3 erases the shared input loan
-crates/velc-net_unit/src/wire.rs:ns_get32:unsafe-fn:aba3c29571	94c57c9961	D	boundary: C caller	network		high	reading	I1 shares four initialized byte-aligned octets with the original C pointer
-crates/velc-net_unit/src/wire.rs:ns_get32:unchecked-attribute:94c57c9961	94c57c9961	D	boundary: C entry ABI	network		high	reading	Only no_mangle; U3 erases the shared input loan and the result stays LP64
+crates/velc-net_unit/src/wire.rs:ns_get16:unsafe-fn:622c0fbcad	68ba4c59b2	D	boundary: C caller	network		high	reading	I1 shares two initialized byte-aligned octets with the original C pointer
+crates/velc-net_unit/src/wire.rs:ns_get16:unchecked-attribute:68ba4c59b2	68ba4c59b2	D	boundary: C entry ABI	network		high	reading	Only no_mangle; U3 erases the shared input loan
+crates/velc-net_unit/src/wire.rs:ns_get32:unsafe-fn:cf19bf5361	3518ebf2fd	D	boundary: C caller	network		high	reading	I1 shares four initialized byte-aligned octets with the original C pointer
+crates/velc-net_unit/src/wire.rs:ns_get32:unchecked-attribute:3518ebf2fd	3518ebf2fd	D	boundary: C entry ABI	network		high	reading	Only no_mangle; U3 erases the shared input loan and the result stays LP64
 crates/velc-net_unit/src/wire_comp.rs:remember:unsafe-block:ae27d0152f	a12c2e3078	D	boundary: C caller	network, host names		high	reading	hands on the contract of the C entry: name, output, table and packet; the positions are proven
 crates/velc-net_unit/src/wire_comp.rs:dn_comp:unsafe-block:c3511fff91	623b1c2db1	D	boundary: C caller	network, host names		high	reading	hands on the contract of the C entry: name, output, table and packet; the positions are proven
 crates/velc-net_unit/src/wire_comp.rs:compress:unsafe-block:52751cab65	dac2491e97	D	boundary: C caller	network, host names		high	reading	hands on the contract of the C entry: name, output, table and packet; the positions are proven

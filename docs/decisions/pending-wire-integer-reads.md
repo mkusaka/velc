@@ -15,7 +15,10 @@ U3 erases the permission, with no change to the names or return ABI.
 Trial 53332066021 rejected private specification references from public
 C contracts on x86-64; make the predicates public, closed and inline.
 On AArch64 the scoped job must select `net`, not the x86-64 `net_unit`.
-Neither first job reached differential testing.
+Neither first job reached differential testing. Run 53334476059 rejected the
+new empty invariant masks because the existing slice coercion and indexed
+read carry default masks. Keep the existing mask scope; the entries do not
+use an atomic invariant. Leave the read permissions and result claims intact.
 
 Reject wrong entry results and a read one byte beyond the four-octet extent.
 Run the pinned integer matrix and read-only guard fixture in native static

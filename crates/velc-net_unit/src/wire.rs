@@ -73,7 +73,6 @@ pub closed spec fn big32(s: [u8; 4]) -> int {
 fn load16(p: *const u8, Tracked(input): Tracked<&PointsTo<[u8; 2]>>) -> (r: u32)
     requires input.ptr() == p as *mut [u8; 2], input.is_init(),
     ensures r == big16(input.value()),
-    opens_invariants none
 {
     let s: &[u8] = ptr_ref(p as *const [u8; 2], Tracked(input));
     decode16(*at(s, 0), *at(s, 1))
@@ -83,7 +82,6 @@ fn load16(p: *const u8, Tracked(input): Tracked<&PointsTo<[u8; 2]>>) -> (r: u32)
 fn load32(p: *const u8, Tracked(input): Tracked<&PointsTo<[u8; 4]>>) -> (r: u64)
     requires input.ptr() == p as *mut [u8; 4], input.is_init(),
     ensures r == big32(input.value()),
-    opens_invariants none
 {
     let s: &[u8] = ptr_ref(p as *const [u8; 4], Tracked(input));
     decode32(*at(s, 0), *at(s, 1), *at(s, 2), *at(s, 3)) as u64
@@ -129,7 +127,6 @@ pub unsafe extern "C" fn ns_put32(x: u64, p: *mut u8, Tracked(out): Tracked<&mut
 pub unsafe extern "C" fn ns_get16(p: *const u8, Tracked(input): Tracked<&PointsTo<[u8; 2]>>) -> (r: u32)
     requires input.ptr() == p as *mut [u8; 2], input.is_init(),
     ensures r == big16(input.value()),
-    opens_invariants none
 {
     load16(p, Tracked(input))
 }
@@ -143,7 +140,6 @@ pub unsafe extern "C" fn ns_get16(p: *const u8, Tracked(input): Tracked<&PointsT
 pub unsafe extern "C" fn ns_get32(p: *const u8, Tracked(input): Tracked<&PointsTo<[u8; 4]>>) -> (r: u64)
     requires input.ptr() == p as *mut [u8; 4], input.is_init(),
     ensures r == big32(input.value()),
-    opens_invariants none
 {
     load32(p, Tracked(input))
 }
