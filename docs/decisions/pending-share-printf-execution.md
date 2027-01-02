@@ -12,3 +12,7 @@ x86-64 and 2,444 B on AArch64. Compare allocated file-backed link sizes,
 not the removed symbol in isolation. Check the ordinary and positional
 calls against pinned musl; distinguish a failed oracle from an unchecked
 case. No new trusted body or public C symbol is intended.
+
+The first compile (53260421427) rejected borrowing the specification after
+it moved into the result tuple. Read its argument before moving it; do not
+widen the specification's ownership interface just to construct the tuple.

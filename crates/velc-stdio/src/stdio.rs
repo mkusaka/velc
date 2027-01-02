@@ -516,7 +516,8 @@ unsafe fn format(out:&mut Out<'_>,mut input:Input<'_>,args:&mut Args,values:Opti
         } else {
             let sp=unsafe{Spec::read(&mut input,args)}?;
             out.check()?;
-            (sp,unsafe{next_argument(&sp,args)}?)
+            let value=unsafe{next_argument(&sp,args)}?;
+            (sp,value)
         };
         let limit=match sp.prec {Some(p)=>p,None=>usize::MAX};
         let kind=narrow_wide::route(sp.conv,sp.len);
