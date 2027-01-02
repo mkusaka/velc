@@ -8,6 +8,12 @@ mod calls;
 mod numbers;
 
 static mut MARK: Option<(*const AtomicI32, i32)> = None;
+static mut INPUT_WORD: (usize, u64) = (0, 0);
+static mut COPY_BYTE: Option<usize> = None;
+static mut COPIED: Option<u8> = None;
+
+#[repr(align(8))]
+struct Output([MaybeUninit<u8>; 48]);
 
 #[cfg(target_arch = "x86_64")]
 use super::syscall as native;
@@ -24,7 +30,39 @@ unsafe fn record(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: 
                 "timer_delete marks the owner before waking it",
             );
         }
-        calls::kernel(n, a, b, c, d, e, f)
+        let raw = calls::kernel(n, a, b, c, d, e, f);
+        kani::assume(
+            calls::failed(raw)
+                || if n == numbers::timer_getoverrun {
+                    raw <= i32::MAX as usize
+                } else {
+                    raw == 0
+                },
+        );
+        let out = if n == numbers::timer_settime {
+            let (at, word) = INPUT_WORD;
+            kani::assert(
+                ptr::with_exposed_provenance::<u64>(c).add(at).read() == word,
+                "timer_settime passes the caller input unchanged",
+            );
+            d
+        } else if n == numbers::timer_gettime {
+            b
+        } else {
+            0
+        };
+        // Observe one arbitrary byte of any partial copy, including copy failure.
+        if out != 0
+            && let Some(at) = COPY_BYTE
+            && kani::any()
+        {
+            let byte = kani::any();
+            ptr::with_exposed_provenance_mut::<u8>(out)
+                .add(at)
+                .write(byte);
+            COPIED = Some(byte);
+        }
+        raw
     }
 }
 #[cfg(target_arch = "aarch64")]
@@ -34,8 +72,8 @@ fn model(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     unsafe { record(n, a, b, c, d, 0, 0) }
 }
 
-unsafe extern "C" fn unused(_: Value) {
-    assert!(false, "a timer query must not invoke the callback");
+pub(super) unsafe extern "C" fn probe(_: Value) {
+    kani::assert(false, "a timer query must not invoke the callback");
 }
 
 #[kani::proof]
@@ -47,11 +85,18 @@ fn handle_operations() {
     let (id, thread, before, flags, tagged): (i32, i32, i32, i32, bool) = kani::any();
     let (answer, stack): (i32, usize) = kani::any();
     let value = Argument::free();
+    let code = kani::any::<usize>();
+    let function: Function = if code == 0 {
+        probe
+    } else {
+        // Opaque non-null code address; no timer handle operation invokes it.
+        unsafe { core::mem::transmute(ptr::without_provenance::<()>(code)) }
+    };
     let timer = Timer {
         id: AtomicI32::new(id),
         answer: AtomicI32::new(answer),
         thread,
-        function: unused,
+        function,
         value,
         stack: AtomicUsize::new(stack),
     };
@@ -62,11 +107,27 @@ fn handle_operations() {
     } else {
         number
     });
-    let input: *const TimerTime = Argument::free();
-    let output: *mut TimerTime = Argument::free();
+    let (choice, index, input_at, old, present, initialized): (u8, u8, u8, u8, bool, bool) =
+        kani::any();
+    let at = usize::from(index % 48);
+    let input_at = usize::from(input_at & 3);
+    let mut input_words: [u64; 4] = kani::any();
+    let word = input_words[input_at];
+    let input: *const TimerTime = input_words.as_mut_ptr().cast();
+    let mut output_frame = Output([MaybeUninit::uninit(); 48]);
+    if initialized || !(8..40).contains(&at) {
+        output_frame.0[at].write(old);
+    }
+    let output: *mut TimerTime = if present || choice & 3 == 1 {
+        output_frame.0.as_mut_ptr().wrapping_add(8).cast()
+    } else {
+        ptr::null_mut()
+    };
+    calls::frame_raw_errno(before);
     unsafe {
-        calls::ERRNO = before;
-        let result = match kani::any::<u8>() & 3 {
+        INPUT_WORD = (input_at, word);
+        COPY_BYTE = at.checked_sub(8).filter(|i| *i < 32);
+        let result = match choice & 3 {
             0 => {
                 let result = timer_getoverrun(handle);
                 let expected =
@@ -108,5 +169,19 @@ fn handle_operations() {
         assert!(result.0 == result.1 && timer.id.load(Relaxed) == result.2);
         assert!(timer.thread == thread && timer.value == value);
         assert!(timer.answer.load(Relaxed) == answer && timer.stack.load(Relaxed) == stack);
+        kani::assert(
+            core::ptr::fn_addr_eq(timer.function, function),
+            "timer handle operations keep the callback address",
+        );
+        assert!(input_words[input_at] == word);
+        let previous = COPIED;
+        if let Some(expected) =
+            previous.or_else(|| (initialized || !(8..40).contains(&at)).then_some(old))
+        {
+            kani::assert(
+                output_frame.0[at].assume_init() == expected,
+                "timer handle operations leave the delegated output and caller frame unchanged",
+            );
+        }
     }
 }

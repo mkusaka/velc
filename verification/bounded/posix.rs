@@ -250,9 +250,10 @@ fn utc_base() {
 
 // musl src/stat/__xstat.c ignores the version and calls the matching C entry.
 static mut OLD_STAT: Option<(u8, i32, usize, usize, i32)> = None;
-static mut STAT_ERROR: Option<i32> = None;
+static mut STAT_RESULT: i32 = 0;
+static mut STAT_ERRNO: i32 = 0;
 static mut STAT_BEFORE: i32 = 0;
-static mut STAT_BYTE: (usize, u8) = (0, 0);
+static mut STAT_BYTE: Option<(usize, u8)> = None;
 
 unsafe fn stat_reply(
     kind: u8,
@@ -263,16 +264,16 @@ unsafe fn stat_reply(
 ) -> i32 {
     unsafe {
         let previous = OLD_STAT;
-        assert!(previous.is_none() && calls::ERRNO == STAT_BEFORE);
+        kani::assert(
+            previous.is_none() && calls::ERRNO == STAT_BEFORE,
+            "legacy stat delegate sees the caller errno",
+        );
         OLD_STAT = Some((kind, fd, path.addr(), out.addr(), flags));
-        if let Some(error) = STAT_ERROR {
-            calls::ERRNO = error;
-            -1
-        } else {
-            let (at, byte) = STAT_BYTE;
+        if let Some((at, byte)) = STAT_BYTE {
             out.cast::<u8>().add(at).write(byte);
-            0
         }
+        calls::ERRNO = STAT_ERRNO;
+        STAT_RESULT
     }
 }
 
@@ -301,23 +302,48 @@ unsafe extern "C" fn stat_at(
 #[kani::stub(crate::posix::__fstatat, stat_at)]
 #[kani::stub(crate::posix::__errno_location, calls::errno)]
 fn stat_compat() {
-    use calls::Argument;
     let (fd, flags, version, before): (i32, i32, i32, i32) = kani::any();
-    let path: *const core::ffi::c_char = Argument::free();
     let kind = kani::any::<u8>() & 3;
-    let error = calls::possible_errno();
-    let (sample, byte, old): (u8, u8, u8) = kani::any();
-    let written = usize::from(sample) % size_of::<Stat>();
-    let at = usize::from(kani::any::<u8>()) % 160;
+    let (failure, initialized, alias, changes_errno): (bool, bool, bool, bool) = kani::any();
+    let retval = if failure { -1 } else { 0 };
+    let after = if changes_errno { kani::any() } else { before };
+    let (sample, byte, old, path_byte, next, path_at): (u8, u8, u8, u8, u8, u8) = kani::any();
+    let mut name = [path_byte, next, 0];
+    let at = usize::from(sample) % 160;
+    let path_at = 8 + usize::from(path_at) % (size_of::<Stat>() - 1);
     let mut bytes = core::mem::MaybeUninit::<[u64; 20]>::uninit();
     const _: () = assert!(size_of::<Stat>() <= 144 && align_of::<Stat>() <= 8);
     unsafe {
         let p = bytes.as_mut_ptr().cast::<u8>();
-        p.add(at).write(old);
         let out = p.add(8).cast::<Stat>();
-        STAT_ERROR = error;
+        let path: *const core::ffi::c_char = if alias {
+            p.add(path_at).cast()
+        } else {
+            name.as_mut_ptr().cast()
+        };
+        let path_init = if alias && at == path_at {
+            Some(path_byte)
+        } else if alias && at == path_at + 1 {
+            Some(0)
+        } else {
+            None
+        };
+        if let Some(first) = alias.then_some(path_byte) {
+            p.add(path_at).write(first);
+            p.add(path_at + 1).write(0);
+        }
+        let original = path_init
+            .or_else(|| (initialized || at < 8 || at >= 8 + size_of::<Stat>()).then_some(old));
+        if let Some(value) = original {
+            p.add(at).write(value);
+        }
+        let written = at
+            .checked_sub(8)
+            .filter(|i| *i < size_of::<Stat>() && kani::any());
+        STAT_RESULT = retval;
+        STAT_ERRNO = after;
         STAT_BEFORE = before;
-        STAT_BYTE = (written, byte);
+        STAT_BYTE = written.map(|i| (i, byte));
         calls::ERRNO = before;
         let result = match kind {
             0 => __xstat(version, path, out),
@@ -333,16 +359,18 @@ fn stat_compat() {
             got == Some((kind, descriptor, pathname, out.addr(), options)),
             "legacy stat forwards to the matching C entry",
         );
-        assert!(
-            p.add(at).read()
-                == if error.is_none() && at == 8 + written {
-                    byte
-                } else {
-                    old
-                }
+        if let Some(expected) = written.map(|_| byte).or(original) {
+            kani::assert(
+                p.add(at).read() == expected,
+                "legacy stat leaves the delegate's output and caller frame unchanged",
+            );
+        }
+        assert!(result == retval);
+        kani::assert(
+            calls::ERRNO == after,
+            "legacy stat retains the delegate errno",
         );
-        assert!(result == if error.is_some() { -1 } else { 0 });
-        assert!(calls::ERRNO == error.unwrap_or(before));
+        assert!(name[0] == path_byte && name[1] == next && name[2] == 0);
     }
 }
 

@@ -32,11 +32,10 @@ calls! { all, native => model, crate::__errno_location, velc_thread::cancel::sys
 #[kani::stub(native, model)]
 #[kani::stub(crate::__errno_location, calls::errno)]
 fn unlink_name() {
-    use calls::Argument;
-    let (first, before): (u8, i32) = kani::any();
-    let name = [first, 0];
-    let p = name.as_ptr().cast::<c_char>();
-    unsafe { calls::ERRNO = before };
+    let (first, next, before): (u8, u8, i32) = kani::any();
+    let mut name = [first, next, 0];
+    let p = name.as_mut_ptr().cast::<c_char>().cast_const();
+    calls::frame_raw_errno(before);
     let result = unsafe { mq_unlink(p) };
     calls::one_request(
         "call",
@@ -55,4 +54,5 @@ fn unlink_name() {
         unsafe { calls::ERRNO } == want,
         "mq_unlink maps EPERM to EACCES",
     );
+    assert!(name[0] == first && name[1] == next && name[2] == 0);
 }
