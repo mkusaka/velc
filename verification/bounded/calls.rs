@@ -46,13 +46,13 @@ pub static mut POINTS: usize = 0;
 pub static mut POINT: [bool; MOST] = [false; MOST];
 pub static mut NEXT: bool = false;
 pub static mut ERRNO: i32 = 0;
-static mut RAW_ERRNO: Option<i32> = None;
+static mut RAW_ERRNO: (bool, i32) = (false, 0);
 
 /// For adapters whose raw gates do not translate an error until the final reply.
 pub fn frame_raw_errno(before: i32) {
     unsafe {
         ERRNO = before;
-        RAW_ERRNO = Some(before);
+        RAW_ERRNO = (true, before);
     }
 }
 
@@ -67,7 +67,8 @@ pub unsafe fn kernel(
     f: usize,
 ) -> usize {
     unsafe {
-        if let Some(before) = RAW_ERRNO {
+        let (check, before) = RAW_ERRNO;
+        if check {
             kani::assert(ERRNO == before, "raw delegate sees the incoming errno");
         }
         let answer: usize = kani::any();

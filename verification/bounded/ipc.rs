@@ -49,6 +49,11 @@ unsafe extern "C" fn describe(path: *const c_char, out: *mut Stat) -> i32 {
         STAT_PATH = path.addr();
         calls::ERRNO = STAT_ERRNO;
         if STAT_FAILURE {
+            // The common delegate can fail after writing part of its local output.
+            if kani::any() {
+                let at = usize::from(kani::any::<u8>()) % size_of::<Stat>();
+                out.cast::<u8>().add(at).write(kani::any());
+            }
             -1
         } else {
             let (dev, ino) = STAT_VALUES;

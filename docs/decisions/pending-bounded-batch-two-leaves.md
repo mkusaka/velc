@@ -19,9 +19,17 @@ The original focused trial passed, but run 53269568973 stopped at Kani's
 initialization pass for stat and timer and an unsupported static `Option`
 layout in `ftok`. Keep initialization checking: replace exact unreachable
 or stubbed instructions by failing traps in the staged checker copy and
-record stub observations in scalar words. No compilation stop is a refusal.
+record stub observations in scalar words. Run 53271448740 passed stat and
+ftok, but the timer found the same unsupported layout in the shared raw
+errno recorder. Represent its presence bit and errno as separate words.
+No compilation stop is a refusal.
 
-Before claiming COMPLETE,
-check delegate errno and partial effects, writable aliases, live locale
-selectors, and timer callback addresses; a fixed representative is not a
-valid frame for those fields. Keep both architecture verdicts independent.
+Stat adapters check optional writes to an observed byte on either
+return path, including overlaps with the path. A failing `ftok` delegate
+may write part of its local stat image. Check errno separately from the
+result of each delegate. The locale selector covers every static object
+and a live allocated locale, with arbitrary category-map words. A
+mutation referring only to the default-ctype object must be refused.
+Timer models use direct kernel IDs or live tagged owner records, permit
+arbitrary non-null callback address words, and check only local effects.
+Keep both architecture verdicts independent.

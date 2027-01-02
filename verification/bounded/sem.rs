@@ -45,11 +45,15 @@ fn initialize() {
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn destroy() {
     let before = kani::any();
-    let old: [u32; 8] = kani::any();
+    let old: [u32; 10] = kani::any();
     let mut image = old;
     unsafe { calls::ERRNO = before };
-    let result = sem_destroy(image.as_mut_ptr().cast());
-    kani::assert(result == 0 && image == old, "sem_destroy is a no-op");
+    let result = sem_destroy(image.as_mut_ptr().wrapping_add(1).cast());
+    let at = usize::from(kani::any::<u8>() % 10);
+    kani::assert(
+        result == 0 && image[at] == old[at],
+        "sem_destroy is a no-op",
+    );
     unsafe { assert!(calls::ERRNO == before) };
 }
 
@@ -57,7 +61,7 @@ fn destroy() {
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn observe_count() {
     let before = kani::any();
-    let old: [u32; 8] = kani::any();
+    let old: [u32; 10] = kani::any();
     let mut image = old;
     let (front, back): (i32, i32) = kani::any();
     let mut output = [
@@ -67,13 +71,21 @@ fn observe_count() {
     ];
     unsafe {
         calls::ERRNO = before;
-        assert!(sem_getvalue(image.as_mut_ptr().cast(), output.as_mut_ptr().add(1).cast()) == 0);
+        assert!(
+            sem_getvalue(
+                image.as_mut_ptr().add(1).cast(),
+                output.as_mut_ptr().add(1).cast()
+            ) == 0
+        );
         kani::assert(
-            output[1].assume_init() as u32 == old[0] % (1u32 << 31),
+            output[1].assume_init() as u32 == old[1] % (1u32 << 31),
             "sem_getvalue drops the waiter bit",
         );
+        let at = usize::from(kani::any::<u8>() % 10);
         assert!(
-            output[0].assume_init() == front && output[2].assume_init() == back && image == old
+            output[0].assume_init() == front
+                && output[2].assume_init() == back
+                && image[at] == old[at]
         );
         assert!(calls::ERRNO == before);
     }
