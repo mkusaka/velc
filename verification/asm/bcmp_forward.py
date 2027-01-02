@@ -7,7 +7,7 @@ from pathlib import Path
 from elf import MACHINE, extra_index_entry, public_control, refuse
 from archive_check import Wrong
 from exec_variadic import flip, signed
-from exit_thunk import archive_entry, linked, relative_slot
+from exit_thunk import archive_entry, linked, relative_slot, wrong_reference
 
 TAIL = 'bcmp is not one unadorned tail transfer'
 REF = 'bcmp archive relocation does not name memcmp'
@@ -40,6 +40,8 @@ def check_archive(arch, data):
     archive_entry(data, arch, 'memcmp')
     obj, sym, code, rows = archive_entry(data, arch, 'bcmp')
     archive_ref(arch, obj, sym, code, rows)
+    planted = wrong_reference(obj, rows[0][1], 'memcpy')
+    refuse(lambda: archive_ref(arch, planted, sym, code, rows), REF)
     wrong = [(off, idx, kind, addend+4) for off, idx, kind, addend in rows]
     refuse(lambda: archive_ref(arch, obj, sym, code, wrong), REF)
     refuse(lambda: archive_entry(extra_index_entry(data, 'bcmp'), arch, 'bcmp'),
@@ -64,6 +66,8 @@ def check_linked(arch, image):
         refuse(lambda: reach(flip(code, 0)), 'bcmp tail branch does not reach memcmp')
         wrong = flip(code, 3, 0x80)  # B becomes BL.
     refuse(lambda: displacement(arch, wrong), TAIL)
+    clobber = bytes.fromhex('4889fb' if arch == 'x86_64' else 'f30300aa')
+    refuse(lambda: displacement(arch, clobber+code), TAIL)
     public_control(image, arch, 'bcmp')
 
 
@@ -79,7 +83,7 @@ def main():
             check_linked(a.arch, dso.read_bytes())
     except (OSError, ValueError, Wrong, struct.error) as error:
         cli.exit(1, f'bcmp forwarding: {error}\n')
-    print(f'{a.arch}: bcmp tail-forwards all arguments and memcmp result; wrong call, target and owners refused')
+    print(f'{a.arch}: bcmp tail-forwards all arguments and memcmp result; wrong call, ABI register clobber, relocation symbol, target and owners refused')
 
 
 if __name__ == '__main__':

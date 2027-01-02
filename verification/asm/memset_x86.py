@@ -7,7 +7,7 @@ import subprocess
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from elf import locate, public_control
+from elf import locate, public_control, refuse
 from archive_check import Wrong
 
 PIN = "57e60d64c9c32367a053b0ab5a863c028bf48a5411e18d55679d3fd875d610d6"
@@ -289,8 +289,11 @@ def check(files, z3):
         image = path.read_bytes()
         member, at, code = pinned(image)
         public_control(image, "x86_64", "memset")
-        if checked is None and solve(code, z3) != ["unsat", "unsat"]:
-            raise ValueError("x86-64 memset violates its contract")
+        if checked is None:
+            if solve(code, z3) != ["unsat", "unsat"]:
+                raise ValueError("x86-64 memset violates its contract")
+            wrong = bytes.fromhex('4989fc') + code[3:]  # MOV R12,RDI
+            refuse(lambda: solve(wrong, z3), 'unexpected GPR 12 at +0x0')
         if checked is not None and code != checked:
             raise ValueError("x86-64 memset differs across checked files")
         for label, offset, bit in controls:

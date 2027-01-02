@@ -7,10 +7,11 @@ from pathlib import Path
 from elf import MACHINE, extra_index_entry, public_control, refuse
 from archive_check import Wrong
 from exec_variadic import flip, signed
-from exit_thunk import archive_entry, linked, relative_slot
+from exit_thunk import archive_entry, linked, relative_slot, wrong_reference
 
 ENTRIES = ('bzero', 'explicit_bzero')
 ARG_ERROR = 'memset does not receive the original destination, zero and original count'
+ABI_ERROR = 'zero wrapper clobbers an ABI register'
 
 
 def decode(arch, name, code):
@@ -30,6 +31,8 @@ def decode(arch, name, code):
             move, clear, at = 0, 3, 5
         registers = list(range(16))
         rex, opcode, modrm = code[move:move+3]
+        if rex == 0x48 and opcode == 0x89 and modrm & 0xc0 == 0xc0 and modrm & 7 in (3, 4, 5):
+            raise ValueError(ABI_ERROR)
         if rex != 0x48 or opcode != 0x89 or modrm & 0xc0 != 0xc0 or modrm & 7 != 2:
             raise ValueError('expected the x86-64 count move into RDX')
         registers[2] = registers[modrm >> 3 & 7]
@@ -53,6 +56,8 @@ def decode(arch, name, code):
             raise ValueError('unexpected AArch64 bzero size')
         move, at = 0, 8
     count, fill = struct.unpack_from('<II', code, move)
+    if count & 0xffe0ffe0 == 0xaa0003e0 and count & 31 >= 19:
+        raise ValueError(ABI_ERROR)
     if count & 0xffe0ffff != 0xaa0003e2 or fill & 0xffe0ffff != 0x2a0003e1:
         raise ValueError('expected the AArch64 moves into X2 and W1')
     # X0 is untouched. Copying X1 to X2 preserves the length; WZR reads
@@ -82,6 +87,9 @@ def check_archive(image, arch, name):
     archive_entry(image, arch, 'memset')
     obj, sym, code, rows = archive_entry(image, arch, name)
     archive_ref(obj, sym, code, rows, arch, name)
+    planted = wrong_reference(obj, rows[0][1], 'memcpy')
+    refuse(lambda: archive_ref(planted, sym, code, rows, arch, name),
+           f'{name}: archive relocation does not reference memset')
     wrong = [(off, idx, kind, addend+4) for off, idx, kind, addend in rows]
     refuse(lambda: archive_ref(obj, sym, code, wrong, arch, name),
            f'{name}: archive relocation does not reference memset')
@@ -118,6 +126,12 @@ def check_linked(image, arch, name):
     i, delta = ((3 if call else 2), 8) if arch == 'x86_64' else ((6 if call else 2), 1)
     wrong_count = code[:i]+bytes([code[i]^delta])+code[i+1:]
     refuse(lambda: decode(arch, name, wrong_count), ARG_ERROR)
+    if arch == 'x86_64':
+        clobber = flip(code, 3 if call else 2, 7)  # RDX becomes unsaved RBP.
+    else:
+        i = 4 if call else 0
+        clobber = code[:i]+bytes([(code[i] & 0xe0) | 20])+code[i+1:]  # Unsaved X20.
+    refuse(lambda: decode(arch, name, clobber), ABI_ERROR)
     public_control(image, arch, name)
 
 
@@ -135,7 +149,7 @@ def main():
             image = path.read_bytes()
             for name in ENTRIES:
                 check_linked(image, a.arch, name)
-        print(f'{a.arch}: zero-fill wrappers and retained memset call checked; wrong operands, frames and owners refused')
+        print(f'{a.arch}: zero-fill wrappers and retained memset call checked; wrong operands, ABI registers, relocation symbols, frames and owners refused')
     except (OSError, ValueError, Wrong, struct.error) as error:
         cli.exit(1, f'zero forwarding: {error}\n')
 

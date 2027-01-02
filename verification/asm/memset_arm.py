@@ -8,7 +8,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import locate, public_control
+from elf import locate, public_control, refuse
 from strlen_arm import logical_immediate
 from strlen_x86 import bv
 
@@ -303,6 +303,8 @@ def check(files, z3):
         if checked is None:
             if solve(code, z3) != ["unsat"] * 3:
                 raise ValueError("AArch64 memset violates its contract")
+            wrong = Machine(bytes.fromhex('f30300aa') + code[4:])  # MOV X19,X0
+            refuse(lambda: wrong.step(wrong.entry(0)), 'memset writes a non-scratch ARM register')
             for label, wrong in controls:
                 if solve(wrong, z3, only=label) != ["sat"]:
                     raise ValueError(f"AArch64 memset {label} control did not produce the expected SAT")

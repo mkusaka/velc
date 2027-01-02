@@ -8,7 +8,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from elf import locate, public_control
+from elf import locate, public_control, refuse
 from archive_check import Wrong
 from memset_arm import all_of, any_of
 from strlen_arm import logical_immediate
@@ -120,6 +120,7 @@ class Machine:
 
     @staticmethod
     def write(s, rd, value, vector=False):
+        # Also used by Move: no SP, LR, X19–X29 or D8–D15 writes.
         prop, limit = ("vectors", 8) if vector else ("reg", 19)
         orig = getattr(s, prop)
         if not 0 <= rd < limit:
@@ -339,8 +340,11 @@ def check(files, z3):
         image = path.read_bytes()
         member, offset, code = pinned(image)
         public_control(image, "aarch64", "memcpy")
-        if checked is None and solve(code, z3) != ["unsat"] * len(CHECKS):
-            raise ValueError("AArch64 memcpy violates its contract")
+        if checked is None:
+            if solve(code, z3) != ["unsat"] * len(CHECKS):
+                raise ValueError("AArch64 memcpy violates its contract")
+            wrong = Machine(bytes.fromhex('f30300aa') + code[4:])  # MOV X19,X0
+            refuse(lambda: wrong.step(wrong.entry(0)), 'copy writes a non-scratch register or SP')
         if checked is not None and checked != code:
             raise ValueError("AArch64 memcpy bytes disagree across artifacts")
         controls = (("entry", 0x18, 1 << 10), ("entry", 0x3c, 1),

@@ -1,4 +1,5 @@
 """Public ELF entries and dispatch references for x86-64 memory functions."""
+from functools import cache as memoize
 import hashlib
 import re
 import struct
@@ -6,17 +7,20 @@ import struct
 from elf import (HEADER, MACHINE, SECTION, SEGMENT, SYMBOL, defined_export, extra_index_entry,
                  function, members, relocation_overlaps, require_index)
 from archive_check import Elf
+from memory_x86_frame import call_and_store, clobber_control, detector, xgetbv
 
 X86 = MACHINE['x86_64']
 CACHE, DETECT = range(2)
 TARGETS = ((2, b'6memory3raw5LEVEL.0'), (4, b'6memory6detect'))
 # The archive splitter numbers these aliases, so the number changes with any new section.
 ALIAS = re.compile(r'__velc_velc_section_\d+')
+XGETBV = b'5xsave7__xgetbv'
 
 
 def archive(image, symbol, fields, targets=TARGETS):
     files, index = members(image)
 
+    @memoize
     def objects(name):
         return [Elf(blob, label) for label, blob in files if name.encode()+b'\0' in blob]
 
@@ -29,36 +33,69 @@ def archive(image, symbol, fields, targets=TARGETS):
             raise ValueError(f'duplicate defining archive member for {name}')
         require_index(index, name, owner)
 
+    def target_of(ref, suffix, reason):
+        if not ALIAS.fullmatch(ref.name) or (ref.bind, ref.shndx, ref.visibility) != (1, 0, 2):
+            raise ValueError(reason)
+        (owner, target), = [(o, s) for o in objects(ref.name) for s in o.symbols if s.name == ref.name and s.shndx]
+        indexed(ref.name, owner.label)
+        if (target.bind, target.visibility) != (1, 2):
+            raise ValueError(reason)
+        found = [s for s in owner.symbols if s.shndx and s.name.encode().endswith(suffix)]
+        if len(found) != 1:
+            raise ValueError(reason)
+        named, = found
+        dest = owner.sections[named.shndx]
+        if (owner.machine != X86 or named.bind != 0
+                or (target.shndx, target.value) != (named.shndx, named.value)
+                or dest.type != 1 or not 0 <= named.value < named.value + named.size <= len(dest.data)):
+            raise ValueError(reason)
+        return owner, named, dest
+
+    def refs(owner, fn):
+        return sorted((off-fn.value, kind, owner.symbols[idx], add)
+                      for off, idx, kind, add in owner.relocations[fn.shndx]
+                      if relocation_overlaps(owner.machine, fn.value, fn.value+fn.size, off, kind))
+
     indexed(symbol, obj.label)
     sec = obj.sections[sym.shndx]
     end = sym.value + sym.size
     if sec.type != 1 or sec.flags & 6 != 6 or not 0 <= sym.value < end <= len(sec.data):
         raise ValueError(f'{symbol} not in executable archive bytes')
-    fixes = sorted((at-sym.value, kind, obj.symbols[n], add) for at,n,kind,add in obj.relocations[sym.shndx]
-                   if relocation_overlaps(obj.machine, sym.value, end, at, kind))
+    fixes = refs(obj, sym)
     if len(fixes) != len(fields):
         raise ValueError(f'wrong {symbol} dispatch relocation count')
+    cache = detect = None
     for (at, kind, ref, add), (off, which) in zip(fixes, fields, strict=True):
         expected, suffix = targets[which]
-        alias = ref.name
-        if not ALIAS.fullmatch(alias) or (at, kind, add, ref.bind, ref.shndx, ref.visibility) != (off, expected, -4, 1, 0, 2):
+        if not ALIAS.fullmatch(ref.name) or (at, kind, add, ref.bind, ref.shndx, ref.visibility) != (off, expected, -4, 1, 0, 2):
             raise ValueError(f'wrong {symbol} dispatch relocation at +{off:#x}')
-        (owner, target), = [(obj, s) for obj in objects(alias) for s in obj.symbols if s.name == alias and s.shndx]
-        indexed(alias, owner.label)
-        found = [s for s in owner.symbols if s.shndx and s.name.encode().endswith(suffix)]
-        if len(found) != 1:
-            raise ValueError(f'{symbol} archive relocation does not select the named dispatch target')
-        named, = found
-        dest = owner.sections[named.shndx]
-        if (owner.machine != X86 or target.bind != 1 or target.visibility != 2 or named.bind != 0
-                or (target.shndx, target.value) != (named.shndx, named.value)
-                or dest.type != 1 or not 0 <= named.value < named.value + named.size <= len(dest.data)):
-            raise ValueError(f'{symbol} archive relocation does not select the named dispatch target')
+        owner, named, dest = target_of(ref, suffix, f'{symbol} archive relocation does not select the named dispatch target')
         if which == CACHE:
             if dest.flags & 7 != 3 or named.type != 1 or named.size != 1 or dest.data[named.value] != 255:
                 raise ValueError(f'{symbol} cache is not an initialized writable byte')
+            if cache is not None and cache != (owner.label, named):
+                raise ValueError(f'{symbol} cache references disagree')
+            cache = owner.label, named
         elif named.type != 2 or dest.flags & 6 != 6:
             raise ValueError(f'{symbol} detection helper is not executable')
+        else:
+            if detect is not None and (detect[0].label, detect[1]) != (owner.label, named):
+                raise ValueError(f'{symbol} detector references disagree')
+            detect = owner, named, dest.data[named.value:named.value+named.size]
+    if fields:
+        owner, named, code = detect
+        call, store = call_and_store(code)
+        why = 'wrong archive detector frame relocation'
+        nested = refs(owner, named)
+        if [(off, kind, add) for off, kind, _, add in nested] != [(call, 4, -4), (store, 2, -4)]:
+            raise ValueError(why)
+        leaf, fn, text = target_of(nested[0][2], XGETBV, why)
+        cache_owner, cache_sym, _ = target_of(nested[1][2], TARGETS[CACHE][1], why)
+        if (cache_owner.label, cache_sym) != cache or fn.type != 2 or text.flags & 6 != 6 or refs(leaf, fn):
+            raise ValueError(why)
+        xgetbv(text.data[fn.value:fn.value+fn.size])
+        detector(code, call, store)
+        clobber_control(code, call, store)
     return sec.data[sym.value:end]
 
 
@@ -84,8 +121,17 @@ def linked_targets(image):
     (detect, info, *_), = [r for r in entries if r[0].endswith(TARGETS[DETECT][1])]
     if info != 2:
         raise ValueError('linked detection helper is not local')
-    (_, _, call, _), = function(image, X86, detect)
-    return va, call
+    (_, code, pc, _), = function(image, X86, detect)
+    (leaf, info, *_), = [r for r in entries if r[0].endswith(XGETBV)]
+    if info != 2:
+        raise ValueError('linked XGETBV helper is not local')
+    (_, leaf_code, leaf_pc, _), = function(image, X86, leaf)
+    xgetbv(leaf_code)
+    call, store = call_and_store(code)
+    clean = canonical(code, pc, (va, leaf_pc), ((call, DETECT), (store, CACHE)))
+    detector(clean, call, store)
+    clobber_control(clean, call, store)
+    return va, pc
 
 
 def canonical(code, pc, targets, fields):
@@ -150,5 +196,6 @@ def checked_bytes(path, symbol, expected, fields, controls):
                 refuse(lambda: canonical(xor_byte(raw,off,1),pc,targets,fields),
                        f'linked displacement at +{off:#x} reaches the wrong target')
     pin(code, symbol, expected)
-    print(f'{path.parent.name}/{path.name}: public {symbol} SHA-256 {expected[1]} (canonical)')
+    frame = '; detector/XGETBV ABI frame checked, lost RBX restore refused' if fields else ''
+    print(f'{path.parent.name}/{path.name}: public {symbol} SHA-256 {expected[1]} (canonical){frame}')
     return code

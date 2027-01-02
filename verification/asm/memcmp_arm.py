@@ -25,7 +25,7 @@ from memcpy_arm import (
     any_of,
 )
 from strlen_arm import logical_immediate
-from elf import locate, public_control
+from elf import locate, public_control, refuse
 from archive_check import Wrong
 from memcmp_arm_blocks import (
     STARTS,
@@ -474,6 +474,8 @@ def check(files, z3):
                     raise ValueError(f"memcmp block-{width} mask violates its contract")
             if route(z3, code) != ["unsat"] * (1 + len(LOOPS)):
                 raise ValueError("memcmp violates the portable first-byte contract")
+            wrong = Route(bytes.fromhex('f30300aa') + code[4:])  # MOV X19,X0
+            refuse(lambda: wrong.step(wrong.entry(0)), 'memcmp writes SP or a callee-saved register')
         controls = (
             (16, 0x130, 1 << 16),
             (64, 0x2D4, 1 << 16),

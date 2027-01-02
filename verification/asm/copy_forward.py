@@ -7,7 +7,7 @@ from pathlib import Path
 from elf import MACHINE, extra_index_entry, public_control, refuse
 from archive_check import Wrong
 from exec_variadic import flip, signed
-from exit_thunk import archive_entry, linked, relative_slot
+from exit_thunk import archive_entry, linked, relative_slot, wrong_reference
 
 TARGET = {'bcopy': 'memmove', 'mempcpy': 'memcpy'}
 ARGS = {'x86_64': (7, 6, 2), 'aarch64': (0, 1, 2)}
@@ -113,6 +113,9 @@ def check_archive(image, arch, name):
     archive_entry(image, arch, TARGET[name])
     obj, sym, code, rows = archive_entry(image, arch, name)
     archive_ref(obj, sym, code, rows, arch, name)
+    wrong_name = wrong_reference(obj, rows[0][1], TARGET['mempcpy' if name == 'bcopy' else 'bcopy'])
+    refuse(lambda: archive_ref(wrong_name, sym, code, rows, arch, name),
+           f'{name}: archive relocation does not reference {TARGET[name]}')
     wrong = [(off, idx, kind, addend+4) for off, idx, kind, addend in rows]
     refuse(lambda: archive_ref(obj, sym, code, wrong, arch, name),
            f'{name}: archive relocation does not reference {TARGET[name]}')
@@ -141,6 +144,8 @@ def check_linked(image, arch, name):
     if name == 'bcopy':
         i, delta = (5, 8) if arch == 'x86_64' else (6, 1)
         reason = ARG_ERROR
+        clobber = flip(code, 2, 3) if arch == 'x86_64' else bytes([(code[0] & 0xe0) | 19])+code[1:]
+        refuse(lambda: decode(arch, name, clobber), 'copy wrapper clobbers an ABI register')
     else:
         i, delta = (18, 8) if arch == 'x86_64' else (26, 1)
         reason = END_ERROR
@@ -166,7 +171,7 @@ def main():
             image = path.read_bytes()
             for name in TARGET:
                 check_linked(image, a.arch, name)
-        print(f'{a.arch}: bcopy argument order and mempcpy result/frame checked; wrong operands, targets and owners refused')
+        print(f'{a.arch}: bcopy argument order and mempcpy result/frame checked; wrong operands, ABI registers, relocation symbols, targets and owners refused')
     except (OSError, ValueError, Wrong, struct.error) as error:
         cli.exit(1, f'copy forwarding: {error}\n')
 
