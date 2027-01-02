@@ -13,7 +13,7 @@ use crate::{
     capture::{ABSENT, Span},
     chars::{Cursor, Subject},
     matching::{Mode, UNSET, stamp, submatches},
-    tnfa::{BACK_REFERENCE, Tnfa},
+    tnfa::{BACK_REFERENCE, Tnfa, Transition},
 };
 #[cfg(target_arch = "aarch64")]
 use core::cell::Cell;
@@ -70,6 +70,7 @@ struct Choices {
 
 impl Choices {
     /// Saves a choice and returns its tags.
+    #[inline(always)]
     fn push(&mut self, state: u32, search: &mut Search<'_, '_>) -> Result<&mut [isize], i32> {
         let Cursor {
             pos, after, next, ..
@@ -83,23 +84,31 @@ impl Choices {
         })?;
         search.saved = search.path.kept;
         let start = self.tags.len();
-        self.tags.extend(&search.tags)?;
+        // One tag at a time, here and in `pop`: rows are short, and a call of
+        // memcpy costs more than the copy.
+        for &tag in search.tags.iter() {
+            self.tags.push(tag)?;
+        }
         self.tags.get_mut(start..).ok_or(SPACE)
     }
 
     fn pop(&mut self, search: &mut Search<'_, '_>) -> Option<u32> {
         let choice = self.list.pop()?;
-        let start = self.tags.len().saturating_sub(search.tags.len());
-        for (tag, saved) in search.tags.iter_mut().zip(self.tags.get(start..)?) {
-            *tag = *saved;
+        for tag in search.tags.iter_mut().rev() {
+            *tag = self.tags.pop()?;
         }
-        self.tags.truncate(start);
         let at = &mut search.at;
         (at.pos, at.after, at.next) = (choice.pos, choice.after, choice.next);
         search.path = choice.path;
         search.saved = self.list.last().map_or(0, |c| c.path.kept);
         Some(choice.state)
     }
+}
+
+/// The reference that the transitions of a state match, and where it leads.
+fn back_reference(leaving: &[Transition]) -> Option<(u32, u32)> {
+    let t = leaving.first()?;
+    (t.assertions & BACK_REFERENCE != 0).then_some((t.backref, t.target))
 }
 
 struct Search<'a, 'b> {
@@ -124,11 +133,6 @@ fn equal<T: PartialEq>(all: &[T], start: usize, row: &[T]) -> bool {
 }
 
 impl Search<'_, '_> {
-    fn back_reference(&self, state: u32) -> Option<(u32, u32)> {
-        let t = self.tnfa.leaving(state).first()?;
-        (t.assertions & BACK_REFERENCE != 0).then_some((t.backref, t.target))
-    }
-
     /// Whether the path was in this state before, with nothing changed since. It
     /// would come here for ever. If not, the state is noted.
     fn again(&mut self, state: u32) -> Result<bool, i32> {
@@ -261,9 +265,19 @@ pub fn run(
         let tags = Cell::from_mut(tags).as_slice_of_cells();
         stamp(tags, chosen, &tnfa.tags, search.at.pos);
 
+        let mut resumed = false;
         loop {
             if let Some(current) = state {
                 state = None;
+                let leaving = tnfa.leaving(current);
+                let reference = back_reference(leaving);
+                if resumed
+                    && reference.is_some()
+                    && let Some(passed) = search.passed.get_mut(current as usize)
+                {
+                    *passed = false;
+                }
+                resumed = false;
                 let moved = if current == tnfa.accepting {
                     let pos = search.at.pos;
                     if end < pos || end == pos && wins(&search.tags, best, &tnfa.layout.maximize) {
@@ -273,7 +287,7 @@ pub fn run(
                         }
                     }
                     false
-                } else if let Some((number, target)) = search.back_reference(current) {
+                } else if let Some((number, target)) = reference {
                     search.repeat(current, number, target)?
                 } else if search.at.next == 0 {
                     false
@@ -283,7 +297,7 @@ pub fn run(
                     true
                 };
                 if moved {
-                    for t in tnfa.leaving(current) {
+                    for t in leaving {
                         if !mode.takes(tnfa, t, &search.at) {
                             continue;
                         }
@@ -306,14 +320,10 @@ pub fn run(
                 continue;
             }
             state = choices.pop(&mut search);
-            let Some(resumed) = state else {
+            if state.is_none() {
                 break;
-            };
-            if search.back_reference(resumed).is_some()
-                && let Some(passed) = search.passed.get_mut(resumed as usize)
-            {
-                *passed = false;
             }
+            resumed = true;
         }
         if end >= 0 {
             return Ok(end);

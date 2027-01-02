@@ -80,7 +80,8 @@ pub type TagRow<'a> = &'a [Cell<isize>];
 pub type TagRow<'a> = &'a mut [isize];
 
 /// Records `pos` for the tags that are kept.
-#[inline(never)]
+#[cfg_attr(target_arch = "x86_64", inline(always))]
+#[cfg_attr(not(target_arch = "x86_64"), inline(never))]
 pub fn stamp(row: TagRow<'_>, tags: Range, pool: &[u32], pos: isize) {
     for &tag in tags.of(pool) {
         #[cfg(target_arch = "aarch64")]
