@@ -12,6 +12,10 @@ use {super::raw as native, calls::words3 as model};
 #[cfg(target_arch = "aarch64")]
 use {crate::arch::native_syscall as native, calls::kernel as model};
 
+calls! { memory_descriptor, native => model, crate::__errno_location:
+    call memfd_create(p, flags) => memfd_create [p, flags];
+}
+
 flows! { [native = model, crate::__errno_location = calls::errno]
     file_or_directory {
         let path: *const c_char = Argument::free();

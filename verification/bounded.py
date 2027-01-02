@@ -26,6 +26,7 @@ import crates  # noqa: E402
 from mutation_anchor import unique_anchor  # noqa: E402
 VERSION = "0.69.0"
 HARNESSES = {
+    "accounts": "group_list",
     "aio": "answers",
     "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab pool::production_row pool::drawer_limits",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
@@ -45,7 +46,7 @@ HARNESSES = {
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
     "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers",
-    "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times",
+    "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base",
     "posixmq": "all",
     "postimer": "all",
     "process": "all",
@@ -60,11 +61,12 @@ HARNESSES = {
     "spawn": "attributes",
     "strtod": "scaled::quarters",
     "sysadmin": "all secure time_setters",
-    "tmpfile": "file_or_directory",
+    "temp": "random_bytes",
+    "tmpfile": "file_or_directory memory_descriptor",
     "termios": "all attributes speeds terminal_io",
-    "thread_meta": "all constants thread_clock_id adjust_nice",
+    "thread_meta": "all constants thread_clock_id adjust_nice current_cpu",
     "thread_sync_extra": "spin",
-    "vector": "all write_at with_flags",
+    "vector": "all write_at with_flags timed_waits",
     "wait": "queue_keeps_the_order",
     "wctype": "locales",
     "xattr": "all",
@@ -73,6 +75,7 @@ HARNESSES = {
 LONG = {"quad": "add_far add_apart add_near scale"}
 # This allowlist is also the proof map's source of x86-64 attribution.
 X86 = {
+    "accounts": HARNESSES["accounts"],
     "aio": "answers",
     "velc-alloc": HARNESSES["velc-alloc"],
     "avl": HARNESSES["avl"],
@@ -105,7 +108,8 @@ X86 = {
     "strtod": "scaled::quarters",
     "sysadmin": HARNESSES["sysadmin"],
     "termios": HARNESSES["termios"],
-    "tmpfile": "file_or_directory",
+    "temp": HARNESSES["temp"],
+    "tmpfile": HARNESSES["tmpfile"],
     "thread_meta": HARNESSES["thread_meta"],
     "thread_sync_extra": "spin",
     "vector": HARNESSES["vector"],
@@ -154,7 +158,8 @@ COMPLETE = {
         "word_getters": "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol "
                         "pthread_mutexattr_getpshared pthread_condattr_getclock pthread_condattr_getpshared "
                         "pthread_barrierattr_getpshared"},
-    "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime", "delays": "sleep usleep", "alarms": "alarm"},
+    "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime", "delays": "sleep usleep", "alarms": "alarm",
+              "link_target": "readlink readlinkat", "utc_base": "timespec_get"},
     "procfd": {"wait_any": "wait3"},
     "quad": {"parts": "creall cimagl conjl cprojl"},
     "spawn": {"attributes": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
@@ -165,11 +170,13 @@ COMPLETE = {
     "sysadmin": {"secure": "issetugid", "time_setters": "settimeofday stime"},
     "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
                 "terminal_io": "tcdrain tcsetpgrp unlockpt"},
-    "thread_meta": {"thread_clock_id": "pthread_getcpuclockid", "adjust_nice": "nice",
+    "temp": {"random_bytes": "getrandom"},
+    "thread_meta": {"thread_clock_id": "pthread_getcpuclockid", "adjust_nice": "nice", "current_cpu": "sched_getcpu",
                     "constants": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
                                  "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam "
                                  "sched_setscheduler"},
     "thread_sync_extra": {"spin": "pthread_spin_init pthread_spin_destroy"},
+    "vector": {"timed_waits": "ppoll pselect"},
 }
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
 HARMLESS = {
@@ -177,6 +184,8 @@ HARMLESS = {
     ("velc-c", "signal_sets"): "representative aligned placements of three sets and an arbitrary observed word",
     ("termios", "terminal_io"): "zero-or-error replies only for the two limited PID queries",
     ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
+    ("posix", "link_target"): "a native readlink result is a Linux error or an int byte count bounded by the requested capacity",
+    ("thread_meta", "current_cpu"): "Linux getcpu returns zero or a negative errno",
     ("thread_sync_extra", "spin"): "about trylock and lock only",
 }
 SHORT = "the kernel answers an int or an error, and at most four calls"
@@ -217,6 +226,7 @@ X86_LIMITED = {
               "fallbacks": dict.fromkeys("epoll_create1 epoll_pwait epoll_wait eventfd signalfd".split(), SHORT)},
     "inotify": {"fallbacks": dict.fromkeys(("inotify_init", "inotify_init1"), SHORT)},
     "termios": {"attributes": {"tcgetattr": "the kernel answers zero or an error"}},
+    "thread_meta": {"current_cpu": {"sched_getcpu": "direct getcpu syscall only; musl's x86-64 vDSO route is not modeled"}},
 }
 # Each control names the failed property: (harness file stem, assertion text).
 # A dict in the last column selects distinct properties on the two CPUs.
@@ -451,6 +461,13 @@ X86_ROWS = [
     ("thread_meta", "standalone.rs", "sched_status(raw(sched_number(SchedCall::Yield), [0; 6]))",
      "sched_status(raw(sched_number(SchedCall::Min), [0; 6]))", "all", NUMBER),
     ("thread_meta", "reference_disposition.rs", "concurrency_result(value)", "concurrency_result(0)", "constants", ("thread_meta", "pthread_setconcurrency(n) == if n < 0 { 22 } else if n > 0 { 11 } else { 0 }")),
+    ("accounts", "standalone.rs", "fn getgroups(n: i32, out: *mut u32) -> i32 {", "fn getgroups(n: i32, out: *mut u32) -> i32 {\n    let n = n ^ 1;", "group_list", REGISTER),
+    ("temp", "tempfile.rs", "buf.expose_provenance(),\n            n,\n            flags as usize,", "buf.expose_provenance(),\n            n,\n            (flags ^ 1) as usize,", "random_bytes", REGISTER),
+    ("tmpfile", "standalone.rs", "ret(raw(319, name as usize, flags as usize, 0))", "ret(raw(319, name as usize, 0, 0))", "memory_descriptor", REGISTER),
+    ("posix", "posix.rs", "let size = checks::readlink_len(n);", "let size = n;", "link_target", ("posix", "readlink forwards the path and effective capacity")),
+    ("posix", "posix.rs", "unsafe { __clock_gettime(checks::CLOCK_REALTIME, out) }", "unsafe { __clock_gettime(1, out) }", "utc_base", ("posix", "timespec_get requests realtime only for TIME_UTC")),
+    ("thread_meta", "standalone.rs", "[(&raw mut cpu).expose_provenance(), 0, 0, 0, 0, 0]", "[(&raw mut cpu).expose_provenance(), 1, 0, 0, 0, 0]", "current_cpu", ("thread_meta", "getcpu requests only the CPU index")),
+    ("vector", "checks.rs", "pub const KERNEL_SIGSET_SIZE:usize=8;", "pub const KERNEL_SIGSET_SIZE:usize=16;", "timed_waits", ("vector", "timed wait passes the native signal mask and size")),
 ]
 
 

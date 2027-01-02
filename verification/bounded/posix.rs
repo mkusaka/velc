@@ -59,6 +59,136 @@ calls! { all, native => model, crate::posix::__errno_location:
     plain umask(m) => umask [m];
 }
 
+// musl src/unistd/readlink{,at}.c: a private byte for a zero-length request.
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(native, model)]
+#[kani::stub(crate::posix::__errno_location, calls::errno)]
+fn link_target() {
+    use calls::Argument;
+    let (at, fd, n, before): (bool, i32, usize, i32) = kani::any();
+    let path = Argument::free();
+    let old: u8 = kani::any();
+    let mut sentinel = old;
+    let out = if n == 0 {
+        (&raw mut sentinel).cast()
+    } else {
+        Argument::free()
+    };
+    unsafe { calls::ERRNO = before };
+    let result = unsafe {
+        if at {
+            readlinkat(fd, path, out, n)
+        } else {
+            readlink(path, out, n)
+        }
+    };
+    let [_, a, b, c, d, _, _] = unsafe { calls::CALLS[0] };
+    #[cfg(target_arch = "aarch64")]
+    let (p, b, limit) = (b, c, d);
+    #[cfg(target_arch = "x86_64")]
+    let (p, b, limit) = if at { (b, c, d) } else { (a, b, c) };
+    let _ = a;
+    kani::assert(
+        p == path.addr() && limit == n.max(1),
+        "readlink forwards the path and effective capacity",
+    );
+    if n == 0 {
+        assert!(b != 0 && b != out.addr() && sentinel == old);
+    } else {
+        assert!(b == out.addr());
+    }
+    let raw = unsafe { calls::ANSWERS[0] };
+    kani::assume(calls::failed(raw) || raw <= n.max(1).min(i32::MAX as usize));
+    #[cfg(target_arch = "aarch64")]
+    let expected = calls::one_call(
+        "call",
+        numbers::readlinkat,
+        &[
+            if at { fd.register() } else { HERE.register() },
+            path.addr(),
+            b,
+            n.max(1),
+        ],
+        before,
+    );
+    #[cfg(target_arch = "x86_64")]
+    let expected = if at {
+        calls::one_call(
+            "call",
+            numbers::readlinkat,
+            &[fd.register(), path.addr(), b, n.max(1)],
+            before,
+        )
+    } else {
+        calls::one_call(
+            "call",
+            numbers::readlink,
+            &[path.addr(), b, n.max(1)],
+            before,
+        )
+    };
+    assert!(
+        result
+            == if n == 0 && expected != usize::MAX {
+                0
+            } else {
+                expected as isize
+            }
+    );
+}
+
+static mut UTC_CALL: Option<(i32, usize)> = None;
+static mut UTC_REPLY: (i32, i32) = (0, 0);
+static mut UTC_TIME: (i64, i64) = (0, 0);
+
+unsafe extern "C" fn utc_clock(clock: i32, out: *mut Timespec) -> i32 {
+    unsafe {
+        let previous = UTC_CALL;
+        assert!(previous.is_none());
+        UTC_CALL = Some((clock, out.addr()));
+        let (result, errno) = UTC_REPLY;
+        let (sec, nsec) = UTC_TIME;
+        out.write(Timespec { sec, nsec });
+        calls::ERRNO = errno;
+        result
+    }
+}
+
+#[kani::proof]
+#[kani::stub(crate::posix::__clock_gettime, utc_clock)]
+fn utc_base() {
+    let (base, success, before, after): (i32, bool, i32, i32) = kani::any();
+    let status = if success { 0 } else { -1 };
+    let (old, sample, guard): ((i64, i64), (i64, i64), (i64, i64)) = kani::any();
+    let mut ts = [
+        Timespec {
+            sec: old.0,
+            nsec: old.1,
+        },
+        Timespec {
+            sec: guard.0,
+            nsec: guard.1,
+        },
+    ];
+    let out = ts.as_mut_ptr();
+    unsafe {
+        UTC_REPLY = (status, after);
+        UTC_TIME = sample;
+        calls::ERRNO = before;
+        let result = timespec_get(out, base);
+        let called = UTC_CALL;
+        kani::assert(
+            called == (base == 1).then_some((0, out.addr())),
+            "timespec_get requests realtime only for TIME_UTC",
+        );
+        assert!(result == i32::from(base == 1 && status >= 0));
+        assert!((ts[0].sec, ts[0].nsec) == if base == 1 { sample } else { old });
+        assert!((ts[1].sec, ts[1].nsec) == guard);
+        assert!(calls::ERRNO == if base == 1 { after } else { before });
+    }
+}
+
 /// The older call takes no flags.
 #[kani::proof]
 #[kani::unwind(8)]
