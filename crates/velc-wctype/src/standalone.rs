@@ -46,29 +46,14 @@ struct Table {
 }
 
 #[verifier::opaque]
-spec fn indices_fit(ends: Seq<u32>, codes: Seq<(u16, u8, u8)>, n: nat, i: int) -> bool {
-    let slot = (ends[i] & 255) as int;
-    0 <= slot < codes.len() && codes[slot].1 < n && codes[slot].2 < n
-}
-
-#[verifier::opaque]
 spec fn encodes(table: &Table, t: Seq<Row>) -> bool {
-    &&& t == rows(table.ends@, decoded(table.codes@, table.deltas@))
-    &&& forall |i: int| 0 <= i < table.ends@.len()
-        ==> #[trigger] indices_fit(table.ends@, table.codes@, table.deltas@.len(), i)
+    t == rows(table.ends@, decoded(table.codes@, table.deltas@))
 }
 
 exec static PACKED: Table
     ensures encodes(&PACKED, packed_rows()),
 {
-    proof {
-        reveal(encodes);
-        reveal(packed_rows);
-        assert forall |i: int| 0 <= i < table::ENDS.len()
-            implies #[trigger] indices_fit(table::ENDS@, table::CODES@, table::DELTAS@.len(), i) by {
-            packed_slot(i);
-        }
-    }
+    proof { reveal(encodes); reveal(packed_rows); }
     Table { ends: table::ENDS, codes: table::CODES, deltas: table::DELTAS }
 }
 
@@ -136,12 +121,10 @@ proof fn row_before(t:Seq<Row>,i:int,j:int)
     ensures t[i].1<t[j].0
     decreases j-i
 {
-    let before = t[j-1];
-    assert(t[j].0 as int == before.1 as int + 1);
+    assert(t[j].0 as int==t[j-1].1 as int+1);
     if i<j-1 {
         row_before(t,i,j-1);
-        assert(row_valid(before));
-        assert(before.0 <= before.1);
+        assert(row_valid(t[j-1]));
     }
 }
 proof fn certificate_order(t:Seq<Row>)
@@ -167,11 +150,19 @@ spec fn rows(ends: Seq<u32>, properties: Seq<Properties>) -> Seq<Row> {
     })
 }
 
+spec fn code_at(codes: Seq<(u16, u8, u8)>, i: int) -> (u16, u8, u8) {
+    if 0 <= i < codes.len() { codes[i] } else { (0u16, 0u8, 0u8) }
+}
+
+spec fn delta_at(deltas: Seq<i32>, i: int) -> i32 {
+    if 0 <= i < deltas.len() { deltas[i] } else { 0i32 }
+}
+
 #[verifier::opaque]
 spec fn decoded(codes: Seq<(u16, u8, u8)>, deltas: Seq<i32>) -> Seq<Properties> {
-    Seq::new(codes.len(), |i: int| {
-        let (mask, l, u) = codes[i];
-        (mask as u32, deltas[l as int], deltas[u as int])
+    Seq::new(256, |i: int| {
+        let (mask, l, u) = code_at(codes, i);
+        (mask as u32, delta_at(deltas, l as int), delta_at(deltas, u as int))
     })
 }
 
@@ -199,10 +190,11 @@ spec fn space_overlap(lo: u32, hi: u32) -> bool {
 spec fn valid_slot(ends: Seq<u32>, i: int) -> bool {
     let hi = (ends[i] >> 8) as int;
     let lo = if i == 0 { 0int } else { (ends[i-1] >> 8) as int + 1 };
-    let (mask, l, u) = table::CODES@[(ends[i] & 255u32) as int];
+    let slot = (ends[i] & 255u32) as int;
+    let (mask, l, u) = code_at(table::CODES@, slot);
     let mask = mask as u32;
-    let (lower, upper) = (table::DELTAS@[l as int], table::DELTAS@[u as int]);
-    indices_fit(ends, table::CODES@, table::DELTAS@.len(), i)
+    let (lower, upper) = (delta_at(table::DELTAS@, l as int), delta_at(table::DELTAS@, u as int));
+    0 <= slot < table::CODES@.len() && l < table::DELTAS@.len() && u < table::DELTAS@.len()
         && lo <= hi <= 0x10ffff && mask <= 0xfff
         && 0 <= lo + lower as int && hi + lower as int <= 0x10ffff
         && 0 <= lo + upper as int && hi + upper as int <= 0x10ffff
@@ -242,10 +234,7 @@ macro_rules! certify_slots {
         verus! {
         $(proof fn $check()
             ensures valid_chunk(table::ENDS@, $lo, $hi),
-        {
-            reveal(indices_fit);
-            assert(valid_chunk(table::ENDS@, $lo, $hi)) by(compute_only);
-        })+
+        { assert(valid_chunk(table::ENDS@, $lo, $hi)) by(compute_only); })+
 
         proof fn packed_slot(i: int)
             requires 0 <= i < table::ENDS.len(),
@@ -291,10 +280,7 @@ proof fn packed_certificate()
     reveal(packed_rows);
     let t = packed_rows();
     let e = table::ENDS@;
-    assert(t.len() == e.len() == 3179);
-    assert(t[0].0 == 0);
     assert(table::ENDS[3178] >> 8 == 0x10ffffu32) by(compute_only);
-    assert(t[3178].1 == 0x10ffff);
     assert forall |i: int| 0 <= i < t.len() implies row_valid(#[trigger] t[i]) by {
         decoded_row_valid(i);
     }
@@ -316,13 +302,10 @@ fn unpack(table: &Table, i: usize, Ghost(t): Ghost<Seq<Row>>) -> (row: Option<Ro
         (prev >> 8) + 1
     };
     let end = *table.ends.get(i)?;
-    proof {
-        assert(indices_fit(table.ends@, table.codes@, table.deltas@.len(), i as int));
-        reveal(indices_fit);
-    }
-    let (mask, l, u) = *table.codes.get((end & 255) as usize)?;
-    let lower = *table.deltas.get(l as usize)?;
-    let upper = *table.deltas.get(u as usize)?;
+    assert(end & 255u32 <= 255u32) by(bit_vector);
+    let (mask, l, u) = table.codes.get((end & 255) as usize).copied().unwrap_or((0, 0, 0));
+    let lower = table.deltas.get(l as usize).copied().unwrap_or(0);
+    let upper = table.deltas.get(u as usize).copied().unwrap_or(0);
     Some((lo, end >> 8, mask as u32, lower, upper))
 }
 

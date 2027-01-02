@@ -28,4 +28,9 @@ The length fix reached SMT; x86-64 verify 53281540783 hit the default
 budget in `row_before` and `packed_certificate`. Hide the index
 predicate except in the table computation and decoder, and state
 intermediate order and partition facts locally. No limits or contracts
-are weakened. The focused unpack controls passed in 53281553049.
+are weakened. The focused unpack controls passed in 53281553049 and
+53282463244, but the isolated proof (53282457632) still exceeded budgets
+and missed result facts. Instead model the missing tails as implicit
+zeros in both the decoder and the spec, retaining the same chunk
+validity checks, including the live indices. The two 256-entry arrays
+reconstructed byte-for-byte from the shorter arrays and implicit zeros.
