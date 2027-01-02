@@ -170,8 +170,8 @@ def validate(known):
                 direct.append("velc_mb::multibyte::locale_ext::localeconv")
             if symbol in ("vsnprintf", "vsprintf") and f"velc_stdio::stdio::{symbol}" in known:
                 direct.append(f"velc_stdio::stdio::{symbol}")
-            # The byte entries themselves; their other names are aliases in the ELF.
-            if symbol in ("fgetc", "fputc", "getc", "getc_unlocked", "putc") and f"velc_stdio::streams::{symbol}" in known:
+            # The stream entries themselves; any aliases are checked in the ELF.
+            if symbol in ("fgetc", "fputc", "getc", "getc_unlocked", "putc", "__fmodeflags") and f"velc_stdio::streams::{symbol}" in known:
                 direct.append(f"velc_stdio::streams::{symbol}")
             symbols[symbol] = {
                 "surfaces": surfaces, "classification": group["classification"],
@@ -200,7 +200,8 @@ def main():
                            ("velc_mb::multibyte::locale_ext", "localeconv"), ("velc_c::stdlib", "rand"),
                            ("velc_wait", "pthread_mutex_init"), ("velc_wait::c11", "mtx_init"),
                            ("velc_stdio::streams", "fgetc"), ("velc_stdio::streams", "fputc"), ("velc_stdio::streams", "getc"),
-                           ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc"), ("velc_avl", "tsearch"),
+                           ("velc_stdio::streams", "getc_unlocked"), ("velc_stdio::streams", "putc"),
+                           ("velc_stdio::streams", "__fmodeflags"), ("velc_avl", "tsearch"),
                            *((STDIO_EXT_MODULE, symbol) for symbol in STDIO_EXT_ADAPTERS)):
         check(symbols[symbol]["named_adapter_in_verus"] == [f"{module}::{symbol}"], f"no verified adapter named for {symbol}")
     for name, symbol in EXPORTED.items():

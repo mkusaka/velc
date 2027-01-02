@@ -268,7 +268,7 @@ units = {
         "stdio::wide_print::wide_positional": ("Kind::code position_slot position_mode position_type_admits Plan::add Plan::add_spec Plan::complete "
                                                "sequential positions Access::new Access::argument Access::int Access::word Access::double_bits "
                                                "Access::long_double_bits Access::pointer"),
-        "streams": "items partial write_count write_block overflow __velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc get_byte get_byte_with __velc_raw_fgetc getc_unlocked byte_guard put_held get_held fputc::shared fgetc_shared fputc putc fgetc getc __overflow",
+        "streams": "__fmodeflags items partial write_count write_block overflow __velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc get_byte get_byte_with __velc_raw_fgetc getc_unlocked byte_guard put_held get_held fputc::shared fgetc_shared fputc putc fgetc getc __overflow",
         "streams::perror": "first next sep",
         "streams::err": "next_action signal_prefix signal_errno",
         "streams::wide_streams": ("decoder_width encode_count chunk_room wide_line_last encoded encode_piece Piece::add Piece::keep write_piece "
@@ -1052,7 +1052,7 @@ def check_file(owner, path, prefix, home):
                       "blowfish": "__crypt_blowfish"}.get(path.stem, ""),
             "wait": {"c11": "mtx_destroy cnd_destroy mtx_init mtx_unlock",
                      "standalone": "pthread_mutex_destroy pthread_mutex_init __pthread_mutex_unlock"}.get(path.stem, ""),
-            "stdio": {"stdio": "vsnprintf vsprintf", "stdio_ext": "__fsetlocking __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __freadptr __freadptrinc __fseterr __fpurge", "stream_lock": "contended enter kernel_tid leave", "streams": "__velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
+            "stdio": {"stdio": "vsnprintf vsprintf", "stdio_ext": "__fsetlocking __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __freadptr __freadptrinc __fseterr __fpurge", "stream_lock": "contended enter kernel_tid leave", "streams": "__fmodeflags __velc_raw_fwrite __velc_raw_fputs __velc_raw_fputc __velc_raw_putc __velc_raw_fgetc fputc putc fgetc getc getc_unlocked __overflow"}.get(path.stem, ""),
             "thread_unit": "__velc_equal __velc_self",
             "aio": "aio_error aio_return",
             "thread_sync_extra": "__pthread_once pthread_barrier_init pthread_barrier_wait pthread_barrier_destroy pthread_spin_init pthread_spin_destroy pthread_spin_lock pthread_spin_trylock pthread_spin_unlock",

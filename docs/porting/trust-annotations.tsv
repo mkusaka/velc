@@ -2526,12 +2526,13 @@ crates/velc-stdio/src/streams.rs:__ftello:unsafe-block:a6718ef2a5	6502eaf8e5	D	b
 crates/velc-stdio/src/streams.rs:ftell:unsafe-block:a76886af33	c3ee9e0901	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:rewind:unsafe-block:e459827b11	abef5d6526	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:rewind:unsafe-block:7837f49ef7	abef5d6526	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
-crates/velc-stdio/src/streams.rs:reopen:unsafe-fn:60bd571ff0	404ff98de9	D	boundary: C caller	C caller		high	reading	the two streams are open and of this unit; the new one is closed once
-crates/velc-stdio/src/streams.rs:reopen:unsafe-block:a298e9b0fd	404ff98de9	D	boundary: C caller	C caller		high	reading	the two streams are open and of this unit; the new one is closed once
-crates/velc-stdio/src/streams.rs:reopen:unsafe-block:ab090fde07	404ff98de9	D	boundary: C caller	C caller		high	reading	the two streams are open and of this unit; the new one is closed once
-crates/velc-stdio/src/streams.rs:reopen:unsafe-block:6c5b7153c1	404ff98de9	D	boundary: C caller	C caller		high	reading	the two streams are open and of this unit; the new one is closed once
-crates/velc-stdio/src/streams.rs:reopen:unsafe-block:538ae25ee0	404ff98de9	D	boundary: C caller	C caller		high	reading	the two streams are open and of this unit; the new one is closed once
-crates/velc-stdio/src/streams.rs:reopen:unsafe-block:538ae25ee0~2	404ff98de9	D	boundary: C caller	C caller		high	reading	the two streams are open and of this unit; the new one is closed once
+crates/velc-stdio/src/streams.rs:reopen:unsafe-fn:60bd571ff0	2db1d5ff1b	D	boundary: C caller	C caller		high	reading	the mode is a readable C string; the two streams are open and of this unit; the new one is closed once
+crates/velc-stdio/src/streams.rs:reopen:unsafe-block:bc5c58ad41	2db1d5ff1b	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	borrows the caller's mode through its first zero
+crates/velc-stdio/src/streams.rs:reopen:unsafe-block:900689565b	2db1d5ff1b	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	passes the same mode pointer and its matching loan
+crates/velc-stdio/src/streams.rs:reopen:unsafe-block:ab090fde07	2db1d5ff1b	D	boundary: C caller	C caller		high	reading	the two streams are open and of this unit; the new one is closed once
+crates/velc-stdio/src/streams.rs:reopen:unsafe-block:6c5b7153c1	2db1d5ff1b	D	boundary: C caller	C caller		high	reading	the two streams are open and of this unit; the new one is closed once
+crates/velc-stdio/src/streams.rs:reopen:unsafe-block:538ae25ee0	2db1d5ff1b	D	boundary: C caller	C caller		high	reading	the two streams are open and of this unit; the new one is closed once
+crates/velc-stdio/src/streams.rs:reopen:unsafe-block:538ae25ee0~2	2db1d5ff1b	D	boundary: C caller	C caller		high	reading	the two streams are open and of this unit; the new one is closed once
 crates/velc-stdio/src/streams.rs:freopen:unsafe-block:e459827b11	8f725bf1f8	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:freopen:unsafe-block:f1a674c4ae	8f725bf1f8	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:freopen:unsafe-block:b03029aa21	8f725bf1f8	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
@@ -2545,7 +2546,8 @@ crates/velc-stdio/src/streams.rs:getw:unsafe-block:860145d5ed	9fe11a363c	D	bound
 crates/velc-stdio/src/streams.rs:putw:unsafe-block:efe5406ed7	d4be430f58	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/streams.rs:__uflow:unsafe-block:ec43320a66	e207dbc69a	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/streams.rs:__overflow:unsafe-block:efd4324dbc	635910c822	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
-crates/velc-stdio/src/streams.rs:__fmodeflags:unsafe-block:6a84aa1ef5	f17c88ba1b	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
+crates/velc-stdio/src/streams.rs:__fmodeflags:unsafe-fn:917e58defa	1c74f8fb2b	D	boundary: C caller; I1 of docs/assumptions.md	C caller		high	reading	loans one initialized mode string through its first zero
+crates/velc-stdio/src/streams.rs:__fmodeflags:unchecked-attribute:1c74f8fb2b	1c74f8fb2b	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-strftime/src/standalone.rs:Key:external-body:a8ac3191f7	-	B	other: reading; the pinned Verus has no contract for constant C strings	none		high	reading	the names and formats of the C locale; only their number is claimed, which the type gives
 crates/velc-strftime/src/standalone.rs:DAYS:external-body:8d73cebfdb	-	B	other: reading; the pinned Verus has no contract for constant C strings	none		high	reading	the names and formats of the C locale; only their number is claimed, which the type gives
 crates/velc-strftime/src/standalone.rs:MONTHS:external-body:c6ec23ae35	-	B	other: reading; the pinned Verus has no contract for constant C strings	none		high	reading	the names and formats of the C locale; only their number is claimed, which the type gives
