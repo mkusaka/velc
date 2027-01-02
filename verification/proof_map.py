@@ -21,10 +21,10 @@ or `not proven`, with what is missing, or `not applicable`, with the reason.
                the targets. A stubbed kernel, cancellation gate or assembly instruction
                is a premise, not part of the result proved by the harness.
   termination  Verus proves it if all code that the function reaches is verified, so that
-               every loop and recursion has a measure. `By form` is ordinary Rust or
-               assembly without a loop, a circle of calls, a function of the program or a system
-               call. If verified functions with loops take part, it says so: their measure
-               holds if the code that calls them keeps the contract, which nobody checks.
+               every loop and recursion has a measure. `By form` is not a whole-route Verus
+               proof. It can combine measured Verus loops, straight-line ordinary Rust or
+               assembly, and a separately checked bound for a source-pinned native loop.
+               A caller-scope gap keeps a row partial even after its loop bounds are known.
                That a system call or a function of the program returns is nowhere
                assumed, so a function that has one is `partly` at best.
 

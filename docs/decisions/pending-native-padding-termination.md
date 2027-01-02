@@ -1,6 +1,6 @@
 # Bound the native string padding loops
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 On the step-127 base `92d7ab43`, both the published and live maps have
 one termination reason among rows with proved safety and result:
@@ -51,5 +51,9 @@ Eight of the ranked rows can lose the partial termination verdict. Eight
 additional rows outside that ranking gain the bounded-loop evidence:
 Arm `strncpy` and `stpncpy`, and both targets for `strxfrm`, `strxfrm_l`
 and `__strxfrm_l`. Four strerror rows retain other blockers. Safety,
-result and premise columns are unchanged. Compare every product byte
-against the exact step base on both CPUs and all x86-64 profiles.
+result and premise columns are unchanged. Exact-base native qualification
+53227243695 matched every product path on Arm and in all four x86-64
+profiles. Both targets passed assembly, the scoped proof wrong version,
+Verus/rustc parity, and the static and owned PIE padding fixtures (33,800
+frames per provider). Source gates, plain Cargo and global negatives
+passed.
