@@ -29,3 +29,28 @@ int main(void) {
 }
 EOF
 gcc -O2 -fno-builtin a.c -o a && ./a
+
+== alloc-holes 300s
+cat >a.c <<'EOF'
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+/* Many live 600-byte blocks, every other one freed: about 150 MiB at most. */
+int main(void) {
+    enum { N = 200000 };
+    static char *p[N];
+    long failed = 0, first = -1, maps = 0;
+    for (int i = 0; i < N; i++) if ((p[i] = malloc(600))) memset(p[i], 1, 600); else failed++;
+    for (int i = 0; i < N; i += 2) free(p[i]), p[i] = 0;
+    for (int i = 0; i < N; i += 2) if ((p[i] = malloc(40000))) p[i][0] = 1, free(p[i]), p[i] = 0; else { failed++; if (first < 0) first = i; break; }
+    errno = 0;
+    char *big = malloc(1 << 20);
+    printf("failed %ld, then a megabyte %s\n", failed, big ? "ok" : strerror(errno));
+    FILE *f = fopen("/proc/self/maps", "r");
+    if (!f) return puts("no maps"), 1;
+    for (int c; (c = getc(f)) != EOF;) maps += c == '\n';
+    printf("info mappings %ld\n", maps);
+}
+EOF
+gcc -O2 -fno-builtin a.c -o a && ./a

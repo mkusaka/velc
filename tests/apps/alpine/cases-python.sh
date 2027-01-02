@@ -1,8 +1,15 @@
-# Modules of "python3 -m test". The result of each test is compared, not its time.
+# Modules of "python3 -m test". The outcome of each test is compared, from the XML
+# report; output and times are not. A run without a report shows the end of its log.
 pt() {
-    timeout 800 python3 -m test -v "$1" >log 2>&1; echo "status $?"
-    grep -E ' \.\.\. |(^| )(ok|FAIL|ERROR|expected failure|unexpected success)$|skipped |^(Ran|OK|FAILED|Result:|Total tests:|FAIL:|ERROR:)|^(Fatal|Segmentation)' log |
-        sed -E 's/ in [0-9]+\.[0-9]+s$//; s/0x[0-9a-fA-F]+/X/g; s/[0-9]+\.[0-9]+ ?(s|sec|ms|us)\b/T/g; s/tmp[a-z0-9_]{8}/tmpX/g; s/(pid|PID)([ =])[0-9]+/pid N/g' | LC_ALL=C sort
+    timeout 800 python3 -m test --junit-xml="$PWD/j.xml" "$1" >log 2>&1; echo "status $?"
+    python3 - <<'P' || tail -n 30 log
+import xml.etree.ElementTree as E
+rows = []
+for t in E.parse("j.xml").iter("testcase"):
+    rows.append(t.get("name") + " " + ",".join(sorted(c.tag for c in t if c.tag in ("skipped", "failure", "error"))))
+print("\n".join(sorted(rows)))
+print("info tests", len(rows))
+P
 }
 
 == py-threading 900s
