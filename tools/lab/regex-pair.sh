@@ -16,6 +16,8 @@ case $(uname -sm) in
         done
         musl=$MUSL_PREFIX verus=$VERUS_DIR
         before=$work/base/target/velc after=$PWD/target/velc
+        if cmp -s "$before/regex.o" "$after/regex.o"; then echo 'x86-64 regex objects are identical'; fi
+        if cmp -s "$before/libvelc.a" "$after/libvelc.a"; then echo 'x86-64 archive bytes are identical'; fi
         for group in regex regex_cross; do bash tests/static.sh "$after" pool "$group"; done ;;
     'Linux aarch64')
         verus=$(realpath -- "${VERUS:?}") refs=${REFS:?}

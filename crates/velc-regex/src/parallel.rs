@@ -39,8 +39,17 @@ fn copy(from: Row<'_>, to: Row<'_>) {
 
 #[inline(always)]
 fn stamp(row: Row<'_>, tags: Range, pool: &[u32], pos: isize) {
-    if tags.len != 0 {
-        crate::matching::stamp(row, tags, pool, pos);
+    if tags.len == 0 {
+        return;
+    }
+    #[cfg(target_arch = "aarch64")]
+    crate::matching::stamp(row, tags, pool, pos);
+    // Keep tagged parallel matches inline on x86-64.
+    #[cfg(not(target_arch = "aarch64"))]
+    for &tag in tags.of(pool) {
+        if let Some(offset) = row.get(tag as usize) {
+            offset.set(pos);
+        }
     }
 }
 

@@ -9,6 +9,7 @@ use crate::{
         Transition, WORD_EDGE,
     },
 };
+#[cfg(target_arch = "aarch64")]
 use core::cell::Cell;
 
 /// The offset of a tag that was not passed.
@@ -73,12 +74,22 @@ impl Mode {
     }
 }
 
+#[cfg(target_arch = "aarch64")]
+pub type TagRow<'a> = &'a [Cell<isize>];
+#[cfg(not(target_arch = "aarch64"))]
+pub type TagRow<'a> = &'a mut [isize];
+
 /// Records `pos` for the tags that are kept.
 #[inline(never)]
-pub fn stamp(row: &[Cell<isize>], tags: Range, pool: &[u32], pos: isize) {
+pub fn stamp(row: TagRow<'_>, tags: Range, pool: &[u32], pos: isize) {
     for &tag in tags.of(pool) {
+        #[cfg(target_arch = "aarch64")]
         if let Some(offset) = row.get(tag as usize) {
             offset.set(pos);
+        }
+        #[cfg(not(target_arch = "aarch64"))]
+        if let Some(offset) = row.get_mut(tag as usize) {
+            *offset = pos;
         }
     }
 }
