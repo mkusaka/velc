@@ -93,6 +93,7 @@ crates/velc-bytes/src/dup.rs:allocate	common	7162b49e3cbe	velc-bytes/dup_allocat
 crates/velc-bytes/src/fenv.rs:install_fenv_image_x86	x86_64	0ab71012ea84		inlined environment loading exercised by captured and default cases in tests/fenv/smoke.c
 crates/velc-bytes/src/scale.rs:arm_scale_step32	aarch64	624ef1b79cf6		inlined Arm multiply exercised through scalbnf in tests/math-edges and tests/aarch64/math/probe.c
 crates/velc-bytes/src/scale.rs:arm_scale_step64	aarch64	b3104551ad1f		inlined Arm multiply exercised through scalbn in tests/math-edges and tests/aarch64/math/probe.c
+crates/velc-bytes/src/wmem.rs:fill_uniform	common	604d1f9c2994		Inlined word fill exercised by tests/wmem/fill-frame.c with the owned V3 byte-fill proof.
 crates/velc-cat/src/gettext.rs:Block::bytes	common	2ff33352b794	cat/owned_block	
 crates/velc-cat/src/gettext.rs:Block::bytes_mut	common	a68267181270	cat/owned_block	
 crates/velc-cat/src/gettext.rs:block	common	b118bef70a50	cat/owned_block	

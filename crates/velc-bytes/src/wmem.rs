@@ -1,8 +1,8 @@
 //! Wide characters in memory: `wchar_t` is 32 bits wide.
 use core::{ffi::c_void, ptr};
-use velc_base::caller::Room;
+use velc_base::caller::{Cells, put};
 #[cfg(verus_keep_ghost)]
-use velc_base::caller::{inside, layouts, lendable, place};
+use velc_base::caller::{holds, inside, layouts, lendable, place};
 #[cfg(verus_keep_ghost)]
 use vstd::raw_ptr::{MemContents, PointsTo};
 use vstd::{prelude::*, raw_ptr::ptr_ref};
@@ -119,19 +119,27 @@ fn cmp(a:*const i32,b:*const i32,n:usize,Tracked(words):Tracked<&Words<'_>>)->(o
     }
     0
 }
+#[inline(always)]
+pub open spec fn filled(to: Cells<i32>, d: *mut i32, v: i32, n: usize) -> bool {
+    &&& holds(to, d, n as int)
+    &&& forall |i: int| 0 <= i < n ==> (#[trigger] to.map[i]).opt_value() == MemContents::Init(v)
+}
+
 /// Stores `v` in every element.
 #[inline(always)]
-fn fill(mut to:Room<'_,i32>,v:i32) {
-    let n=to.len();
-    let mut i=0;
-    while i<n
-     invariant i<=n,n==to.all().len(),forall|j:int|0<=j<i ==> #[trigger] to.all()[j]==MemContents::Init(v),
-     decreases n-i
+fn fill(d: *mut i32, v: i32, n: usize, Tracked(to): Tracked<&mut Cells<i32>>)
+    requires holds(*old(to), d, n as int),
+    ensures filled(*final(to), d, v, n),
+{
+    let mut i = 0;
+    while i < n
+        invariant i <= n, holds(*to, d, n as int),
+            forall |j: int| 0 <= j < i ==> (#[trigger] to.map[j]).opt_value() == MemContents::Init(v),
+        decreases n - i,
     {
-      to.set(i,v);
-      i+=1;
+        put(d, i, v, Ghost(n as int), Tracked(&mut *to));
+        i += 1;
     }
-    assert(forall|j:int|0<=j<to.all().len() ==> #[trigger] to.all()[j]==MemContents::Init(v));
 }
 
 #[inline(always)]
@@ -219,10 +227,28 @@ pub unsafe fn wmemmove(d: *mut i32, s: *const i32, n: usize) -> *mut i32 {
 unsafe extern "C" {
     fn memset(d: *mut c_void, b: i32, n: usize) -> *mut c_void;
 }
+verus! {
+/// V19: the owned byte fill initializes each native word to the repeated byte.
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn fill_uniform(d: *mut i32, b: u8, bytes: usize, Ghost(v): Ghost<i32>,
+    Ghost(n): Ghost<usize>, Tracked(to): Tracked<&mut Cells<i32>>)
+    requires active(n), bytes == 4 * n, v as u32 as int == b as int * 16843009,
+        holds(*old(to), d, n as int),
+    ensures filled(*final(to), d, v, n),
+    opens_invariants none
+{
+    unsafe { memset(d.cast(), b as i32, bytes) };
+}
+
 /// # Safety
 /// Destination has writable storage for n words; its elements need not already be initialized.
 #[inline]
-pub unsafe fn wmemset(d: *mut i32, v: i32, n: usize) -> *mut i32 {
+pub unsafe fn wmemset(d: *mut i32, v: i32, n: usize, Tracked(to): Tracked<&mut Cells<i32>>)
+    -> (r: *mut i32)
+    requires active(n) ==> holds(*old(to), d, n as int),
+    ensures r == d, active(n) ==> filled(*final(to), d, v, n), !active(n) ==> *final(to) == *old(to),
+{
     if n == 0 {
         return d;
     }
@@ -230,10 +256,10 @@ pub unsafe fn wmemset(d: *mut i32, v: i32, n: usize) -> *mut i32 {
         return d;
     };
     if let Some(b) = uniform(v as u32) {
-        unsafe { memset(d.cast(), b as i32, bytes) };
+        unsafe { fill_uniform(d, b, bytes, Ghost(v), Ghost(n), Tracked(&mut *to)) };
         return d;
     }
-    // SAFETY: the contract.
-    fill(unsafe { Room::new(d, n) }, v);
+    fill(d, v, n, Tracked(&mut *to));
     d
+}
 }

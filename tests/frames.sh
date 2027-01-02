@@ -21,6 +21,8 @@ names=(
     strings/copy-pad
     strings/key-mask
     wide/bounded-length
+    wide/copy-frame
+    wmem/fill-frame
     pointer-return/forward-frame
     civil/frame
     search/queue-frame

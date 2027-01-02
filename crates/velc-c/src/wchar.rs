@@ -1,4 +1,7 @@
 //! wchar.h
+use velc_base::caller::Cells;
+#[cfg(verus_keep_ghost)]
+use velc_base::caller::holds;
 use velc_bytes::wmem;
 use vstd::prelude::*;
 
@@ -44,10 +47,18 @@ pub unsafe extern "C" fn wmemmove(d: *mut i32, s: *const i32, n: usize) -> *mut 
     // SAFETY: the contract is the same.
     unsafe { wmem::wmemmove(d, s, n) }
 }
+verus! {
 /// # Safety
-/// Destination has writable storage for n words; its elements need not already be initialized.
+/// The destination is exclusively writable for n words, which may be uninitialized.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn wmemset(d: *mut i32, v: i32, n: usize) -> *mut i32 {
-    // SAFETY: the contract is the same.
-    unsafe { wmem::wmemset(d, v, n) }
+pub unsafe extern "C" fn wmemset(d: *mut i32, v: i32, n: usize, Tracked(to): Tracked<&mut Cells<i32>>)
+    -> (r: *mut i32)
+    requires wmem::active(n) ==> holds(*old(to), d, n as int),
+    ensures r == d, wmem::active(n) ==> wmem::filled(*final(to), d, v, n),
+        !wmem::active(n) ==> *final(to) == *old(to),
+{
+    unsafe { wmem::wmemset(d, v, n, Tracked(to)) }
+}
 }

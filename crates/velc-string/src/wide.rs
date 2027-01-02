@@ -463,7 +463,8 @@ unsafe fn copying_end<const PAD:bool>(d:*mut i32,p:*const i32,n:usize,Tracked(md
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:*mut i32)
     requires ma.shows(p,a),z(a,n),old(md).start()==d,PAD ==> n<=old(md).image().len(),
         !PAD ==> n==usize::MAX && forall|k:int| #[trigger] first_nul(a,k) ==> k<old(md).image().len()
-    ensures exists|len:usize| len<=n&&len<=a.len()&&(len<n ==> first_nul(a,len as int))&&
+    ensures final(md).start()==d,
+        exists|len:usize| len<=n&&len<=a.len()&&prefix(a,len as int)&&(len<n ==> first_nul(a,len as int))&&
         #[trigger] source_pos(d as *const i32,r,len as int)&&
         filled(a,old(md).image(),final(md).image(),len as int,copy_limit(PAD,n,len))
 {
@@ -1087,74 +1088,81 @@ unsafe extern "C" fn wcsrchr(s: *const i32, c: i32, Tracked(ma): Tracked<&Extent
 }
 }
 
+verus! {
 /// # Safety
-/// `s` is a wide string. `d` is aligned and writable for as many elements, with the zero,
-/// and does not overlap them. Nobody else uses it during the call.
+/// `s` is readable through its first zero, including that word. `d` is aligned,
+/// exclusively writable for the same number of words, and disjoint from `s`.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcscpy(d: *mut i32, s: *const i32) -> *mut i32 {
-    unsafe {
-        copying::<false>(
-            d,
-            s,
-            usize::MAX,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        );
-    }
+unsafe extern "C" fn wcscpy(d: *mut i32, s: *const i32,
+    Tracked(md): Tracked<&mut Extent<i32>>, Tracked(ms): Tracked<&Extent<i32>>,
+    Ghost(a): Ghost<Seq<i32>>) -> (r: *mut i32)
+    requires ms.shows(s, a), z(a, usize::MAX), old(md).start() == d,
+        forall |i: int| #[trigger] first_nul(a, i) ==> i < old(md).image().len(),
+    ensures r == d, final(md).start() == d,
+        exists |i: int| first_nul(a, i) && #[trigger] filled(a, old(md).image(), final(md).image(), i, i + 1),
+{
+    let ghost before = md.image();
+    let _len = unsafe { copying::<false>(d, s, usize::MAX, Tracked(&mut *md), Tracked(ms), Ghost(a)) };
+    proof { assert(filled(a, before, md.image(), _len as int, _len + 1)); }
     d
 }
 
 /// # Safety
-/// `s` is as for wcsnlen. `d` is aligned and writable for n elements, and does not
-/// overlap what is read of `s`. Nobody else uses it during the call.
+/// `s` is readable through the first zero or n words, whichever comes first.
+/// `d` has n exclusively writable aligned words, disjoint from the read view.
+/// At zero count neither pointer needs any storage.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcsncpy(d: *mut i32, s: *const i32, n: usize) -> *mut i32 {
-    unsafe {
-        copying::<true>(
-            d,
-            s,
-            n,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        );
-    }
+unsafe extern "C" fn wcsncpy(d: *mut i32, s: *const i32, n: usize,
+    Tracked(md): Tracked<&mut Extent<i32>>, Tracked(ms): Tracked<&Extent<i32>>,
+    Ghost(a): Ghost<Seq<i32>>) -> (r: *mut i32)
+    requires ms.shows(s, a), z(a, n), old(md).start() == d, n <= old(md).image().len(),
+    ensures r == d, final(md).start() == d,
+        exists |i: int| 0 <= i <= n && i <= a.len() && prefix(a, i) && (i < n ==> first_nul(a, i))
+            && #[trigger] filled(a, old(md).image(), final(md).image(), i, n as int),
+{
+    let ghost before = md.image();
+    let _len = unsafe { copying::<true>(d, s, n, Tracked(&mut *md), Tracked(ms), Ghost(a)) };
+    proof { assert(filled(a, before, md.image(), _len as int, n as int)); }
     d
 }
 
 /// # Safety
-/// `s` is a wide string. `d` is aligned and writable for as many elements, with the zero,
-/// and does not overlap them. Nobody else uses it during the call.
+/// The same loans as `wcscpy`. The returned pointer addresses the copied zero.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcpcpy(d: *mut i32, s: *const i32) -> *mut i32 {
-    unsafe {
-        copying_end::<false>(
-            d,
-            s,
-            usize::MAX,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
+unsafe extern "C" fn wcpcpy(d: *mut i32, s: *const i32,
+    Tracked(md): Tracked<&mut Extent<i32>>, Tracked(ms): Tracked<&Extent<i32>>,
+    Ghost(a): Ghost<Seq<i32>>) -> (r: *mut i32)
+    requires ms.shows(s, a), z(a, usize::MAX), old(md).start() == d,
+        forall |i: int| #[trigger] first_nul(a, i) ==> i < old(md).image().len(),
+    ensures final(md).start() == d,
+        exists |i: int| first_nul(a, i) && #[trigger] source_pos(d as *const i32, r, i)
+            && filled(a, old(md).image(), final(md).image(), i, i + 1),
+{
+    unsafe { copying_end::<false>(d, s, usize::MAX, Tracked(md), Tracked(ms), Ghost(a)) }
 }
 
 /// # Safety
-/// `s` is as for wcsnlen. `d` is aligned and writable for n elements, and does not
-/// overlap what is read of `s`. Nobody else uses it during the call.
+/// The same loans as `wcsncpy`. The result may be one past the n written words.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn wcpncpy(d: *mut i32, s: *const i32, n: usize) -> *mut i32 {
-    unsafe {
-        copying_end::<true>(
-            d,
-            s,
-            n,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-    }
+unsafe extern "C" fn wcpncpy(d: *mut i32, s: *const i32, n: usize,
+    Tracked(md): Tracked<&mut Extent<i32>>, Tracked(ms): Tracked<&Extent<i32>>,
+    Ghost(a): Ghost<Seq<i32>>) -> (r: *mut i32)
+    requires ms.shows(s, a), z(a, n), old(md).start() == d, n <= old(md).image().len(),
+    ensures final(md).start() == d,
+        exists |i: usize| i <= n && i <= a.len() && prefix(a, i as int) && (i < n ==> first_nul(a, i as int))
+            && #[trigger] source_pos(d as *const i32, r, i as int)
+            && filled(a, old(md).image(), final(md).image(), i as int, n as int),
+{
+    unsafe { copying_end::<true>(d, s, n, Tracked(md), Tracked(ms), Ghost(a)) }
+}
 }
 
 // Keep the hot wcsstr implementation in its own public entry; wcswcs jumps to it.
