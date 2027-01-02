@@ -1,6 +1,6 @@
-# Keep the separate narrow decimal scanf fallback
+# 0269: Keep the separate narrow decimal scanf fallback
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 Route the x86-64 binary32/64 scanner's decimal fallback through the
 binary80 ring. Interpret the retained integer and tail ordering before

@@ -1,4 +1,6 @@
-# Widen the buffered ASCII prefix of a wide line
+# 0258: Widen the buffered ASCII prefix of a wide line
+
+**2027-01-02 · Adopted**
 
 The wide line loop re-entered the character reader for every ASCII byte,
 even when the buffer already held a line. Widen the buffered prefix up to

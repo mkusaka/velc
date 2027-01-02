@@ -1,9 +1,9 @@
-# Keep x86-64 decimal multiplier words together
+# 0263: Keep x86-64 decimal multiplier words together
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 Keep normalized multipliers, unlike the [power reconstruction
-trial](pending-pack-x86-fine-decimal-powers.md). Share the zero low word
+trial](0262-pack-x86-fine-decimal-powers.md). Share the zero low word
 of the first 28 fine factors; split the coarse shifts from the padded
 four-word records. No per-value product or normalization is added.
 The isolated const checks reject corrupt fine words and coarse shifts;

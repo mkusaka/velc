@@ -1,4 +1,6 @@
-# Keep the current Arm AVL repair layout
+# 0255: Keep the current Arm AVL repair layout
+
+**2027-01-02 · Trial not adopted**
 
 The first Arm `tsearch` trial (53224323665) inlined balanced height repair
 into insert and erase and outlined rotations. The exact survey layout

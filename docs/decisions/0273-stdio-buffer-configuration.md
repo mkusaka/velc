@@ -1,6 +1,6 @@
-# Pending: Verify FILE buffer configuration
+# 0273: Verify FILE buffer configuration
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 `setvbuf` and `setbuf` declare both pointer parameters `restrict`; `setbuffer` has an unrestricted FILE and buffer pointer, and `setlinebuf` has just one unrestricted FILE pointer. The model asks for no backing storage when none is installed. Replacing storage can reuse bytes of the active backing object, including a shifted view, provided their provenance agrees. It does not model a replacement overlapping the FILE metadata that it modifies. Do not credit those replacement entries for that case or claim any new lifetime or I/O result.
 

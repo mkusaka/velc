@@ -1,6 +1,6 @@
-# Try sharing regex tag writes between the matching engines
+# 0265: Try sharing regex tag writes between the matching engines
 
-**2027-01-02 · Trial, not adopted on x86-64**
+**2027-01-02 · Trial not adopted**
 
 Keep the parallel matcher's inline empty-tag check, but use the shared
 out-of-line writer for nonempty ranges. The backtracker lends its
@@ -26,4 +26,4 @@ Native x86-64 run 53250526237 rejected the alternate-layout tagged row
 both gates and were outside the A/A middle half. Native differential,
 shipped corpus replay and x86-64 verification 53249741692 passed.
 Do not ship the shared writer on x86-64. Keep any
-[AArch64-only variant](pending-share-arm-regex-tag-writes.md) separate.
+[AArch64-only variant](0266-share-arm-regex-tag-writes.md) separate.

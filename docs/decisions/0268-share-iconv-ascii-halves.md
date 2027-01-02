@@ -1,8 +1,8 @@
-# Try sharing the ASCII half of legacy iconv pages
+# 0268: Try sharing the ASCII half of legacy iconv pages
 
 **2027-01-02 · Adopted**
 
-[Variable-length suffixes](pending-trim-iconv-identity-prefixes.md) saved
+[Variable-length suffixes](0267-trim-iconv-identity-prefixes.md) saved
 7,840 bytes on x86-64 but lost speed. Omit only the fixed ASCII half on
 the 29 pages that preserve it. Keep IBM1047's full table and full reverse
 search; it does not preserve ASCII. Use the high bit to select the fixed

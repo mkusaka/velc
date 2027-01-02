@@ -1,6 +1,6 @@
-# Keep printf decimal limb conversion inline
+# 0261: Keep printf decimal limb conversion inline
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 Use one out-of-line copy of `limb_text` for the FILE fragments and
 batched buffer output. Keep its nine-digit contract, rounding and

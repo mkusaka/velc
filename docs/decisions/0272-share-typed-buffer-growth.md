@@ -1,6 +1,6 @@
-# Keep typed buffer growth inline on x86-64
+# 0272: Keep typed buffer growth inline on x86-64
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 Share the actual `Buf` growth call among uses of each element type while
 keeping the in-capacity path inline. Allocation sizes, failure handling,

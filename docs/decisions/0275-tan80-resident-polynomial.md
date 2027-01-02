@@ -1,4 +1,6 @@
-# Keep the binary80 tangent polynomial temporaries on the x87 stack
+# 0275: Keep the binary80 tangent polynomial temporaries on the x87 stack
+
+**2027-01-02 · Adopted**
 
 The residual x86-64 tangent row still spilled the square, the second
 polynomial and the cubic factor, then reloaded all three for the final

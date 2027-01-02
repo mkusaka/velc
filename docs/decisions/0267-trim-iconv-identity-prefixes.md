@@ -1,6 +1,6 @@
-# Do not use variable-length iconv page suffixes on x86-64
+# 0267: Do not use variable-length iconv page suffixes on x86-64
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 Omit each legacy page's leading run of bytes that map to themselves.
 Keep reverse lookup's identity preference, first-match order and

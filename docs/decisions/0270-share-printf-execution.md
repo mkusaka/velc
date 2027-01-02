@@ -1,6 +1,6 @@
-# Keep sequential and positional printf execution separate
+# 0270: Keep sequential and positional printf execution separate
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 Share the literal loop and typed conversion emission, retaining positional
 preflight, ascending argument capture, and positional width/precision error
