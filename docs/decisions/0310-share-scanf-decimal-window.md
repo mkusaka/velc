@@ -1,6 +1,6 @@
-# Keep the scanf decimal window reader inline
+# 0310: Keep the scanf decimal window reader inline
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 The leading decimal fast path and the ordinary directive loop each
 inline `Item::decimal_field`. Try one body per input source. Keep the

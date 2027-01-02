@@ -1,6 +1,6 @@
-# Keep the separate narrow floating quotient workspace
+# 0309: Keep the separate narrow floating quotient workspace
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 X86-64 attribution leaves 5,106 bytes of `numeric` in `fscanf`.
 Once the range and exact-overflow decisions have read the numerator,
