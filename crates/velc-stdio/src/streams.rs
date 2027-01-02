@@ -1004,7 +1004,7 @@ pub(super) unsafe extern "C" fn setvbuf(
         config_storage(old(buffer).value(), buf, size, mode),
     ensures config_fields(stream, final(flags), final(line), final(buffer)),
         r == if 0 <= mode <= 2 { 0i32 } else { -1i32 },
-        final(line).value() == if mode == 1 { NEWLINE } else { -1i32 },
+        final(line).value() == if mode == 1 && final(buffer).value()@.capacity > 0 { NEWLINE } else { -1i32 },
         final(flags).value() == if r == 0 { old(flags).value() | F_SVB } else { old(flags).value() },
         config_result(old(buffer).value(), final(buffer).value(), buf, size, mode),
 {

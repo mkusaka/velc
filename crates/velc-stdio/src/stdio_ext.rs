@@ -310,7 +310,7 @@ unsafe extern "C" fn setlinebuf(p: *const u8,
 )
     requires config_fields(p, old(flags), old(line), old(buffer)),
     ensures config_fields(p, final(flags), final(line), final(buffer)),
-        final(line).value() == NEWLINE,
+        final(line).value() == if old(buffer).value()@.capacity > 0 { NEWLINE } else { -1i32 },
         final(flags).value() == old(flags).value() | F_SVB,
         final(buffer).value() == old(buffer).value(),
 {

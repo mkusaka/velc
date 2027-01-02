@@ -20,8 +20,9 @@ int main(void)
             for (size_t i = 0; i < n; ++i) buf[i] = (char)(i + 41);
             errno = EBUSY;
             int r = setvbuf(f, buf, mode, n);
-            if (r != (mode < 0 ? -1 : 0) || errno != EBUSY || !!__flbf(f) != (mode == _IOLBF)) return 4;
-            printf("mode=%d supplied=%zu capacity=%zu\n", mode, n, __fbufsize(f));
+            size_t cap = __fbufsize(f);
+            if (r != (mode < 0 ? -1 : 0) || errno != EBUSY || !!__flbf(f) != (mode == _IOLBF && cap != 0)) return 4;
+            printf("mode=%d supplied=%zu capacity=%zu\n", mode, n, cap);
             if (fclose(f)) return 5;
             for (size_t i = 0; i < n; ++i) if (buf[i] != (char)(i + 41)) return 12;
         }
@@ -37,6 +38,9 @@ int main(void)
     errno = EBUSY;
     setlinebuf(f);
     if (errno != EBUSY || !__flbf(f) || fclose(f)) return 10;
+    errno = EBUSY;
+    setlinebuf(stderr);
+    if (errno != EBUSY || __flbf(stderr) || __fbufsize(stderr)) return 13;
     if (munmap(map, 2 * (size_t)page)) return 11;
     puts("PASS setvbuf configuration frames");
     return 0;
