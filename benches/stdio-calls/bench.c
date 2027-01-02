@@ -44,6 +44,8 @@ WRITES(b_write_flush, (fwrite(data, 1, a, null), fflush(null)))
 WRITES(b_putc, putc('x', null))
 WRITES(b_fputc, fputc('x', null))
 WRITES(b_printf, printf("%d", 12345))
+WRITES(b_fprintf, fprintf(null, "%d %s %.2f", 12345, "value", 3.25))
+WRITES(b_fprintf_pos, fprintf(null, "%2$s %1$d %3$.2f", 12345, "value", 3.25))
 static uint64_t b_snprintf(long n, long a) { char s[64]; uint64_t r = 0; (void)a; while (n--) r += snprintf(s, sizeof s, "%d %s", 12345, "value"); return r; }
 #define FORMATS(name, ...) static uint64_t name(long n, long a) { char s[256]; uint64_t r = 0; (void)a; while (n--) r += snprintf(s, sizeof s, __VA_ARGS__); return r; }
 FORMATS(b_text, "%s: %-10s|%c", "name", "value", 'x')
@@ -82,6 +84,7 @@ static const struct { const char *name; uint64_t (*run)(long, long); long a; } C
 	{"getc", b_getc, 0}, {"fgetc", b_fgetc, 0}, {"fgets/32", b_fgets, 0}, {"fgets_unlocked/32", b_fgets_unlocked, 0},
 	{"fread/16", b_fread, 16}, {"fread/4096", b_fread, 4096}, {"fread_unlocked/16", b_fread_unlocked, 16},
 	{"printf/%d", b_printf, 0}, {"snprintf/%d_%s", b_snprintf, 0},
+	{"fprintf/mixed", b_fprintf, 0}, {"fprintf/positional", b_fprintf_pos, 0},
 	{"snprintf/%s_%-10s", b_text, 0}, {"snprintf/%08x_%+6d", b_padded, 0}, {"snprintf/%2$s_%1$d", b_places, 0},
 	{"snprintf/%g", b_real, 0}, {"snprintf/%.2f", b_fixed, 0}, {"asprintf/%d_%s", b_asprintf, 0}, {"swprintf/%d_%ls_%s", b_swprintf, 0},
 	{"sscanf/%d_%d", b_scan_int, 0}, {"sscanf/%s", b_scan_word, 0}, {"sscanf/%lf", b_scan_real, 0}, {"sscanf/%[]", b_scan_set, 0},
