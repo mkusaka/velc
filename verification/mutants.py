@@ -128,6 +128,8 @@ ARM_SELECTION = [("core", "velc-math/src/selection_aarch64.rs", f"f{op}{suffix}"
 X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                   f"encode_transport{width}::<true>(x)", f"encode_transport{width}::<true>(x) ^ 1")
                  for width in (32, 64)]
+# Expose the NUL to the scan without lending the writable append window.
+LCAT_WRITE_LOAN = ("core", STRING + "extended.rs", "shared_lcat_caller", "let cap = 2;", "let cap = 3;")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
     ("core", STRING + "lib.rs", "strcat", "\n    d\n}", "\n    s as *mut c_char\n}"),
@@ -242,8 +244,7 @@ POST_ONLY = [
      "stop_mask(p, p, Ghost(a), Ghost(a), Ghost(i),\n        Tracked(ma.read(a, av)), Ghost(av), Tracked(ma.read(a, av)), Ghost(av))"),
     ("core", EXTENT, "element", "ptr_add(p, i)", "ptr_add(p, 0)"),
     ("core", "velc-string/src/length.rs", "observe",
-     "ptr_add(s as *mut u8, i) };\n    let tracked cell = mv.tracked_borrow(i as int);\n    proof { assert(*cell == mv[i as int]); }",
-     "ptr_add(s as *mut u8, 0) };\n    let tracked cell = mv.tracked_borrow(0);\n    proof { assert(*cell == mv[0]); }"),
+     "ptr_add(s as *mut u8, i)", "ptr_add(s as *mut u8, 0)"),
     ("velc-base", "raw.rs", "errno_pointer", "tc.addr() + checks::ERRNO_OFFSET",
      "tc.addr() + (checks::ERRNO_OFFSET - 4)"),
     *(("core", "velc-ctype/src/lib.rs", f"__{name}_l", f"{name}(c)", f"{name}(0)")
@@ -303,6 +304,7 @@ ENTRY_OBLIGATIONS = {
 ROWS = [
     *ASSERT_ONLY,
     FRAME_BYPASS,
+    LCAT_WRITE_LOAN,
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     *ENTRY_OBLIGATIONS,
     ("velc-alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
@@ -1498,7 +1500,9 @@ ROWS = [
 }"""),
     ("stdio", "reads.rs", "scan_view", "content(*cells, n + 1)", "content(*cells, n)"),
     ("stdio", "reads.rs", "string_length", "(p, usize::MAX, Tracked(&cells.map)", "(p, 0, Tracked(&cells.map)"),
-    ("core", EXTENT, "read", "self.shows(p, view)", "self.shows(p, view.take(0))"),
+    ("core", EXTENT, "read", "self.shows_read(p, view)", "self.shows_read(p, view.take(0))"),
+    ("core", STRING + "lib.rs", "shared_byte_caller", "let q = crate::extent::read_element(p, 1,", "let q = crate::extent::read_element(p, 2,"),
+    ("core", STRING + "wide.rs", "shared_word_caller", "let q = crate::extent::read_element(p, 1,", "let q = crate::extent::read_element(p, 2,"),
     ("stdio", "reads.rs", "put_buffered", "c as i32 != line_byte && self.buffer().put(c)", "c as i32 == line_byte && self.buffer().put(c)"),
     ("stdio", "reads.rs", "byte_result", "if taken == 1 { c as i32 }", "if taken != 0 { c as i32 }"),
     ("stdio", "reads.rs", "send_byte", "given(p, 1)", "given(p, 0)"),
@@ -4184,6 +4188,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row == FRAME_BYPASS and not failed_post(run, path, first, last, scratch, "callee may open invariants"):
             return label, "expected the unframed call to violate the invariant mask: " + run.stderr[:300]
+        if row == LCAT_WRITE_LOAN and not failed_post(run, path, first, last, scratch, "precondition"):
+            return label, "expected only the missing append loan precondition to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
         if row in ASSERT_ONLY and not failed_post(run, path, first, last, scratch, "assertion"):

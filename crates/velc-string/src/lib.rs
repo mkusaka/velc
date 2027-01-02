@@ -73,21 +73,22 @@ unsafe extern "C" fn strnlen(s: *const c_char, n: usize, Tracked(m): Tracked<&Ex
 #[cfg_attr(not(test), unsafe(no_mangle))]
 unsafe extern "C" fn strcmp(a: *const c_char, b: *const c_char,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: c_int)
-    requires ma.shows(a as *const u8, av), mb.shows(b as *const u8, bv), verified_scan::terminated(av), verified_scan::terminated(bv),
+    requires ma.shows_read(a as *const u8, av), mb.shows_read(b as *const u8, bv), verified_scan::terminated(av), verified_scan::terminated(bv),
     ensures verified_scan::exact_compare(av, bv, usize::MAX, r, false),
 {
     unsafe { verified_scan::compare(a as *const u8, b as *const u8, usize::MAX, false, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
 }
 
 /// # Safety
-/// Both sources must be readable through the first nul or for n bytes.
+/// Both sources are readable through their first nul or for n bytes. They may
+/// overlap, and no bytes are required at n = 0.
 #[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 unsafe extern "C" fn strncmp(a: *const c_char, b: *const c_char, n: usize,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: c_int)
-    requires ma.shows(a as *const u8, av), mb.shows(b as *const u8, bv), verified_scan::covers(av, n), verified_scan::covers(bv, n),
+    requires ma.shows_read(a as *const u8, av), mb.shows_read(b as *const u8, bv), verified_scan::covers(av, n), verified_scan::covers(bv, n),
     ensures verified_scan::exact_compare(av, bv, n, r, false),
 {
     unsafe { verified_scan::compare(a as *const u8, b as *const u8, n, false, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
@@ -101,7 +102,7 @@ spec fn first(s: *const c_char, v: Seq<u8>, c: c_int, end: bool, r: *mut c_char)
 #[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[inline(always)]
 unsafe fn find(s: *const c_char, c: c_int, end: bool, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: *mut c_char)
-    requires m.shows(s as *const u8, v), verified_scan::terminated(v),
+    requires m.shows_read(s as *const u8, v), verified_scan::terminated(v),
     ensures first(s, v, c, end, r),
 {
     let found = unsafe { verified_scan::pointer_first(s as *const u8, c as u8, end, Tracked(m), Ghost(v)) };
@@ -132,7 +133,7 @@ unsafe extern "C" fn strchr(s: *const c_char, c: c_int, Tracked(m): Tracked<&Ext
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__strchrnul"))]
 unsafe extern "C" fn strchrnul(s: *const c_char, c: c_int, Tracked(m): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (r: *mut c_char)
-    requires m.shows(s as *const u8, v), verified_scan::terminated(v),
+    requires m.shows_read(s as *const u8, v), verified_scan::terminated(v),
     ensures first(s, v, c, true, r),
 {
     unsafe { find(s, c, true, Tracked(m), Ghost(v)) }
@@ -302,7 +303,7 @@ unsafe extern "C" fn strncat(d: *mut c_char, s: *const c_char, n: usize,
 unsafe extern "C" fn strspn(s: *const c_char, accept: *const c_char,
     Tracked(ms): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (r: usize)
-    requires ms.shows(s as *const u8, v), ma.shows(accept as *const u8, set),
+    requires ms.shows_read(s as *const u8, v), ma.shows_read(accept as *const u8, set),
         verified_scan::terminated(v), verified_scan::terminated(set),
     ensures verified_scan::span_result(v, set, true, r),
 {
@@ -319,7 +320,7 @@ unsafe extern "C" fn strspn(s: *const c_char, accept: *const c_char,
 unsafe extern "C" fn strcspn(s: *const c_char, reject: *const c_char,
     Tracked(ms): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>,
     Tracked(mr): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (r: usize)
-    requires ms.shows(s as *const u8, v), mr.shows(reject as *const u8, set),
+    requires ms.shows_read(s as *const u8, v), mr.shows_read(reject as *const u8, set),
         verified_scan::terminated(v), verified_scan::terminated(set),
     ensures verified_scan::span_result(v, set, false, r),
 {
@@ -342,7 +343,7 @@ spec fn first_in_set(s: *const c_char, v: Seq<u8>, set: Seq<u8>, r: *mut c_char)
 unsafe extern "C" fn strpbrk(s: *const c_char, accept: *const c_char,
     Tracked(ms): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>) -> (r: *mut c_char)
-    requires ms.shows(s as *const u8, v), ma.shows(accept as *const u8, set),
+    requires ms.shows_read(s as *const u8, v), ma.shows_read(accept as *const u8, set),
         verified_scan::terminated(v), verified_scan::terminated(set),
     ensures first_in_set(s, v, set, r),
 {
@@ -354,6 +355,32 @@ unsafe extern "C" fn strpbrk(s: *const c_char, accept: *const c_char,
         assert(first_in_set(s, v, set, hit.ptr as *mut c_char));
     }
     hit.ptr as *mut c_char
+}
+
+/// Check the actual C entry contracts with two starts and only one byte owner.
+#[cfg(verus_keep_ghost)]
+#[allow(dead_code)]
+unsafe fn shared_byte_caller(p: *const u8, Tracked(m): Tracked<&Extent<u8>>)
+    requires m.shows(p, seq![97u8, 98, 99, 0]),
+{
+    let ghost whole = seq![97u8, 98, 99, 0];
+    let ghost suffix = whole.skip(1);
+    let q = crate::extent::read_element(p, 1, Tracked(m), Ghost(whole)) as *const u8;
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        crate::caller::layouts();
+        m.lends_suffix(p, whole, 1);
+        assert(m.shows_read(q, suffix));
+        assert(whole[3] == 0 && suffix[2] == 0);
+        assert(verified_scan::terminated(whole) && verified_scan::terminated(suffix));
+    }
+    let _ = unsafe { strcmp(p as *const c_char, q as *const c_char, Tracked(m), Ghost(whole), Tracked(m), Ghost(suffix)) };
+    let _ = unsafe { strncmp(p as *const c_char, q as *const c_char, usize::MAX, Tracked(m), Ghost(whole), Tracked(m), Ghost(suffix)) };
+    let _ = unsafe { strspn(p as *const c_char, q as *const c_char, Tracked(m), Ghost(whole), Tracked(m), Ghost(suffix)) };
+    let _ = unsafe { strcspn(p as *const c_char, q as *const c_char, Tracked(m), Ghost(whole), Tracked(m), Ghost(suffix)) };
+    let _ = unsafe { strpbrk(p as *const c_char, q as *const c_char, Tracked(m), Ghost(whole), Tracked(m), Ghost(suffix)) };
+    let null = core::ptr::null::<c_char>();
+    let _ = unsafe { strncmp(null, null, 0, Tracked(m), Ghost(Seq::empty()), Tracked(m), Ghost(Seq::empty())) };
 }
 }
 

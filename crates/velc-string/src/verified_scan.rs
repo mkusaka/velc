@@ -14,7 +14,7 @@ use super::length::{
 };
 #[cfg(verus_keep_ghost)]
 use super::length::{no_match, within};
-use crate::extent::element;
+use crate::extent::read_element;
 use crate::extent::Extent;
 #[cfg(verus_keep_ghost)]
 use crate::lanes::byte_mark;
@@ -24,7 +24,7 @@ use vstd::prelude::*;
 verus! {
 #[inline(always)]
 pub(super) unsafe fn observe(s: *const u8, i: usize, Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (b: u8)
-    requires mv.shows(s, view), i < view.len()
+    requires mv.shows_read(s, view), i < view.len()
     ensures b == view[i as int]
 {
     unsafe { scan_observe(s, i, Tracked(mv.read(s, view)), Ghost(view)) }
@@ -32,7 +32,7 @@ pub(super) unsafe fn observe(s: *const u8, i: usize, Tracked(mv): Tracked<&Exten
 
 #[inline(always)]
 pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8, n: usize, Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
-    requires mv.shows(s, view), covers(view, n), WIDTH > 0
+    requires mv.shows_read(s, view), covers(view, n), WIDTH > 0
     ensures r <= n, r <= view.len(), nonnul_prefix(view, r as int),
             r < n ==> r < view.len() && view[r as int] == 0
 {
@@ -42,7 +42,7 @@ pub(super) unsafe fn length<const WIDTH: usize, const FIRST: bool>(s: *const u8,
 #[inline(always)]
 pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n: usize, c: u8,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
-    requires mv.shows(s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
+    requires mv.shows_read(s, view), covers(view, n), KEYED || c == 0, from <= n, from <= view.len(),
         nonnul_prefix(view, from as int), no_match(view, c, from as int)
     ensures from <= r <= n, r <= view.len(), nonnul_prefix(view, r as int), no_match(view, c, r as int),
         r < n ==> r < view.len() && (view[r as int] == 0 || view[r as int] == c)
@@ -53,7 +53,7 @@ pub(super) unsafe fn skip_quiet<const KEYED: bool>(s: *const u8, from: usize, n:
 #[inline(always)]
 pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, n: usize, c: u8,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
-    requires mv.shows(s, view), i + 16 <= n, i < view.len(), covers(view, n), nonnul_prefix(view, i as int), KEYED || c == 0,
+    requires mv.shows_read(s, view), i + 16 <= n, i < view.len(), covers(view, n), nonnul_prefix(view, i as int), KEYED || c == 0,
         in_page((s as usize).wrapping_add(i)),
         cfg!(target_arch = "x86_64") ==> (s@.addr + i) % 16 == 0,
     ensures r <= 16, i + r <= view.len(), quiet(view, c, i as int, i + r),
@@ -83,7 +83,7 @@ pub(super) open spec fn same_prefix(a: Seq<u8>, b: Seq<u8>, bound: int, ignore_c
 #[inline(always)]
 unsafe fn stop_marks(p: *const u8, q: *const u8, Ghost(a): Ghost<*const u8>, Ghost(b): Ghost<*const u8>, Ghost(i): Ghost<int>,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (mask: u64)
-    requires ma.shows(a, av), mb.shows(b, bv), loadable(p@.addr as int, a, i, av), loadable(q@.addr as int, b, i, bv)
+    requires ma.shows_read(a, av), mb.shows_read(b, bv), loadable(p@.addr as int, a, i, av), loadable(q@.addr as int, b, i, bv)
     ensures stop_bits(mask, i, av, bv),
 {
     // SAFETY: both borrowed views witness their page-local loads.
@@ -133,19 +133,20 @@ proof fn equal_marked(av: Seq<u8>, bv: Seq<u8>, n: usize, mask: u64, i: int, lef
 #[inline(always)]
 unsafe fn equal16(a: *const u8, b: *const u8, i: usize, _n: usize,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: usize)
-    requires ma.shows(a, av), mb.shows(b, bv), i + 16 <= _n, i < av.len(), i < bv.len(), covers(av, _n), covers(bv, _n),
+    requires ma.shows_read(a, av), mb.shows_read(b, bv), i + 16 <= _n, i < av.len(), i < bv.len(), covers(av, _n), covers(bv, _n),
         nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
         in_page((a as usize).wrapping_add(i)), in_page((b as usize).wrapping_add(i)),
     ensures r <= 16, i + r <= av.len(), i + r <= bv.len(),
         alike(av, bv, i as int, i + r)
 {
     proof {
-        ma.bytes_of();
-        mb.bytes_of();
+        crate::caller::layouts();
+        ma.read_window(a, av);
+        mb.read_window(b, bv);
     }
     // SAFETY: each group starts at a readable byte and stays in its page.
     let mask = unsafe {
-        stop_marks(element(a as *mut u8, i, Tracked(ma)) as *const u8, element(b as *mut u8, i, Tracked(mb)) as *const u8,
+        stop_marks(read_element(a, i, Tracked(ma), Ghost(av)) as *const u8, read_element(b, i, Tracked(mb), Ghost(bv)) as *const u8,
             Ghost(a), Ghost(b), Ghost(i as int),
             Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv))
     };
@@ -158,7 +159,7 @@ unsafe fn equal16(a: *const u8, b: *const u8, i: usize, _n: usize,
 #[allow(clippy::manual_is_multiple_of)] // Verus reasons about the remainder directly.
 unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: usize)
-    requires ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n)
+    requires ma.shows_read(a, av), mb.shows_read(b, bv), covers(av, n), covers(bv, n)
     ensures r <= n, r <= av.len(), r <= bv.len(), same_prefix(av, bv, r as int, false),
         nonnul_prefix(av, r as int), nonnul_prefix(bv, r as int)
 {
@@ -190,7 +191,7 @@ unsafe fn skip_equal(a: *const u8, b: *const u8, n: usize,
         i += 16 - left;
     }
     while n - i >= 16
-        invariant ma.shows(a, av), mb.shows(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
+        invariant ma.shows_read(a, av), mb.shows_read(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
             same_prefix(av, bv, i as int, false),
             nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
         decreases n - i
@@ -250,7 +251,7 @@ pub(super) open spec fn exact_compare(a: Seq<u8>, b: Seq<u8>, n: usize, r: i32, 
 #[inline(always)]
 pub(super) unsafe fn compare(a: *const u8, b: *const u8, n: usize, ignore_case: bool,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: i32)
-    requires ma.shows(a, av), mb.shows(b, bv), covers(av, n), covers(bv, n)
+    requires ma.shows_read(a, av), mb.shows_read(b, bv), covers(av, n), covers(bv, n)
     ensures exact_compare(av, bv, n, r, ignore_case)
 {
     // An early difference is common, and cheaper to see than a group.
@@ -276,7 +277,11 @@ pub(super) unsafe fn compare(a: *const u8, b: *const u8, n: usize, ignore_case: 
     }
     // A nonempty extent starts above zero, so SIZE_MAX cannot be reached.
     let full = cfg!(target_arch = "x86_64") && n == usize::MAX;
-    proof { ma.bytes_of(); }
+    proof {
+        crate::caller::layouts();
+        ma.read_window(a, av);
+        assert(av.len() <= isize::MAX);
+    }
     let mut i = if cfg!(target_arch = "x86_64") && ignore_case { 0 } else {
         // SAFETY: the same readable views.
         unsafe { skip_equal(a, b, n, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
@@ -284,7 +289,7 @@ pub(super) unsafe fn compare(a: *const u8, b: *const u8, n: usize, ignore_case: 
     proof { assert(same_prefix(av, bv, i as int, ignore_case)); }
     while full || i < n
         invariant full ==> av.len() < n,
-                  ma.shows(a, av), mb.shows(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
+                  ma.shows_read(a, av), mb.shows_read(b, bv), i <= n, i <= av.len(), i <= bv.len(), covers(av, n), covers(bv, n),
                   same_prefix(av, bv, i as int, ignore_case),
                   nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
         decreases n - i
@@ -330,14 +335,14 @@ pub(super) open spec fn first_match(view: Seq<u8>, c: u8, use_end: bool,
 #[inline(always)]
 pub(super) unsafe fn find_first(s: *const u8, c: u8, use_end: bool,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (found: Option<usize>)
-    requires mv.shows(s, view), terminated(view)
+    requires mv.shows_read(s, view), terminated(view)
     ensures first_match(view, c, use_end, found)
 {
     // SAFETY: the same readable view.
     let mut i = unsafe { skip_quiet::<true>(s, 0, usize::MAX, c, Tracked(mv), Ghost(view)) };
     if cfg!(target_arch = "x86_64") && use_end { return Some(i); }
     loop
-        invariant mv.shows(s, view), i <= view.len(), terminated(view),
+        invariant mv.shows_read(s, view), i <= view.len(), terminated(view),
                   cfg!(target_arch = "x86_64") ==> i < view.len() && (view[i as int] == 0 || view[i as int] == c),
                   nonnul_prefix(view, i as int), no_match(view, c, i as int)
         decreases view.len() - i
@@ -561,7 +566,7 @@ pub(super) open spec fn span_result(s: Seq<u8>, set: Seq<u8>, accept: bool, r: u
 #[inline(always)]
 unsafe fn skip_set(s: *const u8, set: *const u8, count: usize, accept: bool,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Tracked(mw): Tracked<&Extent<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
-    requires mv.shows(s, view), mw.shows(set, values), terminated(view), set_end(values, count as int)
+    requires mv.shows_read(s, view), mw.shows_read(set, values), terminated(view), set_end(values, count as int)
     ensures r <= view.len(), nonnul_prefix(view, r as int),
         forall |k: int| 0 <= k < r ==> #[trigger] includes(values, count as int, view[k]) == accept
 {
@@ -574,7 +579,7 @@ unsafe fn skip_set(s: *const u8, set: *const u8, count: usize, accept: bool,
 #[inline(always)]
 unsafe fn skip_set(s: *const u8, set: *const u8, count: usize, accept: bool,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Tracked(mw): Tracked<&Extent<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
-    requires mv.shows(s, view), mw.shows(set, values), terminated(view), set_end(values, count as int)
+    requires mv.shows_read(s, view), mw.shows_read(set, values), terminated(view), set_end(values, count as int)
     ensures r <= view.len(), nonnul_prefix(view, r as int),
         forall |k: int| 0 <= k < r ==> #[trigger] includes(values, count as int, view[k]) == accept
 {
@@ -582,9 +587,7 @@ unsafe fn skip_set(s: *const u8, set: *const u8, count: usize, accept: bool,
     // SAFETY: both views have a first byte.
     unsafe {
         let c = observe(set, 0, Tracked(mw), Ghost(values));
-        let r = skip_quiet::<true>(s, 0, usize::MAX, c, Tracked(mv), Ghost(view));
-        proof { assert(view.len() <= isize::MAX); }
-        r
+        skip_quiet::<true>(s, 0, usize::MAX, c, Tracked(mv), Ghost(view))
     }
 }
 
@@ -592,7 +595,7 @@ unsafe fn skip_set(s: *const u8, set: *const u8, count: usize, accept: bool,
 #[cfg_attr(target_arch = "aarch64", inline(always))]
 pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Tracked(mw): Tracked<&Extent<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
-    requires mv.shows(s, view), mw.shows(set, values), terminated(view), terminated(values)
+    requires mv.shows_read(s, view), mw.shows_read(set, values), terminated(view), terminated(values)
     ensures span_result(view, values, accept, r)
 {
     let mut bits = Bits::new();
@@ -601,7 +604,7 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
         assert forall |q: u8| !#[trigger] includes(values, 0, q) by {}
     }
     loop
-        invariant mv.shows(s, view), mw.shows(set, values), j <= values.len(), terminated(values), nonnul_prefix(values, j as int),
+        invariant mv.shows_read(s, view), mw.shows_read(set, values), j <= values.len(), terminated(values), nonnul_prefix(values, j as int),
             forall |q: u8| #[trigger] bits.has(q) == #[trigger] includes(values, j as int, q)
         ensures set_end(values, j as int),
             forall |q: u8| #[trigger] bits.has(q) == #[trigger] includes(values, j as int, q)
@@ -638,7 +641,7 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
     // SAFETY: the same readable views.
     let mut i = unsafe { skip_set(s, set, j, accept, Tracked(mv), Ghost(view), Tracked(mw), Ghost(values)) };
     loop
-        invariant mv.shows(s, view), mw.shows(set, values), i <= view.len(), terminated(view), nonnul_prefix(view, i as int),
+        invariant mv.shows_read(s, view), mw.shows_read(set, values), i <= view.len(), terminated(view), nonnul_prefix(view, i as int),
             set_end(values, j as int),
             cfg!(target_arch = "x86_64") ==> bits.has(0) != accept,
             forall |q: u8| q != 0 ==> #[trigger] bits.has(q) == #[trigger] includes(values, j as int, q),
@@ -668,7 +671,7 @@ pub(super) unsafe fn scan_set(s: *const u8, set: *const u8, accept: bool,
 #[cfg_attr(target_arch = "aarch64", inline(always), allow(clippy::unnecessary_cast))]
 pub(super) unsafe fn scan_reject(s: *const u8, set: *const u8,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Tracked(mw): Tracked<&Extent<u8>>, Ghost(values): Ghost<Seq<u8>>) -> (r: usize)
-    requires mv.shows(s, view), mw.shows(set, values), terminated(view), terminated(values)
+    requires mv.shows_read(s, view), mw.shows_read(set, values), terminated(view), terminated(values)
     ensures span_result(view, values, false, r)
 {
     if cfg!(target_arch = "x86_64") {
@@ -688,8 +691,8 @@ pub(super) unsafe fn scan_reject(s: *const u8, set: *const u8,
             let ghost hit = choose |hit: Option<usize>| #[trigger] first_match(view, c, true, hit) &&
                 selected(s as *mut u8, ByPointer { ptr: at as *mut u8, found: Ghost(hit) });
             proof {
-                mv.place_of();
                 crate::caller::layouts();
+                mv.read_window(s, view);
                 assert(hit.is_some());
                 assert((at as usize) as int == (s as usize) as int + hit.unwrap());
             }
@@ -736,12 +739,12 @@ pub(super) open spec fn digit_end(v: Seq<u8>, a: int, b: int) -> bool {
 
 #[inline(always)]
 unsafe fn end_digits(s: *const u8, start: usize, Tracked(mv): Tracked<&Extent<u8>>, Ghost(v): Ghost<Seq<u8>>) -> (end: usize)
-    requires mv.shows(s, v), terminated(v), start < v.len(), nonnul_prefix(v, start as int)
+    requires mv.shows_read(s, v), terminated(v), start < v.len(), nonnul_prefix(v, start as int)
     ensures digit_end(v, start as int, end as int)
 {
     let mut j = start;
     loop
-        invariant mv.shows(s, v), start <= j <= v.len(), terminated(v), all_digits(v, start as int, j as int),
+        invariant mv.shows_read(s, v), start <= j <= v.len(), terminated(v), all_digits(v, start as int, j as int),
             nonnul_prefix(v, j as int),
         decreases v.len() - j
     {
@@ -793,14 +796,14 @@ fn relative_digit(x: u8) -> (r: i32)
 #[inline(always)]
 pub(super) unsafe fn compare_versions(a: *const u8, b: *const u8,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: i32)
-    requires ma.shows(a, av), mb.shows(b, bv), terminated(av), terminated(bv)
+    requires ma.shows_read(a, av), mb.shows_read(b, bv), terminated(av), terminated(bv)
     ensures version_order(av, bv, r)
 {
     let mut i = 0usize;
     let mut x: u8;
     let mut y: u8;
     loop
-        invariant ma.shows(a, av), mb.shows(b, bv), i <= av.len(), i <= bv.len(), terminated(av), terminated(bv),
+        invariant ma.shows_read(a, av), mb.shows_read(b, bv), i <= av.len(), i <= bv.len(), terminated(av), terminated(bv),
             nonnul_prefix(av, i as int), nonnul_prefix(bv, i as int),
             same_prefix(av, bv, i as int, false),
         ensures i < av.len(), i < bv.len(), same_prefix(av, bv, i as int, false),
@@ -826,7 +829,7 @@ pub(super) unsafe fn compare_versions(a: *const u8, b: *const u8,
     let mut start = i;
     let mut only_zeros = true;
     while start > 0
-        invariant ma.shows(a, av), mb.shows(b, bv), start <= i < av.len(), all_digits(av, start as int, i as int),
+        invariant ma.shows_read(a, av), mb.shows_read(b, bv), start <= i < av.len(), all_digits(av, start as int, i as int),
             only_zeros == all_zeros(av, start as int, i as int),
         ensures digit_start(av, i as int, start as int), only_zeros == all_zeros(av, start as int, i as int),
         decreases start
@@ -905,7 +908,7 @@ pub(super) fn materialize(base: *mut u8, found: Option<usize>) -> (r: ByPointer)
 #[inline(always)]
 pub(super) unsafe fn pointer_first(s: *const u8, c: u8, use_end: bool,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (r: ByPointer)
-    requires mv.shows(s, view), terminated(view)
+    requires mv.shows_read(s, view), terminated(view)
     ensures selected(s as *mut u8,r), first_match(view,c,use_end,r.found@)
 {
     let first = unsafe { find_first(s,c,use_end,Tracked(mv), Ghost(view)) };
@@ -924,7 +927,7 @@ pub(super) unsafe fn pointer_last(s: *const u8, c: u8, Tracked(mv): Tracked<&Ext
 #[inline(always)]
 pub(super) unsafe fn pointer_set(s: *const u8, set: *const u8,
     Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>, Tracked(mw): Tracked<&Extent<u8>>, Ghost(delimiters): Ghost<Seq<u8>>) -> (r: ByPointer)
-    requires mv.shows(s, view), mw.shows(set, delimiters), terminated(view), terminated(delimiters)
+    requires mv.shows_read(s, view), mw.shows_read(set, delimiters), terminated(view), terminated(delimiters)
     ensures selected(s as *mut u8,r),
         r.found@ matches Some(i) ==> span_result(view,delimiters,false,i) && view[i as int] != 0,
         r.found@ is None ==> exists |i: usize| #[trigger] span_result(view,delimiters,false,i) &&

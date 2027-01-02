@@ -59,8 +59,9 @@ pub unsafe extern "C" fn strncasecmp_l(
 
 verus! {
 /// # Safety
-/// Source is readable and nul-terminated. Destination is writable for n bytes
-/// and the source and destination regions do not overlap.
+/// Source is readable and nul-terminated. Only the bytes actually copied,
+/// including the terminating NUL, must be writable and disjoint from source.
+/// At n = 0 the destination is not accessed.
 #[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
@@ -68,9 +69,10 @@ verus! {
 unsafe extern "C" fn strlcpy(d: *mut c_char, s: *const c_char, n: usize,
     Tracked(md): Tracked<&mut Extent<u8>>, Tracked(ms): Tracked<&Extent<u8>>,
     Ghost(src): Ghost<Seq<u8>>) -> (len: usize)
-    requires old(md).start() == d as *mut u8, ms.shows(s as *const u8, src),
-        verified_scan::terminated(src), n <= old(md).image().len(),
-    ensures super::verified_copy::is_length(src, len), final(md).start() == d as *mut u8,
+    requires ms.shows(s as *const u8, src), verified_scan::terminated(src),
+        n > 0 ==> old(md).start() == d as *mut u8 &&
+            super::verified_copy::room_for_nul(src, old(md).image().len() as int, (n-1) as usize),
+    ensures super::verified_copy::is_length(src, len), final(md).start() == old(md).start(),
         n == 0 ==> final(md).image() == old(md).image(),
         n > 0 ==> super::verified_copy::placed(old(md).image(), final(md).image(), src, 0,
             super::verified_copy::clipped(len, n)),
@@ -81,26 +83,52 @@ unsafe extern "C" fn strlcpy(d: *mut c_char, s: *const c_char, n: usize,
 
 /// # Safety
 /// Source is readable and nul-terminated. Destination is readable through its
-/// first nul or for n bytes, writable for n bytes, and disjoint from source.
+/// first nul or for n bytes. If there is no nul among those n bytes, no write
+/// occurs and the ranges may overlap; at n = 0 no destination access occurs.
+/// Otherwise the appended bytes and terminating NUL must be writable, and the
+/// accessed source and destination regions must be disjoint.
 #[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
 unsafe extern "C" fn strlcat(d: *mut c_char, s: *const c_char, n: usize,
-    Tracked(md): Tracked<&mut Extent<u8>>, Ghost(dst): Ghost<Seq<u8>>,
+    Tracked(md): Tracked<&mut Option<Extent<u8>>>, Tracked(mr): Tracked<&Extent<u8>>, Ghost(dst): Ghost<Seq<u8>>,
     Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (len: usize)
-    requires old(md).shows(d as *const u8, dst), ms.shows(s as *const u8, src),
-        verified_scan::covers(dst, n), n <= old(md).image().len() <= isize::MAX,
-        verified_scan::terminated(src),
-    ensures final(md).start() == d as *mut u8,
-        exists |p: usize, q: usize| #[trigger] super::verified_copy::lcat_case(dst, src,
-            old(md).image(), final(md).image(), n, len, p, q),
+    requires super::verified_copy::lcat_loan(d as *mut u8, s as *const u8, n, dst, src, *old(md), *mr, *ms),
+    ensures exists |p: usize, q: usize| #[trigger] super::verified_copy::lcat_case(dst, src,
+        *old(md), *final(md), n, len, p, q),
 {
     let r = unsafe { super::verified_copy::cat_fit(d as *mut u8, s as *const u8, n,
-        Tracked(md), Ghost(dst), Tracked(ms), Ghost(src)) };
-    proof { assert(super::verified_copy::lcat_case(dst, src, old(md).image(), md.image(), n,
+        Tracked(md), Tracked(mr), Ghost(dst), Tracked(ms), Ghost(src)) };
+    proof { assert(super::verified_copy::lcat_case(dst, src, *old(md), *md, n,
         r.len, r.dlen@, r.slen@)); }
     r.len
+}
+
+#[cfg(verus_keep_ghost)]
+#[allow(dead_code)]
+unsafe fn shared_lcat_caller(p: *const u8, Tracked(m): Tracked<&Extent<u8>>)
+    requires m.shows(p, seq![97u8, 98, 99, 0]),
+{
+    let ghost src = seq![97u8, 98, 99, 0];
+    let ghost dst = src.skip(1);
+    let q = crate::extent::read_element(p, 1, Tracked(m), Ghost(src));
+    let tracked mut writer = None;
+    proof {
+        crate::caller::layouts();
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        m.lends_suffix(p, src, 1);
+        assert(m.shows_read(q as *const c_char as *const u8, dst));
+        assert(src[3] == 0 && dst[0] == 98 && dst[1] == 99);
+        assert(verified_scan::terminated(src) && verified_scan::nonnul_prefix(dst, 2));
+    }
+    let cap = 2;
+    let sum = unsafe { strlcat(q as *mut c_char, p as *const c_char, cap,
+        Tracked(&mut writer), Tracked(m), Ghost(dst), Tracked(m), Ghost(src)) };
+    assert(sum == cap + 3 && writer is None);
+    let sum = unsafe { strlcat(core::ptr::null_mut(), p as *const c_char, 0,
+        Tracked(&mut writer), Tracked(m), Ghost(Seq::empty()), Tracked(m), Ghost(src)) };
+    assert(sum == 3 && writer is None);
 }
 }
 

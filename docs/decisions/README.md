@@ -230,3 +230,5 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-01 | [0214 Prove the SSE2 string mask's borrowed input](0214-sse2-key-mask.md) | Adopted | One SSE2 mask, bound to the bytes that the caller lends, proves the safety of fourteen string functions. |
 | 2027-01-01 | [0215 Verify the AArch64 wide-string zero-mask adapter](0215-wide-zero-mask.md) | Adopted | The AArch64 zero mask for wide strings reads only its aligned, page-local operand. |
 | 2027-01-01 | [0216 Share musl's hexadecimal sequence on x86-64](0216-x86-hexfloat.md) | Adopted | Hexadecimal numbers on x86-64 use the x87 sequence of musl and take about a quarter of the former time. |
+| 2027-01-01 | [0217 Check the rand48 initializer before the first call](0217-bounded-rand48-first-use.md) | Adopted | The first `seed48` or draw of a process is compared with the initial state of musl, so all `rand48` rows are complete. |
+| 2027-01-01 | [0218 Share one caller loan across overlapping string reads](0218-shared-string-reads.md) | Adopted | One owner lends two overlapping read views, so the contracts admit calls such as `strcmp(s, s + 1)`. |

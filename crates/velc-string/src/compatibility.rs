@@ -46,7 +46,7 @@ unsafe extern "C" fn rindex(s: *const c_char, c: c_int, Tracked(m): Tracked<&Ext
 #[unsafe(link_section = ".text.velc.strcoll")]
 unsafe extern "C" fn strcoll(a: *const c_char, b: *const c_char,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: c_int)
-    requires ma.shows(a as *const u8, av), mb.shows(b as *const u8, bv), super::verified_scan::terminated(av), super::verified_scan::terminated(bv),
+    requires ma.shows_read(a as *const u8, av), mb.shows_read(b as *const u8, bv), super::verified_scan::terminated(av), super::verified_scan::terminated(bv),
     ensures super::verified_scan::exact_compare(av, bv, usize::MAX, r, false),
 {
     unsafe { strcmp(a, b, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
@@ -59,7 +59,7 @@ unsafe extern "C" fn strcoll(a: *const c_char, b: *const c_char,
 #[cfg_attr(not(test), unsafe(export_name = "__strcoll_l"))]
 unsafe extern "C" fn strcoll_l(a: *const c_char, b: *const c_char, _loc: *mut c_void,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: c_int)
-    requires ma.shows(a as *const u8, av), mb.shows(b as *const u8, bv), super::verified_scan::terminated(av), super::verified_scan::terminated(bv),
+    requires ma.shows_read(a as *const u8, av), mb.shows_read(b as *const u8, bv), super::verified_scan::terminated(av), super::verified_scan::terminated(bv),
     ensures super::verified_scan::exact_compare(av, bv, usize::MAX, r, false),
 {
     unsafe { strcmp(a, b, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }
@@ -143,7 +143,7 @@ verus! {
 #[cfg_attr(not(test), unsafe(no_mangle))]
 unsafe extern "C" fn strverscmp(a: *const c_char, b: *const c_char,
     Tracked(ma): Tracked<&Extent<u8>>, Ghost(av): Ghost<Seq<u8>>, Tracked(mb): Tracked<&Extent<u8>>, Ghost(bv): Ghost<Seq<u8>>) -> (r: c_int)
-    requires ma.shows(a as *const u8, av), mb.shows(b as *const u8, bv), super::verified_scan::terminated(av), super::verified_scan::terminated(bv),
+    requires ma.shows_read(a as *const u8, av), mb.shows_read(b as *const u8, bv), super::verified_scan::terminated(av), super::verified_scan::terminated(bv),
     ensures super::verified_scan::version_order(av, bv, r),
 {
     unsafe { super::verified_scan::compare_versions(a as *const u8, b as *const u8, Tracked(ma), Ghost(av), Tracked(mb), Ghost(bv)) }

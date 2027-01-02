@@ -1,6 +1,6 @@
-# Check the rand48 initializer before the first call
+# 0217: Check the rand48 initializer before the first call
 
-**2027-01-02 · Review repair**
+**2027-01-01 · Adopted**
 
 The rand48 harnesses replaced the global state before observing it. A build
 with an initial increment of zero instead of eleven could pass. Keep the

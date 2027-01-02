@@ -97,7 +97,7 @@ cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
 strchr strchrnul index strspn strcspn strpbrk
-strcat strncat strlcpy strlcat strcpy stpcpy
+strcat strncat strlcpy strlcat strcpy stpcpy strncpy stpncpy
 wcscmp wcsncmp wcscoll wcscoll_l __wcscoll_l
 atoi atol atoll
 strtol strtoll strtoimax strtoul strtoull strtoumax
@@ -128,7 +128,7 @@ wctype wctrans __wctype_l __wctrans_l wctype_l wctrans_l
 __libc_current_sigrtmin __libc_current_sigrtmax
 """.split())
 # Arm conjugation and rand_r retain their complete Kani results.
-WHOLE_X86 = {"conj", "conjf", "rand_r", "rindex", "stpncpy", "strncpy", "strrchr"}
+WHOLE_X86 = {"conj", "conjf", "rand_r", "rindex", "strrchr"}
 ID = re.compile(r"\b[A-Z]\d+\b")
 CALLBACK_SCOPE = "U8"
 # No question of its own: the promise of a C caller is part of what is proven, and
@@ -1227,10 +1227,14 @@ def check_result_slice_premises(right):
             _, safety, result, _, used = right.verdicts(name, arch)
             if (safety, result) != (PROVEN, PROVEN) or not need <= set(used.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks the scoped copy-frame proof")
-    for name in ("strncpy", "stpncpy"):
-        _, safety, result, _, used = right.verdicts(name, "x86_64")
-        if (safety, result, used) != (PROVEN, PROVEN, "I14 O2 O3 O6 U3 V4"):
-            raise SystemExit(f"--test: {name} needs the x86-64 scalar copy and padding proofs")
+    for arch in ledger.ARCHES:
+        need = {"I14", "O2", "O3", "O6", "U3", "V4"}
+        if arch == "aarch64":
+            need.update(("I16", "O7", "V7", "V8"))
+        for name in ("strncpy", "stpncpy"):
+            _, safety, result, _, used = right.verdicts(name, arch)
+            if (safety, result) != (PROVEN, PROVEN) or not need <= set(used.split()):
+                raise SystemExit(f"--test: {name} on {arch} lacks the exact copy and padding premises")
     for arch, tls in (("aarch64", "A9 E14 E16"), ("x86_64", "A9 E15")):
         for name in ("pathconf", "fpathconf"):
             _, safety, result, _, used = right.verdicts(name, arch)
