@@ -1,6 +1,6 @@
-# pending: Shorten the step of the back reference matcher
+# 0305: Shorten the step of the back reference matcher
 
-**2027-01-03 · Adopted: one lookup per step; inlining, element-wise push and one-record stack refused**
+**2027-01-03 · Adopted with refusals**
 
 `regexec` with back references took about twice musl's time (CI run
 53316393822). A sampling profile (run 53318434700) of

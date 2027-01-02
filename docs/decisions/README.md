@@ -317,3 +317,5 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0301 Try omitting empty JIS and Korean iconv rows](0301-omit-empty-iconv-rows.md) | Trial not adopted | tables without empty JIS and Korean rows: up to 1,688 B less on x86-64, but conversions up to 22.7 % slower |
 | 2027-01-02 | [0302 Keep resolver TCP send setup inlined](0302-share-resolver-tcp-send.md) | Trial not adopted | one shared DNS-over-TCP send body: 340 to 360 B more on AArch64, at most 40 B less on x86-64 |
 | 2027-01-03 | [0303 Run the bounded checks in parts](0303-split-bounded-jobs.md) | Adopted | the Kani jobs of CI run in parts: AArch64 50 to about 21 minutes, x86-64 25 to about 16 |
+| 2027-01-02 | [0304 Share concatenation and alternation node construction on x86-64](0304-share-regex-ast-join.md) | Adopted | one body joins the nodes of an expression on x86-64: 1,872 B less; AArch64 keeps the inlined form |
+| 2027-01-03 | [0305 Shorten the step of the back reference matcher](0305-regex-backtrack-speed.md) | Adopted with refusals | fewer state lookups: long back references 3 to 7 % faster, still about twice the time of musl |
