@@ -674,7 +674,7 @@ impl Buffer {
             self.bytes.borrow_mut().at.tracked_remove_keys(gone);
         }
         if self.c.rpos.addr() == 0 && self.c.wbase.addr() == 0 {
-            *self = unsafe { Self::new(buf, size) };
+            *self = unsafe { Buffer::new(buf, size) };
             proof {
                 assert(self@.unread =~= old(self)@.unread);
                 assert(self@.pending =~= old(self)@.pending);

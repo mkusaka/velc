@@ -30,11 +30,11 @@ use core::ffi::{c_int, c_void};
 use core::mem::MaybeUninit;
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
-use vstd::prelude::*;
-use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref};
 #[cfg(verus_keep_ghost)]
 use stdio_ext::field_at;
 use stdio_ext::{BUFFER_OFFSET, FLAG_OFFSET, LINE_OFFSET};
+use vstd::prelude::*;
+use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref};
 
 const EBUSY: i64 = 16;
 const EINVAL: i32 = 22;
@@ -1008,23 +1008,22 @@ pub unsafe extern "C" fn setvbuf(
         final(flags).value() == if r == 0 { old(flags).value() | F_SVB } else { old(flags).value() },
         config_result(old(buffer).value(), final(buffer).value(), buf, size, mode),
 {
-    let p = stream as *const u8;
-    let lp = p.with_addr(p.addr() + LINE_OFFSET) as *mut i32;
+    let lp = stream.with_addr(stream.addr() + LINE_OFFSET) as *mut i32;
     ptr_mut_write(lp, Tracked(line), -1);
-    let b = ptr_mut_ref(p.with_addr(p.addr() + BUFFER_OFFSET) as *mut Buffer, Tracked(buffer));
-    let Some((replace, cap, line_mode)) = buffer_plan(mode, !buf.is_null(), size, b.capacity()) else {
+    let b = ptr_mut_ref(stream.with_addr(stream.addr() + BUFFER_OFFSET) as *mut Buffer, Tracked(buffer));
+    let Some((replace, cap, line_mode)) = buffer_plan(mode, !buf.is_null(), size, Buffer::capacity(b)) else {
         return -1;
     };
     if replace {
         let start = super::buffer::at(buf, UNGET);
-        unsafe { b.replace(start, cap) };
+        unsafe { Buffer::replace(b, start, cap) };
     } else if cap == 0 {
-        b.unbuffered();
+        Buffer::unbuffered(b);
     }
     if line_mode {
         ptr_mut_write(lp, Tracked(line), NEWLINE);
     }
-    let fp = p.with_addr(p.addr() + FLAG_OFFSET) as *mut u32;
+    let fp = stream.with_addr(stream.addr() + FLAG_OFFSET) as *mut u32;
     let bits = *ptr_ref(fp as *const u32, Tracked(&*flags));
     ptr_mut_write(fp, Tracked(flags), bits | F_SVB);
     0

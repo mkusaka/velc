@@ -1140,7 +1140,7 @@ ROWS = [
                 assert(0x80000001u32 & 0x7fffffff == 1 && 1u32 & 0x7fffffff == 1) by (bit_vector);
                 assert(sound(room(c), inv.constant().initial));
             }"""),
-    ("stdio", "streams.rs", "setvbuf", "unsafe { b.replace(start, cap) };", "b.unbuffered();"),
+    ("stdio", "streams.rs", "setvbuf", "unsafe { Buffer::replace(b, start, cap) };", "Buffer::unbuffered(b);"),
     ("stdio", "streams.rs", "setvbuf", "ptr_mut_write(fp, Tracked(flags), bits | F_SVB)", "ptr_mut_write(fp, Tracked(flags), bits ^ F_SVB)"),
     ("stdio", "stdio_ext.rs", "setlinebuf", "setvbuf(p, ptr::null_mut(), 1, 0,", "setvbuf(p, ptr::null_mut(), 0, 0,"),
     ("stdio", "streams.rs", "__fmodeflags", "Text::known(mode,", "Text::known(mode.with_addr(mode.addr() ^ 1),"),
