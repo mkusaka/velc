@@ -20,7 +20,7 @@
 #   suites iconv-pair BASE        compare iconv behavior and speed with BASE
 #   suites timezone-pair BASE     compare timezone behavior and speed with BASE
 #   suites resolver-pair BASE     compare resolver behavior and speed with BASE
-#   suites scan-real-pair BASE    compare floating-input behavior and speed with BASE
+#   suites scan-real-pair BASE [decimal-window] compare scanning behavior and speed with BASE
 #   script COMMAND     a command with the tools but without a library, such as tests/syncfs/negative.sh
 #   command COMMAND    a command after a build, with MUSL and SDK set
 #

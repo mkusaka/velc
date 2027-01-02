@@ -10,7 +10,7 @@
 
 static const struct {
     const char *name, *input;
-    enum { STR, FILE80, WIDE, NARROW, TEXT } kind;
+    enum { STR, FILE80, WIDE, NARROW, TEXT, STR_INT, FILE_INT } kind;
 } cases[] = {
     {"sscanf/short", "123456", STR},
     {"sscanf/compact", "-123.375e-12", STR},
@@ -25,6 +25,10 @@ static const struct {
     {"strtold/short", "123456", TEXT},
     {"strtold/compact", "-123.375e-12", TEXT},
     {"strtold/binade", "8192e-27", TEXT},
+    {"sscanf/decimal-first", "123456", STR_INT},
+    {"sscanf/decimal-width", "12,-123", STR_INT},
+    {"fscanf/decimal-first", "123456", FILE_INT},
+    {"fscanf/decimal-width", "12,-123", FILE_INT},
 };
 
 static void *sleeper(void *unused)
@@ -51,7 +55,7 @@ int main(int argc, char **argv)
     static char buffer[65536];
     wchar_t wide[64];
     size_t len = strlen(input);
-    if (cases[c].kind == FILE80) {
+    if (cases[c].kind == FILE80 || cases[c].kind == FILE_INT) {
         size_t used = 0;
         while (used + len + 1 <= sizeof buffer) {
             memcpy(buffer + used, input, len);
@@ -64,6 +68,8 @@ int main(int argc, char **argv)
         if (len >= sizeof wide / sizeof *wide) return 2;
         for (size_t i = 0; i <= len; i++) wide[i] = (unsigned char)input[i];
     }
+    int count_int = strchr(input, ',') ? 2 : 1;
+    const char *int_format = count_int == 2 ? "%d,%4d" : "%d";
     pthread_t thread;
     if (atoi(argv[2]) == 2 && pthread_create(&thread, NULL, sleeper, NULL)) return 2;
     while (samples--) {
@@ -71,6 +77,7 @@ int main(int argc, char **argv)
         long wrong = 0;
         long double x;
         double y;
+        int first, later;
         if (clock_gettime(CLOCK_MONOTONIC, &a)) return 2;
         switch (cases[c].kind) {
         case STR: for (long i = 0; i < n; i++) wrong += sscanf(input, "%Lf", &x) != 1; break;
@@ -86,6 +93,19 @@ int main(int argc, char **argv)
             break;
         case WIDE: for (long i = 0; i < n; i++) wrong += swscanf(wide, L"%Lf", &x) != 1; break;
         case NARROW: for (long i = 0; i < n; i++) wrong += sscanf(input, "%lf", &y) != 1; break;
+        case STR_INT:
+            for (long i = 0; i < n; i++) wrong += sscanf(input, int_format, &first, &later) != count_int;
+            break;
+        case FILE_INT:
+            for (long i = 0; i < n; i++) {
+                int got = fscanf(file, int_format, &first, &later);
+                if (got == EOF && feof(file)) {
+                    rewind(file);
+                    got = fscanf(file, int_format, &first, &later);
+                }
+                wrong += got != count_int;
+            }
+            break;
         case TEXT: for (long i = 0; i < n; i++) {
             char *end;
             x = strtold(input, &end);
