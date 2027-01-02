@@ -3,7 +3,7 @@
 #[cfg(verus_keep_ghost)]
 use super::dec_byte;
 use super::{
-    __errno_location, CompactSource, F, F32, F64, Units,
+    __errno_location, CompactSource, End, F, F32, F64, Units,
     binary80::{Result80, convert_source80},
     conversion, digit, feraiseexcept, lower,
 };
@@ -144,10 +144,18 @@ unsafe fn set_end(base: *const i32, end: *mut *mut i32, len: usize, skip: usize,
         }
     }
 }
+/// The slot of `trimmed`, a suffix of the wide string.
+fn wide_end(trimmed: &[i32], p: *mut *mut i32) -> End {
+    End {
+        slot: p.cast(),
+        base: trimmed.as_ptr() as usize,
+        unit: 4,
+    }
+}
 unsafe fn cv(s: *const i32, p: *mut *mut i32, f: F) -> u64 {
     let all = unsafe { view(s) };
     let (trimmed, skip) = trim(all);
-    let (bits, used) = conversion(trimmed, f, false, true);
+    let (bits, used) = conversion(trimmed, f, false, true, wide_end(trimmed, p));
     unsafe {
         set_end(s, p, all.len(), skip, used);
     }
@@ -172,7 +180,7 @@ pub unsafe extern "C" fn wcstof(s: *const i32, p: *mut *mut i32) -> f32 {
 pub unsafe extern "C" fn __velc_wcstold80(s: *const i32, p: *mut *mut i32) -> Result80 {
     let all = unsafe { view(s) };
     let (trimmed, skip) = trim(all);
-    let (bits, e, used, flags) = convert_source80(trimmed, false);
+    let (bits, e, used, flags) = convert_source80(trimmed, false, wide_end(trimmed, p));
     if flags != 0 {
         unsafe {
             feraiseexcept(flags);
