@@ -93,8 +93,12 @@ def main():
            "/// Names of the sets with tables. The pages start at 32.",
            f"pub(super) static NAMES: [(&[u8], u8); {len(names)}] = ["]
     out += [f'    (b"{x}", {k}),' for x, k in names]
-    out += ["];", "/// The character of each byte, or zero."]
-    out += table("PAGES", [x for p in pages for x in p], 256)
+    out += ["];", "/// Each page omits its leading bytes that map to themselves.",
+            "#[rustfmt::skip]", f"pub(super) static PAGES: [&[u16]; {len(pages)}] = ["]
+    for p in pages:
+        start = next((i for i, c in enumerate(p) if c != i), 256)
+        out += ["    &[", *rows(p[start:], 8), "    ],"]
+    out += ["];"]
     out += table("JIS0208", jis, 94)
     out += table("GB18030", gb, 190)
     out += table("BIG5", big5, 157)
