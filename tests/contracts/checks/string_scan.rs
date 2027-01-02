@@ -69,7 +69,13 @@ check!(stop, 20000, |d| {
     d.fill(0);
     d.fill(1);
     let (n, m) = (d.size(1, 40), d.size(1, 40));
-    let (a, b) = (d.place(0, n, 1), d.place(1, m, 1));
+    let (a, b) = if n > 16 && d.bool() {
+        // Two distinct aligned starts can still read from one array.
+        let a = d.place(0, n.max(16 + m), 1);
+        (a, a.add(16))
+    } else {
+        (d.place(0, n, 1), d.place(1, m, 1))
+    };
     for i in 0..n.min(m) {
         if d.raw() % 8 != 1 {
             *b.add(i) = *a.add(i);
