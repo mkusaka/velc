@@ -56,6 +56,7 @@ EXPECTED_LINKER_ATTRS = {
     "crates/velc-string/src/extended.rs": "memmem strcasestr strstr strlcpy strlcat",
     "crates/velc-string/src/wide.rs": "wcslen wcscmp wcsncmp wcschr wcscoll wcscoll_l wcsxfrm wcsxfrm_l",
     "crates/velc-mem/src/extra.rs": "memchr memrchr",
+    "crates/velc-sort/src/lib.rs": "bsearch qsort __qsort_r",
     "crates/velc-c/src/wchar.rs": "wmemchr wmemcmp",
     "crates/velc-c/src/fenv_x86_entry.rs": "fesetenv",
     "crates/velc-cpuclock/src/standalone.rs": "difftime",

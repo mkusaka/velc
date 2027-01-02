@@ -1919,6 +1919,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "sort::qsort", "sort::__qsort_r", "sort::compare_bridge",
       "sort::bounds",
       "sort::window",
       "sort::record_at",
@@ -1943,8 +1944,8 @@
       "sort::bottom_up"
     ],
     "property": "Sorted rank sequence and bijective input-position permutation under a consistent order; heap, insertion, monotone and budgeted ordered-prefix repair paths plus word-swap range coverage. Actual allocation-free downward largest-child selection and upward repair maintain the heap outside the moving hole, restore every heap edge, and preserve the element permutation and untouched suffix. The actual Floyd extraction additionally proves twice reached depth and no more than 126 callbacks per extraction on x86-64. The actual heap builder separately proves at most 2(n−1) callbacks by a geometric descendant-credit argument, including its final unsuccessful comparison. The actual total compare trace now proves at most 131(n−1) callback calls when n>0, zero for n=0 or zero-width records, and at most n(n−1)/2 for n<=12. It composes every prepass (including a failed repair), the linear builder, and the Floyd extraction ceiling; callback duration is not bounded.",
-    "trust": "Comparator rank consistency, callback behavior, references to disjoint physical elements, physical word transfers and C record representation.",
-    "remaining": "The real swap windows and callback pointers now carry their proven record offsets and provenance, and distinct records are disjoint for nonwrapping caller storage. Physical swaps, caller memory and rank association still remain trusted."
+    "trust": "I1 and U3 lend the caller's records; I18 requires returning callbacks that do not modify those records. I19 makes sorting conditional on comparator order; the byte permutation holds without it. O10 ties the actual plain adapter/context to the callback, and O11 covers native byte swaps.",
+    "remaining": "No comparator is proved by libc, and its duration is not bounded. The qsort result carries the actual caller array and callback premises through the C body."
   },
   {
     "symbols": [
@@ -1952,6 +1953,7 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "sort::bsearch", "sort::search_array",
       "sort::bounds",
       "sort::window",
       "sort::record_at",
@@ -1959,8 +1961,8 @@
       "sort::find"
     ],
     "property": "Search completeness, match and bounds under monotone comparator signs; actual find-loop strictly halves each remaining interval and requires at most 64 comparisons on x86-64.",
-    "trust": "Initial ranks supplied by a valid ordered C array, raw callback and adapter mapping.",
-    "remaining": "Refine raw comparison semantics and caller rank association; the selected return address and its provenance are now checked."
+    "trust": "I1/U3 lend the actual array; I18 binds the key and record pointers at the callback. Under I19's partition and steady-sign condition a matching record is returned if one exists, otherwise null. A hit retains the array's provenance.",
+    "remaining": "No claim about comparator duration or arbitrary comparator side effects outside the borrowed array."
   },
   {
     "symbols": [
