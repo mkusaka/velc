@@ -44,7 +44,7 @@ HARNESSES = {
     "identity": "all",
     "inotify": "all",
     "intparse": "encode_l64",
-    "linux": "linux::all linux::protect linux::unmap linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner linux::legacy_capacity locks::close_flags",
+    "linux": "linux::all linux::protect linux::unmap linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner linux::legacy_capacity locks::close_flags locks::stream_descriptor",
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16 "
           "multibyte::initial_state multibyte::locale_ext::locale_answers multibyte::locale_ext::locale_lifetimes multibyte::locale_ext::duplicate_locale",
     "memadvice": "all advice",
@@ -607,6 +607,8 @@ ROWS = [
     ("thread_unit", "standalone.rs", 'extern "C" fn __velc_self() -> *mut Thread {\n    current()\n}\nverus! {\n#[cfg(target_arch = "x86_64")]\n#[verifier::assume_unsupported_attributes]\n#[unsafe(no_mangle)]\nextern "C" fn __velc_self() -> (p: *mut u8)\n    ensures p@.addr > 0, p@.addr % 8 == 0,\n{\n    current_record()\n}',
      'extern "C" fn __velc_self() -> *mut Thread { ptr::null_mut() }\nverus! {\n#[cfg(target_arch = "x86_64")]\n#[verifier::assume_unsupported_attributes]\n#[unsafe(no_mangle)]\nextern "C" fn __velc_self() -> (p: *mut u8)\n    ensures p@.addr > 0, p@.addr % 8 == 0,\n{ ptr::null_mut() }',
      "reads_self", ("thread_unit", "thread self returns the installed record")),
+    ("linux", "locks.rs", "fcntl(fd, F_GETFD)", "fcntl(fd, F_GETFD + 1)",
+     "locks::stream_descriptor", ("locks", "isastream asks only for descriptor flags")),
     ("linux", "linux.rs", "sysconf(checks::legacy_conf(checks::LegacyConf::Online)) as i32",
      "sysconf(checks::legacy_conf(checks::LegacyConf::Configured)) as i32", "linux::legacy_capacity",
      ("linux", "legacy capacity selects the matching sysconf query")),
