@@ -179,6 +179,7 @@ proof fn scan_view(p: *const u8, n: int, tracked cells: &Cells<u8>) -> (view: Se
         cells.map[i].value() == #[trigger] view[i] by {
         assert(cells.map.dom().contains(i));
     }
+    assert(length::scan_lanes(cells.map, p, view, 0));
     assert(view[n] == 0);
     view
 }

@@ -213,21 +213,21 @@ proof fn no_earlier_stop(a:Seq<i32>,b:Seq<i32>,n:usize,i:int,j:int)
 }
 #[inline(always)]
 unsafe fn cmp(p:*const i32,q:*const i32,n:usize,step:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(p,a),mb.shows(q,b),paired(a,b,n),step>0,step>1 ==> n==usize::MAX
+    requires ma.shows_read(p,a),mb.shows_read(q,b),paired(a,b,n),step>0,step>1 ==> n==usize::MAX
     ensures exists |i:int| 0<=i<=n && i<=a.len() && i<=b.len() && #[trigger] equal_prefix(a,b,i)
         && (i==n && r==0 || i<n && i<a.len() && i<b.len() &&
               (a[i]!=b[i] || a[i]==0) && r==if below(a[i],b[i]) {-1i32}else if below(b[i],a[i]){1i32}else{0i32})
 {
     let mut i=0;
     while step>1 || (cfg!(target_arch="aarch64") && n==usize::MAX) || i<n
-        invariant ma.shows(p,a),mb.shows(q,b),paired(a,b,n),i<=a.len(),i<=b.len(),i<=n,
+        invariant ma.shows_read(p,a),mb.shows_read(q,b),paired(a,b,n),i<=a.len(),i<=b.len(),i<=n,
               step>0,step>1 ==> n==usize::MAX,equal_prefix(a,b,i as int)
         decreases n-i
     {
         // A later pair is readable only after equal nonzero words.
         let mut k=0usize;
         while k<step
-            invariant ma.shows(p,a),mb.shows(q,b),paired(a,b,n),i<n,step>0,step>1 ==> n==usize::MAX,
+            invariant ma.shows_read(p,a),mb.shows_read(q,b),paired(a,b,n),i<n,step>0,step>1 ==> n==usize::MAX,
                 i+k<=a.len(),i+k<=b.len(),i+k<=n,k<=step,equal_prefix(a,b,i+k)
             decreases step-k
         {
@@ -248,7 +248,7 @@ unsafe fn cmp(p:*const i32,q:*const i32,n:usize,step:usize,Tracked(ma):Tracked<&
 #[inline(always)]
 unsafe fn compare(p:*const i32,q:*const i32,n:usize,step:usize,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(p,a),mb.shows(q,b),paired(a,b,n),step>0,step>1 ==> n==usize::MAX
+    requires ma.shows_read(p,a),mb.shows_read(q,b),paired(a,b,n),step>0,step>1 ==> n==usize::MAX
     ensures lex_answer(a,b,n,r)
 {
     let r=unsafe{cmp(p,q,n,step,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))};
@@ -988,14 +988,14 @@ unsafe fn transform(d:*mut i32,s:*const i32,cap:usize,Tracked(md):Tracked<&mut O
 #[inline(always)]
 unsafe fn ordered(p:*const i32,q:*const i32,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(p,a),mb.shows(q,b),paired(a,b,usize::MAX)
+    requires ma.shows_read(p,a),mb.shows_read(q,b),paired(a,b,usize::MAX)
     ensures lex_answer(a,b,usize::MAX,r)
 {unsafe{compare(p,q,usize::MAX,1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}}
 /// The C locale is the only one, so the order is the one of the characters.
 #[inline(always)]
 unsafe fn collate(p:*const i32,q:*const i32,
         Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(p,a),mb.shows(q,b),paired(a,b,usize::MAX)
+    requires ma.shows_read(p,a),mb.shows_read(q,b),paired(a,b,usize::MAX)
     ensures lex_answer(a,b,usize::MAX,r)
 {unsafe{ordered(p,q,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}}
 
@@ -1020,7 +1020,7 @@ unsafe extern "C" fn wcslen(s:*const i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost
 #[cfg_attr(not(test), unsafe(no_mangle))]
 unsafe extern "C" fn wcscmp(s:*const i32,t:*const i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,
         Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(s,a),mb.shows(t,b),paired(a,b,usize::MAX)
+    requires ma.shows_read(s,a),mb.shows_read(t,b),paired(a,b,usize::MAX)
     ensures lex_answer(a,b,usize::MAX,r)
 {
     let step=if cfg!(target_arch="x86_64"){4usize}else{1usize};
@@ -1036,7 +1036,7 @@ unsafe extern "C" fn wcscmp(s:*const i32,t:*const i32,Tracked(ma):Tracked<&Exten
 #[cfg_attr(not(test), unsafe(no_mangle))]
 unsafe extern "C" fn wcsncmp(s:*const i32,t:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>,
         Tracked(mb):Tracked<&Extent<i32>>,Ghost(b):Ghost<Seq<i32>>)->(r:i32)
-    requires ma.shows(s,a),mb.shows(t,b),paired(a,b,n)
+    requires ma.shows_read(s,a),mb.shows_read(t,b),paired(a,b,n)
     ensures lex_answer(a,b,n,r)
 {
     unsafe{compare(s,t,n,1,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b))}
@@ -1177,7 +1177,7 @@ verus! {
 unsafe extern "C" fn wcscoll(s: *const i32, t: *const i32,
     Tracked(ma): Tracked<&Extent<i32>>, Ghost(a): Ghost<Seq<i32>>,
     Tracked(mb): Tracked<&Extent<i32>>, Ghost(b): Ghost<Seq<i32>>) -> (r: i32)
-    requires ma.shows(s,a), mb.shows(t,b), paired(a,b,usize::MAX),
+    requires ma.shows_read(s,a), mb.shows_read(t,b), paired(a,b,usize::MAX),
     ensures lex_answer(a,b,usize::MAX,r),
 {
     unsafe { collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) }
@@ -1191,10 +1191,33 @@ unsafe extern "C" fn wcscoll(s: *const i32, t: *const i32,
 unsafe extern "C" fn wcscoll_l(s: *const i32, t: *const i32, _locale: *mut u8,
     Tracked(ma): Tracked<&Extent<i32>>, Ghost(a): Ghost<Seq<i32>>,
     Tracked(mb): Tracked<&Extent<i32>>, Ghost(b): Ghost<Seq<i32>>) -> (r: i32)
-    requires ma.shows(s,a), mb.shows(t,b), paired(a,b,usize::MAX),
+    requires ma.shows_read(s,a), mb.shows_read(t,b), paired(a,b,usize::MAX),
     ensures lex_answer(a,b,usize::MAX,r),
 {
     unsafe { collate(s,t,Tracked(ma),Ghost(a),Tracked(mb),Ghost(b)) }
+}
+
+/// Check the actual wide C entries with two starts and only one word owner.
+#[cfg(verus_keep_ghost)]
+#[allow(dead_code)]
+unsafe fn shared_word_caller(p: *const i32, Tracked(m): Tracked<&Extent<i32>>)
+    requires m.shows(p, seq![97i32, 98, 99, 0]),
+{
+    let ghost whole = seq![97i32, 98, 99, 0];
+    let ghost suffix = whole.skip(1);
+    let q = crate::extent::read_element(p, 1, Tracked(m), Ghost(whole)) as *const i32;
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        broadcast use vstd::layout::layout_of_primitives;
+        assert(width_of::<i32>() == 4);
+        m.lends_suffix(p, whole, 1);
+        assert(m.shows_read(q, suffix));
+        assert(stop(whole, suffix, usize::MAX, 0));
+    }
+    let _ = unsafe { wcscmp(p, q, Tracked(m), Ghost(whole), Tracked(m), Ghost(suffix)) };
+    let _ = unsafe { wcscoll(p, q, Tracked(m), Ghost(whole), Tracked(m), Ghost(suffix)) };
+    let null = core::ptr::null::<i32>();
+    let _ = unsafe { wcsncmp(null, null, 0, Tracked(m), Ghost(Seq::empty()), Tracked(m), Ghost(Seq::empty())) };
 }
 }
 
