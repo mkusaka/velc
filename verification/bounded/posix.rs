@@ -142,6 +142,104 @@ flows! { [native = model, crate::posix::__errno_location = calls::errno,
     }
 }
 
+static mut NAME_IMAGE: [[u8; 65]; 6] = [[0; 65]; 6];
+
+unsafe fn name_kernel(
+    n: usize,
+    out: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+) -> usize {
+    unsafe {
+        if n == numbers::uname {
+            core::ptr::with_exposed_provenance_mut::<[[u8; 65]; 6]>(out).write(NAME_IMAGE);
+        }
+        calls::kernel(n, out, a, b, c, d, e)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn name_native(n: usize, out: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
+    unsafe { name_kernel(n, out, a, b, c, d, 0) }
+}
+
+#[kani::proof]
+#[kani::unwind(68)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, name_kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(crate::posix::sys5, name_native))]
+#[kani::stub(crate::posix::__errno_location, calls::errno)]
+fn host_names() {
+    use core::mem::MaybeUninit;
+    let (domain, full): (bool, bool) = kani::any();
+    let (cap, at, before): (usize, usize, i32) = kani::any();
+    kani::assume(at < 67);
+    let node = usize::from(kani::any::<u8>().min(64));
+    let dns = usize::from(kani::any::<u8>().min(64));
+    let mut fields: [[u8; 65]; 6] = kani::any();
+    for i in 0..65 {
+        if i < node && fields[1][i] == 0 {
+            fields[1][i] = 1;
+        }
+        if i < dns && fields[5][i] == 0 {
+            fields[5][i] = 1;
+        }
+    }
+    fields[1][node] = 0;
+    fields[5][dns] = 0;
+    let len = if domain { dns } else { node };
+    let source = fields[if domain { 5 } else { 1 }];
+    let old: [u8; 67] = kani::any();
+    let mut memory = if full {
+        MaybeUninit::new(old)
+    } else {
+        MaybeUninit::uninit()
+    };
+    let data = memory.as_mut_ptr().cast::<u8>();
+    let out = if cap == 0 && kani::any() {
+        core::ptr::without_provenance_mut(kani::any())
+    } else {
+        unsafe { data.add(1) }.cast()
+    };
+    unsafe {
+        NAME_IMAGE = fields;
+        calls::ERRNO = before;
+        data.write(old[0]);
+        data.add(66).write(old[66]);
+        let result = if domain {
+            getdomainname(out, cap)
+        } else {
+            gethostname(out, cap)
+        };
+        calls::one_request("call", numbers::uname, &[]);
+        let raw = calls::ANSWERS[0];
+        let (expected, errno, count) = if calls::failed(raw) {
+            (-1, raw.wrapping_neg() as i32, 0)
+        } else if raw as i32 != 0 {
+            (-1, before, 0)
+        } else if domain && cap <= len {
+            (-1, 22, 0)
+        } else {
+            (0, before, cap.min(len + 1))
+        };
+        assert!(result == expected && calls::ERRNO == errno);
+        if (1..=count).contains(&at) {
+            let want = if at == count { 0 } else { source[at - 1] };
+            kani::assert(
+                data.add(at).read() == want,
+                "uname name uses the selected field",
+            );
+        } else if full || at == 0 || at == 66 {
+            assert!(data.add(at).read() == old[at]);
+        }
+    }
+}
+
 static mut DELAY_REQUEST: Option<(i64, i64)> = None;
 static mut DELAY_LEFT: Option<i64> = None;
 
@@ -293,11 +391,10 @@ fn alarms() {
         [0, 0, n as i64, 0]
     };
     let status = calls::one_call("call", numbers::setitimer, &[0], before) as i32;
-    let input = unsafe { TIMER_INPUT };
-    kani::assert(
-        input == Some(expected),
-        "alarm installs the requested timer",
-    );
+    let same = unsafe { TIMER_INPUT }.is_some_and(|[is, iu, vs, vu]| {
+        is == expected[0] && iu == expected[1] && vs == expected[2] && vu == expected[3]
+    });
+    kani::assert(same, "alarm installs the requested timer");
     let want = match (fine, status) {
         (false, 0) => (old_sec as u32).wrapping_add(u32::from(old_us != 0)),
         (true, 0) => (old_sec as u32)

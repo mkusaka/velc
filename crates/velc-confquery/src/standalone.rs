@@ -152,3 +152,7 @@ pub extern "C" fn getdtablesize() -> i32 {
 
 use velc_base::auxv;
 use velc_base::caller;
+
+#[cfg(kani)]
+#[path = "../../../verification/bounded/confquery.rs"]
+mod bounded;

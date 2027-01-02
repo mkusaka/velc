@@ -2389,9 +2389,9 @@
       "posix::checks::materialize",
       "posix::posix::hand_over"
     ],
-    "property": "Bounded first NUL, exact preserved prefix, hostname truncation, domain rejection and output terminator. No byte outside of the caller's array is written.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno.",
-    "remaining": "Verify UTS field selection."
+    "property": "Both native checks select the right UTS field and compare bounded first NUL, hostname truncation, domain rejection, errno and the frame. The domain result comparison is limited to a successful uname with a terminated field.",
+    "trust": "Kernel UTS output and Linux reply are modeled; the caller provides valid storage for the selected prefix.",
+    "remaining": "No proof about names assigned by the kernel."
   },
   {
     "symbols": [
@@ -4065,9 +4065,15 @@
     "remaining": "That the candidate is the directory, a slash and the name; it is tested."
   },
   {
+    "symbols": ["getrlimit", "setrlimit"],
+    "classification": "checked-logic",
+    "anchors": ["execpath::linux_errno", "execpath::legacy"],
+    "property": "Both native checks compare prlimit64 and the ENOSYS fallback, all resource-limit words and errno. The legacy setter comparison is limited to one thread.",
+    "trust": "Live limit storage and native zero-or-error kernel replies, not actual resource policy.",
+    "remaining": "No proof of the musl process-wide legacy setter protocol."
+  },
+  {
     "symbols": [
-      "getrlimit",
-      "setrlimit",
       "prlimit",
       "getrusage"
     ],
@@ -9348,9 +9354,9 @@
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Native LOGNAME and ttyname_r adapters.",
-    "trust": "Existing native environment/TTY contracts and non-reentrant ttyname storage.",
-    "remaining": "No raw pointer or thread-lifetime proof."
+    "property": "Both native checks compare the LOGNAME query and the single ttyname_r delegate, including ttyname's first buffer image, reuse, result and errno.",
+    "trust": "Interposed environment and TTY calls, and externally serialized use of the ttyname buffer.",
+    "remaining": "No proof of the underlying environment or kernel terminal state."
   },
   {
     "symbols": [
