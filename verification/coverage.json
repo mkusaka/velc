@@ -3884,9 +3884,9 @@
       "strings::wide::width",
       "strings::wide::length"
     ],
-    "property": "Bounds and provenance of the actual reads, including no read at bound zero.",
+    "property": "The executing C entry returns the first NUL index if it is below the bound, otherwise the bound. A zero bound returns zero without a memory loan. For positive bounds the scalar and AArch64 masked routes use the caller's word view.",
     "trust": "Initialized caller words through NUL or the bound (I14), tracked argument erasure (U3), scalar addressing (O2), and the AArch64 page-local mask (I16 and V5).",
-    "remaining": "No C result verdict claimed by the entry."
+    "remaining": "The existing trusted address and mask leaves are not a whole-route Verus termination proof."
   },
   {
     "symbols": [

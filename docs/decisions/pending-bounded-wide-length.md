@@ -1,0 +1,7 @@
+# Pending: Prove the bounded wide length at the C entry
+
+**2027-01-02 · Trial**
+
+`wcsnlen` takes an unrestricted pointer and a bound. A zero bound returns zero without a loan even for null or a guard pointer. A positive bound borrows initialized words only through the first NUL or the bound, including a short string supplied with `SIZE_MAX`. Carry the exact first-NUL-or-bound postcondition through the executing entry. The existing scalar scan and Arm page-local mask stay on the same routes; preserve the measured loops and name the O2 and I16/V5 premises rather than promoting whole-route Verus termination. Do not change `wcschr` or `wcsrchr`.
+
+Check the incorrect zero result and incorrect scanned length in the entry, native static/same-PIE parity next to guard pages, and unchanged owners and runtime objects. `tests/collation-entry/negative.sh` and `tests/widecoll/negative.sh` edit the shared source by text anchors and must still run on CI.
