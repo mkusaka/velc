@@ -13,4 +13,4 @@ else
     bash tools/quick-build.sh default
     lib=$PWD/target/velc/libc.so musl=$MUSL_PREFIX/lib/libc.so
 fi
-exec python3 -B tests/apps/alpine/compare.py --velc "$lib" --musl "$musl" --work "${TMPDIR:-/tmp}/velc-alpine" "$@"
+exec python3 -B -u tests/apps/alpine/compare.py --velc "$lib" --musl "$musl" --work "${TMPDIR:-/tmp}/velc-alpine" "$@"

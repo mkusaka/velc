@@ -33,7 +33,7 @@ def fetch(url, path, want):
 def chroot(root, argv, timeout=TIMEOUT):
     """(status, stdout, stderr, seconds) of argv in the root, in a process namespace of its own."""
     # The shell of the host stays process 1, so signals act on the program as usual.
-    inner = 'mount -t proc proc "$1/proc" 2>/dev/null || mount --rbind /proc "$1/proc"; chroot "$@"; exit $?'
+    inner = 'mount --rbind /dev "$1/dev"; mount -t proc proc "$1/proc" 2>/dev/null || mount --rbind /proc "$1/proc"; chroot "$@"; exit $?'
     start = time.monotonic()
     p = subprocess.Popen(["unshare", "--mount", "--pid", "--fork", "--kill-child", "sh", "-c", inner, "sh", str(root), *argv],
                          env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
@@ -59,7 +59,6 @@ def base_root(work, arch, lock):
     print(f"rootfs {name} sha256 {digest(tarball)}")
     root.mkdir()
     subprocess.run(["tar", "-xzf", tarball, "--no-same-owner", "-C", root], check=True)
-    subprocess.run(["mount", "--rbind", "/dev", root / "dev"], check=True)
     (root / "pkgs").mkdir()
     pins = HERE / f"packages-{arch}.lock"
     if lock:
@@ -96,7 +95,6 @@ def swapped(base, dest, arch, lib):
     loader.unlink()
     shutil.copyfile(lib, loader)
     loader.chmod(0o755)
-    subprocess.run(["mount", "--rbind", "/dev", dest / "dev"], check=True)
     return dest
 
 def cases():
@@ -145,7 +143,7 @@ def main():
     if not os.environ.get("VELC_ALPINE_NS"):
         net = [] if args.lock else ["--net"]
         os.environ["VELC_ALPINE_NS"] = "1"
-        os.execvp("unshare", ["unshare", "--user", "--map-root-user", "--mount", *net, sys.executable, "-B", __file__, *sys.argv[1:]])
+        os.execvp("unshare", ["unshare", "--user", "--map-root-user", "--mount", *net, sys.executable, "-B", "-u", __file__, *sys.argv[1:]])
     os.umask(0o022)
     arch = os.uname().machine
     shutil.rmtree(args.work, ignore_errors=True)
