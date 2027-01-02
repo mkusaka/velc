@@ -1253,6 +1253,10 @@ def check_result_slice_premises(right):
         if premise in right.verdicts(name, "x86_64")[4].split():
             raise SystemExit(f"--test: {name} on x86-64 received the Arm leaf premise")
     for arch in ledger.ARCHES:
+        for name in ("wcschr", "wcsrchr"):
+            _, safety, result, ends, used = right.verdicts(name, arch)
+            if (safety, result, ends, used) != (PROVEN, PROVEN, PROVEN, "I14 U3"):
+                raise SystemExit(f"--test: {name} on {arch} lost its verified wide-search route")
         for name in ("strstr", "strcasestr"):
             _, safety, result, _, used = right.verdicts(name, arch)
             need = {"I14", "O2", "O9", "U3"} | ({"V12"} if arch == "aarch64" else set())
