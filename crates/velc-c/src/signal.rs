@@ -1,6 +1,10 @@
 use velc_thread::mask::{self, SigSet, SigVal};
 use vstd::prelude::*;
 
+#[cfg(kani)]
+#[path = "../../../verification/bounded/native_signals.rs"]
+mod bounded;
+
 /// # Safety
 /// Set must point to a writable public signal set.
 #[unsafe(no_mangle)]

@@ -116,6 +116,12 @@ pub unsafe extern "C" fn errno() -> *mut i32 {
 pub fn errno_pointer() -> *mut i32 {
     &raw mut ERRNO
 }
+
+/// Model a libc delegate that sets a Linux errno only on failure.
+pub fn possible_errno() -> Option<i32> {
+    let error = i32::from(kani::any::<u16>() & 4095);
+    (error != 0).then_some(error)
+}
 /// The gate of `velc_thread::cancel`, for a thread that nobody cancels.
 macro_rules! point {
     ($syscall:path) => {

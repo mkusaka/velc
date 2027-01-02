@@ -8,6 +8,10 @@ use crate::buffer::{READ_END_OFFSET, READ_POS_OFFSET};
 use velc_base::caller::in_allocation;
 use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref};
 
+#[cfg(kani)]
+#[path = "../../../verification/bounded/stdio.rs"]
+mod bounded;
+
 verus! {
 const FLAG_OFFSET: usize = 16;
 const LINE_OFFSET: usize = 36;

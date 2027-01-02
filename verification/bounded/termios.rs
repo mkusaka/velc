@@ -44,12 +44,13 @@ unsafe fn terminal_kernel(
     f: usize,
 ) -> usize {
     unsafe {
-        if request == 0x540f || request == 0x5429 {
+        let result = calls::kernel(n, fd, request, arg, d, e, f);
+        if (request == 0x540f || request == 0x5429) && result == 0 {
             core::ptr::with_exposed_provenance_mut::<i32>(arg).write(PTY_VALUE);
         } else if request == 0x5410 || request == 0x4004_5431 {
             PTY_INPUT = Some(core::ptr::with_exposed_provenance::<i32>(arg).read());
         }
-        calls::kernel(n, fd, request, arg, d, e, f)
+        result
     }
 }
 #[cfg(target_arch = "aarch64")]

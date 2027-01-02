@@ -15,12 +15,12 @@ and any additional premises they need, are not counted here. An indirect marker 
 
 | target | question | proven by Verus | proven on emitted bytes | checked completely by Kani | by form | checked within limits by Kani | partly | not proven | not applicable |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| aarch64 | safety | 385 | 0 | 0 | 0 | 0 | 1192 | 44 | 36 |
-| aarch64 | result | 263 | 5 | 282 | 0 | 75 | 957 | 39 | 36 |
-| aarch64 | termination | 258 | 14 | 0 | 341 | 0 | 983 | 8 | 53 |
-| x86_64 | safety | 380 | 0 | 0 | 0 | 0 | 1198 | 46 | 33 |
-| x86_64 | result | 266 | 5 | 265 | 0 | 58 | 984 | 46 | 33 |
-| x86_64 | termination | 258 | 5 | 0 | 326 | 0 | 989 | 29 | 50 |
+| aarch64 | safety | 392 | 0 | 0 | 0 | 0 | 1185 | 44 | 36 |
+| aarch64 | result | 269 | 5 | 302 | 0 | 75 | 931 | 39 | 36 |
+| aarch64 | termination | 258 | 14 | 0 | 343 | 0 | 981 | 8 | 53 |
+| x86_64 | safety | 387 | 0 | 0 | 0 | 0 | 1191 | 46 | 33 |
+| x86_64 | result | 272 | 5 | 285 | 0 | 58 | 958 | 46 | 33 |
+| x86_64 | termination | 258 | 5 | 0 | 328 | 0 | 987 | 29 | 50 |
 
 ## What is missing alone
 

@@ -1,6 +1,6 @@
-# Pending: Check the loads in bounded and terminated substring search
+# 0248: Check the loads in bounded and terminated substring search
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 Keep the native Two-Way routes. Bind each scalar probe to the actual element address, and the Arm first-and-last mask to both readable 16-byte windows. O2 justifies the address, O9 justifies what is sampled, and V12 describes which lanes the two original loads mark. The new mask model and native property check reject OR in place of AND. The source and result can share a single owner at different offsets; a folded text search follows the pinned byte folding rule.
 

@@ -625,6 +625,25 @@
   },
   {
     "symbols": [
+      "strtok"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "strings::verified_scan::scan_set",
+      "strings::verified_scan::scan_reject",
+      "strings::verified_scan::materialize",
+      "strings::verified_copy::mark_token",
+      "strings::verified_copy::token_pointers",
+      "strings::verified_copy::token_slot",
+      "extent::load",
+      "extent::store"
+    ],
+    "property": "Skip policy, token and continuation, and the exact delimiter update.",
+    "trust": "The process-wide continuation pointer is an atomic cell outside the checked tokenizer.",
+    "remaining": "State the global continuation as a loan and carry the result to the entry."
+  },
+  {
+    "symbols": [
       "strverscmp"
     ],
     "classification": "checked-logic",
@@ -1168,7 +1187,7 @@
       "thread::signal::legacy_bit",
       "thread::signal::mask_operation"
     ],
-    "property": "Valid signal number to exact single-bit mask, with internal 32..34 excluded, and block/unblock operation.",
+    "property": "Both native entries check signal validation, the exact one-bit mask, block or unblock, mask extent, result and errno; internal signals 32..34 are excluded.",
     "trust": "Native sigaction/mask transport, Linux delivery and previous-state effects; caller-supplied C handler validity.",
     "remaining": "Process-wide action changes and thread-local mask are distinct operations, not an atomic transaction."
   },
@@ -1235,7 +1254,7 @@
       "thread::signal::stack_error",
       "thread::signal::errno"
     ],
-    "property": "Minimum size, flag and error-order checks.",
+    "property": "Both native entries check the auxv-derived minimum size, flag and error order, Linux syscall operands, status and errno.",
     "trust": "Kernel stack frame size, caller-supplied storage, activation and delivery.",
     "remaining": "Prove stack replacement and actual signal-frame bounds."
   },
@@ -2675,9 +2694,9 @@
       "thread::mask::status_code",
       "thread::mask::errno_code"
     ],
-    "property": "Filtering, how classification and status conventions.",
+    "property": "Filtering, operation classification and status conventions. Both native mask setters check the syscall arguments, low-word sanitization, caller tail frame and the difference between direct error and errno return.",
     "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
-    "remaining": "Prove exact C word/frame and kernel effect composition."
+    "remaining": "The kernel's process state and signal effects are modeled, not proved."
   },
   {
     "symbols": [
@@ -2808,6 +2827,23 @@
     "property": "Exact supported UTC half-open interval for i32 tm_year (both success and refusal), Euclidean day split, Gregorian containing January interval with leap-sensitive day count, and derived weekday and yday.",
     "trust": "I35 lends the input and the conditional output; U3 erases the loans. A9 identifies the thread-local errno history and O12 names the UTC literal. ELF binds gmtime_r to the private checked entry.",
     "remaining": "No independent uniqueness theorem for arbitrary date triples or specified padding value. The static gmtime wrapper is not promoted."
+  },
+  {
+    "symbols": [
+      "gmtime"
+    ],
+    "classification": "checked-logic",
+    "anchors": [
+      "civil::tm_at",
+      "civil::decompose",
+      "civil::date_at",
+      "civil::split_day",
+      "civil::clock_fields",
+      "civil::weekday"
+    ],
+    "property": "The conversion of gmtime_r: the supported UTC interval, the day split, the Gregorian date, the weekday and the day of the year.",
+    "trust": "The static result record belongs to the entry, as in C.",
+    "remaining": "State the ownership of the static record and carry the result to the entry."
   },
   {
     "symbols": [
@@ -3601,7 +3637,7 @@
       "thread::sigwait::errno_code",
       "thread::sigwait::wait_result"
     ],
-    "property": "Decode native interruption and error results.",
+    "property": "Both native checks cover the cancellation-point route, mask address and size, and native interruption results and errno.",
     "trust": "Kernel temporary signal mask, delivery and progress.",
     "remaining": "Model signal-mask restoration on return."
   },
@@ -5381,9 +5417,9 @@
       "tmpfile::proc_retry",
       "procfd::proc_path"
     ],
-    "property": "O_PATH procfs fallback classification and shared bounded full descriptor path.",
-    "trust": "Raw C resources, syscalls, pathname ownership, errno, kernel and stdio ownership effects.",
-    "remaining": "Machine-check full path and descriptor lifetime composition."
+    "property": "Both native checks compare the direct request, EBADF-only descriptor probe, procfd builder arguments, unchanged fallback path and result and errno.",
+    "trust": "Linux descriptor and procfs effects and the shared procfd path builder.",
+    "remaining": "No claim about the live filesystem or descriptor lifetime."
   },
   {
     "symbols": [
@@ -6913,9 +6949,9 @@
       "fsstat::convert",
       "fsstat::error"
     ],
-    "property": "Complete native scalar field mapping plus reserved zeroes, size fallback and signed fsid.",
-    "trust": "Native C buffers, reads/writes, filesystem stats and kernel effect; live counters can change.",
-    "remaining": "Connect raw pointers and syscall effects to a kernel/FFI model; no historical divergent-ID emulation."
+    "property": "Both native checks compare the exact descriptor and zeroed scratch operand, full scalar conversion, reserved zeroes, size fallback, signed fsid, errno and the caller frame.",
+    "trust": "Native C buffers and modeled Linux filesystem statistics; live counters can change.",
+    "remaining": "No proof of the filesystem or historical divergent-ID emulation."
   },
   {
     "symbols": [
@@ -6938,9 +6974,9 @@
       "fsstat::convert",
       "fsstat::error"
     ],
-    "property": "Complete native scalar field mapping plus reserved zeroes, size fallback and signed fsid.",
-    "trust": "Native C buffers, reads/writes, filesystem stats and kernel effect; live counters can change.",
-    "remaining": "Connect raw pointers and syscall effects to a kernel/FFI model; no historical divergent-ID emulation."
+    "property": "Both native checks compare the exact path and zeroed scratch operand, full scalar conversion, reserved zeroes, size fallback, signed fsid, errno and the caller frame.",
+    "trust": "Native C buffers and modeled Linux filesystem statistics; live counters can change.",
+    "remaining": "No proof of the filesystem or historical divergent-ID emulation."
   },
   {
     "symbols": [
@@ -9200,9 +9236,17 @@
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Native buffer/status query, reset or dispatch.",
-    "trust": "Caller supplies a live FILE and valid custom buffer when applicable; FILE locking, raw storage and native I/O.",
-    "remaining": "No proof of end-to-end FILE refinement. Buffer wrappers are supported for initial configuration, not arbitrary replacement after I/O."
+    "property": "The flush and line-buffer adapters pass the same operands as musl to fflush and setvbuf.",
+    "trust": "Caller supplies a live FILE; delegated stream effects are modeled.",
+    "remaining": "No end-to-end FILE or I/O refinement."
+  },
+  {
+    "symbols": ["getw", "putw", "setbuf", "setbuffer"],
+    "classification": "unverified",
+    "anchors": [],
+    "property": "The native harnesses compare the exact one-int transfer and buffer setup operands.",
+    "trust": "A live stream and valid C objects; underlying fread, fwrite and setvbuf effects are modeled.",
+    "remaining": "No end-to-end FILE or kernel I/O refinement."
   },
   {
     "symbols": ["__freadptr", "__freadptrinc", "__fseterr", "__fpurge", "fpurge"],
@@ -9210,7 +9254,7 @@
     "anchors": ["stdio::streams::stdio_ext::__freadptr", "stdio::streams::stdio_ext::__freadptrinc",
       "stdio::streams::stdio_ext::__fseterr", "stdio::streams::stdio_ext::__fpurge",
       "stdio::streams::stdio_ext::read_field", "stdio::buffer::Buffer::skip"],
-    "property": "The actual unread cursor and size are returned; an empty window leaves the size slot unchanged. The other entries skip the bounded prefix, set only the error flag bit, or empty both windows and return zero. ELF binds fpurge to its checked owner.",
+    "property": "The actual unread cursor and size are returned; an empty window leaves the size slot unchanged. The other entries skip the bounded prefix, set only the error flag bit, or empty both windows and return zero. ELF binds fpurge to its checked owner. Native Kani checks the unread pointer and size, both discarded cursor windows, and the error flag update, including caller frames and errno preservation.",
     "trust": "I37 lends the relevant serialized FILE field and only an accessed size slot; U3 erases those loans.",
     "remaining": "No lifetime after the next stream operation, locking, or native I/O claim."
   },
@@ -11168,9 +11212,9 @@
     "anchors": [
       "thread::mask::group_target"
     ],
-    "property": "Only nonnegative group arguments are converted to their negation, including zero, and negative inputs are rejected before native kill.",
+    "property": "Both native entries reject negative groups without a call and compare the negated group, unchanged signal, kill result and errno for every other input.",
     "trust": "Existing kill syscall ABI, kernel ownership and errno effects.",
-    "remaining": "Only sig=0 and the disposable fixture’s private group were tested; no signal delivery or other-target behavior claim."
+    "remaining": "No signal delivery or other-target behavior claim."
   },
   {
     "symbols": [
@@ -11452,7 +11496,6 @@
       "putchar",
       "putchar_unlocked",
       "puts",
-      "putw",
       "putwc",
       "putwc_unlocked",
       "putwchar",
@@ -11871,8 +11914,7 @@
   {
     "symbols": [
       "fread",
-      "fread_unlocked",
-      "getw"
+      "fread_unlocked"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -12489,8 +12531,6 @@
   },
   {
     "symbols": [
-      "setbuf",
-      "setbuffer",
       "setvbuf"
     ],
     "classification": "checked-logic",

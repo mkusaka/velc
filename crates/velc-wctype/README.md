@@ -7,9 +7,11 @@ The musl changelog records character class/case data updated to Unicode
 observable, not a claim to implement every property of that Unicode release.
 The oracle result and run-length-compressed source are reproduced by
 `MUSL_CC=... python3 source/generate.py --check`. The generator stores each
-interval's inclusive end and an index into shared mask and case-delta
-triples in one word, then checks that decoding reproduces every oracle
-interval. Plain Rust constant evaluation also rejects malformed bounds,
+interval's inclusive end and property index in one word. The indexed mask
+takes two bytes, alongside two byte indices into a shared case-delta palette.
+The generator checks that decoding reproduces every oracle interval, and the
+search decodes the properties only after it finds the containing interval.
+Plain Rust constant evaluation rejects malformed bounds,
 ordering, masks and case deltas. Verus certifies the packed partition
 and checks the decoder, binary search, and `iswctype`'s returned class bit.
 See integrated THIRD_PARTY_NOTICES.md for musl's MIT notice. No musl code,

@@ -1732,7 +1732,7 @@ ROWS = [
     ("scan", "real.rs", "long", "let mut i=text.len-kept;", "let mut i=text.len-kept-1;"),
     ("scan", "real.rs", "lex", "keep_digit(kept,DIGITS)", "keep_digit(kept,DIGITS+4)"),
     ("scan", "real.rs", "lex", "while i<7&&digits[i]==48", "while digits[i]==48"),
-    ("scan", "real.rs", "spell", "if n<N {*b=c.get();}", "if n<=N {*b=c.get();n+=1;}"),
+    ("scan", "real.rs", "spell", "if n<len {*b=c.get();}", "if n<=len {*b=c.get();n+=1;}"),
     # The path of glob keeps its zero, and the pattern is read up to its end.
     # The path without room for the zero, a cut that stays, a frame that keeps its
     # old neighbour, is lost or freed twice, and a length of another frame.
@@ -2204,7 +2204,8 @@ ROWS = [
     ("search", "standalone.rs", "remque", "tracked_borrow_mut(prev))).next = next;", "tracked_borrow_mut(prev))).prev = next;"),
     ("intparse", "standalone.rs", "a64l", "s as *const u8, i, Ghost", "s as *const u8, i + 1, Ghost"),
     ("wctype", "standalone.rs", "unpack", "(prev >> 8) + 1", "prev >> 8"),
-    ("wctype", "standalone.rs", "unpack", "properties[(end & 255) as usize]", "properties[(end & 127) as usize]"),
+    ("wctype", "standalone.rs", "unpack", "table.codes[(end & 255) as usize]", "table.codes[(end & 127) as usize]"),
+    ("wctype", "standalone.rs", "unpack", "mask as u32, lower, upper", "mask as u32, upper, lower"),
     ("wctype", "standalone.rs", "wctype", "Ghost(extent(*bytes))", "Ghost(extent(*bytes) + 1)"),
     ("wctype", "fnlocale.rs", "at", "i < p.len()", "i <= p.len()"),
     ("wctype", "fnlocale.rs", "class_word", "at(p, base + 2), 0]", "at(p, base + 1), 0]"),

@@ -38,7 +38,7 @@ HARNESSES = {
     "execpath": "all resource_limits",
     "filexfer": "all",
     "fsmeta": "all sync_all date_wrappers",
-    "fsstat": "native",
+    "fsstat": "native filesystem_view",
     "identity": "all",
     "inotify": "all",
     "linux": "linux::all linux::protect linux::unmap linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner locks::close_flags",
@@ -46,7 +46,8 @@ HARNESSES = {
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
     "netdb": "empty_databases",
-    "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers",
+    "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers "
+              "signal::group_signal signal::change_mask signal::legacy_mask signal::suspend signal::alt_stack",
     "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base",
     "posixmq": "all",
     "postimer": "all",
@@ -60,10 +61,12 @@ HARNESSES = {
     "scan": "scanner::window scanner::decimal_field",
     "search": "queue_links linear_search table_of_any_keys table_grows",
     "spawn": "attributes",
+    "stdio": "streams::stdio_ext::native_words streams::stdio_ext::buffer_config streams::stdio_ext::flush_all "
+             "streams::stdio_ext::unread_window streams::stdio_ext::discard_windows streams::stdio_ext::set_error_bit",
     "strtod": "scaled::quarters",
     "sysadmin": "all secure time_setters",
     "temp": "random_bytes",
-    "tmpfile": "file_or_directory memory_descriptor",
+    "tmpfile": "file_or_directory memory_descriptor directory_descriptor",
     "termios": "all attributes speeds terminal_io",
     "thread_meta": "all constants thread_clock_id adjust_nice current_cpu",
     "thread_sync_extra": "spin",
@@ -87,7 +90,7 @@ X86 = {
     "execpath": HARNESSES["execpath"],
     "filexfer": "all",
     "fsmeta": HARNESSES["fsmeta"],
-    "fsstat": "native",
+    "fsstat": HARNESSES["fsstat"],
     "identity": "all",
     "inotify": "all fallbacks",
     "ipc": HARNESSES["ipc"],
@@ -107,6 +110,7 @@ X86 = {
     "scan": HARNESSES["scan"],
     "search": HARNESSES["search"],
     "spawn": "attributes",
+    "stdio": HARNESSES["stdio"],
     "strtod": "scaled::quarters",
     "sysadmin": HARNESSES["sysadmin"],
     "termios": HARNESSES["termios"],
@@ -141,7 +145,7 @@ COMPLETE = {
     "event": {"size": "epoll_create", "word_io": "eventfd_read eventfd_write"},
     "execpath": {"resource_limits": "getrlimit"},
     "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat"},
-    "fsstat": {"native": "stat_native fstat_native"},
+    "fsstat": {"native": "stat_native fstat_native", "filesystem_view": "statvfs fstatvfs"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
               "linux::polling": "poll", "locks::close_flags": "posix_close"},
     "netdb": {"empty_databases": "sethostent endhostent setservent endservent"},
@@ -150,6 +154,8 @@ COMPLETE = {
         "stdlib::seeds": "srand48 seed48 lcong48", "stdlib::numbers": "rand_r",
         "stdlib::numbers48": "erand48 drand48 nrand48 lrand48 jrand48 mrand48",
         "signal_sets": "sigemptyset sigfillset sigaddset sigdelset sigismember sigorset sigandset sigisemptyset",
+        "signal::group_signal": "killpg", "signal::change_mask": "sigprocmask pthread_sigmask",
+        "signal::legacy_mask": "sighold sigrelse", "signal::suspend": "sigsuspend", "signal::alt_stack": "sigaltstack",
         "thread_setters": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
                           "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize "
                           "pthread_attr_setstacksize pthread_attr_setstack",
@@ -171,10 +177,14 @@ COMPLETE = {
                             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
                             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
                             "posix_spawnattr_getschedparam posix_spawnattr_setschedparam"},
+    "stdio": {"streams::stdio_ext::native_words": "getw putw", "streams::stdio_ext::buffer_config": "setbuf setbuffer setlinebuf",
+              "streams::stdio_ext::flush_all": "_flushlbf", "streams::stdio_ext::unread_window": "__freadptr",
+              "streams::stdio_ext::discard_windows": "__fpurge", "streams::stdio_ext::set_error_bit": "__fseterr"},
     "sysadmin": {"secure": "issetugid", "time_setters": "settimeofday stime"},
     "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
                 "terminal_io": "tcdrain tcsetpgrp unlockpt"},
     "temp": {"random_bytes": "getrandom"},
+    "tmpfile": {"directory_descriptor": "fchdir"},
     "thread_meta": {"thread_clock_id": "pthread_getcpuclockid", "adjust_nice": "nice", "current_cpu": "sched_getcpu",
                     "constants": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
                                  "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam "
@@ -186,10 +196,16 @@ COMPLETE = {
 HARMLESS = {
     ("velc-c", "word_attributes"): "about the answer of the kernel, which only setrobust and setprotocol ask for",
     ("velc-c", "signal_sets"): "representative aligned placements of three sets and an arbitrary observed word",
+    **{("velc-c", f"signal::{h}"): "the Linux status syscall returns zero or a negative errno"
+       for h in ("group_signal", "change_mask", "legacy_mask", "alt_stack")},
     ("termios", "terminal_io"): "zero-or-error replies only for the two limited PID queries",
     ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
     ("posix", "link_target"): "a native readlink result is a Linux error or an int byte count bounded by the requested capacity",
+    ("fsstat", "filesystem_view"): "the native statfs status is zero or a negative errno",
+    ("tmpfile", "directory_descriptor"): "the acyclic native and procfd routes, with zero/error statuses and all nonnegative F_GETFD replies",
     ("thread_meta", "current_cpu"): "Linux getcpu returns zero or a negative errno",
+    **{("stdio", f"streams::stdio_ext::{h}"): "well-formed native cursor address image; no buffer bytes are accessed"
+       for h in ("unread_window", "discard_windows", "set_error_bit")},
     ("thread_sync_extra", "spin"): "about trylock and lock only",
 }
 SHORT = "the kernel answers an int or an error, and at most four calls"
@@ -386,6 +402,12 @@ ROWS = [
      "thread_clock_id", ("thread_meta", "pthread CPU clock ID uses native TID")),
     ("thread_meta", "nice.rs", "let base = if need_base(inc) {", "let base = if !need_base(inc) {",
      "adjust_nice", ("thread_meta", "nice query and set arguments")),
+    ("thread_meta", "nice.rs", "if unsafe { setpriority(PRIO_PROCESS, 0, requested) } == 0 {\n        requested",
+     "if unsafe { setpriority(PRIO_PROCESS, 0, requested) } == 0 {\n        unsafe { __errno_location().write(0) };\n        requested",
+     "adjust_nice", ("thread_meta", "nice preserves errno after successful setpriority")),
+    ("thread_meta", "nice.rs", "let requested = plan_priority(inc, base);",
+     "let requested = plan_priority(inc, base);\n    unsafe { __errno_location().write(0) };",
+     "adjust_nice", ("thread_meta", "nice preserves errno at setpriority entry")),
     ("cpuclock", "standalone.rs", "cpu_error(raw_error(syscall(229, id, &mut t)))",
      "cpu_error(raw_error(syscall(228, id, &mut t)))",
      "cpu_queries", ("cpuclock", "CPU clock ID queries native clock_getres")),
@@ -427,6 +449,40 @@ ROWS = [
     ("accounts", "utmp.rs", "fn endutxent() {}", "fn endutxent() { crate::set_errno(7); }", "empty_databases", ("accounts", "empty account database entries preserve errno")),
     ("netdb", "reference_empty.rs", "fn sethostent(_stay: i32) {}", "fn sethostent(_stay: i32) { crate::set_errno(7); }", "empty_databases", ("netdb", "empty network database entries preserve errno")),
     ("linux", "locks.rs", "    unsafe { close(fd) }\n}", "    unsafe { close(fd ^ 1) }\n}", "locks::close_flags", ("locks", "posix_close forwards only the descriptor to close")),
+    ("stdio", "streams.rs", "fread((&raw mut value).cast(), size_of::<c_int>(), 1, stream)",
+     "fread((&raw mut value).cast(), 1, 1, stream)", "streams::stdio_ext::native_words", ("stdio", "stdio native words forward one int and the stream")),
+    ("stdio", "streams.rs", "fwrite((&raw const value).cast(), size_of::<c_int>(), 1, stream)",
+     "fwrite((&raw const value).cast(), 1, 1, stream)", "streams::stdio_ext::native_words", ("stdio", "stdio native words forward one int and the stream")),
+    ("stdio", "stdio_ext.rs", "setvbuf(p, ptr::null_mut(), 1, 0)", "setvbuf(p, ptr::null_mut(), 0, 0)",
+     "streams::stdio_ext::buffer_config", ("stdio", "stdio buffer helpers forward the native mode and extent")),
+    ("stdio", "stdio_ext.rs", "unsafe { setvbuf(p, ptr::null_mut(), 1, 0) };",
+     "unsafe { setvbuf(p, ptr::null_mut(), 1, 0) };\n    unsafe { __errno_location().write(0) };",
+     "streams::stdio_ext::buffer_config", ("stdio", "stdio buffer helpers preserve errno")),
+    ("stdio", "stdio_ext.rs", "unsafe { fflush(ptr::null()) };", "unsafe { fflush((&raw const OUTPUT).cast()) };",
+     "streams::stdio_ext::flush_all", ("stdio", "_flushlbf forwards NULL to fflush")),
+    ("stdio", "stdio_ext.rs", "ptr_mut_write(out_size, Tracked(slot.tracked_borrow_mut()), n)",
+      "ptr_mut_write(out_size, Tracked(slot.tracked_borrow_mut()), 0)",
+     "streams::stdio_ext::unread_window", ("stdio", "__freadptr returns exactly the unread window")),
+    ("stdio", "stdio_ext.rs", "    f.stop_writing();\n    f.stop_reading();", "    f.stop_writing();",
+     "streams::stdio_ext::discard_windows", ("stdio", "__fpurge discards both cursor windows and keeps the buffer")),
+    ("stdio", "stdio_ext.rs", "ptr_mut_write(at, Tracked(flags), f | ERROR_BIT)",
+      "ptr_mut_write(at, Tracked(flags), f | F_EOF)",
+     "streams::stdio_ext::set_error_bit", ("stdio", "__fseterr changes only the error bit")),
+    ("velc-c", "../../velc-thread/src/mask.rs", "Some(pid) => kill(pid, sig),", "Some(_pid) => kill(pgrp, sig),",
+     "signal::group_signal", ("native_signals", "killpg selects the negated group and preserves the signal")),
+    ("velc-c", "../../velc-thread/src/mask.rs", "write_word(old, public_word(word(old)))", "write_word(old, word(old))",
+     "signal::change_mask", ("native_signals", "signal mask output hides all three private signals")),
+    ("velc-c", "../../velc-thread/src/signal.rs", "change_legacy_mask(sig, true)",
+     "change_legacy_mask(sig, false)", "signal::legacy_mask",
+     ("native_signals", "legacy signal mask selects one signal and the block direction")),
+    ("velc-c", "../../velc-thread/src/sigwait.rs", "point(130, mask as usize, 8, 0, 0, 0, 0)",
+     "point(130, mask as usize, 7, 0, 0, 0, 0)", "signal::suspend", REGISTER),
+    ("velc-c", "../../velc-thread/src/signal.rs", "let min = min_alt_stack(auxv::value(51));", "let min = 0;",
+     "signal::alt_stack", ("native_signals", "sigaltstack validates the native minimum before calling Linux")),
+    ("fsstat", "standalone.rs", "favail:f.ffree,fsid", "favail:f.free,fsid", "filesystem_view",
+     ("fsstat", "statvfs converts every native result word and preserves the caller frame")),
+    ("tmpfile", "standalone.rs", "let r = raw(81, fd as usize, 0, 0);", "let r = raw(81, (fd ^ 1) as usize, 0, 0);",
+     "directory_descriptor", ("tmpfile", "fchdir sends the original descriptor first")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [
@@ -538,7 +594,7 @@ def kinds(unit, arch):
     if not path.exists():
         return {}
     text = path.read_text()
-    if extra := {"dirfd": "directory.rs", "linux": "locks.rs", "velc-c": "rng.rs"}.get(unit):
+    for extra in {"dirfd": ("directory.rs",), "linux": ("locks.rs",), "velc-c": ("rng.rs", "native_signals.rs")}.get(unit, ()):
         text += path.with_name(extra).read_text()
     text = re.sub(r"//.*", "", text)
     found = {}
