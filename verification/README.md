@@ -308,6 +308,10 @@ The unit table below states the original AArch64 scopes. The target split is:
   The seed and draw harnesses also make their first call without setup, using
   the initial seed and parameters from musl's `src/prng/__seed48.c`.
   Assembly entries are not attributed to Rust harnesses that bypass them.
+- On both CPUs, `velc-c::signal_sets` checks the eight signal-set entries,
+  including overlapping storage and unused tails. The terminal checks
+  observe command-specific pointer operands and the drain cancellation
+  route. The PID queries model only zero-or-error ioctl replies.
 
 The shared support files are `calls.rs` and the per-architecture number tables.
 For x86-64 the reference is musl 1.2.6 `arch/x86_64/bits/syscall.h.in`,

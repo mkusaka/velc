@@ -14,3 +14,17 @@ Private signals 32 through 34 are excluded from fill and mutation but not
 membership. The controls include filling those bits, denying their
 membership, and clobbering a tail word. The only stub is the per-thread
 errno slot. These calls do not touch the kernel or any library atomic.
+
+Terminal checks cover the descriptor, native ioctl number and operation,
+input C ints or writable output objects, returned value and errno. `tcdrain`
+must take the cancellation route with operand one. The two PID queries stay
+limited to zero-or-error ioctl status with an arbitrary PID output; the
+other terminal checks accept every modeled reply. Window state, descriptor
+lifetime and actual cancellation are outside the check.
+
+`clock_getres` forwards both native arguments. `sync` ignores its reply
+without setting errno. `wait3` forwards all operands to `wait4`, whose
+native routing is checked separately. The eventfd entries must call the
+same interposable I/O entry as musl and pass exactly eight bytes, including
+the write value or read address. They preserve the delegate's errno.
+No new executing trust or atomic sites; all changes are verification-only.

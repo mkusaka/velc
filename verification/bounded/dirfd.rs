@@ -38,6 +38,45 @@ calls! { all, native => model, velc_base::errno::__errno_location:
     call __velc_ioctl(f, r, a) => ioctl [f, r, a];
 }
 
+unsafe fn terminal_window(
+    n: usize,
+    fd: usize,
+    request: usize,
+    out: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    unsafe {
+        core::ptr::with_exposed_provenance_mut::<[u16; 4]>(out).write(kani::any());
+        calls::kernel(n, fd, request, out, d, e, f)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn terminal_window_native(n: usize, fd: usize, request: usize, out: usize, d: usize) -> usize {
+    unsafe { terminal_window(n, fd, request, out, d, 0, 0) }
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, terminal_window)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(super::raw, terminal_window_native))]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn is_terminal() {
+    use calls::Argument;
+    let (fd, before): (i32, i32) = kani::any();
+    unsafe {
+        calls::ERRNO = before;
+    }
+    let result = isatty(fd);
+    let expect = calls::one_call("call", numbers::ioctl, &[fd.register(), 0x5413], before) as i32;
+    kani::assert(result == expect.wrapping_add(1), "isatty maps ioctl result");
+}
+
 flows! { [native = model, velc_base::errno::__errno_location = calls::errno]
     third_descriptor {
         let (old, new, flags): (i32, i32, i32) = (kani::any(), kani::any(), kani::any());

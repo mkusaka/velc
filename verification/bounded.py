@@ -29,12 +29,12 @@ HARNESSES = {
     "aio": "answers",
     "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab pool::production_row pool::drawer_limits",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
-    "dirfd": "io::all io::third_descriptor",
+    "dirfd": "io::all io::third_descriptor io::is_terminal",
     "ipc": "all semaphores",
-    "event": "all size",
+    "event": "all size word_io",
     "execpath": "all",
     "filexfer": "all",
-    "fsmeta": "all",
+    "fsmeta": "all sync_all",
     "fsstat": "native",
     "identity": "all",
     "inotify": "all",
@@ -47,7 +47,7 @@ HARNESSES = {
     "posixmq": "all",
     "postimer": "all",
     "process": "all",
-    "procfd": "all priority_from_kernel",
+    "procfd": "all priority_from_kernel wait_any",
     "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special "
             "floor ceil trunc round modf rint nearbyint frexp to_long round_to_long next next_double next_float exponent "
             "exponent_as_number parts kind_and_sign largest_and_smallest",
@@ -59,7 +59,7 @@ HARNESSES = {
     "strtod": "scaled::quarters",
     "sysadmin": "all secure",
     "tmpfile": "file_or_directory",
-    "termios": "all attributes speeds",
+    "termios": "all attributes speeds terminal_io",
     "thread_meta": "all constants",
     "thread_sync_extra": "spin",
     "vector": "all write_at with_flags",
@@ -75,10 +75,10 @@ X86 = {
     "velc-alloc": HARNESSES["velc-alloc"],
     "avl": HARNESSES["avl"],
     "dirfd": HARNESSES["dirfd"],
-    "event": "all size fallbacks",
+    "event": "all size fallbacks word_io",
     "execpath": "all",
     "filexfer": "all",
-    "fsmeta": "all",
+    "fsmeta": HARNESSES["fsmeta"],
     "fsstat": "native",
     "identity": "all",
     "inotify": "all fallbacks",
@@ -124,7 +124,9 @@ def enabled(arch, unit, harness, long=False):
 # of `calls!` is one too. That there are no other cases is not taken from here: see `kinds`.
 COMPLETE = {
     "aio": {"answers": "aio_error aio_return"},
-    "event": {"size": "epoll_create"},
+    "dirfd": {"io::is_terminal": "isatty"},
+    "event": {"size": "epoll_create", "word_io": "eventfd_read eventfd_write"},
+    "fsmeta": {"sync_all": "sync"},
     "fsstat": {"native": "stat_native fstat_native"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
               "linux::polling": "poll"},
@@ -146,6 +148,7 @@ COMPLETE = {
                         "pthread_mutexattr_getpshared pthread_condattr_getclock pthread_condattr_getpshared "
                         "pthread_barrierattr_getpshared"},
     "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime"},
+    "procfd": {"wait_any": "wait3"},
     "quad": {"parts": "creall cimagl conjl cprojl"},
     "spawn": {"attributes": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
                             "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
@@ -153,7 +156,8 @@ COMPLETE = {
                             "posix_spawnattr_getschedpolicy posix_spawnattr_setschedpolicy "
                             "posix_spawnattr_getschedparam posix_spawnattr_setschedparam"},
     "sysadmin": {"secure": "issetugid"},
-    "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw"},
+    "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
+                "terminal_io": "tcdrain tcsetpgrp unlockpt"},
     "thread_meta": {"constants": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
                                  "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam "
                                  "sched_setscheduler"},
@@ -163,6 +167,7 @@ COMPLETE = {
 HARMLESS = {
     ("velc-c", "word_attributes"): "about the answer of the kernel, which only setrobust and setprotocol ask for",
     ("velc-c", "signal_sets"): "representative aligned placements of three sets and an arbitrary observed word",
+    ("termios", "terminal_io"): "zero-or-error replies only for the two limited PID queries",
     ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
     ("thread_sync_extra", "spin"): "about trylock and lock only",
 }
@@ -188,6 +193,7 @@ LIMITED = {
                 "nexttowardl logbl nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl".split()},
              **{n: f"no NaN; {BEHIND}" for n in ("lrintl", "llrintl", "llroundl")}, "lroundl": "no NaN", "nanl": "a null pointer"},
     "rt": {"close": f"{SHORT}; AIO close hook modeled as descriptor identity", "dup2": SHORT, "pwrite": SHORT},
+    "termios": dict.fromkeys(("tcgetpgrp", "tcgetsid"), "the ioctl answers zero or a Linux error; its private output word is modeled"),
     "tmpfile": {"remove": SHORT},
     "vector": {n: SHORT for n in ("pwritev", "preadv2", "pwritev2")},
     "wctype": {f"__isw{n}_l": "the same as without a locale; only a test compares that with musl"
@@ -328,6 +334,25 @@ ROWS = [
     ("velc-c", "../../velc-thread/src/mask.rs", "unsafe { write_word(set, empty_word()) };",
      "unsafe { write_word(set, empty_word()); set.cast::<u64>().add(1).write(0); };",
      "signal_sets", ("velc-c", "sigset preserves other words")),
+    ("dirfd", "io.rs", "r.wrapping_add(1)\n}", "r\n}",
+     "io::is_terminal", ("dirfd", "isatty maps ioctl result")),
+    ("termios", "standalone.rs", "ret(point(16, fd as usize, 0x5409, 1, 0, 0, 0))",
+     "ret(point(16, fd as usize, 0x5409, 0, 0, 0, 0))", "terminal_io", REGISTER),
+    ("termios", "standalone.rs", "let key = 0i32;", "let key = 1i32;",
+     "terminal_io", ("termios", "terminal ioctl input word")),
+    ("termios", "standalone.rs", "get_ioc(fd, 0x5429).unwrap_or_else(fail)",
+     "get_ioc(fd, 0x540f).unwrap_or_else(fail)", "terminal_io", REGISTER),
+    ("posix", "posix.rs", "ret(sys4(229, clock as usize, out as usize, 0, 0)) as c_int",
+     "ret(sys4(229, 0, out as usize, 0, 0)) as c_int", "all", REGISTER),
+    ("event", "standalone.rs", "read(fd, out.cast(), 8)", "read(fd, out.cast(), 7)",
+     "word_io", ("event", "eventfd read operands")),
+    ("event", "standalone.rs", "word_status(unsafe { write(fd, (&raw const value).cast(), 8) })",
+     "let wrong = value ^ 1; word_status(unsafe { write(fd, (&raw const wrong).cast(), 8) })",
+     "word_io", ("event", "eventfd write operands")),
+    ("procfd", "standalone.rs", "wait4(-1, status, options, usage)", "wait4(0, status, options, usage)",
+     "wait_any", ("procfd", "wait3 native wait4 operands")),
+    ("fsmeta", "fsmeta.rs", "raw(checks::flush_number(Writeback::Global), 0, 0, 0, 0, 0)",
+     "raw(checks::flush_number(Writeback::Descriptor), 0, 0, 0, 0, 0)", "sync_all", NUMBER),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [

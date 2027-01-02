@@ -30,3 +30,17 @@ calls! { all, native => model, velc_base::errno::__errno_location, velc_thread::
     point fdatasync(d) => fdatasync [d];
     call syncfs(d) => syncfs [d];
 }
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(native, model)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn sync_all() {
+    let before = kani::any();
+    unsafe {
+        calls::ERRNO = before;
+    }
+    sync();
+    calls::one_request("plain", numbers::sync, &[]);
+    assert!(unsafe { calls::ERRNO } == before);
+}
