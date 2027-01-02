@@ -2,6 +2,7 @@
 //! -1 pointer or out-of-bounds read is needed, even for the empty pattern.
 #![allow(clippy::too_many_arguments)] // FFI spans and ghost views are independent.
 use crate::extent::{read_element, Extent};
+#[cfg(verus_keep_ghost)]
 use crate::key_read::KeyRead;
 #[cfg(all(verus_keep_ghost, target_arch = "aarch64"))]
 use crate::lanes::byte_mark;
@@ -1047,9 +1048,10 @@ unsafe fn both_marks(hay:*const u8, pos:usize, gap:usize, first:u8, last:u8,
     ensures forall |j:int| 0<=j<16 ==>
         #[trigger] byte_mark(mask,j)==(hraw[pos+j]==first && hraw[pos+j+gap]==last)
 {
+    let tracked loan = byte_loan(mh,hay,hraw);
+    proof { assert(pos + gap < hraw.len() <= usize::MAX); }
     let p = read_element(hay,pos,Tracked(mh),Ghost(hraw)) as *const u8;
     let q = read_element(hay,pos+gap,Tracked(mh),Ghost(hraw)) as *const u8;
-    let tracked loan = byte_loan(mh,hay,hraw);
     proof {
         broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
         crate::caller::layouts();
