@@ -21,6 +21,35 @@ pub open spec fn classification(x:i32,r:i32)->bool {
     if (x as u32)<128 {r==ascii_width(x as u32)} else if (x as u32)<0x20000 {local(x as u32,r)} else {r==high_width(x as u32)}
 }
 pub open spec fn ascii_width(x:u32)->int {if x==0 {0}else if 32<=x<=126 {1}else{-1}}
+
+// The finite middle band uses the cells checked against musl's packed tables.
+pub open spec fn musl_width(x:u32,r:i32)->bool {
+    if x<128 {
+        r==if (x.wrapping_add(1)&127)>=33 {1} else if x==0 {0} else {-1}
+    } else if x<0x20000 {
+        local(x,r)
+    } else {
+        r==if (x&0xfffe)==0xfffe {-1}
+            else if x.wrapping_sub(0x20000)<0x20000 {2}
+            else if x==0xe0001 || x.wrapping_sub(0xe0020)<0x5f || x.wrapping_sub(0xe0100)<0xef {0}
+            else {1}
+    }
+}
+
+proof fn matches_musl(x:u32,r:i32)
+    requires classification(x as i32,r),
+    ensures musl_width(x,r),
+{
+    assert((x as i32) as u32==x) by(bit_vector);
+    if x<128 {
+        assert(((x.wrapping_add(1)&127)>=33) == (32<=x<=126)) by(bit_vector) requires x<128;
+    } else if x>=0x20000 {
+        assert(((x&0xfffe)==0xfffe) == (x%65536>=65534)) by(bit_vector);
+        assert((x.wrapping_sub(0x20000)<0x20000) == (0x20000<=x<0x40000)) by(bit_vector);
+        assert((x.wrapping_sub(0xe0020)<0x5f) == (0xe0020<=x<0xe007f)) by(bit_vector);
+        assert((x.wrapping_sub(0xe0100)<0xef) == (0xe0100<=x<0xe01ef)) by(bit_vector);
+    }
+}
 #[inline(always)]
 #[allow(clippy::manual_range_contains)] // Explicit inequalities are modeled by Verus.
 fn classify(x:i32)->(r:i32)
@@ -115,7 +144,16 @@ fn narrowing(t:u64)->(r:i32) ensures r==total_result(t as int) {
 }
 #[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub extern "C" fn wcwidth(c:i32)->(r:i32) ensures classification(c,r) {classify(c)}
+pub extern "C" fn wcwidth(c:i32)->(r:i32)
+    ensures classification(c,r), musl_width(c as u32,r),
+{
+    let r=classify(c);
+    proof {
+        assert((c as u32) as i32==c) by(bit_vector);
+        matches_musl(c as u32,r);
+    }
+    r
+}
 #[inline(always)]
 unsafe fn columns(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:i32)
     requires ma.shows(p,a), super::z(a,n),
