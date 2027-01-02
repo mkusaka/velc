@@ -40,9 +40,11 @@ The resource-limit check models zero or Linux error on both the native and
 legacy requests. It compares the live input or scratch output and errno;
 legacy `setrlimit` remains single-thread only. The live baseline already
 proves `pathconf` and `fpathconf` in Verus; their redundant draft harness is
-not part of this batch. The name checks compare LOGNAME and `ttyname_r` delegation, first use and
-reuse of its static buffer, and native UTS field selection and exact writes.
-`getdomainname` is limited to a successful `uname` with a terminated field.
+not part of this batch. The name checks compare LOGNAME and `ttyname_r`
+delegation, and the first use and reuse of the static ttyname buffer.
+The UTS wrapper trial still failed its caller-frame assertion with typed
+status (53227345236). The frame check and control remain in diagnostic
+source 840b8721; neither hostname nor domainname receives result credit.
 
 The six timestamp adapters compare their operands at the interposable
 `utimensat` call, including both timestamp words, flags, nulls and the

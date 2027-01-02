@@ -45,7 +45,7 @@ HARNESSES = {
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
     "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers",
-    "posix": "all rename_with_flags adjusted_clock waiting host_names delays alarms file_times",
+    "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times",
     "posixmq": "all",
     "postimer": "all",
     "process": "all",
@@ -154,8 +154,7 @@ COMPLETE = {
         "word_getters": "pthread_mutexattr_gettype pthread_mutexattr_getrobust pthread_mutexattr_getprotocol "
                         "pthread_mutexattr_getpshared pthread_condattr_getclock pthread_condattr_getpshared "
                         "pthread_barrierattr_getpshared"},
-    "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime", "delays": "sleep usleep", "alarms": "alarm",
-              "host_names": "gethostname"},
+    "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime", "delays": "sleep usleep", "alarms": "alarm"},
     "procfd": {"wait_any": "wait3"},
     "quad": {"parts": "creall cimagl conjl cprojl"},
     "spawn": {"attributes": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
@@ -199,8 +198,7 @@ LIMITED = {
                **dict.fromkeys(("pthread_mutexattr_setrobust", "pthread_mutexattr_setprotocol"),
                                "the kernel answers zero or an error; one call in one thread")},
     "posix": {**{n: SHORT for n in ("__clock_nanosleep", "nanosleep", "utimensat")},
-              "ualarm": "setitimer succeeds; musl may read an uninitialized old timer on failure",
-              "getdomainname": "uname succeeds and supplies a terminated domain field"},
+              "ualarm": "setitimer succeeds; musl may read an uninitialized old timer on failure"},
     "procfd": {"getpriority": "the kernel answers 1 to 40 or an error"},
     "quad": {**{n: BEHIND for n in "floorl ceill truncl modfl roundl rintl nearbyintl frexpl ilogbl scalbnl ldexpl nextafterl "
                 "nexttowardl logbl nexttoward nexttowardf fmaxl fminl copysignl fabsl __fpclassifyl __signbitl".split()},
@@ -396,8 +394,6 @@ ROWS = [
      "static mut TTY: [c_char; 32] = [1; 32];", "tty_name", ("makeshim", "ttyname buffer before its call")),
     ("makeshim", "standalone.rs", "ttyname_r(fd, p, 32)", "ttyname_r(fd, p, 31)",
      "tty_name", ("makeshim", "ttyname descriptor, extent and stable buffer")),
-    ("posix", "posix.rs", "&kernel.fields[1]", "&kernel.fields[5]",
-     "host_names", ("posix", "uname name uses the selected field")),
     ("fsmeta", "checks.rs", "flags:AT_SYMLINK_NOFOLLOW,use_path:true", "flags:0,use_path:true",
      "date_wrappers", ("fsmeta", "timestamp wrapper routing operands")),
     ("fsmeta", "checks.rs", "Timespec{sec:t.mtime,nsec:0}", "Timespec{sec:t.atime,nsec:0}",
@@ -554,9 +550,8 @@ def command(kani, tree, target, harness):
     env = {**os.environ, "PATH": f"{kani}/bin:{os.environ['PATH']}", "CARGO_TARGET_DIR": str(target)}
     module, _, name = harness.rpartition("::")
     path = "::".join(filter(None, (module, "bounded", name)))
-    replay = ["-Z", "concrete-playback", "--concrete-playback", "print"] if name == "host_names" else []
     run = subprocess.run([f"{kani}/bin/cargo-kani", "kani", "-Z", "stubbing", "-Z", "unstable-options",
-                          "--ignore-global-asm", "--exact", "--harness", path, *replay],
+                          "--ignore-global-asm", "--exact", "--harness", path],
                          cwd=tree, env=env, text=True, capture_output=True)
     return run.returncode, run.stdout + run.stderr
 
