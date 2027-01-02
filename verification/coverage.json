@@ -311,9 +311,9 @@
       "memory::compare::scan64",
       "memory::compare::decoded"
     ],
-    "property": "First unequal unsigned byte subtraction, with equality exactly zero under modeled observations. The actual four SSE2 mismatch quarters and two inverted AVX2 equality halves occupy their corresponding low-to-high bit positions. The verified 64-byte scan derives its first differing byte or the all-equal sentinel from the observed lane bits; the bcmp wrapper uses the comparison core.",
-    "trust": "Readable stable storage, raw SIMD and scalar loads/comparisons, the relationship between one hardware mismatch bit and the corresponding modeled byte equality, ISA dispatch/CPU support and the pinned compiler/vstd primitive contracts.",
-    "remaining": "Raw machine observation and smaller scalar/16-byte offset adapters are not formally refined to a CPU semantics; the 64-byte trailing-zero-to-first-index control itself is now proved."
+    "property": "The emitted bcmp entry is one tail transfer with unchanged arguments to the checked memcmp. It has the same first unequal unsigned byte difference or zero for equality as pinned musl, with the checked callee's termination. The existing 64-byte lane-order and first-index proofs are retained.",
+    "trust": "I15/V3 cover the emitted comparison, with I17 on x86-64. V16 covers the fixed tail instruction, native return state and owned binding.",
+    "remaining": "No Rust pointer-safety promotion, no claim about indeterminate values beyond observed representations, and no proof of application replacement bodies."
   },
   {
     "symbols": [

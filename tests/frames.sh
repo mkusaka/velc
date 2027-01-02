@@ -27,6 +27,7 @@ names=(
     wire/read-frame
     stdio-ext/config-frame
     stdio-ext/status-frame
+    strings/bcmp-frame
     math-edges/nan-frame
     exit-registry/finalize-frame
 )
