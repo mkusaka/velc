@@ -15,6 +15,10 @@ use core::{
 };
 use vstd::prelude::*;
 
+#[cfg(kani)]
+#[path = "../../../verification/bounded/postimer_handles.rs"]
+mod bounded;
+
 type Attr = [u64; 7];
 type Value = *mut c_void;
 type Function = unsafe extern "C" fn(Value);

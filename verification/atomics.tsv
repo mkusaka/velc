@@ -110,8 +110,8 @@ velc-lock/src/word.rs	observe	a	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-mb/src/lib.rs	with_state	own	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mb/src/lib.rs	with_state	own	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mb/src/locale_ext.rs	set	slot	store	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-mb/src/locale_ext.rs	current	selected()	load	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-mb/src/locale_ext.rs	effective_utf	ctype	load	1	Relaxed	-	-	-	-	-	-	-	-	-
+velc-mb/src/locale_ext.rs	current	selected()	load	1	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_answers (one selector)	-
+velc-mb/src/locale_ext.rs	effective_utf	ctype	load	1	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_answers (one category map)	-
 velc-mb/src/locale_ext.rs	__newlocale	DEFAULTS_READY	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mb/src/locale_ext.rs	__newlocale	DEFAULTS_READY	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mb/src/locale_ext.rs	__uselocale	selected()	load	1	Relaxed	-	-	-	-	-	-	-	-	-
@@ -136,8 +136,8 @@ velc-postimer/src/callback.rs	serve	timer.id	load	1	Acquire	-	-	-	-	-	-	-	-	-
 velc-postimer/src/callback.rs	own	(*start).timer	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-postimer/src/callback.rs	create	start.timer	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-postimer/src/callback.rs	create	(*timer).id	store	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-postimer/src/callback.rs	kernel_handle	timer.id	load	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-postimer/src/callback.rs	delete	timer.id	fetch_or	1	AcqRel	-	-	-	-	-	-	-	-	-
+velc-postimer/src/callback.rs	kernel_handle	timer.id	load	1	Relaxed	-	-	-	-	-	-	-	results:bounded callback::handle_operations (one loaded ID)	-
+velc-postimer/src/callback.rs	delete	timer.id	fetch_or	1	AcqRel	-	-	-	-	-	-	-	results:bounded callback::handle_operations (marked before syscall)	-
 velc-process/src/atfork.rs	snapshot	FIRST	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-process/src/atfork.rs	snapshot	LAST	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-process/src/atfork.rs	snapshot	COUNT	load	1	Relaxed	-	-	-	-	-	-	-	-	-
@@ -192,7 +192,7 @@ velc-rt/src/loaded.rs	__velc_ld_publish	DYNAMIC	store	1	Release	-	-	-	-	-	-	-	-	
 velc-rt/src/loaded.rs	__velc_ld_publish	STARTUP	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	futex_wait	{&__velc_interrupts}	load	1	Relaxed	plain volatile __timedwait_cp:__eintr_valid_flag	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	pause	-	dmb ish (AArch64) via arch::pause	1	full barrier	-	-	-	-	-	-	-	-	-
-velc-sem/src/standalone.rs	read	s.value	load	1	SeqCst	plain volatile sem_getvalue/sem_post:__val[0]	-	-	-	-	-	-	-	-
+velc-sem/src/standalone.rs	read	s.value	load	1	SeqCst	plain volatile sem_getvalue/sem_post:__val[0]	-	-	-	-	-	-	-	results:bounded sem::observe_count (one loaded word)
 velc-sem/src/standalone.rs	read_waiters	s.waiters	load	1	SeqCst	plain volatile sem_post/sem_timedwait:__val[1]	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	try_take	s.value	load	1	SeqCst	plain volatile sem_trywait:__val[0]	-	-	-	-	-	-	-	-
 velc-sem/src/standalone.rs	try_take	s.value	compare_exchange_weak	1	SeqCst/SeqCst	full/full sem_trywait:a_cas	-	-	-	-	-	-	-	-

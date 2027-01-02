@@ -248,6 +248,141 @@ fn utc_base() {
     }
 }
 
+// musl src/stat/__xstat.c ignores the version and calls the matching C entry.
+static mut OLD_STAT: (u8, i32, usize, usize, i32) = (u8::MAX, 0, 0, 0, 0);
+static mut STAT_RESULT: i32 = 0;
+static mut STAT_ERRNO: i32 = 0;
+static mut STAT_BEFORE: i32 = 0;
+static mut STAT_BYTE: (usize, bool, bool, u8, u8) = (usize::MAX, false, false, 0, 0);
+
+unsafe fn stat_reply(
+    kind: u8,
+    fd: i32,
+    path: *const core::ffi::c_char,
+    out: *mut Stat,
+    flags: i32,
+) -> i32 {
+    unsafe {
+        kani::assert(
+            OLD_STAT.0 == u8::MAX && calls::ERRNO == STAT_BEFORE,
+            "legacy stat delegate sees the caller errno",
+        );
+        OLD_STAT = (kind, fd, path.addr(), out.addr(), flags);
+        let (at, initialized, writes, original, byte) = STAT_BYTE;
+        if at < size_of::<Stat>() {
+            let cell = out.cast::<u8>().add(at);
+            if initialized {
+                kani::assert(
+                    cell.read() == original,
+                    "legacy stat output reaches the delegate unchanged",
+                );
+            }
+            if writes {
+                cell.write(byte);
+            }
+        }
+        calls::ERRNO = STAT_ERRNO;
+        STAT_RESULT
+    }
+}
+
+unsafe extern "C" fn stat_path(path: *const core::ffi::c_char, out: *mut Stat) -> i32 {
+    unsafe { stat_reply(0, 0, path, out, 0) }
+}
+unsafe extern "C" fn stat_link(path: *const core::ffi::c_char, out: *mut Stat) -> i32 {
+    unsafe { stat_reply(1, 0, path, out, 0) }
+}
+unsafe extern "C" fn stat_fd(fd: i32, out: *mut Stat) -> i32 {
+    unsafe { stat_reply(2, fd, core::ptr::null(), out, 0) }
+}
+unsafe extern "C" fn stat_at(
+    fd: i32,
+    path: *const core::ffi::c_char,
+    out: *mut Stat,
+    flags: i32,
+) -> i32 {
+    unsafe { stat_reply(3, fd, path, out, flags) }
+}
+
+#[kani::proof]
+#[kani::stub(crate::posix::stat, stat_path)]
+#[kani::stub(crate::posix::lstat, stat_link)]
+#[kani::stub(crate::posix::__fstat, stat_fd)]
+#[kani::stub(crate::posix::__fstatat, stat_at)]
+#[kani::stub(crate::posix::__errno_location, calls::errno)]
+fn stat_compat() {
+    let (fd, flags, version, before): (i32, i32, i32, i32) = kani::any();
+    let kind = kani::any::<u8>() & 3;
+    let (failure, initialized, alias, changes_errno): (bool, bool, bool, bool) = kani::any();
+    let retval = if failure { -1 } else { 0 };
+    let after = if changes_errno { kani::any() } else { before };
+    let (sample, byte, old, path_byte, next, path_at): (u8, u8, u8, u8, u8, u8) = kani::any();
+    let mut name = [path_byte, next, 0];
+    let at = usize::from(sample) % 160;
+    let path_at = usize::from(path_at) % 159;
+    let mut bytes = core::mem::MaybeUninit::<[u64; 20]>::uninit();
+    const _: () = assert!(size_of::<Stat>() <= 144 && align_of::<Stat>() <= 8);
+    unsafe {
+        let p = bytes.as_mut_ptr().cast::<u8>();
+        let out = p.add(8).cast::<Stat>();
+        let path: *const core::ffi::c_char = if alias {
+            p.add(path_at).cast()
+        } else {
+            name.as_mut_ptr().cast()
+        };
+        if alias {
+            p.add(path_at).write(path_byte);
+            p.add(path_at + 1).write(0);
+        }
+        let in_out = (8..8 + size_of::<Stat>()).contains(&at);
+        let path_byte_at = alias && at == path_at;
+        let path_end_at = alias && at == path_at + 1;
+        let has_old = initialized || !in_out || path_byte_at || path_end_at;
+        let original = if path_byte_at {
+            path_byte
+        } else if path_end_at {
+            0
+        } else {
+            old
+        };
+        if has_old {
+            p.add(at).write(original);
+        }
+        let written = in_out && kani::any();
+        STAT_RESULT = retval;
+        STAT_ERRNO = after;
+        STAT_BEFORE = before;
+        STAT_BYTE = (at.wrapping_sub(8), has_old, written, original, byte);
+        calls::ERRNO = before;
+        let result = match kind {
+            0 => __xstat(version, path, out),
+            1 => __lxstat(version, path, out),
+            2 => __fxstat(version, fd, out),
+            _ => __fxstatat(version, fd, path, out, flags),
+        };
+        let got = OLD_STAT;
+        let descriptor = if kind < 2 { 0 } else { fd };
+        let pathname = if kind == 2 { 0 } else { path.addr() };
+        let options = if kind == 3 { flags } else { 0 };
+        kani::assert(
+            got == (kind, descriptor, pathname, out.addr(), options),
+            "legacy stat forwards to the matching C entry",
+        );
+        if written || has_old {
+            kani::assert(
+                p.add(at).read() == if written { byte } else { original },
+                "legacy stat leaves the delegate's output and caller frame unchanged",
+            );
+        }
+        assert!(result == retval);
+        kani::assert(
+            calls::ERRNO == after,
+            "legacy stat retains the delegate errno",
+        );
+        assert!(name[0] == path_byte && name[1] == next && name[2] == 0);
+    }
+}
+
 /// The older call takes no flags.
 #[kani::proof]
 #[kani::unwind(8)]

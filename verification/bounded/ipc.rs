@@ -31,6 +31,70 @@ calls! { all, native => model, crate::__errno_location, velc_thread::cancel::sys
     call shmctl(i, c, p) => shmctl [i, c, p];
 }
 
+// musl src/ipc/ftok.c combines the low inode, device and project bits.
+static mut STAT_CALLED: bool = false;
+static mut STAT_PATH: usize = 0;
+static mut STAT_VALUES: (u64, u64) = (0, 0);
+static mut STAT_FAILURE: bool = false;
+static mut STAT_ERRNO: i32 = 0;
+static mut STAT_BEFORE: i32 = 0;
+
+unsafe extern "C" fn describe(path: *const c_char, out: *mut Stat) -> i32 {
+    unsafe {
+        kani::assert(
+            !STAT_CALLED && calls::ERRNO == STAT_BEFORE,
+            "ftok delegate sees the caller errno",
+        );
+        STAT_CALLED = true;
+        STAT_PATH = path.addr();
+        calls::ERRNO = STAT_ERRNO;
+        if STAT_FAILURE {
+            // The common delegate can fail after writing part of its local output.
+            if kani::any() {
+                let at = usize::from(kani::any::<u8>()) % size_of::<Stat>();
+                out.cast::<u8>().add(at).write(kani::any());
+            }
+            -1
+        } else {
+            let (dev, ino) = STAT_VALUES;
+            out.write(Stat {
+                dev,
+                ino,
+                tail: [MaybeUninit::uninit(); 16],
+            });
+            0
+        }
+    }
+}
+
+#[kani::proof]
+#[kani::stub(super::stat, describe)]
+#[kani::stub(super::__errno_location, calls::errno)]
+fn file_key() {
+    let (id, before, dev, ino): (i32, i32, u64, u64) = kani::any();
+    let (first, second, failure, changes_errno): (u8, u8, bool, bool) = kani::any();
+    let after = if changes_errno { kani::any() } else { before };
+    let mut name = [first, second, 0];
+    let path = name.as_mut_ptr().cast();
+    unsafe {
+        STAT_VALUES = (dev, ino);
+        STAT_FAILURE = failure;
+        STAT_ERRNO = after;
+        STAT_BEFORE = before;
+        calls::ERRNO = before;
+        let actual = ftok(path, id);
+        assert!(STAT_CALLED && STAT_PATH == path.addr());
+        let [low, high] = (ino as u16).to_le_bytes();
+        let key = i32::from_le_bytes([low, high, dev as u8, id as u8]);
+        kani::assert(
+            actual == if failure { -1 } else { key },
+            "ftok joins the inode, device and project bits",
+        );
+        kani::assert(calls::ERRNO == after, "ftok retains the delegate errno");
+        assert!(name[0] == first && name[1] == second && name[2] == 0);
+    }
+}
+
 flows! { [native = model, crate::__errno_location = calls::errno]
     semaphores {
         let (k, n, f): (i32, i32, i32) = (kani::any(), kani::any(), kani::any());

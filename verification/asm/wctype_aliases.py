@@ -12,7 +12,7 @@ from elf import defined_export, refuse
 
 COLLATION = {'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l'}
 HOSTED_STRINGS = {'stpcpy': '__stpcpy', 'stpncpy': '__stpncpy', 'strchrnul': '__strchrnul', 'memrchr': '__memrchr'}
-PRIVATE = {'__velc_equal', '__velc_self', '__qsort_r', '__gmtime_r', *HOSTED_STRINGS.values()}
+PRIVATE = {'__velc_equal', '__velc_self', '__qsort_r', '__gmtime_r', '__fstat', '__fstatat', *HOSTED_STRINGS.values()}
 WIDE = {'wctype_l': '__wctype_l', 'wctrans_l': '__wctrans_l'}
 WIDE.update({f'isw{kind}_l': f'__isw{kind}_l' for kind in
              'alnum alpha blank cntrl ctype digit graph lower print punct space upper xdigit'.split()})
@@ -25,7 +25,7 @@ LEGACY = {
     'endutent': 'endutxent', 'setutent': 'setutxent', 'getutent': 'getutxent', 'getutid': 'getutxid',
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
     'endnetent': 'endhostent', 'setnetent': 'sethostent', 'qsort_r': '__qsort_r',
-    'gmtime_r': '__gmtime_r', 'fpurge': '__fpurge',
+    'gmtime_r': '__gmtime_r', 'fpurge': '__fpurge', 'fstat': '__fstat', 'fstatat': '__fstatat',
     **COLLATION, **HOSTED_STRINGS, **STDIO_STATUS,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
     'pthread_self': '__velc_self', 'thrd_current': '__velc_self',
@@ -85,7 +85,7 @@ def check(path, dynamic, pairs):
     elif pairs is COLLATION:
         wrong = (('strcoll_l', '__wcscoll_l'),)
     elif pairs is LEGACY:
-        wrong = (('endutent', 'getutxent'),)
+        wrong = (('endutent', 'getutxent'), ('fstat', '__fstatat'))
     for alias, body in wrong:
         if entry(static, alias, pairs) == entry(static, body, pairs):
             raise ValueError(f'wrong alias target accepted: {alias} to {body}')

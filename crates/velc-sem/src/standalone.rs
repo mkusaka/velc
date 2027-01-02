@@ -17,6 +17,9 @@ use vstd::{
 };
 
 use velc_base::errno;
+#[cfg(kani)]
+#[path = "../../../verification/bounded/sem.rs"]
+mod bounded;
 #[cfg(verus_keep_ghost)]
 mod shared;
 #[cfg(verus_keep_ghost)]

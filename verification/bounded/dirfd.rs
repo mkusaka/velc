@@ -145,6 +145,52 @@ fn records_x86(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
     unsafe { records_kernel(n, a, b, c, d, 0, 0) }
 }
 
+// musl src/stat/lchmod.c delegates to fchmodat with AT_SYMLINK_NOFOLLOW.
+static mut CHMOD_AT: Option<(i32, usize, u32, i32)> = None;
+static mut CHMOD_RESULT: i32 = 0;
+static mut CHMOD_ERRNO: i32 = 0;
+static mut CHMOD_BEFORE: i32 = 0;
+
+unsafe extern "C" fn chmod_at(fd: i32, path: *const c_char, mode: u32, flags: i32) -> i32 {
+    unsafe {
+        let previous = CHMOD_AT;
+        kani::assert(
+            previous.is_none() && calls::ERRNO == CHMOD_BEFORE,
+            "lchmod delegate sees the caller errno",
+        );
+        CHMOD_AT = Some((fd, path.addr(), mode, flags));
+        calls::ERRNO = CHMOD_ERRNO;
+        CHMOD_RESULT
+    }
+}
+
+#[kani::proof]
+#[kani::stub(super::fchmodat, chmod_at)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn symbolic_link_mode() {
+    let (mode, before, first, second, failure, changes_errno): (u32, i32, u8, u8, bool, bool) =
+        kani::any();
+    let after = if changes_errno { kani::any() } else { before };
+    let expected = if failure { -1 } else { 0 };
+    let mut name = [first, second, 0];
+    let path: *const c_char = name.as_mut_ptr().cast();
+    unsafe {
+        calls::ERRNO = before;
+        CHMOD_BEFORE = before;
+        CHMOD_ERRNO = after;
+        CHMOD_RESULT = expected;
+        let result = lchmod(path, mode);
+        let request = CHMOD_AT;
+        kani::assert(
+            request == Some((-100, path.addr(), mode, 0x100)),
+            "lchmod preserves the symbolic link",
+        );
+        assert!(result == expected);
+        kani::assert(calls::ERRNO == after, "lchmod retains the delegate errno");
+        assert!(name[0] == first && name[1] == second && name[2] == 0);
+    }
+}
+
 // musl src/dirent/posix_getdents.c rejects flags before the kernel request.
 #[kani::proof]
 #[kani::unwind(8)]

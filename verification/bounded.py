@@ -33,9 +33,9 @@ HARNESSES = {
     "cpuclock": "cpu_queries",
     "confquery": "string_setting kernel_page_size",
     "makeshim": "terminal_name login_name tty_name",
-    "dirfd": "io::all io::third_descriptor io::is_terminal io::descriptor_mode io::process_break io::legacy_device io::directory_records "
+    "dirfd": "io::all io::third_descriptor io::is_terminal io::descriptor_mode io::process_break io::legacy_device io::directory_records io::symbolic_link_mode "
              "directory::metadata directory::closes_handle directory::sets_position",
-    "ipc": "all semaphores",
+    "ipc": "all semaphores file_key",
     "event": "all size word_io",
     "execpath": "all resource_limits",
     "filexfer": "all",
@@ -44,15 +44,16 @@ HARNESSES = {
     "identity": "all",
     "inotify": "all",
     "linux": "linux::all linux::protect linux::unmap linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner locks::close_flags",
-    "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
+    "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16 "
+          "multibyte::initial_state multibyte::locale_ext::locale_answers",
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
     "netdb": "empty_databases",
     "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers "
               "signal::group_signal signal::change_mask signal::legacy_mask signal::suspend signal::alt_stack error_slots",
-    "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base",
-    "posixmq": "all",
-    "postimer": "all",
+    "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base stat_compat",
+    "posixmq": "all unlink_name",
+    "postimer": "all callback::handle_operations",
     "process": "all",
     "procfd": "all priority_from_kernel wait_any",
     "quad": "compare negate from_double from_float to_double to_float from_integer to_integer add_special "
@@ -62,6 +63,7 @@ HARNESSES = {
     "rt": "all closing second_descriptor write_at",
     "scan": "scanner::window scanner::decimal_field",
     "search": "queue_links linear_search table_of_any_keys table_grows",
+    "sem": "initialize destroy observe_count",
     "spawn": "attributes actions::init_list actions::descriptor_actions",
     "stdio": "streams::stdio_ext::native_words streams::stdio_ext::buffer_config streams::stdio_ext::flush_all "
              "streams::stdio_ext::unread_window streams::stdio_ext::discard_windows streams::stdio_ext::set_error_bit "
@@ -76,7 +78,7 @@ HARNESSES = {
     "thread_unit": "c11_sleep c11_yield reads_self cleanup_record",
     "vector": "all write_at with_flags timed_waits",
     "wait": "queue_keeps_the_order",
-    "wctype": "locales",
+    "wctype": "locales byte_conversions",
     "xattr": "all",
 }
 # These need 2 to 20 minutes each and run only if they are named.
@@ -105,8 +107,8 @@ X86 = {
     "net_unit": HARNESSES["net_unit"],
     "netdb": HARNESSES["netdb"],
     "posix": HARNESSES["posix"],
-    "posixmq": "all",
-    "postimer": "all",
+    "posixmq": HARNESSES["posixmq"],
+    "postimer": HARNESSES["postimer"],
     "process": "all",
     "procfd": HARNESSES["procfd"],
     "velc-c": HARNESSES["velc-c"],
@@ -114,6 +116,7 @@ X86 = {
     "rt": HARNESSES["rt"],
     "scan": HARNESSES["scan"],
     "search": HARNESSES["search"],
+    "sem": HARNESSES["sem"],
     "spawn": HARNESSES["spawn"],
     "stdio": HARNESSES["stdio"],
     "strtod": "scaled::quarters",
@@ -126,7 +129,7 @@ X86 = {
     "thread_unit": HARNESSES["thread_unit"],
     "vector": HARNESSES["vector"],
     "wait": "queue_keeps_the_order",
-    "wctype": "locales",
+    "wctype": HARNESSES["wctype"],
     "xattr": "all",
 }
 
@@ -150,11 +153,14 @@ COMPLETE = {
     "makeshim": {"terminal_name": "ctermid", "login_name": "getlogin", "tty_name": "ttyname"},
     "dirfd": {"io::is_terminal": "isatty", "io::descriptor_mode": "fchmod", "io::process_break": "brk sbrk",
               "io::legacy_device": "__xmknod __xmknodat", "io::directory_records": "posix_getdents",
-              "directory::metadata": "dirfd telldir", "directory::closes_handle": "closedir"},
+              "io::symbolic_link_mode": "lchmod", "directory::metadata": "dirfd telldir", "directory::closes_handle": "closedir"},
     "event": {"size": "epoll_create", "word_io": "eventfd_read eventfd_write"},
     "execpath": {"resource_limits": "getrlimit"},
     "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat", "descriptor_owner": "fchown"},
     "fsstat": {"native": "stat_native fstat_native", "filesystem_view": "statvfs fstatvfs"},
+    "ipc": {"file_key": "ftok"},
+    "mb": {"multibyte::initial_state": "mbsinit",
+           "multibyte::locale_ext::locale_answers": "localeconv __ctype_get_mb_cur_max"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
               "linux::polling": "poll", "locks::close_flags": "posix_close"},
     "netdb": {"empty_databases": "sethostent endhostent setservent endservent"},
@@ -179,9 +185,13 @@ COMPLETE = {
                         "pthread_mutexattr_getpshared pthread_condattr_getclock pthread_condattr_getpshared "
                         "pthread_barrierattr_getpshared"},
     "posix": {"rename_with_flags": "renameat2", "adjusted_clock": "clock_adjtime", "delays": "sleep usleep", "alarms": "alarm",
-              "link_target": "readlink readlinkat", "utc_base": "timespec_get"},
+              "link_target": "readlink readlinkat", "utc_base": "timespec_get",
+              "stat_compat": "__xstat __lxstat __fxstat __fxstatat"},
+    "posixmq": {"unlink_name": "mq_unlink"},
+    "postimer": {"callback::handle_operations": "timer_gettime timer_settime timer_getoverrun timer_delete"},
     "procfd": {"wait_any": "wait3"},
     "quad": {"parts": "creall cimagl conjl cprojl"},
+    "sem": {"initialize": "sem_init", "destroy": "sem_destroy", "observe_count": "sem_getvalue"},
     "spawn": {"attributes": "posix_spawnattr_init posix_spawnattr_destroy posix_spawnattr_setflags posix_spawnattr_getflags "
                             "posix_spawnattr_setpgroup posix_spawnattr_getpgroup posix_spawnattr_setsigdefault "
                             "posix_spawnattr_getsigdefault posix_spawnattr_setsigmask posix_spawnattr_getsigmask "
@@ -205,6 +215,7 @@ COMPLETE = {
     "thread_unit": {"c11_sleep": "thrd_sleep", "c11_yield": "thrd_yield",
                     "reads_self": "__velc_self", "cleanup_record": "_pthread_cleanup_push _pthread_cleanup_pop"},
     "vector": {"timed_waits": "ppoll pselect"},
+    "wctype": {"byte_conversions": "btowc wctob"},
 }
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
 HARMLESS = {
@@ -215,6 +226,8 @@ HARMLESS = {
     ("termios", "terminal_io"): "zero-or-error replies only for the two limited PID queries",
     ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
     ("posix", "link_target"): "a native readlink result is a Linux error or an int byte count bounded by the requested capacity",
+    ("posixmq", "unlink_name"): "Linux mq_unlink returns zero or a negative errno",
+    ("postimer", "callback::handle_operations"): "live handles; zero or negative errno statuses, and any nonnegative overrun count",
     ("fsstat", "filesystem_view"): "the native statfs status is zero or a negative errno",
     ("tmpfile", "directory_descriptor"): "the acyclic native and procfd routes, with zero/error statuses and all nonnegative F_GETFD replies",
     ("dirfd", "io::descriptor_mode"): "acyclic native and procfd paths, zero/error statuses and all nonnegative F_GETFD replies",
@@ -586,6 +599,68 @@ ROWS = [
     ("thread_unit", "standalone.rs", 'extern "C" fn __velc_self() -> *mut Thread {\n    current()\n}\nverus! {\n#[cfg(target_arch = "x86_64")]\n#[verifier::assume_unsupported_attributes]\n#[unsafe(no_mangle)]\nextern "C" fn __velc_self() -> (p: *mut u8)\n    ensures p@.addr > 0, p@.addr % 8 == 0,\n{\n    current_record()\n}',
      'extern "C" fn __velc_self() -> *mut Thread { ptr::null_mut() }\nverus! {\n#[cfg(target_arch = "x86_64")]\n#[verifier::assume_unsupported_attributes]\n#[unsafe(no_mangle)]\nextern "C" fn __velc_self() -> (p: *mut u8)\n    ensures p@.addr > 0, p@.addr % 8 == 0,\n{ ptr::null_mut() }',
      "reads_self", ("thread_unit", "thread self returns the installed record")),
+    ("mb", "lib.rs", "initial(unsafe { st.as_ref() }.map(|st| st.word))",
+     "initial(unsafe { st.as_ref() }.map(|st| st.reserved))", "multibyte::initial_state", ("mb", "mbsinit inspects only the first state word")),
+    ("mb", "locale_ext.rs", "record(168).cast()", "record(160).cast()", "multibyte::locale_ext::locale_answers",
+     ("locale_ext", "locale query uses the native thread locale slot")),
+    ("mb", "locale_ext.rs", "let [ctype, ..] = &current().maps;", "let [ctype, ..] = &GLOBAL.maps;",
+     "multibyte::locale_ext::locale_answers", ("locale_ext", "locale width uses the selected character type")),
+    ("mb", "locale_ext.rs", "!ctype.load(Ordering::Relaxed).is_null()",
+     "!core::ptr::eq(current(), &DEFAULT_CTYPE) && !ctype.load(Ordering::Relaxed).is_null()",
+     "multibyte::locale_ext::locale_answers", ("locale_ext", "locale width uses the selected character type")),
+    ("mb", "locale_ext.rs", "LConv { decimal_point: &[b'.', 0],", "LConv { decimal_point: &[b',', 0],",
+     "multibyte::locale_ext::locale_answers", ("locale_ext", "localeconv returns the musl decimal point")),
+    ("wctype", "standalone.rs", "btow(c as u8, c == -1,", "btow(c as u8, false,",
+     "byte_conversions", ("wctype", "btowc follows musl's byte and EOF policy")),
+    ("wctype", "standalone.rs", "btow(c as u8, c == -1,",
+     "velc_base::errno::set_errno(1);\n    btow(c as u8, c == -1,",
+     "byte_conversions", ("wctype", "byte conversion preserves errno at the locale query")),
+    ("wctype", "standalone.rs", "wtob(c, unsafe { __ctype_get_mb_cur_max() } == 1)", "wtob(c, true)",
+     "byte_conversions", ("wctype", "wctob follows musl's code-unit policy")),
+    ("postimer", "callback.rs", "timer.id.fetch_or(i32::MIN, AcqRel);", "timer.id.fetch_or(0, AcqRel);",
+     "callback::handle_operations", ("postimer_handles", "timer_delete marks the owner before waking it")),
+    ("postimer", "callback.rs", "Some(timer) => (timer.id.load(Relaxed) & i32::MAX) as usize,",
+     "Some(timer) => ((timer.id.load(Relaxed) & i32::MAX) as usize) ^ usize::from(!core::ptr::fn_addr_eq(timer.function, bounded::probe as Function)),",
+     "callback::handle_operations", REGISTER),
+    ("postimer", "standalone.rs", "finish(syscall(224, id, value as usize, 0, 0), false)",
+     "finish(syscall(224, id, 0, 0, 0), false)", "callback::handle_operations", REGISTER),
+    ("postimer", "standalone.rs", "finish(syscall(224, id, value as usize, 0, 0), false)",
+     "let r = finish(syscall(224, id, value as usize, 0, 0), false); unsafe { value.cast::<u8>().write(0) }; r",
+     "callback::handle_operations", ("postimer_handles", "timer handle operations leave the delegated output and caller frame unchanged")),
+    ("postimer", "standalone.rs", "finish(syscall(224, id, value as usize, 0, 0), false)",
+     "unsafe { value.cast::<u8>().write(0) }; finish(syscall(224, id, value as usize, 0, 0), false)",
+     "callback::handle_operations", ("postimer_handles", "timer output reaches the kernel unchanged")),
+    ("postimer", "standalone.rs", "finish(syscall(225, id, 0, 0, 0), false)",
+     "finish(syscall(226, id, 0, 0, 0), false)", "callback::handle_operations", NUMBER),
+    ("postimer", "standalone.rs", "id,\n            flags as isize as usize,", "id,\n            0,",
+     "callback::handle_operations", REGISTER),
+    ("ipc", "standalone.rs", "key_bits(st.ino, st.dev, id as u32)", "key_bits(st.dev, st.ino, id as u32)",
+     "file_key", ("ipc", "ftok joins the inode, device and project bits")),
+    ("sem", "standalone.rs", "unsafe { place(p, count, waiters, flag, inv) };", "unsafe { place(p, count, waiters, flag ^ 128, inv) };",
+     "initialize", ("sem", "sem_init writes only the three musl words")),
+    ("sem", "standalone.rs", "fn sem_destroy(_p: *mut Sem) -> (r: i32)\n    ensures r == 0,\n{\n    0\n}",
+     "fn sem_destroy(_p: *mut Sem) -> (r: i32)\n    ensures r == 0,\n{\n    -1\n}",
+     "destroy", ("sem", "sem_destroy is a no-op")),
+    ("sem", "standalone.rs", "unsafe { store(out, value) };", "unsafe { store(out, value ^ 1) };",
+     "observe_count", ("sem", "sem_getvalue drops the waiter bit")),
+    ("posix", "posix.rs", "unsafe { __fstatat(fd, path, out, flags) }", "unsafe { __fstatat(fd, path, out, flags ^ 0x100) }",
+     "stat_compat", ("posix", "legacy stat forwards to the matching C entry")),
+    ("posix", "posix.rs", "unsafe { __fstatat(fd, path, out, flags) }",
+     "unsafe { let r = __fstatat(fd, path, out, flags); __errno_location().write(0); r }",
+     "stat_compat", ("posix", "legacy stat retains the delegate errno")),
+    ("posix", "posix.rs", "unsafe { __fstatat(fd, path, out, flags) }",
+     "unsafe { let r = __fstatat(fd, path, out, flags); out.cast::<u8>().write(0); r }",
+     "stat_compat", ("posix", "legacy stat leaves the delegate's output and caller frame unchanged")),
+    ("posix", "posix.rs", "unsafe { __fstatat(fd, path, out, flags) }",
+     "unsafe { out.cast::<u8>().write(0); __fstatat(fd, path, out, flags) }",
+     "stat_compat", ("posix", "legacy stat output reaches the delegate unchanged")),
+    ("dirfd", "io.rs", "unsafe { fchmodat(-100, path, mode, 0x100) }",  "unsafe { fchmodat(-100, path, mode, 0) }",
+     "io::symbolic_link_mode", ("dirfd", "lchmod preserves the symbolic link")),
+    ("dirfd", "io.rs", "unsafe { fchmodat(-100, path, mode, 0x100) }",
+     "unsafe { let r = fchmodat(-100, path, mode, 0x100); set_errno(1); r }",
+     "io::symbolic_link_mode", ("dirfd", "lchmod retains the delegate errno")),
+    ("posixmq", "standalone.rs", "if unlink && e==1 {13} else {e}", "e",
+     "unlink_name", ("posixmq", "mq_unlink maps EPERM to EACCES")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [
@@ -697,7 +772,8 @@ def kinds(unit, arch):
     if not path.exists():
         return {}
     text = path.read_text()
-    for extra in {"dirfd": ("directory.rs",), "linux": ("locks.rs",), "spawn": ("spawn_actions.rs",),
+    for extra in {"dirfd": ("directory.rs",), "linux": ("locks.rs",), "mb": ("locale_ext.rs",),
+                  "postimer": ("postimer_handles.rs",), "spawn": ("spawn_actions.rs",),
                   "velc-c": ("rng.rs", "native_signals.rs")}.get(unit, ()):
         text += path.with_name(extra).read_text()
     text = re.sub(r"//.*", "", text)
@@ -743,6 +819,7 @@ def command(kani, tree, target, harness):
     # Values in these frames may be legally uninitialized on a non-writing route.
     uninit = ["-Z", "uninit-checks"] if harness in {
         "filesystem_view", "streams::stdio_ext::unread_window", "string_setting",
+        "initialize", "observe_count", "stat_compat", "file_key", "callback::handle_operations",
     } else []
     run = subprocess.run([f"{kani}/bin/cargo-kani", "kani", "-Z", "stubbing", "-Z", "unstable-options",
                           *uninit, "--ignore-global-asm", "--exact", "--harness", path],
@@ -783,34 +860,43 @@ def wrong_source(root, unit, file):
     return root / f"crates/velc-{unit.removeprefix('velc-')}/src/{file}"
 
 
-# Kani 0.69's initialization pass cannot lower a local inline-asm terminator
-# even when the containing function is stubbed. This leaf is already stubbed
-# by filesystem_view. Fail closed if the native instruction changes or runs.
-FSSTAT_ASM = {
-    "x86_64": ("fsstat", "standalone.rs", "r", '''asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
- lateout("rcx")_,lateout("r11")_,options(nostack));'''),
-    "aarch64": ("base", "arch/syscall.rs", "out", '''asm!("svc 0", in("x8") number, inlateout("x0") a => out, in("x1") b,
-             in("x2") c, in("x3") d, in("x4") e, in("x5") f, options(nostack));'''),
+# Kani 0.69's initialization pass cannot lower even a stubbed or unreachable
+# inline-asm terminator. In the checker copy only, fail closed at that exact
+# instruction; the adapter and native number translation are unchanged.
+ARM_GATE = ("base", "arch/syscall.rs", "out", '''asm!("svc 0", in("x8") number, inlateout("x0") a => out, in("x1") b,
+             in("x2") c, in("x3") d, in("x4") e, in("x5") f, options(nostack));''')
+INIT_ASM = {
+    ("fsstat::filesystem_view", "x86_64"): [("fsstat", "standalone.rs", "r", '''asm!("syscall",inlateout("rax")n=>r,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,
+ lateout("rcx")_,lateout("r11")_,options(nostack));''')],
+    ("fsstat::filesystem_view", "aarch64"): [ARM_GATE],
+    ("posix::stat_compat", "x86_64"): [("posix", "posix.rs", "r", '''asm!("syscall", inlateout("rax") nr => r, in("rdi") a, in("rsi") b, in("rdx") c,
+            in("r10") d, in("r8") e, lateout("rcx") _, lateout("r11") _, options(nostack));''')],
+    ("posix::stat_compat", "aarch64"): [ARM_GATE],
+    ("postimer::callback::handle_operations", "x86_64"): [
+        ("postimer", "standalone.rs", "out", 'asm!("syscall",inlateout("rax")out,in("rdi")a,in("rsi")b,in("rdx")c,in("r10")d,lateout("rcx")_,lateout("r11")_,options(nostack));'),
+        ("postimer", "callback.rs", "", 'asm!("mov rsp, [{}]", "call {}", "ud2", in(reg) stack, sym serve, in("rdi") timer, options(noreturn));'),
+        ("postimer", "callback.rs", "", 'asm!("mov [{}], rsp", "call {}", "ud2", in(reg) stack, sym serve, in("rdi") timer, options(noreturn));'),
+    ],
+    ("postimer::callback::handle_operations", "aarch64"): [
+        ARM_GATE,
+        ("postimer", "callback.rs", "", 'asm!("ldr x9, [x1]", "mov sp, x9", "bl {}", "brk #1", sym serve, in("x0") timer, in("x1") stack, options(noreturn));'),
+        ("postimer", "callback.rs", "", 'asm!("mov x9, sp", "str x9, [x1]", "bl {}", "brk #1", sym serve, in("x0") timer, in("x1") stack, options(noreturn));'),
+    ],
 }
 
-
-def stage_fsstat_instruction(root, arch):
-    unit, file, result, instruction = FSSTAT_ASM[arch]
-    source = wrong_source(root, unit, file)
-    text = source.read_text()
-    at = unique_anchor(text, instruction)
-    refused = '{ ' + result + ' = unreachable!("filesystem_view must stub the native instruction"); }'
-    source.write_text(text[:at] + refused + text[at + len(instruction):])
-
-
 CLEANUP_DISPATCH = "((*node).run)((*node).arg);"
-STAGED = {"fsstat::filesystem_view", "thread_unit::cleanup_record"}
+STAGED = {name for name, _ in INIT_ASM} | {"thread_unit::cleanup_record"}
 
 
 def stage_bounded_boundary(root, name, arch):
-    if name == "fsstat::filesystem_view":
-        stage_fsstat_instruction(root, arch)
-    else:
+    for unit, file, result, instruction in INIT_ASM.get((name, arch), ()):
+        source = wrong_source(root, unit, file)
+        text = source.read_text()
+        at = unique_anchor(text, instruction)
+        trap = 'unreachable!("native instruction outside the bounded adapter")'
+        refused = '{ ' + result + ' = ' + trap + '; }' if result else trap
+        source.write_text(text[:at] + refused + text[at + len(instruction):])
+    if name == "thread_unit::cleanup_record":
         # Keep the actual pointer and argument expressions. Only the external
         # callback call is replaced, so Kani never invokes an arbitrary address.
         source = wrong_source(root, "thread_unit", "standalone.rs")
@@ -822,8 +908,9 @@ def stage_bounded_boundary(root, name, arch):
 
 def check_anchors():
     unique_anchor(wrong_source(ROOT, "thread_unit", "standalone.rs").read_text(), CLEANUP_DISPATCH)
-    for unit, file, _, instruction in FSSTAT_ASM.values():
-        unique_anchor(wrong_source(ROOT, unit, file).read_text(), instruction)
+    for entries in INIT_ASM.values():
+        for unit, file, _, instruction in entries:
+            unique_anchor(wrong_source(ROOT, unit, file).read_text(), instruction)
     for unit, file, right, _, harness, _ in ROWS + X86_ROWS:
         source = wrong_source(ROOT, unit, file)
         try:
@@ -889,7 +976,7 @@ def main():
             stage_bounded_boundary(place, name, args.arch)
             tree = place
         crate(place, tree / "crates", unit, vstd)
-        target = place / "target" if name == "fsstat::filesystem_view" and args.arch == "aarch64" else out / "target"
+        target = place / "target" if ARM_GATE in INIT_ASM.get((name, args.arch), ()) else out / "target"
         code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         done = "Complete - 1 successfully verified harnesses, 0 failures, 1 total." in log
@@ -916,7 +1003,7 @@ def main():
         crate(place, place / "crates", unit, vstd)
         # A changed dependency has the same package name as the original. Cargo can
         # reuse the original artifact when the copied sources have older timestamps.
-        target = place / "target" if (name == "fsstat::filesystem_view" and args.arch == "aarch64") or ".." in pathlib.Path(file).parts else out / "target"
+        target = place / "target" if ARM_GATE in INIT_ASM.get((name, args.arch), ()) or ".." in pathlib.Path(file).parts else out / "target"
         code, log = command(kani, place, target, harness)
         (place / "log").write_text(log)
         failed = ("0 successfully verified harnesses, 1 failures, 1 total" in log
