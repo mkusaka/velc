@@ -14,8 +14,9 @@ must reach the named line-byte assertion. No locks, allocation, external
 I/O, or runtime changes are introduced by the trial.
 
 The first proper selection (53284180579) stopped at a Verus `real` binding
-collision. Rename the local boolean; neither that run nor the rejected
-selection counts as a wrong-body refusal.
+collision. Later trials required an explicit `u8` pointer type and an
+unsafe block for the owned buffer view. The compile failures and the
+rejected selection are not refusals.
 
 Keep the proof-map entry unchanged until both native targets pass. Scope
 and trust remain the native toolchain, valid caller storage with exclusive

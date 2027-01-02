@@ -319,7 +319,7 @@ fn stream_setup() {
     }
     let at = usize::from(kani::any::<u8>() & 7);
     kani::assert(
-        crate::buffer::bounded_image::image(f.buffer())[at] == want[at],
+        crate::buffer::bounded_image::image(unsafe { f.buffer() })[at] == want[at],
         "setvbuf keeps live windows and configures only the offered backing",
     );
     kani::assert(
