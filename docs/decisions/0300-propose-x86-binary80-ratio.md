@@ -1,4 +1,4 @@
-# Use an exact ratio proposal for the short binary80 cut
+# 0300: Use an exact ratio proposal for the short binary80 cut
 
 **2027-01-02 · Adopted**
 

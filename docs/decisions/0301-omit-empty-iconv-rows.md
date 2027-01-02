@@ -1,6 +1,6 @@
-# Try omitting empty JIS and Korean iconv rows
+# 0301: Try omitting empty JIS and Korean iconv rows
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 Pinned musl's JIS X 0208 table has seven consecutive empty rows (8–14),
 and KS X 1001 has four empty rows (12–14 and 40). Omit only those rows.

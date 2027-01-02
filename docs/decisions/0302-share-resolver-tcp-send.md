@@ -1,6 +1,6 @@
-# Keep resolver TCP send setup inlined
+# 0302: Keep resolver TCP send setup inlined
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 The `getaddrinfo` attribution has no separate `send_parts` body even
 though DNS-over-TCP Fast Open and subsequent writes both use it. Try

@@ -312,3 +312,8 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0296 Preserve queue order through insque and remque](0296-queue-order.md) | Adopted | `insque` and `remque` keep the order of linear and circular queues, objects unchanged |
 | 2027-01-02 | [0297 Match the pinned calendar arithmetic at both archive entries](0297-pinned-calendar-arithmetic.md) | Adopted | `__month_to_secs` and `__year_to_secs` are proven against the branches of musl, objects unchanged |
 | 2027-01-02 | [0298 Refuse the wide key-search trials](0298-refuse-wide-key-search-trials.md) | Rejected | proven routes for `wcschr` and `wcsrchr` were up to 39 % slower on short scans |
+| 2027-01-02 | [0299 Prove the bounded wide length at the C entry](0299-bounded-wide-length.md) | Adopted | `wcsnlen` is proven to return the first NUL or the bound; a zero bound reads nothing |
+| 2027-01-02 | [0300 Use an exact ratio proposal for the short binary80 cut](0300-propose-x86-binary80-ratio.md) | Adopted | a direct quotient proposes the binary80 result on x86-64: `fscanf` and `sscanf` 968 B less, `strtold` 2,744 B |
+| 2027-01-02 | [0301 Try omitting empty JIS and Korean iconv rows](0301-omit-empty-iconv-rows.md) | Trial not adopted | tables without empty JIS and Korean rows: up to 1,688 B less on x86-64, but conversions up to 22.7 % slower |
+| 2027-01-02 | [0302 Keep resolver TCP send setup inlined](0302-share-resolver-tcp-send.md) | Trial not adopted | one shared DNS-over-TCP send body: 340 to 360 B more on AArch64, at most 40 B less on x86-64 |
+| 2027-01-03 | [0303 Run the bounded checks in parts](0303-split-bounded-jobs.md) | Adopted | the Kani jobs of CI run in parts: AArch64 50 to about 21 minutes, x86-64 25 to about 16 |
