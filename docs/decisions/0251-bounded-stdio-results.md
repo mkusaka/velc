@@ -1,6 +1,6 @@
-# Check native stdio adapter results
+# 0251: Check native stdio adapter results
 
-**2027-01-02 · Result checks**
+**2027-01-02 · Adopted**
 
 Start with stdio: the live step-127 map leaves several small delegates and
 unlocked metadata operations unchecked. Avoid treating a model of an

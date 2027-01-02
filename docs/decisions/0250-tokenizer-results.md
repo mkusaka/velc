@@ -1,6 +1,6 @@
-# Pending: Check the continuation cell at the tokenizer entries
+# 0250: Check the continuation cell at the tokenizer entries
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 Bind `strsep` and `strtok_r` to the checked scanner and to the same pointer cell the C implementation uses. A non-null first argument bypasses the initial cell load, so the first `strtok_r` call needs no initialized saved pointer. A null saved pointer needs only a read of the initialized cell, and does not borrow the delimiter or string. Only a non-null selected input writes the continuation.
 

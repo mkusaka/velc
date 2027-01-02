@@ -248,3 +248,22 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0232 Verify the reverse wide-character search entry](0232-wcsrchr-safety.md) | Adopted | `wcsrchr` reads through the words its caller lends. |
 | 2027-01-02 | [0233 Restore the step 127 entry checks](0233-entry-check-repairs.md) | Adopted | The isolated sort controls refuse for their own obligation, and a sort entry must name its record loan. |
 | 2027-01-02 | [0234 Model native delegate success without clobbering errno](0234-bounded-success-errno.md) | Adopted | A model of a callee writes errno and outputs only where the real callee does. |
+| 2027-01-02 | [0235 Do not outline the shared x86 decimal high-half product](0235-outline-x86-decimal-high-half.md) | Trial, not adopted | Sharing the high-half product saves bytes but slows x86-64 decimal conversion. |
+| 2027-01-02 | [0236 Keep the 128-bit product inline in x86 decimal conversion](0236-outline-x86-decimal-wide-product.md) | Trial, not adopted | Sharing the 128-bit product does not pay either. |
+| 2027-01-02 | [0237 Keep the suppressed float integer check inline](0237-suppressed-float-check.md) | Trial, not adopted | The check of suppressed float assignments stays inline. |
+| 2027-01-02 | [0238 Keep the x86 narrow numeric fallback in its current body](0238-split-x86-numeric-ratio.md) | Trial, not adopted | The x86-64 ratio fallback stays in its body. |
+| 2027-01-02 | [0239 Measure generated x86 numeric unwind data separately](0239-x86-strtod-unwind-tables.md) | Trial, not adopted | Generated unwind data of the x86-64 `strtod` unit, measured apart. |
+| 2027-01-02 | [0240 Do not outline special-word scanning for every source](0240-share-all-scan-words.md) | Trial, not adopted | One outlined loop for infinity and NaN slows string input. |
+| 2027-01-02 | [0241 Keep the FILE scanner's special-word reads inline](0241-share-file-scan-words.md) | Trial, not adopted | The same only for FILE input is refused too. |
+| 2027-01-02 | [0242 Share the inline scanf keyword loop](0242-pack-scan-words.md) | Adopted | Infinity and NaN share one inline loop in `scanf`. |
+| 2027-01-02 | [0243 Keep the printf string view inline](0243-outline-printf-string-view.md) | Trial, not adopted | The two `%s` paths keep their own view. |
+| 2027-01-02 | [0244 Do not outline the x86 printf string view](0244-outline-x86-printf-string-view.md) | Trial, not adopted | The same only on x86-64 is refused too. |
+| 2027-01-02 | [0245 Keep the escaped-percent run inline on Arm](0245-outline-printf-percents.md) | Trial, not adopted | The run of doubled percent signs stays inline on Arm. |
+| 2027-01-02 | [0246 Reject the wide case palette with a lower-bound-only search](0246-pack-wide-case-lower-bound.md) | Trial, not adopted | A palette with a lower-bound search delays class matches. |
+| 2027-01-02 | [0247 Share wide case deltas without changing the interval search](0247-pack-wide-case-deltas.md) | Adopted | The wide case table shares its deltas and keeps the early hit. |
+| 2027-01-02 | [0248 Check the loads in bounded and terminated substring search](0248-substring-search-results.md) | Adopted | `strstr` and `strcasestr` have full results; `memmem` stays partial. |
+| 2027-01-02 | [0249 Carry UTC conversion and errno effects through the C entries](0249-utc-calendar-results.md) | Adopted | `gmtime_r` and `timegm` have full results with their errno effects. |
+| 2027-01-02 | [0250 Check the continuation cell at the tokenizer entries](0250-tokenizer-results.md) | Adopted | `strsep` and `strtok_r` have full results with the continuation cell. |
+| 2027-01-02 | [0251 Check native stdio adapter results](0251-bounded-stdio-results.md) | Adopted | Ten small stdio names are checked completely by Kani. |
+| 2027-01-02 | [0252 Check native signal mask and single-call adapters](0252-bounded-signal-adapters.md) | Adopted | Seven signal and mask adapters are checked completely by Kani. |
+| 2027-01-02 | [0253 Check native filesystem view and directory-descriptor results](0253-bounded-filesystem-views.md) | Adopted | Three filesystem and descriptor wrappers are checked completely by Kani. |

@@ -1,9 +1,9 @@
-# Share wide case deltas without changing the interval search
+# 0247: Share wide case deltas without changing the interval search
 
-**2027-01-02 · Adopted for handoff**
+**2027-01-02 · Adopted**
 
 Keep the two-bound search and return on the first containing interval.
-The [lower-bound-only trial](pending-pack-wide-case-deltas.md) lowered
+The [lower-bound-only trial](0246-pack-wide-case-lower-bound.md) lowered
 size but delayed a UTF-8 class match. Store a u16 mask and two byte
 indices per property; the case-delta palette occupies 1,024 bytes, and
 properties are decoded after a hit. The pinned generator checks the

@@ -1,4 +1,4 @@
-# Keep the escaped-percent run inline on Arm
+# 0245: Keep the escaped-percent run inline on Arm
 
 **2027-01-02 · Trial, not adopted**
 

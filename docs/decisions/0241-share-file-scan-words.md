@@ -1,8 +1,8 @@
-# Keep the FILE scanner's special-word reads inline
+# 0241: Keep the FILE scanner's special-word reads inline
 
 **2027-01-02 · Trial, not adopted**
 
-The [all-source trial](pending-share-all-scan-special-words.md) hurt string
+The [all-source trial](0240-share-all-scan-words.md) hurt string
 scanning. Specialize the same loop only for the buffered FILE source:
 keep strings on the inline path and share a cold slice loop for `inf`
 and `nan` in FILE input. Test the actual buffered special words, not

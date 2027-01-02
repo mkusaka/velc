@@ -1,4 +1,4 @@
-# Do not outline special-word scanning for every source
+# 0240: Do not outline special-word scanning for every source
 
 **2027-01-02 · Trial, not adopted**
 

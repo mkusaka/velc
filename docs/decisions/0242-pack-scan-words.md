@@ -1,9 +1,9 @@
-# Share the inline scanf keyword loop
+# 0242: Share the inline scanf keyword loop
 
-**2027-01-02 · Adopted for handoff**
+**2027-01-02 · Adopted**
 
-The [all-source](pending-share-all-scan-special-words.md) and
-[FILE-only](pending-share-file-scan-special-words.md) outline trials
+The [all-source](0240-share-all-scan-words.md) and
+[FILE-only](0241-share-file-scan-words.md) outline trials
 reduced the FILE link but slowed special values. Keep the loop inline.
 Select a little-endian keyword once and take its next byte from the low
 end of the word. Both words use the same executing loop for each source.

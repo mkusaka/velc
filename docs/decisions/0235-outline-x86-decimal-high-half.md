@@ -1,4 +1,4 @@
-# Do not outline the shared x86 decimal high-half product
+# 0235: Do not outline the shared x86 decimal high-half product
 
 **2027-01-02 · Trial, not adopted**
 

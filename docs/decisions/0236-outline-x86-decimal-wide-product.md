@@ -1,8 +1,8 @@
-# Keep the 128-bit product inline in x86 decimal conversion
+# 0236: Keep the 128-bit product inline in x86 decimal conversion
 
 **2027-01-02 · Trial, not adopted**
 
-After the [high-half outline](pending-outline-x86-decimal-high-half.md),
+After the [high-half outline](0235-outline-x86-decimal-high-half.md),
 try sharing its smaller `scaled::wide` product instead. The value, carry
 operations, format policies and Arm attributes are unchanged. This puts
 calls around products even within a single-width link.

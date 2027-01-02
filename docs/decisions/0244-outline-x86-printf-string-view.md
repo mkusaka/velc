@@ -1,8 +1,8 @@
-# Do not outline the x86 printf string view
+# 0244: Do not outline the x86 printf string view
 
 **2027-01-02 · Trial, not adopted**
 
-Revisit the [all-target outline](pending-outline-printf-string-view.md)
+Revisit the [all-target outline](0243-outline-printf-string-view.md)
 only on x86-64. Keep the old Arm attribute and the same `word` pointer
 contract, precision limit and NULL representation. Arm `stdio.o` is
 byte-identical under the pinned build.
