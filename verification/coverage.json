@@ -839,9 +839,7 @@
     "symbols": [
       "stdin",
       "stdout",
-      "stderr",
-      "fileno",
-      "fileno_unlocked"
+      "stderr"
     ],
     "classification": "unverified",
     "anchors": [],
@@ -11479,23 +11477,24 @@
     "remaining": "No full-domain accuracy claim; the pinned intermediate csqrtl binary64 narrowing remains visible."
   },
   {
+    "symbols": ["feof", "feof_unlocked", "_IO_feof_unlocked", "ferror", "ferror_unlocked",
+      "_IO_ferror_unlocked", "clearerr", "clearerr_unlocked", "fileno", "fileno_unlocked"],
+    "classification": "unverified",
+    "anchors": [],
+    "property": "Native Kani checks exact flags, the descriptor or EBADF, and the stream and errno frames on the actual raw and admitted locking routes. Native ELF checks the unlocked spellings against the locking owners.",
+    "trust": "Live initialized FILE metadata, a modeled current TID, no peer interaction during the call, and elided, initially free or recursively owned locking. No buffer bytes or backend transfers are used.",
+    "remaining": "No contended admission, concurrent FILE-state, lifetime or termination proof."
+  },
+  {
     "symbols": [
-      "_IO_feof_unlocked",
-      "_IO_ferror_unlocked",
       "_IO_getc",
       "_IO_getc_unlocked",
       "_IO_putc",
       "_IO_putc_unlocked",
       "__fgetwc_unlocked",
       "__fputwc_unlocked",
-      "clearerr",
-      "clearerr_unlocked",
       "dprintf",
       "fclose",
-      "feof",
-      "feof_unlocked",
-      "ferror",
-      "ferror_unlocked",
       "fflush",
       "fflush_unlocked",
       "fgetc_unlocked",

@@ -10,7 +10,7 @@ use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref};
 
 #[cfg(kani)]
 #[path = "../../../verification/bounded/stdio.rs"]
-mod bounded;
+pub(super) mod bounded;
 
 verus! {
 pub(crate) const FLAG_OFFSET: usize = 16;

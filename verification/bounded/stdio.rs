@@ -269,6 +269,89 @@ fn frame(f: &File, expected: Metadata, before: i32) {
     assert!(unsafe { calls::ERRNO } == before);
 }
 
+static mut STATUS_ERRNO_LOOKUPS: usize = 0;
+
+pub(crate) unsafe extern "C" fn status_errno() -> *mut i32 {
+    unsafe { STATUS_ERRNO_LOOKUPS += 1 };
+    calls::errno_pointer()
+}
+
+pub(crate) fn check_status_entries(tid: u32) -> bool {
+    let (f, cursors, flags, mut metadata) = symbolic_file();
+    let (op, raw, path, before): (u8, bool, u8, i32) = kani::any();
+    let op = op % 4;
+    let path = path % 3;
+    let entered = !raw && path != 0;
+    if entered {
+        crate::stream_lock::end_elision();
+        metadata.lock = if path == 1 {
+            (0, 0)
+        } else {
+            let waiters = if kani::any() { 0x8000_0000 } else { 0 };
+            (tid | waiters, metadata.lock.1.max(1))
+        };
+        crate::stream_lock::bounded_frame::seed(&f.lock, metadata.lock);
+    }
+    let p = ptr::from_ref(&f).cast();
+    let fd = metadata.cells[0];
+    let bad_fd = op == 3 && fd < 0;
+    unsafe {
+        STATUS_ERRNO_LOOKUPS = 0;
+        calls::ERRNO = before;
+        let r = match (op, raw) {
+            (0, false) => feof(p),
+            (0, true) => __velc_raw_feof(p),
+            (1, false) => ferror(p),
+            (1, true) => __velc_raw_ferror(p),
+            (2, false) => {
+                clearerr(p);
+                0
+            }
+            (2, true) => {
+                __velc_raw_clearerr(p);
+                0
+            }
+            (_, false) => fileno(p),
+            (_, true) => __velc_raw_fileno(p),
+        };
+        let expected_result = match op {
+            0 => i32::from(flags & F_EOF != 0),
+            1 => i32::from(flags & F_ERR != 0),
+            2 => 0,
+            _ if bad_fd => -1,
+            _ => fd,
+        };
+        let expected_flags = if op == 2 {
+            flags & !(F_EOF | F_ERR)
+        } else {
+            flags
+        };
+        kani::assert(
+            r == expected_result,
+            "stdio status returns the observed flag or descriptor",
+        );
+        kani::assert(
+            f.flags.get() == expected_flags,
+            "stdio status preserves all other flag bits",
+        );
+        kani::assert(
+            STATUS_ERRNO_LOOKUPS == usize::from(bad_fd),
+            "stdio status accesses errno only on descriptor failure",
+        );
+        let i = usize::from(kani::any::<u8>() & 7);
+        kani::assert(
+            crate::buffer::bounded_image::image(f.buffer())[i] == cursors[i],
+            "stdio status preserves every cursor and backing word",
+        );
+        kani::assert(
+            calls::ERRNO == if bad_fd { EBADF } else { before },
+            "stdio status records EBADF on descriptor failure and otherwise preserves errno",
+        );
+    }
+    frame(&f, metadata, if bad_fd { EBADF } else { before });
+    entered
+}
+
 #[kani::proof]
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn unread_window() {
