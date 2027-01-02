@@ -144,7 +144,8 @@ const fn wide(a: u128, b: u128) -> (u128, u128) {
 }
 /// The high half of a product of 256-bit numbers as low and high word, and
 /// whether the low half is not zero.
-#[inline(always)]
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
 const fn high_half(a: (u128, u128), b: &[u64; 4]) -> (u128, u128, bool) {
     let b = (join(b[0], b[1]), join(b[2], b[3]));
     let (r0, c0) = wide(a.0, b.0);
