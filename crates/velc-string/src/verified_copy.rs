@@ -62,6 +62,7 @@ unsafe fn put(d: *mut u8, i: usize, b: u8, Tracked(md): Tracked<&mut Extent<u8>>
 #[inline(always)]
 unsafe fn pad_at(start: *mut u8, n: usize, Ghost(from): Ghost<int>, Tracked(md): Tracked<&mut Extent<u8>>)
     requires 0 < n, 0 <= from, from + n <= old(md).image().len(), start == place(old(md).start(), from),
+        start@.addr + n as int <= usize::MAX,
     ensures final(md).start() == old(md).start(), final(md).image().len() == old(md).image().len(),
         forall |k: int| 0 <= k < final(md).image().len() ==>
           #[trigger] final(md).image()[k] == if from <= k < from + n { Some(0u8) } else { old(md).image()[k] }
@@ -101,6 +102,11 @@ unsafe fn put_zeros(d: *mut u8, from: usize, end: usize, Tracked(md): Tracked<&m
           #[trigger] final(md).image()[k] == if from <= k < end { Some(0u8) } else { old(md).image()[k] }
 {
     let start = element(d, from, Tracked(&*md));
+    proof {
+        md.bytes_of();
+        assert(start@.addr == d@.addr + from);
+        assert(start@.addr + (end - from) as int <= usize::MAX);
+    }
     unsafe { pad_at(start, end-from, Ghost(from as int), Tracked(md)) };
 }
 
