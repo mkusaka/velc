@@ -290,30 +290,7 @@ fn kind(name: &[u8]) -> Option<u8> {
     if name.is_empty() {
         return Some(UTF8);
     }
-    let names: &[(&[u8], u8)] = &[
-        (b"utf8", UTF8),
-        (b"char", UTF8),
-        (b"wchart", WCHAR),
-        (b"ucs2be", UCSBE),
-        (b"ucs2le", UCSLE),
-        (b"ucs2", UCS),
-        (b"utf16be", U16BE),
-        (b"utf16le", U16LE),
-        (b"utf16", U16),
-        (b"utf32be", U32BE),
-        (b"ucs4be", U32BE),
-        (b"utf32le", U32LE),
-        (b"ucs4le", U32LE),
-        (b"utf32", U32),
-        (b"ucs4", U32),
-        (b"ascii", ASCII),
-        (b"usascii", ASCII),
-        (b"iso646", ASCII),
-        (b"iso646us", ASCII),
-        (b"iso88591", LATIN1),
-        (b"latin1", LATIN1),
-    ];
-    name_proof::canonical(names, name).or_else(|| name_proof::canonical(&pages::NAMES, name))
+    name_proof::canonical(&pages::NAMES, name)
 }
 fn generic(k: u8) -> bool {
     matches!(k, U16 | U32 | UCS)
