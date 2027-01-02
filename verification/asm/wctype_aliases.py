@@ -5,10 +5,14 @@ from collections import defaultdict
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 
 from elf import defined_export, refuse
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+from archive_check import EXEC, Elf  # noqa: E402
 
 COLLATION = {'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l'}
 HOSTED_STRINGS = {'stpcpy': '__stpcpy', 'stpncpy': '__stpncpy', 'strchrnul': '__strchrnul', 'memrchr': '__memrchr'}
@@ -59,6 +63,29 @@ def entry(symbols, name, pairs):
     return location
 
 
+def archive_body(path, place):
+    # The splitter deliberately puts strong public and private allocator names
+    # in separate members. Use the independent archive reader to compare code.
+    member, section, at, size = place
+    _, sep, name = member.rpartition('(')
+    if not sep or not name.endswith(')'):
+        raise ValueError(f'invalid archive member location: {member}')
+    name = name.removesuffix(')')
+    obj = Elf(subprocess.check_output(['ar', 'p', path, name], timeout=30), name)
+    text = obj.sections[int(section)]
+    if not text.flags & EXEC or at + size > len(text.data):
+        raise ValueError(f'{name} has no complete executable symbol span')
+    relas = tuple((off - at, kind, obj.symbols[symbol], addend)
+                  for off, symbol, kind, addend in sorted(obj.relocations[int(section)])
+                  if at <= off < at + size)
+    return obj.machine, text.data[at:at + size], relas
+
+
+def same_allocator_copy(first, second):
+    if first != second:
+        raise ValueError('reallocarray archive copies differ in code or relocations')
+
+
 def check(path, dynamic, pairs):
     with path.open('rb') as f:
         head = f.read(18)
@@ -72,7 +99,14 @@ def check(path, dynamic, pairs):
     dyn = read_symbols(path, '.dynsym', names) if dynamic else None
     for alias, body in pairs.items():
         target = entry(static, body, pairs)
-        if entry(static, alias, pairs) != target or dynamic and entry(dyn, alias, pairs) != target:
+        public = entry(static, alias, pairs)
+        if alias == 'reallocarray' and not dynamic:
+            code = archive_body(path, public)
+            same_allocator_copy(code, archive_body(path, target))
+            refuse(lambda: same_allocator_copy(code, archive_body(path, entry(static, '__fstat', pairs))),
+                   'reallocarray archive copies differ in code or relocations')
+            continue
+        if public != target or dynamic and entry(dyn, alias, pairs) != target:
             raise ValueError(f'{alias} has a different ELF entry than {body}')
         if dynamic and body not in PRIVATE and entry(dyn, body, pairs) != target:
             raise ValueError(f'dynamic {body} has a different ELF entry than its checked body')

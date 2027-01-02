@@ -17,5 +17,11 @@ The mathematical size product gives musl's overflow decision without
 introducing a division into the model. Check the real reallocarray entry's
 zero-size and normal delegation, all allocator reply words and errno,
 plus overflow before any delegate call. The allocator itself is outside
-this adapter's claim. The normal native toolchain and foreign-boundary
-assumptions in `verification/README.md` and `docs/assumptions.md` apply.
+this adapter's claim. Native asm run 53290673775 refused the first
+archive identity check: the strong allocator entry and its private body
+are deliberately split into two copies for interposition. Check the
+actual executable bytes and relocations of both archive spans using the
+independent archive reader, and refuse a wrong private body. In the DSO
+still require the same entry address. The normal native toolchain and
+foreign-boundary assumptions in `verification/README.md` and
+`docs/assumptions.md` apply.
