@@ -41,3 +41,37 @@ fn close_flags() {
         assert!(calls::ERRNO == error.unwrap_or(before));
     }
 }
+
+static mut DESCRIPTOR_REQUEST: Option<(i32, i32)> = None;
+static mut DESCRIPTOR_REPLY: (i32, i32, i32) = (0, 0, 0);
+
+unsafe extern "C" fn descriptor_flag(fd: c_int, cmd: c_int) -> c_int {
+    unsafe {
+        let previous = DESCRIPTOR_REQUEST;
+        let (result, before, after) = DESCRIPTOR_REPLY;
+        assert!(previous.is_none() && calls::ERRNO == before);
+        DESCRIPTOR_REQUEST = Some((fd, cmd));
+        calls::ERRNO = after;
+        result
+    }
+}
+
+// musl src/legacy/isastream.c asks F_GETFD, which consumes no vararg.
+#[kani::proof]
+#[kani::stub(fcntl, descriptor_flag)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn stream_descriptor() {
+    let (fd, before, after, reply): (i32, i32, i32, i32) = kani::any();
+    unsafe {
+        DESCRIPTOR_REPLY = (reply, before, after);
+        calls::ERRNO = before;
+    }
+    let got = isastream(fd);
+    let request = unsafe { DESCRIPTOR_REQUEST };
+    kani::assert(
+        request == Some((fd, 1)),
+        "isastream asks only for descriptor flags",
+    );
+    assert!(got == if reply < 0 { -1 } else { 0 });
+    assert!(unsafe { calls::ERRNO } == after);
+}

@@ -57,7 +57,7 @@ velc-alloc/src/pool.rs	acquire	tier.hot[0]	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-base/src/arch/mod.rs	pause	-	dmb ish (AArch64)	1	full barrier	-	-	-	-	-	-	-	-	-
 velc-base/src/vdso.rs	init	CLOCK	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-base/src/vdso.rs	clock_gettime	CLOCK	load	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-intparse/src/standalone.rs	store_digit	slot	store	1	Relaxed	-	-	-	-	-	-	-	-	-
+velc-intparse/src/standalone.rs	store_digit	slot	store	1	Relaxed	-	-	-	-	-	-	-	results:bounded intparse::encode_l64 (serial prefix and tail)	-
 velc-lock/src/seen.rs	exchange	a	compare_exchange	1	$order/Relaxed	-	-	-	-	-	-	-	-	-
 velc-lock/src/seen.rs	exchange_weak	a	compare_exchange_weak	1	$order/Relaxed	-	-	-	-	-	-	-	-	-
 velc-lock/src/seen.rs	swap	a	swap	1	$order	-	-	-	-	-	-	-	-	-
@@ -114,10 +114,10 @@ velc-mb/src/locale_ext.rs	current	selected()	load	1	Relaxed	-	-	-	-	-	-	-	result
 velc-mb/src/locale_ext.rs	effective_utf	ctype	load	1	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_answers (one category map)	-
 velc-mb/src/locale_ext.rs	__newlocale	DEFAULTS_READY	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mb/src/locale_ext.rs	__newlocale	DEFAULTS_READY	store	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-mb/src/locale_ext.rs	__uselocale	selected()	load	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-mb/src/locale_ext.rs	__uselocale	selected()	swap	1	Relaxed	-	-	-	-	-	-	-	-	-
-velc-mb/src/locale_ext.rs	__uselocale	selected()	swap	2	Relaxed	-	-	-	-	-	-	-	-	-
-velc-mb/src/locale_map.rs	published	place	load	1	Relaxed	-	-	-	-	-	-	-	-	-
+velc-mb/src/locale_ext.rs	__uselocale	selected()	load	1	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_lifetimes (query keeps selector)	-
+velc-mb/src/locale_ext.rs	__uselocale	selected()	swap	1	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_lifetimes (global selector and old value)	-
+velc-mb/src/locale_ext.rs	__uselocale	selected()	swap	2	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::locale_lifetimes (local selector and old value)	-
+velc-mb/src/locale_map.rs	published	place	load	1	Relaxed	-	-	-	-	-	-	-	results:bounded locale_ext::duplicate_locale (one category pointer at a time)	-
 velc-mb/src/locale_map.rs	find	NAMED	store	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mem/src/lib.rs	remembered	LEVEL	load	1	Relaxed	-	-	-	-	-	-	-	-	-
 velc-mem/src/lib.rs	remember	LEVEL	store	1	Relaxed	-	-	-	-	-	-	-	-	-
