@@ -1,6 +1,6 @@
-# Bound the forward branches of three AArch64 quad entries
+# 0225: Bound the forward branches of three AArch64 quad entries
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 After the six straight-line quad leaves, the next native family gains
 three Arm termination rows: `__fpclassifyl`, `fminl` and `fmaxl`. This
