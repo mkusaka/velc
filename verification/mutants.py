@@ -3632,6 +3632,7 @@ X86_64_ROWS = [
     ("strtod", "lib.rs", "scale_coefficient", "let sticky=more || (i!=0 && cut_words(d,skipped).1);", "let sticky=more;"),
     ("strtod", "lib.rs", "scale_window", "(w,shift,more)\n}", "(w,shift,false)\n}"),
     ("strtod", "scaled.rs", "normal_bits", "((e+1023) as u64)", "((e+1022) as u64)"),
+    ("strtod", "binary80_ring.rs", "scan_parts", "if sign == b'-' { -scale } else { scale }", "if sign == b'-' { scale } else { -scale }"),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{false}"),
     ("strtod", "lib.rs", "strict_exp", "{strict&&marker==next}", "{marker==next}"),
     # One rounding of a hexadecimal long double: the tail is a bit below the integer part.

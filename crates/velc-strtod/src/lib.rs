@@ -58,7 +58,8 @@ spec fn mag_value(a:Seq<u8>,start:int,end:int)->int
 #[inline(always)]
 fn exponent_digits(s:&[u8],start:usize)->(r:(i64,usize))
     requires start<=s@.len()
-    ensures start<=r.1<=s@.len(), r.1<s@.len() ==> !dec_byte(s@[r.1 as int]),
+    ensures start<=r.1<=s@.len(), 0<=r.0<=0x1_0000_0000i64,
+        r.1<s@.len() ==> !dec_byte(s@[r.1 as int]),
         forall|i:int|start<=i<r.1 ==> dec_byte(#[trigger] s@[i]),
         r.0 == if mag_value(s@,start as int,r.1 as int)>0x1_0000_0000int
                        {0x1_0000_0000int}else{mag_value(s@,start as int,r.1 as int)}

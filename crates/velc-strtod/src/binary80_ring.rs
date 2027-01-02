@@ -4,12 +4,15 @@ use super::{
     __errno_location, __velc_dec80_early_overflow, __velc_dec80_short, J, Num, Result80,
     number_or_special, parse, reduced_x87_precision,
 };
-use crate::float_parse::{CompactSource, Units};
+use crate::float_parse::{CompactSource, Units, exponent_digits, observed};
+#[cfg(verus_keep_ghost)]
+use crate::float_parse::{dec_byte, mag_value};
 use crate::limbs::{
     LIMBS,
     words::{self, Cut80, Decimal80},
 };
 use core::mem::MaybeUninit;
+use vstd::prelude::*;
 
 unsafe extern "C" {
     fn __velc_ring_round80(
@@ -73,6 +76,42 @@ pub(super) fn bounded(bytes: &(impl Units + ?Sized), strict: bool) -> (Result80,
     (r, 0, a.end, 0)
 }
 
+verus! {
+/// Read the exact significant span and optional scale in the rewritten token.
+fn scan_parts(bytes: &[u8], first: usize) -> (r: Result<(usize, i64), i32>)
+    requires first <= bytes@.len(),
+    ensures match r {
+        Ok((last, scale)) => {
+            let s = bytes@;
+            first < last <= s.len() &&
+            (forall |i: int| first <= i < last ==> dec_byte(#[trigger] s[i])) &&
+            if last == s.len() { scale == 0 } else {
+                let sign = if last + 1 < s.len() { s[last as int + 1] } else { 0u8 };
+                let start = last as int + if sign == 43 || sign == 45 { 2int } else { 1int };
+                let mag = mag_value(s, start, s.len() as int);
+                let cap = if mag > 0x1_0000_0000int { 0x1_0000_0000int } else { mag };
+                s[last as int] == 101 && start < s.len() &&
+                    (forall |j: int| start <= j < s.len() ==> dec_byte(#[trigger] s[j])) &&
+                    scale as int == if sign == 45 { -cap } else { cap }
+            }
+        },
+        Err(e) => e == 0 || e == 22,
+    },
+{
+    let (_, last) = exponent_digits(bytes, first);
+    if last == first { return Err(22); }
+    if last == bytes.len() { return Ok((last, 0)); }
+    if observed(bytes, last) != b'e' { return Err(22); }
+    let sign_at = last + 1;
+    let sign = if sign_at < bytes.len() { observed(bytes, sign_at) } else { 0 };
+    let start = if sign == b'+' || sign == b'-' { sign_at + 1 } else { sign_at };
+    let (scale, end) = exponent_digits(bytes, start);
+    if end == start { return Err(0); }
+    if end != bytes.len() { return Err(22); }
+    Ok((last, if sign == b'-' { -scale } else { scale }))
+}
+}
+
 /// The scanner has already consumed the item and rewritten the significand
 /// as decimal digits followed by an optional `e` and signed scale.
 #[inline(never)]
@@ -96,22 +135,11 @@ pub(super) fn scan_bounded(
         None => return invalid,
         _ => {}
     }
-    let (_, last) = crate::float_parse::exponent_digits(bytes, first);
-    if last == first {
-        return invalid;
-    }
-    let (scale, end) = if bytes.get(last) == Some(&b'e') {
-        let (scale, end) = crate::float_parse::exp(bytes, last);
-        if end == last {
-            return (Result80::from_parts(0, 0, false), 0, 0, 0);
-        }
-        (scale, end)
-    } else {
-        (0, last)
+    let (last, scale) = match scan_parts(bytes, first) {
+        Ok(parts) => parts,
+        Err(err) => return (Result80::from_parts(0, 0, false), err, 0, 0),
     };
-    if end != bytes.len() {
-        return invalid;
-    }
+    let end = bytes.len();
     let a = Num {
         n: super::Big::zero(),
         negative,

@@ -22,4 +22,21 @@ full scanf composition or a measured size saving yet.
 The initial x86-64 attribution (53295602345), verification (53295610098)
 and scan80 suite (53295617954) failed. Fix the helper paths to use the
 x86-64 `float_parse` module and format the new function according to the
-crate's lint rules before rerunning.
+crate's lint rules before rerunning. X86-64 attribution 53296196483
+saves 856 B in both `fscanf` and `sscanf` layouts (text −864 B, read-only
+and its unwind subset +8 B). The 1,355 B bounded text parser leaves the
+scanner links; the new fallback is 472 B, and the 988 B normalizer and
+1,171 B compact path stay. `strtod` and `wcstod` are unchanged in the
+section buckets; `strtold` loses 192 text bytes. Pinned musl sizes did
+not change. Revised x86-64 verify 53296203984 passed. All 3,314 source-map
+verdict classes and assumptions match; 33 explanatory rows differ.
+
+The initial x86-64 pair 53296665077 passed the 1,152 window records,
+owned PIE, exact-IEEE and 16 KiB stack tests, and 1,200 shipped corpus
+inputs with existing exclusions. Four timing rows missed both limits:
+short `sscanf` default in both thread counts (up to +5.09%/+1.863 ns)
+and narrow `sscanf` alternate in both counts (up to +8.40%/+12.942 ns).
+The extended fallback rows met the joint gate. Give the scanner its
+own checked suffix reader instead of calling the generic exponent
+helper. State the exact digit bounds and signed scale, and reverse the
+sign in the wrong version.
