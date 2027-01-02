@@ -302,4 +302,6 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0286 Native number adapters](0286-bounded-number-adapters.md) | Adopted | `difftime`, `l64a` and `reallocarray` checked completely by Kani |
 | 2027-01-02 | [0287 Native stdio position adapters](0287-bounded-stdio-positioning.md) | Adopted | `fseek`, `ftell`, `fgetpos` and `fsetpos` hand over the exact operands and errno |
 | 2027-01-02 | [0288 Native setvbuf buffer setup](0288-bounded-stdio-setup.md) | Trial not adopted | Kani's pointer addition does not carry into the object bits; velc agrees with musl; harness withdrawn, `setvbuf` not promoted |
-| 2027-01-02 | [0289 Check the no-op C++ finalizer entry](0289-cxa-finalize-frame.md) | Adopted | `__cxa_finalize` is one return instruction in every library |
+| 2027-01-02 | [0289 Check the no-op C++ finalizer entry](0289-cxa-finalize-frame.md) | Adopted | `__cxa_finalize` is one return instruction in the archive and the owned interpreter |
+| 2027-01-02 | [0290 Bind the scalar column width to musl's unsigned tests](0290-scalar-column-width.md) | Adopted | `wcwidth` is proven for every word, including negative ones, objects unchanged |
+| 2027-01-02 | [0291 Prove the bound and result of wcswidth](0291-bounded-column-width.md) | Adopted | `wcswidth` is proven at its C entry; a sum above `INT_MAX` stays -1 |
