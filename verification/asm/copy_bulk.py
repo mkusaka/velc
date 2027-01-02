@@ -10,8 +10,8 @@ from elf import locate
 
 SOURCE_DIR = Path(__file__).resolve().parents[2] / 'crates/velc-mem/src'
 SOURCES = {
-    'raw.rs': '1f12757fdee8cc2593509a29ad318384bfad9e1ab906531021876b4c3ea152c2',
-    'raw_aarch64.rs': '711615b294aaa242efcd579e6db306d3780ec0ad32715f56c4959b032b8d0334',
+    'raw.rs': '483c26f933f3cf1419b1c361ca18091d1ce927eaa82ab63958aa3dc51879a4fd',
+    'raw_aarch64.rs': '6bd88298de242979787662f6881c2b1d7d76b4e80b2530f57c8cfbd88ae226ed',
 }
 # Inspected in the native owned DSOs; the ARM block includes tail-address
 # setup and both local branch targets. These are not hashes of whole entries.

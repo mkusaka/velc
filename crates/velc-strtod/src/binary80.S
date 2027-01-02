@@ -1,17 +1,19 @@
-.section .text.strtold,"ax",@progbits
-.hidden __velc_strtold80
-.globl strtold, strtold_l
-.type strtold,@function
-strtold:
+// The narrow and the wide text entry: `body` converts or leaves a hexadecimal plan in the frame.
+.macro velc_text80 entry, body
+.section .text.\entry,"ax",@progbits
+.hidden \body
+.globl \entry
+.type \entry,@function
+\entry:
 .cfi_startproc
     // The default textual hex plan returns ST0 directly from the shared stage.
 .if {compat_early_overflow}
     sub rsp,56
 .cfi_adjust_cfa_offset 56
     mov rdx,rsp
-    call __velc_strtold80
+    call \body
     test edx,edx
-    js .Ltext_hex80
+    js .Ltext_hex80_\entry
     mov [rsp],rax
     mov [rsp+8],dx
     fld tbyte ptr [rsp]
@@ -19,7 +21,7 @@ strtold:
     add rsp,56
 .cfi_adjust_cfa_offset -56
     ret
-.Ltext_hex80:
+.Ltext_hex80_\entry:
 .cfi_restore_state
     mov rsi,[rsp]
     mov edi,[rsp+8]
@@ -31,16 +33,16 @@ strtold:
     call __velc_hexfloat
     mov rdi,[rsp+32]
     test rdi,rdi
-    jz .Ltext_return80
+    jz .Ltext_return80_\entry
     mov rax,[rsp+24]
     mov [rdi],rax
-.Ltext_return80:
+.Ltext_return80_\entry:
     add rsp,56
 .cfi_adjust_cfa_offset -56
 .else
     sub rsp,24
 .cfi_adjust_cfa_offset 24
-    call __velc_strtold80
+    call \body
     mov [rsp],rax
     mov [rsp+8],dx
     fld tbyte ptr [rsp]
@@ -49,8 +51,12 @@ strtold:
 .endif
     ret
 .cfi_endproc
-.size strtold, .-strtold
+.size \entry, .-\entry
+.endm
+velc_text80 strtold, __velc_strtold80
+velc_text80 wcstold, __velc_wcstold80
 .section .text.strtold_l,"ax",@progbits
+.globl strtold_l
 .type strtold_l,@function
 strtold_l:
 .cfi_startproc
@@ -141,24 +147,6 @@ __velc_dec80_stage:
     ret
 .cfi_endproc
 .size __velc_dec80_stage, .-__velc_dec80_stage
-.section .note.GNU-stack,"",@progbits
-.section .text.wcstold,"ax",@progbits
-.hidden __velc_wcstold80
-.globl wcstold
-.type wcstold,@function
-wcstold:
-.cfi_startproc
-    sub rsp,24
-.cfi_adjust_cfa_offset 24
-    call __velc_wcstold80
-    mov [rsp],rax
-    mov [rsp+8],dx
-    fld tbyte ptr [rsp]
-    add rsp,24
-.cfi_adjust_cfa_offset -24
-    ret
-.cfi_endproc
-.size wcstold,.-wcstold
 .section .note.GNU-stack,"",@progbits
 .section .text.__velc_dec80_radix_seed,"ax",@progbits
 .hidden __velc_dec80_radix_seed

@@ -238,8 +238,9 @@ SPEC_HELPERS = {
     ("velc-mem", "compare"): ("eq odd_bits absent hit", "5e5a85fad06cb106900bbdcf738dfd3182835fbc421e106015738fbfd4d0bd28"),
     ("velc-ffi", "lanes"): ("byte_mark", "99e3377c9c90182a25968d14276e8be7ffb36855748aeaba90d57c15e5069975"),
     ("velc-ffi", "lanes_x86_64"): ("byte_mark", "c37048a2e8f110a62d3e5498110b4f4a148528524a1e2350e8e1108692ea124c"),
-    ("velc-mem", "lib"): ("compares reads image d s supported avx2 avx512 processor readable",
-                          "9ccd4f853c86d34d5ff316fc2cd64ad053702934769d00aeb7db16c703031923"),
+    ("velc-mem", "lib"): ("compares reads image d s supported avx2 avx512 processor",
+                          "6d4c7de7626237caa6ee50e6820c6b026146fbf354f218898aa7b3e92e485d04"),
+    ("velc-ffi", "key_read"): ("image readable key_reads key_value", mem_probe.WITNESS_SPEC_SHA),
     ("velc-stdio", "buffer"): ("reachable holds filled stored text there",
                               "1d03d64430d8273f650be2e3212010bea90d6b17faae36d971f17465ec9743ce"),
     ("velc-stdio", "reads"): ("view", "641764978959f38832159d8860baec70accafe287ea4380e09703b5e76621f96"),
@@ -271,7 +272,11 @@ def declaration(text, row):
         if leaf == "odd16_arm":
             leaf = "odd16"
     cfg = f'#[cfg(target_arch = "{arch}")]\n' if arch else ""
-    marker = r"pub " if row in base_io.PROJECTIONS else r"#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
+    if row in mem_probe.PROJECTIONS:
+        arch_prefix = r'#\[cfg\(target_arch = "aarch64"\)\]\n' if leaf == "group_absent" else ""
+        marker = arch_prefix + r"#\[inline\(always\)\]\n"
+    else:
+        marker = r"pub " if row in base_io.PROJECTIONS else r"#\[verifier::external_body\]\n(?: *#\[[^\n]+\]\n)*"
     pattern = rf"(?ms)^{re.escape(cfg)}( *){marker}" + (
                rf" *[^\n]*\bfn {leaf}\b(?:(?!\b(?:requires|ensures)\b)[^{{])*"
                r"(?:\b((?:requires|ensures)\b.*?)\n\1)?\{")
@@ -322,11 +327,14 @@ def raw_mask(text, leaf, digest):
     bodies = re.findall(rf"(?ms)^pub\([^\n)]+\) (?:unsafe )?fn {leaf}\b[^{{\n]*\{{.*?^\}}", text)
     if len(bodies) != 1 or sha256(bodies[0].encode()).hexdigest() != digest:
         raise SystemExit(f"{leaf}: assembly model needs review")
-    if leaf == "key_mask":
-        shared = list(re.finditer(r"(?m)^macro_rules! key_mask_body \{", text))
-        if len(shared) != 1 or sha256(bounded.closed(text, shared[0].end() - 1).encode()).hexdigest() != mem_probe.ASSEMBLY_TEMPLATE_SHA:
-            raise SystemExit("key_mask_body: assembly model needs review")
     return bodies[0]
+
+
+def raw_template(text, name, digest):
+    templates = re.findall(rf"(?ms)^macro_rules! {name} \{{.*?^\}}", text)
+    if len(templates) != 1 or sha256(templates[0].encode()).hexdigest() != digest:
+        raise SystemExit(f"{name}: assembly model needs review")
+    return templates[0]
 
 
 def compare():
@@ -345,6 +353,8 @@ def compare():
         mem_scalar.raw_parts(source(bounded.ROOT, "velc-mem", module).read_text(), module)
     for (unit, module, leaf), digest in mem_probe.RAW_SHA.items():
         raw_mask(source(bounded.ROOT, unit, module).read_text(), leaf, digest)
+    for (unit, module, name), digest in mem_probe.TEMPLATE_SHA.items():
+        raw_template(source(bounded.ROOT, unit, module).read_text(), name, digest)
     for module, leaf in base_io.NATIVE:
         base_io.pinned_body(source(bounded.ROOT, "velc-base", module).read_text(), module, leaf, bounded.closed)
     for (unit, module, leaf), (expected, _, old, _) in ROWS.items():
@@ -354,7 +364,7 @@ def compare():
         original = declaration(text, row)
         if row not in MEM_SCALAR and sum(unit in units for units in SUITES.values()) != 1:
             raise SystemExit(f"{unit}: expected exactly one suite")
-        trusted_projection = row in base_io.PROJECTIONS and original and re.search(
+        trusted_projection = row in (base_io.PROJECTIONS.keys() | mem_probe.PROJECTIONS) and original and re.search(
             r"#\[verifier::external_body\](?:\s*#\[[^\n]+\])*\s*$", text[:original.start()])
         if not original or trusted_projection or (original[2] or "") != expected or bounded.closed(text, original.end() - 1).count(old) != 1:
             raise SystemExit(f"{unit}/{module}::{leaf}: Verus requires/ensures or control changed")
@@ -388,19 +398,24 @@ def model_probe(place, row, x86, wrong):
         target = ("velc-mem", "raw", leaf)
         call = f"super::trusted::probe_model::{leaf}({args})"
         body = f"{{ let (a, b, c) = {call}; (a ^ 1, b ^ 1, c ^ 1) }}" if wrong and leaf == "cpuid" else f"{{ {call}{flip} }}"
-    elif x86:
-        target = ("velc-ffi", "lanes_x86_64", "key_mask")
-        body = f"{{ unsafe {{ probe_model::marks::<1, ZERO>(p, key){flip} }} }}"
+        file = source(place, *target[:2])
+        text = file.read_text()
+        original = raw_mask(text, target[2], mem_probe.RAW_SHA[target])
+        file.write_text(text.replace(original, original.partition("{")[0] + body))
     else:
-        target = ("velc-mem", "raw_aarch64", "equal_mask16")
-        body = f"{{ unsafe {{ probe_model::marks::<4, false>(block, key){flip} }} }}"
-    file = source(place, *target[:2])
-    text = file.read_text()
-    original = raw_mask(text, target[2], mem_probe.RAW_SHA[target])
-    text = text.replace(original, original.partition("{")[0] + body)
-    if row[1] != "lib":
-        text += '\n#[path = "../../../verification/bounded/trusted/probe_model.rs"]\nmod probe_model;\n'
-    file.write_text(text)
+        if x86:
+            target = ("velc-ffi", "lanes_x86_64", "key_mask_body")
+            rule = "($p:ident, $key:ident, $zero:ident)"
+            bits, zero = 1, "$zero"
+        else:
+            target = ("velc-mem", "raw_aarch64", "mask_key_bytes")
+            rule = "($p:expr, $key:expr)"
+            bits, zero = 4, "false"
+        file = source(place, *target[:2])
+        text = file.read_text()
+        original = raw_template(text, target[2], mem_probe.TEMPLATE_SHA[target])
+        body = f"{{ {rule} => {{ $crate::probe_model::marks::<{bits}, {zero}>($p, $key){flip} }}; }}"
+        file.write_text(text.replace(original, original.partition("{")[0] + body))
 
 
 def run(row, control, kani, vstd, out):
@@ -478,7 +493,9 @@ def run(row, control, kani, vstd, out):
         lanes = "lanes_x86_64" if x86 else "lanes"
         root = place / "mem.rs"
         root.write_text(f'#![no_std]\n#[path = "crates/velc-ffi/src/{lanes}.rs"]\nmod lanes;\n'
-                        '#[path = "crates/velc-mem/src/lib.rs"]\nmod memory;\n')
+                        '#[path = "crates/velc-ffi/src/key_read.rs"]\nmod key_read;\n'
+                        '#[path = "crates/velc-mem/src/lib.rs"]\nmod memory;\n'
+                        '#[path = "verification/bounded/trusted/probe_model.rs"]\nmod probe_model;\n')
         bounded.package(place, place.name, root, {}, vstd, "[workspace]\n")
         scope = "memory" if module == "lib" else f"memory::{module}"
     elif unit in STANDALONE:

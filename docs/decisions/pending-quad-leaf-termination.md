@@ -24,7 +24,7 @@ is a finite bound. `creall`, `cimagl`, `__signbitl`, `conjl`, `fabsl` and
 including the return. A self-branch in place of the actual `cimagl` move
 must be refused in either image, without executing it.
 
-This is an AArch64 termination proof under V9, the actual loader/provider
+This is an AArch64 termination proof under V10, the actual loader/provider
 binding and the normal C calling convention. There are no input pointers,
 lengths, alias obligations or data-dependent back edges; all argument bit
 patterns follow the same trace. It proves no numerical result or new
@@ -34,4 +34,4 @@ empty dispatch 53229994128 supplied no evidence. Run 53232319606 matched
 the entire product against `d3f17f36` on both CPUs and every x86-64
 profile. The actual archive/DSO bounds and self-loop refusals, assembly,
 Arm math fixtures, map tests, Cargo and global negatives all passed.
-Only these six Arm termination verdicts and their V9 disclosures change.
+Only these six Arm termination verdicts and their V10 disclosures change.

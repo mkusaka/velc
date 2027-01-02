@@ -53,10 +53,8 @@ check!(zero_or_key, 20000, |d| {
     ensure!(keyed == super::super::block::quiet_mask::<true>(start, c, ghost(), ghost(), tracked(), ghost()));
     #[cfg(target_arch = "x86_64")]
     {
-        ensure!(keyed == crate::lanes::borrowed_key_mask::<true>(start, c, ghost(), ghost(), tracked(), ghost()));
-        ensure!(plain == crate::lanes::borrowed_key_mask::<false>(start, 0, ghost(), ghost(), tracked(), ghost()));
-        ensure!(keyed == crate::lanes::key_mask::<true>(start, c));
-        ensure!(plain == crate::lanes::key_mask::<false>(start, 0));
+        ensure!(keyed == crate::lanes::borrowed_key_mask::<true>(start, c, ghost(), tracked()));
+        ensure!(plain == crate::lanes::borrowed_key_mask::<false>(start, 0, ghost(), tracked()));
     }
     for j in 0..16 {
         let k = (first + j) as usize;
@@ -99,5 +97,7 @@ check!(lacks, 20000, |d| {
     let n = d.size(16, 60);
     let (i, p) = (d.size(0, n - 16), d.place(0, n, 1));
     let c = if d.bool() { *p.add(i + d.size(0, 15)) } else { d.byte() };
-    ensure!(group_lacks(p, i, c, tracked(), ghost()) == (i..i + 16).all(|k| *p.add(k) != c));
+    let mask = crate::memory::arm_key_mask(p.add(i), c, ghost(), tracked());
+    ensure!(group_lacks(p, i, c, tracked(), ghost()) == (mask == 0));
+    ensure!((0..16).all(|j| marked(mask, j) == (*p.add(i + j as usize) == c)));
 });

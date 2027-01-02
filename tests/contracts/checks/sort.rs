@@ -40,6 +40,12 @@ check!(sort_callback, 20000, |d| {
     let r = raw_compare(&s, x.cast(), y.cast(), ghost(), ghost(), tracked());
     ensure!(r.signum() == (*x as i32 - *y as i32).signum());
     ensure!(told == [x.cast_const().cast(), y.cast_const().cast()] && d.kept(x, 0));
+    let address = bridge_address();
+    ensure!(address == compare_bridge as *const u8);
+    let context = (by_first as *const c_void).cast_mut();
+    let direct = compare_bridge(x.cast(), y.cast(), context, tracked(), tracked(), ghost(), ghost());
+    let plain = call_plain(x.cast(), y.cast(), context, tracked(), tracked(), ghost(), ghost());
+    ensure!(direct == plain && direct.signum() == (*x as i32 - *y as i32).signum() && d.kept(x, 0));
 });
 
 // Bytes i to i + N of the two windows change places and nothing else does.

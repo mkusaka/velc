@@ -5,9 +5,9 @@
 //! For every comparison function nothing outside the array is used, and the elements
 //! end as a permutation of what they were. If its answers follow an order, the array
 //! ends sorted, or `bsearch` finds an element.
+use crate::caller::Cells;
 #[cfg(verus_keep_ghost)]
-use crate::caller::{holds, lendable, place, valued, width};
-use crate::caller::{lend_valued, show, Cells};
+use crate::caller::{holds, place, valued, width};
 use core::{
     ffi::{c_int, c_void},
     mem::MaybeUninit,
@@ -59,15 +59,6 @@ impl Answers {
     uninterp spec fn side(self, element:Seq<Raw>) -> int;
 }
 
-/// Names what the function will do; whether it is `ordered` or `steady` stays open.
-#[verifier::external_body]
-#[inline(always)]
-fn answers(_cmp:*const u8, _with:*const u8) -> (r:Tracked<Answers>)
-    ensures r@.of(_cmp,_with),
-{
-    Tracked::assume_new()
-}
-
 /// These are the rights to `n` bytes. Whatever is in them is a value of their type.
 spec fn filled(cells:Cells<Raw>, data:*mut Raw, n:int) -> bool {
     holds(cells,data,n) && valued(cells,n)
@@ -94,7 +85,7 @@ impl Search<'_> {
     spec fn valid(self) -> bool {
         &&& self.n*self.size<=isize::MAX
         &&& filled(*self.cells@,self.base,self.n*self.size)
-        &&& self.answers@.of(self.cmp,self.key)
+        &&& self.n>0 ==> self.answers@.of(self.cmp,self.key)
     }
     /// On which side of the key each element is.
     spec fn sides(self) -> Seq<int> {
@@ -213,13 +204,16 @@ fn record_at(base:*mut Raw,i:usize,n:usize,w:usize) -> (p:*mut Raw)
     base.with_addr((base as usize).wrapping_add(offset))
 }
 
+spec fn search_result(s:Search, r:*mut Raw) -> bool {
+    &&& r@.addr!=0 ==> exists |i:int| 0<=i<s.n && #[trigger] place(s.base,i*s.size)==r &&
+        (s.answers@.steady() ==> s.sides()[i]==0)
+    &&& s.sorted() && s.base@.addr!=0 && (exists |i:int| 0<=i<s.n && #[trigger] s.sides()[i]==0) ==> r@.addr!=0
+}
+
 #[inline(always)]
 unsafe fn search_pointer(s:&Search)->(r:*mut Raw)
     requires s.valid(),
-    ensures
-        r@.addr!=0 ==> exists |i:int| 0<=i<s.n && #[trigger] place(s.base,i*s.size)==r &&
-            (s.answers@.steady() ==> s.sides()[i]==0),
-        s.sorted() && s.base@.addr!=0 && (exists |i:int| 0<=i<s.n && #[trigger] s.sides()[i]==0) ==> r@.addr!=0,
+    ensures search_result(*s,r),
 {
     proof { one_byte(); }
     match unsafe { find(s) } {
@@ -1302,16 +1296,17 @@ spec fn permuted(now:Map<int,Cells<Raw>>,old:Cells<Raw>,base:*mut Raw,n:int,size
 /// Sorts `n` elements of `size` bytes. That the result is a permutation holds for
 /// every comparison function, that it is sorted for one that follows an order.
 #[inline(always)]
-unsafe fn sort_cells(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8,Tracked(cells):Tracked<Cells<Raw>>)
+unsafe fn sort_cells(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8,
+    Tracked(cells):Tracked<Cells<Raw>>, answers:Tracked<Answers>)
     ->(r:(Tracked<Model>,Tracked<Answers>))
-    requires n*size<=isize::MAX, filled(cells,base,n*size),
-    ensures r.1@.of(cmp,ctx as *const u8), permuted(r.0@.rows,cells,base,n as int,size as int,r.0@.p),
+    requires n*size<=isize::MAX, filled(cells,base,n*size), n>1 && size>0 ==> answers@.of(cmp,ctx as *const u8),
+    ensures r.1@==answers@, permuted(r.0@.rows,cells,base,n as int,size as int,r.0@.p),
         r.1@.ordered() ==> forall |i:int,j:int| 0<=i<j<n ==>
             r.1@.rank(#[trigger] content(r.0@.rows[i],0,size as int))<=r.1@.rank(#[trigger] content(r.0@.rows[j],0,size as int)),
 {
     let ghost was=Seq::new(n as nat,|i:int|content(cells,i*size,size as int));
     proof { one_byte(); }
-    let s=Sort { base,n,size,cmp,ctx,answers:answers(cmp,ctx as *const u8),was:Ghost(was) };
+    let s=Sort { base,n,size,cmp,ctx,answers,was:Ghost(was) };
     let ghost initial=Seq::new(n as nat,|i:int|s.level(was[i]));
     let tracked m;
     proof {
@@ -1342,40 +1337,53 @@ unsafe fn sort_cells(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8,
     (m,s.answers)
 }
 
-/// `qsort_r`. An array that is larger than any object stays as it is.
-///
-/// # Safety
-/// As for `lend_valued`, and `cmp` is a function that writes no element.
-// Keep one engine behind the two distinct archive entries.
-#[inline(never)]
-unsafe fn sort_array(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8)
-    requires n*size<=isize::MAX ==> lendable(base,n*size),
+spec fn sort_result(base:*mut Raw,n:usize,size:usize,before:Cells<Raw>,answers:Answers,
+    output:Option<Model>)->bool
 {
-    if !bounds(n,size) { return; }
-    let cells=unsafe {lend_valued(base,n*size)};
-    let _=unsafe {sort_cells(base,n,size,cmp,ctx,cells)};
+    if n*size>isize::MAX { output is None } else {
+        &&& output is Some
+        &&& permuted(output->Some_0.rows,before,base,n as int,size as int,output->Some_0.p)
+        &&& answers.ordered() ==> forall |i:int,j:int| 0<=i<j<n ==>
+            answers.rank(#[trigger] content(output->Some_0.rows[i],0,size as int))<=
+            answers.rank(#[trigger] content(output->Some_0.rows[j],0,size as int))
+    }
 }
 
-/// `bsearch`. The result is an element that the function finds equal to the key, or
-/// null; if there is one in an array sorted for the key, it is found.
-///
-/// # Safety
-/// As for `show`, and `cmp` is a function that writes no element.
+// Keep one engine behind the two distinct archive entries.
+#[inline(never)]
+#[allow(clippy::too_many_arguments)] // Three erased loans, five native arguments.
+unsafe fn sort_array(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8,
+    cells:Tracked<Cells<Raw>>, answers:Tracked<Answers>, Tracked(output):Tracked<&mut Tracked<Option<Model>>>)
+    requires n*size<=isize::MAX ==> filled(cells@,base,n*size),
+        n*size<=isize::MAX && n>1 && size>0 ==> answers@.of(cmp,ctx as *const u8),
+    ensures sort_result(base,n,size,cells@,answers@,final(output)@),
+{
+    if !bounds(n,size) {
+        proof { *output.borrow_mut()=None; }
+        return;
+    }
+    let (_result,_answers)=unsafe {sort_cells(base,n,size,cmp,ctx,cells,answers)};
+    proof { *output.borrow_mut()=Some(_result.get()); }
+}
+
 #[inline(always)]
-unsafe fn search_array(key:*const u8,base:*const Raw,n:usize,size:usize,cmp:*const u8)->(r:*mut Raw)
-    requires n*size<=isize::MAX ==> lendable(base as *mut Raw,n*size),
-    ensures r@.addr!=0 ==> n*size<=isize::MAX && exists |i:int| 0<=i<n && #[trigger] place(base as *mut Raw,i*size)==r,
+unsafe fn search_array(key:*const u8,base:*const Raw,n:usize,size:usize,cmp:*const u8,
+    cells:Tracked<&Cells<Raw>>, answers:Tracked<Answers>)->(r:*mut Raw)
+    requires n*size<=isize::MAX ==> filled(*cells@,base as *mut Raw,n*size),
+        n*size<=isize::MAX && n>0 ==> answers@.of(cmp,key),
+    ensures n*size>isize::MAX ==> r@.addr==0,
+        n*size<=isize::MAX ==> search_result(Search {base:base as *mut Raw,key,size,n,cmp,cells,answers},r),
 {
     if !bounds(n,size) { return null_mut(); }
-    let cells=unsafe {show(base,n*size)};
-    let s=Search { base:base as *mut Raw,key,size,n,cmp,cells,answers:answers(cmp,key) };
+    let s=Search { base:base as *mut Raw,key,size,n,cmp,cells,answers };
     unsafe {search_pointer(&s)}
 }
 
 #[verifier::rlimit(30)]
 #[inline]
 unsafe fn reorder(s:&Sort, input:Tracked<Model>, initial:Ghost<Seq<int>>)->(r:(Tracked<Model>,Ghost<int>))
-    requires s.valid(), initial@.len()==s.n, tied(*s,input@), input@.v==initial@, input@.p==identity(s.n),
+    requires initial@.len()==s.n, tied(*s,input@), input@.v==initial@, input@.p==identity(s.n),
+        s.n>1 && s.size>0 ==> s.valid(),
     ensures ordered(r.0@.v,0,s.n as int), tied(*s,r.0@),perm(r.0@,initial@), 0<=r.1@<=if s.n==0 {0} else {131*(s.n-1)},
        0<s.n<=12 ==> 2*r.1@<=s.n*(s.n-1),
 {
@@ -1391,6 +1399,7 @@ unsafe fn reorder(s:&Sort, input:Tracked<Model>, initial:Ghost<Seq<int>>)->(r:(T
         if s.size==0 { empty(*s,m@); }
     }
     if s.size==0 || s.n<=1 { return (m,Ghost(0int)); }
+    proof { assert(s.valid()); }
     if s.n<=12 {
         let mut i:usize=1;
         let ghost mut count=0int;
@@ -1472,24 +1481,91 @@ unsafe fn reorder(s:&Sort, input:Tracked<Model>, initial:Ghost<Seq<int>>)->(r:(T
 
 }
 
+verus! {
+/// # Safety
+/// The caller lends the array for writes. If called, the comparator returns and
+/// leaves the records unchanged. No comparator is needed for fewer than two
+/// records or zero width.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn __qsort_r(base: P, n: usize, size: usize, cmp: CompareR, ctx: P) {
-    unsafe { sort_array(base.cast(), n, size, cmp as *const u8, ctx.cast()) }
+unsafe extern "C" fn __qsort_r(base:P,n:usize,size:usize,cmp:*const u8,ctx:P,
+    cells:Tracked<Cells<Raw>>, answers:Tracked<Answers>, Tracked(output):Tracked<&mut Tracked<Option<Model>>>)
+    requires n*size<=isize::MAX ==> filled(cells@,base as *mut Raw,n*size),
+        n*size<=isize::MAX && n>1 && size>0 ==> answers@.of(cmp,ctx as *const u8),
+    ensures sort_result(base as *mut Raw,n,size,cells@,answers@,final(output)@),
+{
+    unsafe { sort_array(base as *mut Raw,n,size,cmp,ctx as *mut u8,cells,answers,Tracked(output)) }
 }
 
+/// # Safety
+/// The searched array is readable, and the comparator may read the key and its
+/// element, even if they overlap, but must not change the array. No array byte
+/// or callback is needed at zero count.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn bsearch(key: K, base: K, n: usize, size: usize, cmp: Compare) -> P {
-    unsafe { search_array(key.cast(), base.cast(), n, size, cmp as *const u8).cast() }
+unsafe extern "C" fn bsearch(key:K,base:K,n:usize,size:usize,cmp:*const u8,
+    cells:Tracked<&Cells<Raw>>, answers:Tracked<Answers>)->(r:P)
+    requires n*size<=isize::MAX ==> filled(*cells@,base as *mut Raw,n*size),
+        n*size<=isize::MAX && n>0 ==> answers@.of(cmp,key as *const u8),
+    ensures n*size>isize::MAX ==> r@.addr==0,
+        n*size<=isize::MAX ==> search_result(Search {base:base as *mut Raw,key:key as *const u8,
+            size,n,cmp,cells,answers},r as *mut Raw),
+{
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    unsafe {search_array(key as *const u8,base as *const Raw,n,size,cmp,cells,answers) as P}
 }
 
-unsafe extern "C" fn compare_bridge(a: K, b: K, ctx: P) -> i32 {
-    // qsort passes the function pointer itself as opaque context.
-    let c = unsafe { core::mem::transmute::<P, Compare>(ctx) };
-    unsafe { c(a, b) }
+spec fn bridge_args(a:K,b:K,ctx:P,s:Sort,m:Model,i:int,j:int)->bool {
+    &&& s.valid() && tied(s,m) && s.cmp==plain_bridge() && s.ctx==ctx as *mut u8
+    &&& 0<=i<s.n && 0<=j<s.n && a==place(s.base,i*s.size) as *const c_void && b==place(s.base,j*s.size) as *const c_void
 }
 
+/// Invoke only the plain comparator supplied as opaque context (I18).
+#[verifier::external_body]
+#[inline(always)]
+unsafe fn call_plain(a:K,b:K,ctx:P, Tracked(s):Tracked<&Sort>, Tracked(m):Tracked<&Model>,
+    Ghost(i):Ghost<int>, Ghost(j):Ghost<int>)->(r:i32)
+    requires bridge_args(a,b,ctx,*s,*m,i,j),
+    ensures s.answers@.ordered() ==> (r<0 <==> m.v[i]<m.v[j]) && (r>0 <==> m.v[i]>m.v[j]),
+{
+    let c=unsafe { core::mem::transmute::<P, Compare>(ctx) };
+    unsafe { c(a,b) }
+}
+
+#[allow(improper_ctypes_definitions)]
+unsafe extern "C" fn compare_bridge(a:K,b:K,ctx:P, Tracked(s):Tracked<&Sort>, Tracked(m):Tracked<&Model>,
+    Ghost(i):Ghost<int>, Ghost(j):Ghost<int>)->(r:i32)
+    requires bridge_args(a,b,ctx,*s,*m,i,j),
+    ensures s.answers@.ordered() ==> (r<0 <==> m.v[i]<m.v[j]) && (r>0 <==> m.v[i]>m.v[j]),
+{
+    unsafe { call_plain(a,b,ctx,Tracked(s),Tracked(m),Ghost(i),Ghost(j)) }
+}
+
+uninterp spec fn plain_bridge()->*const u8;
+
+#[verifier::external_body]
+#[inline(always)]
+fn bridge_address()->(r:*const u8)
+    ensures r==plain_bridge(),
+{
+    compare_bridge as *const u8
+}
+
+/// # Safety
+/// As for __qsort_r, with the plain C comparator as context.
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn qsort(base: P, n: usize, size: usize, cmp: Compare) {
-    let ctx = (cmp as *const c_void).cast_mut();
-    unsafe { __qsort_r(base, n, size, compare_bridge, ctx) }
+unsafe extern "C" fn qsort(base:P,n:usize,size:usize,cmp:*const u8,
+    cells:Tracked<Cells<Raw>>, answers:Tracked<Answers>, Tracked(output):Tracked<&mut Tracked<Option<Model>>>)
+    requires n*size<=isize::MAX ==> filled(cells@,base as *mut Raw,n*size),
+        n*size<=isize::MAX && n>1 && size>0 ==> answers@.of(plain_bridge(),cmp),
+    ensures sort_result(base as *mut Raw,n,size,cells@,answers@,final(output)@),
+{
+    let ctx=cmp as P;
+    broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    unsafe { __qsort_r(base,n,size,bridge_address(),ctx,cells,answers,Tracked(output)) }
+}
 }

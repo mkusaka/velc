@@ -60,9 +60,41 @@ calls! { all, native => model, crate::posix::__errno_location:
 }
 
 // musl src/unistd/readlink{,at}.c: a private byte for a zero-length request.
+static mut LINK_PROBE: bool = false;
+
+unsafe fn link_kernel(
+    n: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    unsafe {
+        if LINK_PROBE {
+            #[cfg(target_arch = "aarch64")]
+            let out = c;
+            #[cfg(target_arch = "x86_64")]
+            let out = if n == numbers::readlink { b } else { c };
+            core::ptr::with_exposed_provenance_mut::<u8>(out).write(kani::any());
+        }
+        calls::kernel(n, a, b, c, d, e, f)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn link_native(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize) -> usize {
+    unsafe { link_kernel(n, a, b, c, d, e, 0) }
+}
+
 #[kani::proof]
 #[kani::unwind(8)]
-#[kani::stub(native, model)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, link_kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(crate::posix::sys5, link_native))]
 #[kani::stub(crate::posix::__errno_location, calls::errno)]
 fn link_target() {
     use calls::Argument;
@@ -70,12 +102,16 @@ fn link_target() {
     let path = Argument::free();
     let old: u8 = kani::any();
     let mut sentinel = old;
-    let out = if n == 0 {
+    let supplied = n == 0 && kani::any();
+    let out = if supplied {
         (&raw mut sentinel).cast()
     } else {
         Argument::free()
     };
-    unsafe { calls::ERRNO = before };
+    unsafe {
+        calls::ERRNO = before;
+        LINK_PROBE = n == 0;
+    }
     let result = unsafe {
         if at {
             readlinkat(fd, path, out, n)
@@ -94,7 +130,10 @@ fn link_target() {
         "readlink forwards the path and effective capacity",
     );
     if n == 0 {
-        assert!(b != 0 && b != out.addr() && sentinel == old);
+        kani::assert(
+            b != 0 && (!supplied || b != out.addr()) && sentinel == old,
+            "readlink isolates the caller from the private scratch write",
+        );
     } else {
         assert!(b == out.addr());
     }
@@ -171,7 +210,11 @@ fn utc_base() {
             nsec: guard.1,
         },
     ];
-    let out = ts.as_mut_ptr();
+    let out = if base == 1 || kani::any() {
+        ts.as_mut_ptr()
+    } else {
+        core::ptr::without_provenance_mut(kani::any())
+    };
     unsafe {
         UTC_REPLY = (status, after);
         UTC_TIME = sample;
