@@ -21,3 +21,9 @@ unchanged. `__velc_lookup_name` shrinks from 4,686 to 4,235 bytes and
 `policy_of` grows from 220 to 234. The x86-64 proof (53307253161) passes;
 all 3,314 source-map rows are unchanged. Time numeric, canonical hosts,
 and dual-loopback lookups to cover the path that sorts two addresses.
+
+The first Arm pair (53308546122) passed the 32 local cases, then the
+owned-PIE fixture failed to compile its x86-64-only syscall stub. Use
+the ARM socket syscall range and standard syscall entry there, matching
+the existing local fixture. Keep the owned-provider assertions and
+network-denial filter on both targets; the failure did not reach timing.
