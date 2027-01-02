@@ -491,6 +491,78 @@ mod calls;
 #[cfg_attr(target_arch = "x86_64", path = "numbers_x86_64.rs")]
 mod numbers;
 
+static mut ERROR_RECORD: *mut u8 = core::ptr::null_mut();
+#[cfg(target_arch = "x86_64")]
+fn error_record() -> *mut u8 {
+    unsafe { ERROR_RECORD }
+}
+#[cfg(target_arch = "aarch64")]
+unsafe fn error_record() -> *mut u8 {
+    unsafe { ERROR_RECORD }
+}
+
+// musl src/{errno/__errno_location,network/h_errno}.c selects the current
+// record's fields, or the process object for the initial thread's h_errno.
+#[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(velc_base::raw::current_tp, error_record)
+)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(velc_base::arch::thread_record, error_record)
+)]
+fn error_slots() {
+    use super::{errno::__errno_location, netdb::__h_errno_location};
+    #[repr(C)]
+    struct ErrorImage {
+        prefix: [u64; 6],
+        tid: i32,
+        errno: i32,
+        middle: [u64; 4],
+        stack: u64,
+        suffix: [u64; 8],
+        h_errno: i32,
+        neighbor: i32,
+    }
+    const _: () = assert!(size_of::<ErrorImage>() == 168);
+    let (errno, host, neighbor, stack): (i32, i32, i32, u64) = kani::any();
+    let later: Option<i32> = kani::any();
+    let mut record = ErrorImage {
+        prefix: kani::any(),
+        tid: kani::any(),
+        errno,
+        middle: kani::any(),
+        stack,
+        suffix: kani::any(),
+        h_errno: host,
+        neighbor,
+    };
+    unsafe {
+        ERROR_RECORD = (&raw mut record).cast();
+        if let Some(value) = later {
+            velc_base::raw::h_errno = value;
+        }
+        let e = __errno_location();
+        let h = __h_errno_location();
+        kani::assert(
+            e == &raw mut record.errno,
+            "errno_location returns the current record field",
+        );
+        let expected = if stack == 0 {
+            &raw mut velc_base::raw::h_errno
+        } else {
+            &raw mut record.h_errno
+        };
+        kani::assert(
+            h == expected,
+            "h_errno_location selects the process or thread field",
+        );
+        assert!(e.read() == errno && record.neighbor == neighbor);
+        assert!(h.read() == if stack == 0 { later.unwrap_or(0) } else { host });
+    }
+}
+
 #[cfg(target_arch = "aarch64")]
 calls! { all, velc_base::arch::native_syscall, velc_base::errno::__errno_location:
     status kill(p,s) => kill [p,s];

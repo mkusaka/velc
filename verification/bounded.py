@@ -49,7 +49,7 @@ HARNESSES = {
     "net_unit": "all new_socket accept_with_flags",
     "netdb": "empty_databases",
     "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers "
-              "signal::group_signal signal::change_mask signal::legacy_mask signal::suspend signal::alt_stack",
+              "signal::group_signal signal::change_mask signal::legacy_mask signal::suspend signal::alt_stack error_slots",
     "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base",
     "posixmq": "all",
     "postimer": "all",
@@ -72,7 +72,7 @@ HARNESSES = {
     "termios": "all attributes speeds terminal_io",
     "thread_meta": "all constants thread_clock_id adjust_nice current_cpu",
     "thread_sync_extra": "spin",
-    "thread_unit": "c11_sleep c11_yield",
+    "thread_unit": "c11_sleep c11_yield reads_self cleanup_record",
     "vector": "all write_at with_flags timed_waits",
     "wait": "queue_keeps_the_order",
     "wctype": "locales",
@@ -164,6 +164,7 @@ COMPLETE = {
         "signal_sets": "sigemptyset sigfillset sigaddset sigdelset sigismember sigorset sigandset sigisemptyset",
         "signal::group_signal": "killpg", "signal::change_mask": "sigprocmask pthread_sigmask",
         "signal::legacy_mask": "sighold sigrelse", "signal::suspend": "sigsuspend", "signal::alt_stack": "sigaltstack",
+        "error_slots": "__errno_location __h_errno_location",
         "thread_setters": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
                           "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize "
                           "pthread_attr_setstacksize pthread_attr_setstack",
@@ -200,7 +201,8 @@ COMPLETE = {
                                  "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam "
                                  "sched_setscheduler"},
     "thread_sync_extra": {"spin": "pthread_spin_init pthread_spin_destroy"},
-    "thread_unit": {"c11_sleep": "thrd_sleep", "c11_yield": "thrd_yield"},
+    "thread_unit": {"c11_sleep": "thrd_sleep", "c11_yield": "thrd_yield",
+                    "reads_self": "__velc_self", "cleanup_record": "_pthread_cleanup_push _pthread_cleanup_pop"},
     "vector": {"timed_waits": "ppoll pselect"},
 }
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
@@ -513,6 +515,19 @@ ROWS = [
     ("confquery", "standalone.rs", "    total\n}\n#[verifier::assume_unsupported_attributes]", "    total.saturating_sub(1)\n}\n#[verifier::assume_unsupported_attributes]",
      "string_setting", ("confquery", "confstr returns the complete length with its terminator")),
     ("confquery", "standalone.rs", "page_size(auxv::find(6).0)", "page_size(auxv::find(5).0)", "kernel_page_size", ("confquery", "getpagesize queries AT_PAGESZ")),
+    ("velc-c", "../../velc-base/src/raw.rs", "tc.with_addr(tc.addr() + checks::ERRNO_OFFSET) as *mut c_int",
+     "tc.with_addr(tc.addr() + checks::ERRNO_OFFSET + 4) as *mut c_int", "error_slots", ("velc-c", "errno_location returns the current record field")),
+    ("velc-c", "../../velc-base/src/raw_checks.rs", "if stack==0 {None}else{Some(160)}", "if stack==0 {None}else{Some(156)}",
+     "error_slots", ("velc-c", "h_errno_location selects the process or thread field")),
+    ("thread_unit", "standalone.rs", "(*current()).cancel_buf = (*node).next;\n        if run != 0 {\n            ((*node).run)((*node).arg);\n        }",
+     "if run != 0 {\n            ((*node).run)((*node).arg);\n        }\n        (*current()).cancel_buf = (*node).next;", "cleanup_record",
+     ("thread_unit", "cleanup pop unlinks before calling exactly once")),
+    ("thread_unit", "standalone.rs", "run,\n            arg,\n            next: (*p).cancel_buf,",
+     "run,\n            arg: ptr::null_mut(),\n            next: (*p).cancel_buf,", "cleanup_record",
+     ("thread_unit", "cleanup push links and records the argument")),
+    ("thread_unit", "standalone.rs", 'extern "C" fn __velc_self() -> *mut Thread {\n    current()\n}\nverus! {\n#[cfg(target_arch = "x86_64")]\n#[verifier::assume_unsupported_attributes]\n#[unsafe(no_mangle)]\nextern "C" fn __velc_self() -> (p: *mut u8)\n    ensures p@.addr > 0, p@.addr % 8 == 0,\n{\n    current_record()\n}',
+     'extern "C" fn __velc_self() -> *mut Thread { ptr::null_mut() }\nverus! {\n#[cfg(target_arch = "x86_64")]\n#[verifier::assume_unsupported_attributes]\n#[unsafe(no_mangle)]\nextern "C" fn __velc_self() -> (p: *mut u8)\n    ensures p@.addr > 0, p@.addr % 8 == 0,\n{ ptr::null_mut() }',
+     "reads_self", ("thread_unit", "thread self returns the installed record")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [

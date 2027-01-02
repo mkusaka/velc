@@ -28,6 +28,14 @@ The configuration checks compare all selectors and capacities for
 (4 KiB on x86-64; 4, 16 or 64 KiB on AArch64). An absent or corrupt
 AT_PAGESZ after Linux startup is not a libc caller state.
 
+For thread-local state, keep the native thread-pointer instruction as
+the boundary. Check that errno and h_errno select the same logical C
+fields as musl, including untouched process h_errno and later values.
+The self entries return the installed record; credit their weak names
+only after native alias identity. The cleanup pair uses an arbitrary
+prior link and checks the callback's input and the unlink-before-call
+order. No cancellation timing or foreign callback behavior is proved.
+
 Trial 53239638038 found that the generated fchmod path can move: it is
 returned as an array value, not a promise about the address passed to the
 builder. Compare the bytes at the actual syscall operand and the builder's
