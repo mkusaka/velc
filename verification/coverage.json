@@ -9210,7 +9210,7 @@
     "classification": "checked-logic",
     "anchors": ["stdio::streams::stdio_ext::__freadptr", "stdio::streams::stdio_ext::__freadptrinc",
       "stdio::streams::stdio_ext::__fseterr", "stdio::streams::stdio_ext::__fpurge",
-      "stdio::buffer::Buffer::front", "stdio::buffer::Buffer::skip"],
+      "stdio::streams::stdio_ext::read_field", "stdio::buffer::Buffer::skip"],
     "property": "The actual unread cursor and size are returned; an empty window leaves the size slot unchanged. The other entries skip the bounded prefix, set only the error flag bit, or empty both windows and return zero. ELF binds fpurge to its checked owner.",
     "trust": "I37 lends the relevant serialized FILE field and only an accessed size slot; U3 erases those loans.",
     "remaining": "No lifetime after the next stream operation, locking, or native I/O claim."

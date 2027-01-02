@@ -4748,8 +4748,8 @@ crates/velc-string/src/verified_find.rs:both_key_mask:asm:62259d7824	546c0c7339	
 crates/velc-string/src/verified_find.rs:both_key_mask:external-body:546c0c7339	546c0c7339	D	boundary: Arm endpoint mask; V12 of docs/assumptions.md	C caller		high	reading	marks each pair of matching endpoint bytes
 crates/velc-string/src/verified_find.rs:both_key_mask:unsafe-block:5c6bf1cd60	546c0c7339	D	boundary: Arm endpoint mask; V12 of docs/assumptions.md	C caller		high	reading	both load operands denote readable windows
 crates/velc-string/src/verified_find.rs:both_key_mask:unsafe-fn:b62cb5aa42	546c0c7339	D	boundary: Arm endpoint mask; V12 of docs/assumptions.md	C caller		high	reading	the byte comparison uses both windows and keys
-crates/velc-stdio/src/stdio_ext.rs:__freadptr:unsafe-fn:9326d3f4bf	76cb838af3	A	verus: exact FILE field and conditional output; I37 of docs/assumptions.md	C caller		high	reading	binds the actual field and used size slot
-crates/velc-stdio/src/stdio_ext.rs:__freadptr:unchecked-attribute:76cb838af3	76cb838af3	D	boundary: linker	none		high	reading	the attribute only names the C entry
+crates/velc-stdio/src/stdio_ext.rs:__freadptr:unsafe-fn:27611fb336	2aa4d5cf84	A	verus: exact FILE field and conditional output; I37 of docs/assumptions.md	C caller		high	reading	binds the actual field and used size slot
+crates/velc-stdio/src/stdio_ext.rs:__freadptr:unchecked-attribute:2aa4d5cf84	2aa4d5cf84	D	boundary: linker	none		high	reading	the attribute only names the C entry
 crates/velc-stdio/src/stdio_ext.rs:__freadptrinc:unsafe-fn:dacbd2bdcb	75fbab92cd	A	verus: exact FILE field and conditional output; I37 of docs/assumptions.md	C caller		high	reading	binds the actual field and used size slot
 crates/velc-stdio/src/stdio_ext.rs:__freadptrinc:unchecked-attribute:75fbab92cd	75fbab92cd	D	boundary: linker	none		high	reading	the attribute only names the C entry
 crates/velc-stdio/src/stdio_ext.rs:__fseterr:unsafe-fn:1504f6f4b4	7f074893bc	A	verus: exact FILE field and conditional output; I37 of docs/assumptions.md	C caller		high	reading	binds the actual field and used size slot

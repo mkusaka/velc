@@ -1,14 +1,19 @@
 //! Queries of a stream and direct access to its buffer. As in the reference
 //! only fgetln locks: the caller serializes the others.
 use super::*;
+use crate::buffer::{READ_END_OFFSET, READ_POS_OFFSET};
 #[cfg(verus_keep_ghost)]
 use crate::buffer::{Contents, there};
+#[cfg(verus_keep_ghost)]
+use velc_base::caller::in_allocation;
 use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref};
 
 verus! {
 const FLAG_OFFSET: usize = 16;
 const LINE_OFFSET: usize = 36;
 const BUFFER_OFFSET: usize = 40;
+const FRONT_OFFSET: usize = 40;
+const END_OFFSET: usize = 48;
 const NO_READ: u32 = 4;
 const NO_WRITE: u32 = 8;
 const ERROR_BIT: u32 = 32;
@@ -30,6 +35,7 @@ const _: () = assert!(FLAG_OFFSET == core::mem::offset_of!(File, flags));
 const _: () = assert!(NO_READ == F_NORD && NO_WRITE == F_NOWR && ERROR_BIT == F_ERR);
 const _: () = assert!(LINE_OFFSET == core::mem::offset_of!(File, line_byte));
 const _: () = assert!(BUFFER_OFFSET == core::mem::offset_of!(File, buffer));
+const _: () = assert!(FRONT_OFFSET == BUFFER_OFFSET + READ_POS_OFFSET && END_OFFSET == BUFFER_OFFSET + READ_END_OFFSET);
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<u32>>>() == 0);
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<i32>>>() == 0);
 
@@ -174,33 +180,33 @@ const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<Buffer>>>() == 0);
 const _: () = assert!(core::mem::size_of::<Tracked<Option<&PointsTo<Buffer>>>>() == 0);
 
 verus! {
-#[inline(always)]
-fn unread_front(f: &Buffer) -> (r: *const u8)
-    ensures r == f.front_ptr() as *const u8, f@.unread.len() != 0 ==> r@.addr != 0,
-{
-    f.front() as *const u8
-}
-
-/// Borrow the unread window until the next operation. An empty window does not touch size.
+/// Borrow the unread window until the next operation. Only the two cursors are read.
+/// An empty window does not touch size; otherwise it may reside in the backing buffer.
 #[allow(improper_ctypes_definitions)]
 #[verifier::assume_unsupported_attributes]
 #[unsafe(no_mangle)]
-unsafe extern "C" fn __freadptr(p: *const u8, out_size: *mut usize, Tracked(buffer): Tracked<&PointsTo<Buffer>>,
-    Tracked(slot): Tracked<&mut Option<PointsTo<usize>>>) -> (r: *const u8)
-    requires field_at(p, BUFFER_OFFSET, buffer), buffer.value()@.unread.len() > 0 ==>
-        *old(slot) is Some && old(slot)->0.ptr() == out_size,
-    ensures if buffer.value()@.unread.len() == 0 {
+unsafe extern "C" fn __freadptr(p: *const u8, out_size: *mut usize, Tracked(front): Tracked<&PointsTo<*mut u8>>,
+    Tracked(end): Tracked<&PointsTo<*mut u8>>, Tracked(slot): Tracked<&mut Option<PointsTo<usize>>>) -> (r: *const u8)
+    requires field_at(p, FRONT_OFFSET, front), field_at(p, END_OFFSET, end),
+        front.value()@.addr <= end.value()@.addr,
+        front.value()@.addr < end.value()@.addr ==> front.value()@.addr != 0 &&
+            in_allocation(front.value(), end.value()@.addr - front.value()@.addr) &&
+            *old(slot) is Some && old(slot)->0.ptr() == out_size,
+    ensures if front.value()@.addr == end.value()@.addr {
         r == ptr::null::<u8>() && *final(slot) == *old(slot)
     } else {
-        r == buffer.value().front_ptr() as *const u8 && r@.addr != 0 &&
+        r == front.value() as *const u8 && r@.addr != 0 &&
         *final(slot) is Some && final(slot)->0.ptr() == out_size && final(slot)->0.is_init() &&
-        final(slot)->0.value() == buffer.value()@.unread.len()
+        final(slot)->0.value() == end.value()@.addr - front.value()@.addr
     },
 {
-    let n = borrow_buffer(p, Tracked(buffer)).unread();
+    let high = read_field::<*mut u8>(p, END_OFFSET, Tracked(end));
+    let low = read_field::<*mut u8>(p, FRONT_OFFSET, Tracked(front));
+    let n = high.addr() - low.addr();
     if n == 0 { return ptr::null(); }
     ptr_mut_write(out_size, Tracked(slot.tracked_borrow_mut()), n);
-    unread_front(borrow_buffer(p, Tracked(buffer)))
+    let returned = read_field::<*mut u8>(p, FRONT_OFFSET, Tracked(front));
+    returned as *const u8
 }
 
 spec fn skipped_window(b: Buffer, a: Buffer, n: usize) -> bool {

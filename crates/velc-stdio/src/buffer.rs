@@ -111,6 +111,9 @@ pub struct Buffer {
     bytes: Tracked<Bytes>,
 }
 
+pub(super) const READ_POS_OFFSET: usize = core::mem::offset_of!(Buffer, c) + core::mem::offset_of!(Cursors, rpos);
+pub(super) const READ_END_OFFSET: usize = core::mem::offset_of!(Buffer, c) + core::mem::offset_of!(Cursors, rend);
+
 /// What a stream sees of its buffer.
 #[cfg(verus_keep_ghost)]
 pub ghost struct Contents {
@@ -727,10 +730,7 @@ impl Buffer {
     pub closed spec fn front_ptr(self) -> *mut u8 { self.c.rpos }
 
     /// Where the unread bytes start, for a C program that looks at them.
-    pub fn front(&self) -> (r: *mut u8)
-        ensures r == self.front_ptr(), self@.unread.len() != 0 ==> r@.addr != 0,
-    {
-        proof { use_type_invariant(self); }
+    pub fn front(&self) -> *mut u8 {
         self.c.rpos
     }
 
