@@ -86,8 +86,8 @@ macro_rules! key_mask_body {
     }};
 }
 
+// Mark a key, optionally also marking zero bytes. With key zero one comparison suffices.
 verus! {
-/// Mark a key, optionally also marking zero bytes. With key zero one comparison suffices.
 #[verifier::external_body]
 #[inline(always)]
 pub(crate) unsafe fn borrowed_key_mask<const ZERO: bool>(p: *const u8, key: u8,
