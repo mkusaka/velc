@@ -1,4 +1,6 @@
-# Keep the existing parallel regex matcher
+# 0209: Keep the existing parallel regex matcher
+
+**2027-01-01 · Trial, not adopted**
 
 Step 122's x86-64 `regexec/3` loss is the no-match path for `^(a|aa)+z$`,
 with four requested captures. The engine advances parallel paths and

@@ -1,6 +1,6 @@
-# Pending: Check the public string copy and append frames
+# 0213: Check the public string copy and append frames
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 State the result and frame where `strcat`, `strncat`, `strlcpy`, and
 `strlcat` actually enter from C; no entry fabricates caller loans. `strncat`

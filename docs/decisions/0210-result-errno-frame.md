@@ -1,6 +1,6 @@
-# Pending: Carry an errno write frame through checked C entries
+# 0210: Carry an errno write frame through checked C entries
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 A ghost optional result can be fabricated without a store and cannot
 exclude another store. Instead the C boundary lends a non-copyable

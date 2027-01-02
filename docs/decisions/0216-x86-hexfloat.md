@@ -1,4 +1,6 @@
-# Share musl's hexadecimal sequence on x86-64
+# 0216: Share musl's hexadecimal sequence on x86-64
+
+**2027-01-01 · Adopted**
 
 **Decision.** Use one bounded reader and musl 1.2.6's ordered x87 stage for
 binary32/64/80 text and scanner items. Narrow `strtold` receives ST0 directly

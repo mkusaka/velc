@@ -1,6 +1,6 @@
-# Pending: Bind zero and key masks to the borrowed byte view
+# 0212: Bind zero and key masks to the borrowed byte view
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 Pinned musl's `strchr`/`index` select the first occurrence of the
 converted byte and return null if absent. `strchrnul` uses the same
