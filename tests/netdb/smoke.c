@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <netdb.h>
 #include <sys/socket.h>
+#include <sys/syscall.h>
 #include <arpa/inet.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -15,16 +16,24 @@ static int owner(const void *p,const char *name){
  Dl_info d;struct stat a,b;return dladdr(p,&d)&&!stat(d.dli_fname,&a)&&!stat(name,&b)&&a.st_dev==b.st_dev&&a.st_ino==b.st_ino;
 }
 #endif
+#ifdef __aarch64__
+#define LAST_SOCKET SYS_recvmsg
+static long call3(long n,long a,long b,long c){
+ return syscall(n,a,b,c,0L,0L,0L);
+}
+#else
+#define LAST_SOCKET SYS_getsockopt
 static long call3(long n,long a,long b,long c){
  register long d __asm__("r10")=0,e __asm__("r8")=0,f __asm__("r9")=0; long r;__asm__ volatile("syscall":"=a"(r):"a"(n),"D"(a),"S"(b),"d"(c),"r"(d),"r"(e),"r"(f):"rcx","r11","memory");return r;
 }
+#endif
 struct F {uint16_t c;uint8_t t,f;uint32_t k;};
 struct P {unsigned short count;const struct F *filter;};
 static int sandbox(void){
- const struct F f[]={{0x20,0,0,0},{0x35,0,2,41},{0x35,1,0,56},{0x06,0,0,0x50065},{0x06,0,0,0x7fff0000}};
+ const struct F f[]={{0x20,0,0,0},{0x35,0,2,SYS_socket},{0x35,1,0,LAST_SOCKET+1},{0x06,0,0,0x50065},{0x06,0,0,0x7fff0000}};
  const struct P p={sizeof f/sizeof *f,f};
- // Deny Linux x86-64 syscall 41..55 (socket through getsockopt).
- return call3(157,38,1,0)||call3(317,1,0,(long)&p);
+ // Deny the socket syscall range on this target.
+ return call3(SYS_prctl,38,1,0)||call3(SYS_seccomp,1,0,(long)&p);
 }
 static int fail_alloc;
 void *__real_malloc(size_t);

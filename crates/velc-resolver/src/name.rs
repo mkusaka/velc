@@ -467,20 +467,30 @@ fn from_dns_search(out: &mut Found, canon: &mut Canon, name: &[u8], family: i32)
     from_dns(out, canon, &full, family, &conf)
 }
 
-/// RFC 6724 policy without the deprecated ranges: (precedence, label).
-fn policy_of(a: &[u8; 16]) -> (r: (u8, u8))
-    ensures r.0 <= 50,
+/// RFC 6724 policy without the deprecated ranges: (precedence, label, scope).
+fn policy_of(a: &[u8; 16]) -> (r: (u8, u8, u8))
+    ensures r.0 <= 50, r.2 <= 15,
 {
-    if loopback(a) { (50, 0) }
-    else if mapped(a) { (35, 4) }
+    let run = zeros(a);
+    let local = loopback(a, run);
+    let (precedence, label) = if local { (50, 0) }
+    else if mapped_after(a, run) { (35, 4) }
     else if a[0] == 0x20 && a[1] == 2 { (30, 2) }
     else if a[0] == 0x20 && a[1] == 1 && a[2] == 0 && a[3] == 0 { (5, 5) }
     else if a[0] & 0xfe == 0xfc { (3, 13) }
-    else { (40, 1) }
+    else { (40, 1) };
+    (precedence, label, scope_of(a, local))
 }
+
+spec fn zero_run(a: &[u8; 16], n: usize) -> bool {
+    &&& n <= 16
+    &&& forall|i: int| 0 <= i < n ==> a@[i] == 0
+    &&& n < 16 ==> a@[n as int] != 0
+}
+
 /// The number of zero bytes at the start.
 fn zeros(a: &[u8; 16]) -> (r: usize)
-    ensures r <= 16, forall|i: int| 0 <= i < r ==> a@[i] == 0, r < 16 ==> a@[r as int] != 0,
+    ensures zero_run(a, r),
 {
     let mut i = 0usize;
     while i < 16 && a[i] == 0
@@ -491,23 +501,36 @@ fn zeros(a: &[u8; 16]) -> (r: usize)
     }
     i
 }
-fn loopback(a: &[u8; 16]) -> bool {
-    zeros(a) == 15 && a[15] == 1
+fn loopback(a: &[u8; 16], run: usize) -> (r: bool)
+    requires zero_run(a, run),
+    ensures r == (a@[15] == 1 && forall|i: int| 0 <= i < 15 ==> a@[i] == 0),
+{
+    run == 15 && a[15] == 1
+}
+fn mapped_after(a: &[u8; 16], run: usize) -> (r: bool)
+    requires zero_run(a, run),
+    ensures r == (a@[10] == 0xff && a@[11] == 0xff && forall|i: int| 0 <= i < 10 ==> a@[i] == 0),
+{
+    run == 10 && a[10] == 0xff && a[11] == 0xff
 }
 /// Whether an IPv4 address is in the IPv6 one.
 pub(crate) fn mapped(a: &[u8; 16]) -> (r: bool)
     ensures r == (a@[10] == 0xff && a@[11] == 0xff && forall|i: int| 0 <= i < 10 ==> a@[i] == 0),
 {
-    zeros(a) == 10 && a[10] == 0xff && a[11] == 0xff
+    mapped_after(a, zeros(a))
 }
-fn scope_of(a: &[u8; 16]) -> (r: u8)
+fn scope_of(a: &[u8; 16], local: bool) -> (r: u8)
     ensures r <= 15,
+        r == if a@[0] == 0xff { a@[1] & 15 }
+            else if a@[0] == 0xfe && a@[1] & 0xc0 == 0x80 || local { 2 }
+            else if a@[0] == 0xfe && a@[1] & 0xc0 == 0xc0 { 5 }
+            else { 14 },
 {
     let b = a[1];
     let low = b & 15;
     assert(b & 15 <= 15) by (bit_vector);
     if a[0] == 0xff { low }
-    else if a[0] == 0xfe && a[1] & 0xc0 == 0x80 || loopback(a) { 2 }
+    else if a[0] == 0xfe && a[1] & 0xc0 == 0x80 || local { 2 }
     else if a[0] == 0xfe && a[1] & 0xc0 == 0xc0 { 5 }
     else { 14 }
 }
@@ -564,13 +587,13 @@ fn order(list: &mut [Address])
         decreases n - i,
     {
         let to = list[i].wide();
-        let (precedence, label) = policy_of(&to);
-        let reach = scope_of(&to);
+        let (precedence, label, reach) = policy_of(&to);
         let (mut same_scope, mut same_label, mut prefix) = (false, false, 0u8);
         let source = source_for(&list[i]);
         if let Some(Some(from)) = source {
-            same_scope = scope_of(&from) == reach;
-            same_label = policy_of(&from).1 == label;
+            let (_, from_label, from_scope) = policy_of(&from);
+            same_scope = from_scope == reach;
+            same_label = from_label == label;
             prefix = common_bits(&from, &to);
         }
         list[i].key = sort_key(source.is_some(), same_scope, same_label, precedence, reach, prefix, i);

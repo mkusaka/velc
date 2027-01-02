@@ -89,7 +89,7 @@ units = {
                       "send_all run exchange"),
         "name": ("response_status sort_key host_byte valid_host text set_text collect last_pointer Found::push from_null "
                  "mentions uncommented from_hosts prepare outcome read_answer from_dns count_dots from_dns_search policy_of "
-                 "zeros loopback mapped scope_of common_bits source_for order some_family map lookup look_up"),
+                 "zeros loopback mapped_after mapped scope_of common_bits source_for order some_family map lookup look_up"),
         "conf": ("option_digit scope_digit space seek token is_at Lines::open Lines::byte Lines::next Lines::skip_line "
                  "scope_number literal link_local option_at option keyword configure load ipv4 ipv6 interface"),
         "kernel": ("mask unmask publish now milliseconds socket close bind connect send receive send_parts receive_parts "
