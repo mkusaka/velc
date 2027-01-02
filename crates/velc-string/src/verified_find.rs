@@ -340,19 +340,28 @@ proof fn byte_loan(tracked m:&Extent<u8>, s:*const u8, raw:Seq<u8>) -> (tracked 
     loan
 }
 
+#[inline(always)]
+fn byte_at(s:*const u8, i:usize, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (p:*const u8)
+    requires mn.shows_read(s, raw), i < raw.len()
+    ensures p@.addr == s@.addr + i, p@.provenance == s@.provenance
+{
+    let p = read_element(s, i, Tracked(mn), Ghost(raw)) as *const u8;
+    proof {
+        mn.read_window(s, raw);
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        crate::caller::layouts();
+    }
+    p
+}
+
 /// Byte `i`, read at the checked address by the native byte probe.
 #[inline(always)]
 unsafe fn observe(s:*const u8, i:usize, Tracked(mn):Tracked<&Extent<u8>>, Ghost(raw):Ghost<Seq<u8>>) -> (b:u8)
     requires mn.shows_read(s, raw), i < raw.len()
     ensures b == raw[i as int]
 {
-    let p = read_element(s, i, Tracked(mn), Ghost(raw)) as *const u8;
+    let p = byte_at(s, i, Tracked(mn), Ghost(raw));
     let tracked loan = byte_loan(mn, s, raw);
-    proof {
-        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
-        crate::caller::layouts();
-        assert(p@.addr == s@.addr + i);
-    }
     unsafe { crate::memory::sample(p, Tracked(&loan)) }
 }
 
@@ -1057,14 +1066,9 @@ unsafe fn both_marks(hay:*const u8, pos:usize, gap:usize, first:u8, last:u8,
     let tracked loan = byte_loan(mh,hay,hraw);
     proof { assert(pos as int + (gap as int) < hraw.len() <= usize::MAX); }
     let end = pos + gap;
-    let p = read_element(hay,pos,Tracked(mh),Ghost(hraw)) as *const u8;
-    let q = read_element(hay,end,Tracked(mh),Ghost(hraw)) as *const u8;
+    let p = byte_at(hay,pos,Tracked(mh),Ghost(hraw));
+    let q = byte_at(hay,end,Tracked(mh),Ghost(hraw));
     proof {
-        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
-        crate::caller::layouts();
-        assert(hay@.addr as int + hraw.len() <= usize::MAX);
-        assert(p@.addr as int == hay@.addr as int + pos as int);
-        assert(q@.addr as int == hay@.addr as int + end as int);
         assert forall |j:int| 0<=j<16 implies #[trigger] loan.key_reads(p@.addr+j) by {
             assert(loan.key_reads(hay@.addr+(pos as int+j)));
         }

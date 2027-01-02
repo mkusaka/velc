@@ -5,18 +5,16 @@ use core::mem::MaybeUninit;
 use core::ptr::{addr_of_mut, null_mut};
 use velc_base::{
     caller::Cells,
-    errno::{set_framed, Frame},
+    errno::{Frame, set_framed},
 };
 #[cfg(verus_keep_ghost)]
 use velc_base::{
     caller::{holds, layouts, valued},
     heap,
 };
-#[cfg(verus_keep_ghost)]
-use vstd::raw_ptr::PointsToRaw;
 use vstd::{
     prelude::*,
-    raw_ptr::{ptr_mut_write, ptr_ref, PointsTo},
+    raw_ptr::{PointsTo, PointsToRaw, ptr_mut_write, ptr_ref},
 };
 
 const _: () = assert!(size_of::<Tracked<&mut Option<PointsTo<i32>>>>() == 0);
@@ -252,10 +250,11 @@ pub open spec fn legacy_year_domain(t:int)->bool {
     let d=b-l;
     &&& int32(a) && int32(b) && int32(d) && int32(d+rem/4)
 }
+#[allow(clippy::manual_range_contains)] // The range trait lacks an empty invariant mask.
 fn fits_int32(x:i64)->(ok:bool)
     ensures ok==int32(x as int),
     opens_invariants none
-{(i32::MIN as i64..=i32::MAX as i64).contains(&x)}
+{i32::MIN as i64 <= x && x <= i32::MAX as i64}
 fn legacy_year(t:i64)->(r:Option<(i64,i32)>)
     ensures r.is_some()==legacy_year_domain(t as int),
         r.is_some() ==> r.unwrap().0==gregorian_epoch(t as int+1900,1,1)*86400,
@@ -475,7 +474,7 @@ fn date_at(day:i64)->(o:Date)
     Date{year,month,day:d,yday}
 }
 struct Civil { date:Date, year:i32, hour:i32, min:i32, sec:i32, weekday:i32 }
-#[allow(clippy::question_mark)] // explicit Option branch is checked by Verus
+#[allow(clippy::question_mark, clippy::manual_range_contains)] // Keep checks in the empty invariant mask.
 fn decompose(t:i64)->(out:Option<Civil>)
     ensures match out {
         Some(v) => time_representable(t as int) && v.year as int==v.date.year as int-1900 &&
@@ -498,7 +497,7 @@ fn decompose(t:i64)->(out:Option<Civil>)
         assert(january(first)==-784352321872int);
         assert(january(past)==784352270737int);
     }
-    if !(i32::MIN as i64*31622400..=i32::MAX as i64*31622400).contains(&t) {return None;}
+    if !(i32::MIN as i64*31622400 <= t && t <= i32::MAX as i64*31622400) {return None;}
     let (days,rem)=split_day(t);
     let d=date_at(days);
     let (hour,min,sec)=clock_fields(rem);
