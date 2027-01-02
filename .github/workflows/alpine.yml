@@ -5,6 +5,8 @@ on:
   schedule:
     - cron: '17 3 * * 0'
   workflow_dispatch:
+  push:
+    branches: [work/real-packages] # removed after one trial
 permissions:
   contents: read
 jobs:
