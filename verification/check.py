@@ -115,7 +115,7 @@ for module, items in {
     "strings": "strlen strnlen strcmp strncmp find strchr strchrnul strrchr strcpy stpcpy strncpy stpncpy strcat strncat strspn strcspn strpbrk",
     "strings::verified_copy": "copy_string copy_return put put_zeros" + ("" if arm else " copy_block"),
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
-    "strings::extended": "memmem strcasestr strstr strlcat strlcpy",
+    "strings::extended": "memmem strcasestr strstr strsep strtok_r strlcat strlcpy",
     "memory::extra": "memchr memrchr",
     "strings::length": "observe length probe within skip_quiet quiet16 quiet_in_block quiet_marks quiet_marked block_in_page",
     "lanes": "first_byte first_byte_from",
