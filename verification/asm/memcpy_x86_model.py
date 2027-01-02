@@ -97,7 +97,8 @@ class Copy:
 
         def write(i, value, vector=False):
             nonlocal s
-            if not vector and i not in (0,1,2,3,6,7,8,9,10,11,14,15):
+            if not vector and (i not in (0,1,2,3,6,7,8,9,10,11,14,15)
+                               or self.sse2 and i in (3,14,15)):
                 raise ValueError("unexpected register written")
             prop = 'vec' if vector else 'regs'
             old = getattr(s, prop)
@@ -210,7 +211,8 @@ class Copy:
         elif opcode==0xe8 and not(prefix or rex) and at in CALLS[len(self.code)]:
             if take(4,True) or s.stack != SAVED:
                 raise ValueError('CPU detection call frame or fixture displacement changed')
-            # Ordinary C ABI boundary. Its read/write effects are not the copy's.
+            # memory_x86_elf checks the detector's frame. Its cache and private
+            # stack are disjoint from the copy ranges.
             for reg in (0,1,2,6,7,8,9,10,11):
                 write(reg, Value('detected') if reg == 0 else None)
             s=replace(s,c='unset',z='unset')

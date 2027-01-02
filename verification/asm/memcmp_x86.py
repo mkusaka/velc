@@ -44,6 +44,10 @@ def model(flavor, code, z3):
     route = Route(flavor,insns,touched)
     expected = [x for at in (0,*LOOPS[flavor]) for x in (f'{at:x}','unsat')]
     solve(z3,route.script(),expected)
+    clobber = decode(bytes.fromhex('4989fc'), 0)  # MOV R12,RDI
+    mutant = Route(flavor, insns | {0: clobber}, touched)
+    refuse(lambda: mutant.step(mutant.entry(0), False),
+           'unexpected memory, SP or unspilled callee-saved destination in memcmp')
     tail = 0x46d if flavor=='dispatch' else 0x2bd
     for arbitrary in (False,True):
         witness = Route(flavor,insns,touched).script(tail,arbitrary=arbitrary,witness=True)

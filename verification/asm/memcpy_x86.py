@@ -9,7 +9,7 @@ from pathlib import Path
 from memory_x86_elf import CACHE, DETECT, checked_bytes, pin, refuse, xor_byte
 from archive_check import Wrong
 from memcpy_x86_model import Copy
-from memmove_x86_model import check_overlap
+from memmove_x86_model import Move, check_overlap
 
 PINS = {
     'velc': (2041, 'b98106726a03cd23effe36a2fbd7c6bbe0e3b9cf1fe0b51f25cf573ec09ff795'),
@@ -30,6 +30,9 @@ def model(code, flavor, z3):
     copy = Copy(code)
     verdicts = [v for start in (0, *copy.loops) for v in (f'{start:x}', 'unsat')]
     decoded = check(code, verdicts)
+    for lift in (Copy, Move):
+        wrong = lift(bytes.fromhex('4989fc') + code[3:])  # MOV R12,RDI
+        refuse(lambda: wrong.step(wrong.entry(0)), 'unexpected register written')
     # Three independent controls: destination offset, REP count, loop step.
     mutations = ((0, 0x061, 1), (0, 0x1e0, 0x10), (0x1f0, 0x25f, 1)) if copy.sse2 else (
                  (0, 0x066, 1), (0, 0x171, 0x20), (0x1b0, 0x1e4, 1))

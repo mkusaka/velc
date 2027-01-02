@@ -83,9 +83,9 @@ class Route:
         self.defs.append(f"(define-fun {name} () {'Bool' if flag else 'Int'} {text})")
         return name
 
-    @staticmethod
-    def write(s, dest, value):
-        if not isinstance(dest, int) or dest in (4, 5, 12, 13):
+    def write(self, s, dest, value):
+        if (not isinstance(dest, int) or dest in (4, 5, 12, 13)
+                or self.flavor == 'sse2' and dest in (3, 14, 15)):
             raise ValueError("unexpected memory, SP or unspilled callee-saved destination in memcmp")
         return replace(s, regs=s.regs[:dest] + (value,) + s.regs[dest+1:])
 
@@ -194,8 +194,8 @@ class Route:
         elif op == 'call' and self.flavor=='dispatch' and at==0x527:
             if s.stack != SAVED:
                 raise ValueError("unaligned or unsaved detection call")
-            # The separately bound C leaf preserves callee-saved registers and
-            # returns a valid level. It may write its dispatch-cache state.
+            # memory_x86_elf checks the bound detector's frame; I17 supplies
+            # its feature level. It can write its cache and private stack.
             for r in (0,1,2,6,7,8,9,10,11):
                 s = self.write(s,r,Value('detected') if r==0 else None)
             s = replace(s,c=None,z=None)
@@ -297,7 +297,7 @@ class Route:
     def entry(self,start):
         r = [None]*16
         r[7],r[6],r[2] = Value('0','p'),Value('0','q'),Value('n')
-        for i,val in self.saved:
+        for i,val in SAVED:
             r[i] = val
         if start:
             size, level = self.loops[start]
@@ -341,10 +341,8 @@ class Route:
                 faults.extend([eq('first','n'),diff(r.at,'first')])
             else:
                 faults.extend([diff(self.number(r,32),'0'),diff('first','n')])
-            if s.stack:
+            if s.stack or any(s.regs[reg] != expected for reg, expected in SAVED):
                 faults.append('true')
-            for reg,expected in self.saved:
-                faults.append(diff(self.value(s.regs[reg]).raw(),expected.raw()))
         else:
             cur = self.value(s.regs[self.cursor]).raw()
             faults.append(f"(not {self.invariant(s,end,cur)})")

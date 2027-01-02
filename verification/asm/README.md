@@ -195,8 +195,12 @@ a smaller block. This is induction, not a bound on the number of iterations.
 RIP-relative cache access and the cold call are bound to their actual targets.
 The check assumes the cache and detector satisfy `supported`/`remembered`
 (I17): each selected level permits its SIMD instructions, the warm value is
-0–2 or 255, and the cold detector returns 0–2 with the SysV calling convention.
-It does not symbolically execute the detector or check cache concurrency.
+0–2 or 255, and the cold detector returns 0–2. The frame checker decodes
+both emitted detector shapes, takes both sides of each forward branch,
+and checks that CPUID's RBX write is undone and the private stack word is
+released on every return. It binds the only call and cache store in each
+archive and DSO, and checks the called XGETBV leaf's register-only frame.
+It checks neither the feature calculation nor cache concurrency.
 The entry spills RBX/R14/R15 to three stack slots, calls with 16-byte alignment
 when cold, and restores its stack and callee-saved registers before RET.
 Only the three slots and the call's return slot are written by the checked
@@ -264,8 +268,9 @@ relative GOT relocation on x86-64. The pinned musl `bcmp` likewise returns
 `memcmp`'s exact result. The byte comparison and its termination are
 those of the independently checked V3 callee. V16 adds only wrapper and
 binding assumptions, not a Rust pointer-safety or replacement-body proof.
-A linked call in place of the tail transfer, wrong destination, extra
-archive index and moved export all fail the check.
+A linked call in place of the tail transfer, a prepended callee-saved register
+clobber, wrong relocation symbol, wrong destination, extra archive index,
+and moved export all fail the check.
 
 ## Emitted x86-64 `memcpy`
 
@@ -290,14 +295,14 @@ finite-length unroll. The archive index and dynamic export must select the
 pinned bodies. For dispatched variants the two cache references and two
 cold calls must resolve to the same checked dispatch targets as `memcmp`
 before hashing. The hash covers the full body; overlap is outside these
-disjoint queries and checked separately below. Neither the detector nor
-dynamic hash lookup is modeled.
+disjoint queries and checked separately below. Dynamic hash lookup is not
+modeled.
 
 The dispatched body saves RBX/R14/R15 in three slots, maintains 16-byte
 call alignment and restores the saved registers before RET; the SSE2 body
 needs no frame. Only the destination, spill slots and cold call return slot
 are written by the checked body. The detector can write its cache and own
-frame and must satisfy the feature and ABI assumptions used for `memcmp`.
+frame. Its feature result is assumed as for `memcmp`; its ABI frame is checked.
 Arithmetic flags and SIMD temporaries are caller-clobbered. There is no
 cancellation point. A wrong store displacement, REP count, and loop stride
 each give SAT and fail the pin. Metadata-only controls alter the public
@@ -346,7 +351,9 @@ each back edge. Exact bounds and coverage of an arbitrary byte offset
 establish the final image, without a finite loop or length bound. Saved registers and the
 stack frame, alignment at the detector call, DF, and other condition flags
 have the same argument as for `memcpy`. Neither direction is a cancellation
-point. The detector itself is not checked here.
+point. All four native memory callee checks reject a planted write to a
+callee-saved register. The x86 cold detector additionally rejects losing
+the incoming RBX value across CPUID.
 
 The reversed branch must give SAT. A two-byte short rewind and early
 stores in either direction must give SAT for a physical read after write.
@@ -463,8 +470,22 @@ The split archives must name the exact relocation targets and their indexed
 members. In each DSO the Arm branch reaches the owned definition, and the
 x86-64 RIP-relative indirection selects the loader's relative relocation to
 the owned definition. The assembly job checks every x86-64 profile. Altered
-arguments, a wrong address sum, a redirected slot or branch, and wrong
-archive and dynamic owners must fail their respective checks.
+arguments, a wrong address sum, a clobbered ABI register, a wrong relocation
+symbol, a redirected slot or branch, and wrong archive and dynamic owners
+must fail their respective checks.
+
+## Emitted `wmemcpy` and `wmemmove`
+
+`wide_transfer.py` checks the two public wide transfers in each split
+archive and owned interpreter. It verifies the unsigned guard, exact
+four-byte scaling, unchanged pointers and return state, and the distinct
+`memcpy` and `memmove` bindings. Z3 checks the guard over all 64-bit counts
+and the scaling over all admitted positive counts; wrong immediates give
+SAT. At zero there is no data access. The byte-transfer and termination
+proofs then give the original destination and a word-for-word copy of the
+original representation, with overlap admitted only for `wmemmove`.
+There is no Rust safety claim or musl comparison for impossible positive
+extents. x86-64's hosted DSO is checked separately for omission.
 
 ## Emitted x86-64 `memset`
 
@@ -548,12 +569,13 @@ The checker binds the actual tail branch from `bzero` and retained call from
 `explicit_bzero` to the owned `memset`. It follows the original address and
 count and the decoded zero fill argument; the explicit call restores the
 incoming return state and saved registers. The V3 fill and termination
-proofs apply at that binding. V15 names the decoder, loader and private
-frame assumptions. This is a property of the shipped wrappers, not of
+proofs apply at that binding. V15 names the decoder, static linker, loader
+and private frame assumptions. This is a property of the shipped wrappers, not of
 caller LTO, other copies of the data, or different compiler output.
 
 The assembly job checks all x86-64 profiles. Wrong fill, count, frame,
-relocation, linked target and archive or dynamic owner are refused.
+relocation symbol or addend, linked target, ABI register clobber and archive
+or dynamic owner are refused.
 
 ## `vfork` on x86-64 and AArch64
 

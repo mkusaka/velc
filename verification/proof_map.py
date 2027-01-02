@@ -78,6 +78,7 @@ VERDICTS = (PROVEN, NATIVE, COMPLETE, FORM, LIMITS, PARTLY, NOT, NONE)
 NATIVE_ZERO_FORWARD = {"bzero", "explicit_bzero"}
 NATIVE_MEMORY = {"strlen", "memcmp", "memcpy", "memmove", "memset"}
 NATIVE_COPY_FORWARD = {"bcopy": "memmove", "mempcpy": "memcpy"}
+NATIVE_WIDE_TRANSFER = {"wmemcpy": "memcpy", "wmemmove": "memmove"}
 ENTRY, OTHER, TRUST, CODE = "the entry is ordinary Rust", "ordinary Rust:", "trusted without a named assumption", "assembly of"
 # Functions whose contract was read and found to state everything that C says of the
 # result. The script only checks that the function is verified and has an `ensures`.
@@ -973,6 +974,11 @@ class Everything:
                     or "!system-call" in marks or not {"I15", "V3", "V14"} <= used):
                 raise SystemExit(f"{symbol} on {arch}: native copy forwarding scope changed")
             result, ends = NATIVE, NATIVE
+        if symbol in NATIVE_WIDE_TRANSFER:
+            if (owner != "velc_c" or entry["kind"] != "code" or entry["code names"] != NATIVE_WIDE_TRANSFER[symbol]
+                    or "!system-call" in marks or not {"I15", "V3", "V17"} <= used):
+                raise SystemExit(f"{symbol} on {arch}: native wide transfer scope changed")
+            result, ends = NATIVE, NATIVE
         return entry["unit"], safety, result, ends, " ".join(sorted(used, key=lambda n: (n[0], int(n[1:])))) or "-"
 
     @staticmethod
@@ -1281,6 +1287,12 @@ def check_result_slice_premises(right):
             need = {"I15", "V3", "V14"} | ({"I17"} if arch == "x86_64" else set())
             if kind(safety) != PARTLY or (result, ends) != (NATIVE, NATIVE) or not need <= set(assumptions.split()):
                 raise SystemExit(f"--test: {name} on {arch} lost its native forwarding scope")
+    for arch in ledger.ARCHES:
+        for name in NATIVE_WIDE_TRANSFER:
+            _, safety, result, ends, assumptions = right.verdicts(name, arch)
+            need = {"I15", "V3", "V17"} | ({"I17"} if arch == "x86_64" else set())
+            if kind(safety) != PARTLY or (result, ends) != (NATIVE, NATIVE) or not need <= set(assumptions.split()):
+                raise SystemExit(f"--test: {name} on {arch} lost its native wide transfer scope")
     for name, premise in quad_leaf_termination.PREMISES.items():
         _, safety, result, ends, assumptions = right.verdicts(name, "aarch64")
         if safety == NATIVE or kind(result) not in (COMPLETE, LIMITS) or ends != NATIVE or premise not in assumptions.split():

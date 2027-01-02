@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Bind _exit's ABI frame and nonreturning call to the checked _Exit entry."""
 import argparse
+from copy import copy
 import struct
 from pathlib import Path
 
@@ -83,6 +84,14 @@ def archive(image, arch):
     check_ref(obj, sym, code, relocs, arch)
     wrong = [(at, ref, kind, addend+4) for at, ref, kind, addend in relocs]
     refuse(lambda: check_ref(obj, sym, code, wrong, arch), '_exit archive call does not reference _Exit')
+
+
+def wrong_reference(obj, idx, name):
+    """Keep the relocation and symbol metadata; plant only a different symbol name."""
+    wrong = copy(obj)
+    wrong.symbols = list(obj.symbols)
+    wrong.symbols[idx] = wrong.symbols[idx]._replace(name=name)
+    return wrong
 
 
 def relative_slot(image, slot, target, entry=NAME, callee=EXIT):

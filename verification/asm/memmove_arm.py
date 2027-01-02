@@ -180,6 +180,8 @@ def check(paths, z3):
         if checked is None:
             if solve(code, z3) != ['unsat']*len(CHECKS):
                 raise ValueError('AArch64 memmove violates its contract')
+            wrong = Move(bytes.fromhex('f30300aa') + code[4:])  # MOV X19,X0
+            refuse(lambda: wrong.step(wrong.entry(0)), 'copy writes a non-scratch register or SP')
             witnesses = {'backward': '(and (= n 129) (= cursor 129) (= (- p q) 1))',
                          'forward': '(and (= n 129) (= cursor 0) (= (- q p) 96))'}
             for label, wrong in controls:

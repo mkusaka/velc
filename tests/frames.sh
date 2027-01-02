@@ -29,6 +29,7 @@ names=(
     stdio-ext/status-frame
     strings/bcmp-frame
     math-edges/nan-frame
+    wmem/transfer-frame
     exit-registry/finalize-frame
 )
 for name in "${names[@]}"; do

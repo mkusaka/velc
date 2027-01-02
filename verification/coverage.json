@@ -5482,28 +5482,12 @@
     "remaining": "None for the C result on the supported targets."
   },
   {
-    "symbols": [
-      "wmemcpy"
-    ],
+    "symbols": ["wmemcpy", "wmemmove"],
     "classification": "checked-logic",
-    "anchors": [
-      "bytes::wmem::span"
-    ],
-    "property": "Valid n words project to exactly 4*n bytes before calling owned memcpy.",
-    "trust": "Valid x86_64 native wchar_t C storage and C/Rust pointer projection; FFI memory operations and target representation.",
-    "remaining": "Prove composition with the raw C caller contract and the verified byte copy."
-  },
-  {
-    "symbols": [
-      "wmemmove"
-    ],
-    "classification": "checked-logic",
-    "anchors": [
-      "bytes::wmem::span"
-    ],
-    "property": "Valid n words project to exactly 4*n bytes before calling owned memmove, retaining its overlap behavior.",
-    "trust": "Valid x86_64 native wchar_t C storage and C/Rust pointer projection; FFI memory operations and target representation.",
-    "remaining": "Prove composition with the raw C caller contract and owned byte transfer."
+    "anchors": ["bytes::wmem::span"],
+    "property": "The emitted entries return the original destination without copying at zero count or when the byte count cannot fit the Velc span limit. A valid nonempty span forwards exactly 4*n bytes to the distinct owned memcpy or memmove and returns the original destination. The word snapshot and termination compose with the corresponding byte-copy proof.",
+    "trust": "I15/V3 cover the emitted byte transfer, with I17 on x86-64. V17 covers the width, wrapper instructions and owned binding; wmemcpy needs disjoint storage, and wmemmove permits overlap.",
+    "remaining": "No Rust pointer-safety or provenance promotion, replacement-body claim, or musl result claim for impossible positive extents."
   },
   {
     "symbols": [
