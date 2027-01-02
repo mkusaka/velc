@@ -193,8 +193,12 @@ fn store_end(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize,Tracked(slot):Tracke
         broadcast use vstd::layout::layout_of_primitives;
         assert(caller::width::<CodeUnit>()==4);
     }
-    let end=s.addr()+i*size_of::<CodeUnit>();
-    assert(end as int==s@.addr+4*i);
+    let end=s.addr().wrapping_add(i.wrapping_mul(size_of::<CodeUnit>()));
+    proof {
+        vstd::arithmetic::div_mod::lemma_small_mod((4*i) as nat, usize::MAX as nat+1);
+        assert(i.wrapping_mul(4) as int==4*i);
+        assert(end as int==s@.addr+4*i);
+    }
     ptr_mut_write(d,Tracked(slot),(s as *mut CodeUnit).with_addr(end));
 }
 
