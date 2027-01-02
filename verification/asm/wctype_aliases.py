@@ -5,14 +5,19 @@ from collections import defaultdict
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 
 from elf import defined_export, refuse
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+from archive_check import EXEC, Elf  # noqa: E402
+
 COLLATION = {'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l'}
 HOSTED_STRINGS = {'stpcpy': '__stpcpy', 'stpncpy': '__stpncpy', 'strchrnul': '__strchrnul', 'memrchr': '__memrchr'}
-PRIVATE = {'__velc_equal', '__velc_self', '__qsort_r', '__gmtime_r', '__fstat', '__fstatat', *HOSTED_STRINGS.values()}
+PRIVATE = {'__velc_equal', '__velc_self', '__qsort_r', '__gmtime_r', '__fstat', '__fstatat', '__ptsname_r',
+           '__velc_reallocarray', *HOSTED_STRINGS.values()}
 WIDE = {'wctype_l': '__wctype_l', 'wctrans_l': '__wctrans_l'}
 WIDE.update({f'isw{kind}_l': f'__isw{kind}_l' for kind in
              'alnum alpha blank cntrl ctype digit graph lower print punct space upper xdigit'.split()})
@@ -26,6 +31,8 @@ LEGACY = {
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
     'endnetent': 'endhostent', 'setnetent': 'sethostent', 'qsort_r': '__qsort_r',
     'gmtime_r': '__gmtime_r', 'fpurge': '__fpurge', 'fstat': '__fstat', 'fstatat': '__fstatat',
+    '__freelocale': 'freelocale', 'uselocale': '__uselocale', 'duplocale': '__duplocale', 'ptsname_r': '__ptsname_r',
+    'reallocarray': '__velc_reallocarray',
     **COLLATION, **HOSTED_STRINGS, **STDIO_STATUS,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
     'pthread_self': '__velc_self', 'thrd_current': '__velc_self',
@@ -55,9 +62,32 @@ def entry(symbols, name, pairs):
         raise ValueError(f'expected one definition of {name}, found {len(symbols[name])}')
     (location, (kind, binding, visible)), = symbols[name]
     if (location[-1] <= 0 or kind != 'FUNC' or (visible != 'DEFAULT' and name not in PRIVATE)
-            or (name in pairs and binding != 'WEAK')):
+            or (name in pairs and binding != ('GLOBAL' if name == 'reallocarray' else 'WEAK'))):
         raise ValueError(f'unexpected symbol type or binding: {name}')
     return location
+
+
+def archive_body(path, place):
+    # The splitter deliberately puts strong public and private allocator names
+    # in separate members. Use the independent archive reader to compare code.
+    member, section, at, size = place
+    _, sep, name = member.rpartition('(')
+    if not sep or not name.endswith(')'):
+        raise ValueError(f'invalid archive member location: {member}')
+    name = name.removesuffix(')')
+    obj = Elf(subprocess.check_output(['ar', 'p', path, name], timeout=30), name)
+    text = obj.sections[int(section)]
+    if not text.flags & EXEC or at + size > len(text.data):
+        raise ValueError(f'{name} has no complete executable symbol span')
+    relas = tuple((off - at, kind, obj.symbols[symbol], addend)
+                  for off, symbol, kind, addend in sorted(obj.relocations[int(section)])
+                  if at <= off < at + size)
+    return obj.machine, text.data[at:at + size], relas
+
+
+def same_allocator_copy(first, second):
+    if first != second:
+        raise ValueError('reallocarray archive copies differ in code or relocations')
 
 
 def check(path, dynamic, pairs):
@@ -73,7 +103,14 @@ def check(path, dynamic, pairs):
     dyn = read_symbols(path, '.dynsym', names) if dynamic else None
     for alias, body in pairs.items():
         target = entry(static, body, pairs)
-        if entry(static, alias, pairs) != target or dynamic and entry(dyn, alias, pairs) != target:
+        public = entry(static, alias, pairs)
+        if alias == 'reallocarray' and not dynamic:
+            code = archive_body(path, public)
+            same_allocator_copy(code, archive_body(path, target))
+            refuse(lambda: same_allocator_copy(code, archive_body(path, entry(static, '__fstat', pairs))),
+                   'reallocarray archive copies differ in code or relocations')
+            continue
+        if public != target or dynamic and entry(dyn, alias, pairs) != target:
             raise ValueError(f'{alias} has a different ELF entry than {body}')
         if dynamic and body not in PRIVATE and entry(dyn, body, pairs) != target:
             raise ValueError(f'dynamic {body} has a different ELF entry than its checked body')
@@ -85,7 +122,7 @@ def check(path, dynamic, pairs):
     elif pairs is COLLATION:
         wrong = (('strcoll_l', '__wcscoll_l'),)
     elif pairs is LEGACY:
-        wrong = (('endutent', 'getutxent'), ('fstat', '__fstatat'))
+        wrong = (('endutent', 'getutxent'), ('fstat', '__fstatat'), ('uselocale', 'freelocale'))
     for alias, body in wrong:
         if entry(static, alias, pairs) == entry(static, body, pairs):
             raise ValueError(f'wrong alias target accepted: {alias} to {body}')

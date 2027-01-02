@@ -171,6 +171,7 @@ fn buffer_config() {
     }
 }
 
+#[derive(Clone, Copy)]
 struct Metadata {
     lock: (u32, u64),
     cells: [i32; 4],
@@ -444,6 +445,170 @@ fn set_error_bit() {
         assert!(crate::buffer::bounded_image::image(f.buffer())[at] == words[at]);
     }
     frame(&f, cells, before);
+}
+
+#[derive(Clone, Copy)]
+struct PositionFrame {
+    file: *mut File,
+    replacement: *mut File,
+    aliased_position: *mut i64,
+    before: i32,
+    after: i32,
+    words: [usize; 8],
+    flags: u32,
+    metadata: Metadata,
+    result: i64,
+}
+
+static mut POS_FRAME: Option<PositionFrame> = None;
+static mut POS_CALL: Option<(usize, i64, i32, bool)> = None;
+
+unsafe fn position_reply(p: *const c_void, off: i64, from: i32, seek: bool) -> i64 {
+    unsafe {
+        let previous = POS_CALL;
+        POS_CALL = Some((p.addr(), off, from, seek));
+        let f = POS_FRAME.unwrap();
+        kani::assert(
+            previous.is_none() && p.addr() == f.file.addr(),
+            "stdio positioning forwards the live FILE once",
+        );
+        let file = &*f.file;
+        let at = usize::from(kani::any::<u8>() & 7);
+        assert!(
+            crate::buffer::bounded_image::image(file.buffer())[at] == f.words[at]
+                && file.flags.get() == f.flags
+        );
+        frame(file, f.metadata, f.before);
+        // The delegate may install a different valid FILE image before returning.
+        ptr::swap(f.file, f.replacement);
+        if !f.aliased_position.is_null() {
+            f.aliased_position.write(kani::any());
+        }
+        calls::ERRNO = f.after;
+        f.result
+    }
+}
+
+unsafe extern "C" fn position_seek(p: *const c_void, off: i64, from: i32) -> i32 {
+    if unsafe { position_reply(p, off, from, true) } < 0 {
+        -1
+    } else {
+        0
+    }
+}
+
+unsafe extern "C" fn position_tell(p: *const c_void) -> i64 {
+    unsafe { position_reply(p, 0, 0, false) }
+}
+
+// musl src/stdio/{fseek,ftell,fgetpos,fsetpos}.c at their shared C delegates.
+#[kani::proof]
+#[kani::stub(super::super::__fseeko, position_seek)]
+#[kani::stub(super::super::__ftello, position_tell)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn positioning() {
+    use super::super::{fgetpos, fseek, fsetpos, ftell};
+    use core::mem::MaybeUninit;
+    let (mut file, mut words, flags, metadata) = symbolic_file();
+    let (mut next, expect, next_flags, next_meta) = symbolic_file();
+    let (before, after, choice, offset, from, answer, overlap): (
+        i32,
+        i32,
+        u8,
+        i64,
+        i32,
+        i64,
+        bool,
+    ) = kani::any();
+    let (position, tail, first, second, last, initialized): (i64, i64, i64, i64, i64, bool) =
+        kani::any();
+    let mut input = [position, tail];
+    let mut output = [
+        MaybeUninit::new(first),
+        MaybeUninit::uninit(),
+        MaybeUninit::new(second),
+        MaybeUninit::new(last),
+    ];
+    if initialized {
+        output[1].write(position);
+    }
+    let aliased = if choice & 3 == 3 && overlap {
+        input.as_mut_ptr()
+    } else {
+        ptr::null_mut()
+    };
+    let p = &raw mut file;
+    unsafe {
+        if !aliased.is_null() {
+            words[6] = aliased.addr();
+            words[7] = 16;
+            file.buffer
+                .get()
+                .write(crate::buffer::bounded_image::window(words));
+        }
+        calls::ERRNO = before;
+        POS_FRAME = Some(PositionFrame {
+            file: p.cast(),
+            replacement: &raw mut next,
+            aliased_position: aliased,
+            before,
+            after,
+            words,
+            flags,
+            metadata,
+            result: answer,
+        });
+        let status = if answer < 0 { -1 } else { 0 };
+        let (expected_off, expected_from, seek) = match choice & 3 {
+            0 => {
+                assert!(fseek(p.cast(), offset, from) == status);
+                (offset, from, true)
+            }
+            1 => {
+                kani::assert(
+                    ftell(p.cast()) == answer,
+                    "ftell preserves the signed delegate result",
+                );
+                (0, 0, false)
+            }
+            2 => {
+                assert!(fgetpos(p.cast(), output[1].as_mut_ptr()) == status);
+                (0, 0, false)
+            }
+            _ => {
+                assert!(fsetpos(p.cast(), input.as_ptr()) == status);
+                (position, 0, true)
+            }
+        };
+        let called = POS_CALL;
+        kani::assert(
+            called == Some((p.addr(), expected_off, expected_from, seek)),
+            "stdio positioning forwards the requested offset and origin",
+        );
+        if choice & 3 == 2 && answer >= 0 {
+            kani::assert(
+                output[1].assume_init() == answer,
+                "fgetpos writes only the returned position on success",
+            );
+        } else if initialized {
+            kani::assert(
+                output[1].assume_init() == position,
+                "fgetpos writes only the returned position on success",
+            );
+        }
+        assert!(
+            output[0].assume_init() == first
+                && output[2].assume_init() == second
+                && output[3].assume_init() == last
+        );
+        assert!(input[1] == tail && (!aliased.is_null() || input[0] == position));
+    }
+    let at = usize::from(kani::any::<u8>() & 7);
+    assert!(
+        crate::buffer::bounded_image::image(unsafe { file.buffer() })[at] == expect[at]
+            && file.flags.get() == next_flags
+    );
+    frame(&file, next_meta, after);
 }
 
 static mut FLUSH: Option<usize> = None;

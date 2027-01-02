@@ -403,6 +403,10 @@ pub unsafe extern "C" fn calloc(count: usize, size: usize) -> *mut c_void {
     }
 }
 
+#[cfg(kani)]
+#[path = "../../../verification/bounded/reallocarray.rs"]
+mod bounded;
+
 #[cfg_attr(not(test), unsafe(export_name = "__velc_reallocarray"))]
 pub unsafe extern "C" fn reallocarray(p: *mut c_void, count: usize, size: usize) -> *mut c_void {
     match super::pool_logic::product(count, size) {
