@@ -17,3 +17,7 @@ failed at a halfway edge. The model does not establish that the real
 ring always supplies the exact normalized cut. Test that boundary,
 including the first two subnormal midpoints and suppressed conversions,
 before considering adoption. No new trusted body is introduced.
+
+The initial x86-64 verify run 53257376828 and pinned scanner differential
+53257384582 passed. The paired variant defers slicing the retained digits
+until fallback and uses the existing checked guard-width policy.

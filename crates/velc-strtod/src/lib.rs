@@ -3621,14 +3621,15 @@ fn ring_facts(
     let rest = value % unit;
     let half = unit / 2;
     let cmp = rest.cmp(&half) as i32;
-    let guard = if shift >= 63 {
+    // Only the upper nearest-negative and the lower directed-positive
+    // windows are consumed by half_carry_policy.
+    let upper = negative && mode == 0 && q <= 1 && (cmp > 0 || cmp == 0 && sticky);
+    let lower = !negative && mode != 0 && q == 0 && cmp < 0;
+    let guard = if shift >= 63 && (upper || lower) {
         let step = 1u128 << (shift - 63);
-        if negative && mode == 0 && q <= 1 && (cmp > 0 || cmp == 0 && sticky) {
-            let distance = rest - half;
-            distance < u128::from(3 - q) * step && !(q == 0 && distance == 2 * step)
-        } else {
-            !negative && mode != 0 && q == 0 && cmp < 0 && half - rest < step
-        }
+        let distance = rest.abs_diff(half);
+        let (width, exclude) = guard_shape(negative, mode, q, cmp);
+        distance < u128::from(width) * step && !(exclude && distance == 2 * step)
     } else {
         false
     };
@@ -3640,7 +3641,7 @@ fn numeric<const RING: bool>(
     f: F,
     mode: u32,
     narrow: bool,
-    #[cfg_attr(velc_fp_exact_ieee, allow(unused_variables))] source: Option<CompactSource<'_>>,
+    #[cfg_attr(velc_fp_exact_ieee, allow(unused_variables))] source: Option<&[u8]>,
 ) -> (u64, i32, i32) {
     let hex = !MUSL_COMPAT && a.hex;
     let sign = f.sign(a.negative);
@@ -3715,9 +3716,21 @@ fn numeric<const RING: bool>(
         && exact_overflow(a, f.frac + 1);
     let (e, mut q, inexact, cmp, x87_tie) = if RING {
         #[cfg(not(velc_fp_exact_ieee))]
-        match source.and_then(|src| ring_facts(src, dpos as i32, f, a.negative, mode, a.sticky)) {
-            Some(facts) => facts,
-            None => return (sign, 22, 0),
+        {
+            let Some(span) = source.and_then(|src| src.get(a.first..a.last)) else {
+                return (sign, 22, 0);
+            };
+            match ring_facts(
+                CompactSource::Bytes(span),
+                dpos as i32,
+                f,
+                a.negative,
+                mode,
+                a.sticky,
+            ) {
+                Some(facts) => facts,
+                None => return (sign, 22, 0),
+            }
         }
         #[cfg(velc_fp_exact_ieee)]
         return (sign, 22, 0);
@@ -3895,7 +3908,10 @@ fn conversion_rational<const RING: bool>(
         Parsed::Num(ref mut a) => {
             let k = a.end;
             let source = if RING {
-                Some(bytes.section(a.first, a.last).compact_source())
+                match bytes.compact_source() {
+                    CompactSource::Bytes(src) => Some(src),
+                    CompactSource::Wide(_) => None,
+                }
             } else {
                 None
             };
