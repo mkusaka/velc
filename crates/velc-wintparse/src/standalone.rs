@@ -199,7 +199,6 @@ fn store_end(s:*const CodeUnit,d:*mut *mut CodeUnit,i:usize,Tracked(slot):Tracke
 }
 
 #[inline(never)]
-#[allow(clippy::cmp_null)]
 fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_int,
     Ghost(raw):Ghost<Seq<CodeUnit>>,Tracked(cells):Tracked<&Cells<CodeUnit>>,
     Tracked(slot):Tracked<&mut Option<PointsTo<*mut CodeUnit>>>,Tracked(frame):Tracked<&mut Frame>)->(value:u64)
@@ -216,7 +215,7 @@ fn convert<const SIGNED:bool>(s:*const CodeUnit,end:*mut *mut CodeUnit,base:c_in
         assert(i<raw.len());
         end_pointer_is_cell(s,*cells,raw.len() as int,i);
     }
-    if end!=core::ptr::null_mut() {
+    if end.addr()!=0 {
         let offset=finish(start,Ghost(raw.len() as int),parsed.end);
         store_end(s,end,offset,Tracked(slot.tracked_borrow_mut()));
     }
