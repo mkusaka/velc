@@ -320,13 +320,13 @@
     ],
     "classification": "checked-logic",
     "anchors": [
-      "memory::compare::first_byte",
-      "memory::compare::last_byte",
-      "memory::extra::byte_position"
+      "memory::extra::memchr", "memory::extra::memrchr",
+      "memory::compare::first_byte", "memory::compare::last_byte",
+      "memory::compare::key_marks", "memory::extra::byte_position"
     ],
-    "property": "First or last matching index, absent sentinel, index bound and pointer selection. Numeric offset/provenance of the materialized pointer is now derived from the pinned with_addr primitive, without a project-local pointer arithmetic assumption.",
-    "trust": "Valid observable bytes and pointer materialization. Pointer primitive specification/compiler lowering remain external; no raw-load, memory lifetime or aliasing promotion.",
-    "remaining": "Refine raw load/address association."
+    "property": "First or last matching byte or null, with the returned address and original provenance. Forward search reads only the promised prefix through the first match except for I16 page-local loads; reverse search requires n readable bytes.",
+    "trust": "I15 lends the observed representation and U3 erases the loan. O8 binds the block address, O9 the scalar probe, V6 the aligned x86-64 mask and V9 the AArch64 mask; I16 permits forward page-local loads. ELF binds memrchr to its private checked body.",
+    "remaining": "None for the pinned result with the caller loan; indeterminate padding has no guaranteed value."
   },
   {
     "symbols": [
@@ -478,8 +478,8 @@
       "strings::length::observe"
     ],
     "property": "First or last occurrence and terminator option, modeled pointer selection. The returned pointer uses pinned with_addr; scalar observations prove the read address and permission.",
-    "trust": "I14 lends the initialized prefix through NUL, I16 covers the page-local vector load, U3 erases the loans, O2/O3 justify scalar address and read, O7 preserves the block rewind, and V6 on x86-64 or V7 on AArch64 relates the actual native zero/key mask to the readable lanes. ELF binds the weak strchrnul spelling to its private checked body.",
-    "remaining": "AArch64 reverse search still needs the separate key-only full-block bridge. The first-occurrence entries on both CPUs and x86-64 reverse entries have exact results under these premises."
+    "trust": "I14 lends the initialized prefix through NUL, I16 covers the page-local vector load, U3 erases the loans, O2/O3 justify scalar address and read, O7 preserves the block rewind, and V6 on x86-64 or V7 on AArch64 relates the actual native zero/key mask to the readable lanes. AArch64 reverse search uses the V9 arbitrary-key mask over full borrowed windows. ELF binds the weak strchrnul spelling to its private checked body.",
+    "remaining": "None for the pinned first and last results with these caller loans."
   },
   {
     "symbols": [

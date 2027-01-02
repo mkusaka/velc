@@ -376,18 +376,45 @@ pub(super) open spec fn last_match(view: Seq<u8>, c: u8, found: Option<usize>) -
         nonnul_prefix(view, end) && final_before(view, c, end + 1, found)
 }
 
-/// Whether none of 16 bytes of the view is c.
-///
-/// Trusted: the group is loaded, and its mask is zero exactly then.
+/// Whether none of the 16 readable bytes of this string window is c.
 #[cfg(target_arch = "aarch64")]
-#[verifier::external_body]
 #[inline(always)]
 unsafe fn group_lacks(s: *const u8, i: usize, c: u8, Tracked(mv): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>) -> (r: bool)
     requires mv.shows(s, view), i + 16 <= view.len()
     ensures r == forall |k: int| i <= k < i + 16 ==> #[trigger] view[k] != c
 {
-    // SAFETY: the bytes belong to the string.
-    unsafe { crate::memory::group_lacks(s.add(i), c) }
+    let p = read_element(s, i, Tracked(mv), Ghost(view)) as *const u8;
+    let tracked bytes = mv.read(s, view);
+    let ghost from = super::length::scan_origin(*bytes, s, view);
+    let tracked loan = crate::key_read::KeyRead::String { bytes, from, base: s, view };
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        crate::caller::layouts();
+        mv.bytes_of();
+        assert(super::length::scan_lanes(*bytes, s, view, from));
+        assert(p@.addr == s@.addr + i);
+        assert forall |j: int| 0 <= j < 16 implies #[trigger] loan.key_reads(p@.addr + j) by {
+            super::length::scan_cell(*bytes, s, view, from, i+j);
+        }
+    }
+    let mask = unsafe { crate::memory::arm_key_mask(p, c, Ghost(None), Tracked(&loan)) };
+    proof {
+        assert forall |j: int| 0 <= j < 16 implies
+            #[trigger] byte_mark(mask, j) == (view[i + j] == c) by {
+            assert(loan.key_reads(p@.addr + j));
+        }
+        if mask == 0 {
+            assert forall |k: int| i <= k < i + 16 implies #[trigger] view[k] != c by {
+                assert(!byte_mark(mask, k - i));
+            }
+        } else if (forall |k: int| i <= k < i + 16 ==> #[trigger] view[k] != c) {
+            assert forall |j: int| 0 <= j < 16 implies !#[trigger] byte_mark(mask, j) by {
+                assert(view[i + j] != c);
+            }
+            assert(mask == 0);
+        }
+    }
+    mask == 0
 }
 
 /// Find the end first. The search from there stops at the wanted byte.

@@ -285,12 +285,14 @@ impl Extent<u8> {
         self.read_window(p, view);
         use_type_invariant(self);
         let from = if view.len() == 0 { 0 } else { self.read_origin(p) };
-        assert forall|i: int| 0 <= i < view.len() implies self.cells.dom().contains(from+i) &&
-            self.cells[from+i].ptr() == crate::caller::place(p as *mut u8, i) &&
-            self.cells[from+i].is_init() && (#[trigger] self.cells[from+i]).value() == view[i] by {
+        assert forall|j: int| #![trigger self.cells.dom().contains(j)] #![trigger self.cells[j]]
+            from <= j < from + view.len() implies self.cells.dom().contains(j) &&
+            self.cells[j].ptr() == crate::caller::place(p as *mut u8, j-from) &&
+            self.cells[j].is_init() && self.cells[j].value() == view[j-from] by {
+            let i = j-from;
             assert(self.image()[from+i] == Some(view[i]));
-            assert(self.cells[from+i].ptr() == place(self.base, from+i));
-            assert(self.cells[from+i].opt_value() == MemContents::Init(view[i]));
+            assert(self.cells[j].ptr() == place(self.base, j));
+            assert(self.cells[j].opt_value() == MemContents::Init(view[i]));
         }
         assert(crate::strings::length::scan_lanes(self.cells, p, view, from));
         &self.cells

@@ -142,13 +142,21 @@ unsafe extern "C" fn memchr(s: *const c_void, x: c_int, n: usize, Tracked(mem): 
     let span = Span { dst: s as *mut u8, src: s as *const u8, n, mem: Tracked(mem) };
     unsafe { searching(&span, x, false) }
 }
-}
 
 /// # Safety
 /// The n-byte span starting at s must be readable, and nobody changes it during the call.
+#[allow(improper_ctypes_definitions)] // The right to the span is erased.
+#[verifier::assume_unsupported_attributes]
 #[cfg_attr(not(test), unsafe(export_name = "__memrchr"))]
-pub unsafe extern "C" fn memrchr(s: *const c_void, x: c_int, n: usize) -> *mut c_void {
-    unsafe { searching(&lent(null_mut(), s.cast(), n), x, true) }
+unsafe extern "C" fn memrchr(s: *const c_void, x: c_int, n: usize, Tracked(mem): Tracked<Memory>) -> (r: *mut c_void)
+    requires (Span { dst: null_mut(), src: s as *const u8, n, mem: Tracked(mem) }).reads(s@.addr as int),
+    ensures r@.addr != 0 ==> r@.provenance == s@.provenance,
+        exists |i: usize| #[trigger] answer(&Span { dst: null_mut(), src: s as *const u8, n, mem: Tracked(mem) },
+            x as u8, true, i, r),
+{
+    let span = Span { dst: null_mut(), src: s as *const u8, n, mem: Tracked(mem) };
+    unsafe { searching(&span, x, true) }
+}
 }
 
 /// # Safety
