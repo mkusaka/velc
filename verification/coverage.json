@@ -13614,6 +13614,7 @@
       "stdio::streams::wide_streams::encode_count",
       "stdio::streams::wide_streams::read_wide_line",
       "stdio::streams::wide_streams::wide_line_last",
+      "stdio::streams::wide_streams::widen_line_ascii",
       "stdio::syslog::body_end",
       "stdio::syslog::header_window",
       "stdio::syslog::lost_connection",

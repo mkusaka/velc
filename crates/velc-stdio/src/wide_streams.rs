@@ -177,9 +177,13 @@ pub(super) fn decode_byte(b:u8,state:&mut u32,utf:bool)->Decoded {
 }
 /// The next character of the stream, or `WEOF`. The byte that ends a character too early
 /// stays in the stream.
-#[verifier::exec_allows_no_decreases_clause]
 fn next(f:&mut Stream<'_>)->u32 {
     orient(f);
+    next_oriented(f)
+}
+#[inline(always)]
+#[verifier::exec_allows_no_decreases_clause]
+fn next_oriented(f:&mut Stream<'_>)->u32 {
     let utf=is_utf(f);
     let window=f.buffer().peek();
     let n=if window.len()<4 {window.len()} else {4};
@@ -218,6 +222,34 @@ fn next(f:&mut Stream<'_>)->u32 {
         first=false;
     }
 }
+/// Widen buffered ASCII without entering the multibyte decoder for each byte.
+#[inline(always)]
+fn widen_line_ascii(line:&mut Room<'_,i32>,used:usize,last:usize,bytes:&[u8])->(r:(usize,bool))
+    requires used<=last<old(line).all().len(),
+    ensures r.0<=bytes.len(), used+r.0<=last, final(line).all().len()==old(line).all().len(),
+        r.1 == (r.0>0 && bytes@[r.0 as int-1]==10),
+        forall|j:int| 0<=j<r.0 ==> #[trigger] final(line).all()[used+j].is_init()
+             && final(line).all()[used+j].value()==bytes@[j] as i32 && bytes@[j]<128,
+{
+    let room=last-used;
+    let bound=if bytes.len()<room {bytes.len()} else {room};
+    let mut i=0;
+    while i<bound
+        invariant i<=bound<=bytes.len(),used+bound<=last<line.all().len(),
+            line.all().len()==old(line).all().len(),
+            forall|j:int| 0<=j<i ==> #[trigger] line.all()[used+j].is_init()
+                && line.all()[used+j].value()==bytes@[j] as i32 && bytes@[j]<128,
+            forall|j:int| 0<=j<i ==> #[trigger] bytes@[j]!=10,
+        decreases bound-i,
+    {
+        let b=bytes[i];
+        if b>=128 {return (i,false);}
+        line.set(used+i,b as i32);
+        i+=1;
+        if b==10 {return (i,true);}
+    }
+    (i,false)
+}
 /// Reads a line of at most `n-1` characters and puts a zero behind it. Tells how
 /// many there are.
 ///
@@ -230,11 +262,18 @@ unsafe fn read_wide_line(dst:*mut i32,n:i32,mut f:Stream<'_>)->(r:usize)
     let mut line=unsafe{Room::new(dst,n as usize)};
     let last=wide_line_last(n);
     let mut used=0;
+    if last!=0 {orient(&mut f);}
     while used<last
         invariant used<=last,last+1==n,line.all().len()==n,
         decreases last-used,
     {
-        let wc=next(&mut f);
+        let (got,ended)=widen_line_ascii(&mut line,used,last,f.buffer().peek());
+        if got!=0 {
+            f.buffer().skip(got);
+            used+=got;
+            if ended || used==last {break;}
+        }
+        let wc=next_oriented(&mut f);
         if wc==WEOF {break;}
         line.set(used,wc as i32);
         used+=1;

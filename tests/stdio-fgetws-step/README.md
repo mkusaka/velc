@@ -1,8 +1,9 @@
 # Native fgetws destination bound
 
 `wide_line_last` reserves the last slot of a positive `n` for the NUL.
-Only that projection is proved, not the raw FILE loop, the decoder,
-destination ownership, or memory writes.
+`widen_line_ascii` checks the width, values, and newline stop of the
+buffered ASCII prefix. The raw FILE and decoder boundaries retain
+their existing contracts.
 
 The local fixture uses C and C.UTF-8, capacities 0 through
 10, destinations ending at an inaccessible page, synthetic memory
@@ -12,8 +13,8 @@ position. Run with the pinned toolchain:
 
     bash tests/stdio-fgetws-step/check.sh COMPILED_TARGET
 
-The gate links the same C object with musl and compares all 924
-records byte for byte. Negative capacities are undefined, and musl
-writes in front of the buffer; velc rejects them with `EINVAL`, which
-a second run checks alone.
+The gate compares 1,056 records byte for byte in matched static and
+owned PIE runs on Linux. Negative capacities are undefined, and musl
+writes in front of the buffer; Velc rejects them with `EINVAL`, which
+a separate static run checks alone.
 `verification/mutants.py` rejects a bound without the reserved slot.
