@@ -65,11 +65,12 @@ int main(int argc,char **argv) {
     const unsigned char e[]={'P',0xe2,'T','\n'};
     const unsigned char f[]={'P',0xf0,0x9f,0x98};
     const unsigned char g[]={'\n'};
-    const unsigned char *inputs[]={a,b,c,d,e,f,g};
-    const size_t lengths[]={sizeof a,sizeof b,sizeof c,sizeof d,sizeof e,sizeof f,0};
+    const unsigned char h[]={'A','B','C','D','E','F','G','H',0xc3,0xa9,'Q','\n','!'};
+    const unsigned char *inputs[]={a,b,c,d,e,f,g,h};
+    const size_t lengths[]={sizeof a,sizeof b,sizeof c,sizeof d,sizeof e,sizeof f,0,sizeof h};
     for(int locale=0;locale<2;locale++) {
         CK(setlocale(LC_CTYPE,locale?"C.UTF-8":"C")!=NULL);
-        for(int id=0;id<7;id++)
+        for(size_t id=0;id<sizeof inputs/sizeof *inputs;id++)
             for(int byte=0;byte<2;byte++)
                 for(int n=low;n<=high;n++)one(locale,id,n,byte,inputs[id],lengths[id]);
     }

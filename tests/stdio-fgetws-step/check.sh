@@ -19,11 +19,13 @@ run() {
     test ! -s "$out/$tag.err"
     test "$(wc -l <"$out/$tag.out")" = "$lines"
 }
-link candidate "$candidate/crt1.o" "$candidate/libvelc.a"
-grep -F "$candidate/libvelc.a(stdio-" "$out/candidate.map" >/dev/null
+archive=$candidate/libvelc.a
+if [[ ! -f $archive ]]; then archive=$candidate/libc.a; fi
+link candidate "$candidate/crt1.o" "$archive"
+grep -F "$archive(stdio-" "$out/candidate.map" >/dev/null
 link pinned "$m/crt1.o" "$m/libc.a"
-run pinned 924
-run candidate 924
+run pinned 1056
+run candidate 1056
 cmp "$out/pinned.out" "$out/candidate.out"
-run candidate 252 negative
-echo 'PASS fgetws: 924 guarded records equal to musl, 252 rejected or empty sizes'
+run candidate 288 negative
+echo 'PASS fgetws: 1056 guarded records equal to musl, 288 rejected or empty sizes'
