@@ -11,6 +11,7 @@ contracts. Each wrong version in ROWS must fail.
 """
 import argparse
 import concurrent.futures as futures
+import json
 import os
 import pathlib
 import platform
@@ -938,8 +939,11 @@ def main():
     cli.add_argument("--out", required=True, type=pathlib.Path)
     cli.add_argument("--jobs", type=int, default=4)
     cli.add_argument("--long", action="store_true", help="run the harnesses in LONG")
+    cli.add_argument("--shard", type=int, help="run one zero-based shard of the native default")
     cli.add_argument("harnesses", nargs="*", help="UNIT::NAME or UNIT::MODULE::NAME")
     args = cli.parse_args()
+    if args.shard is not None and (args.harnesses or args.long):
+        cli.error("--shard requires the default selection")
     if (platform.system(), platform.machine()) != ("Linux", args.arch):
         cli.error(f"--arch {args.arch} needs a native Linux runner")
     check_anchors()
@@ -958,6 +962,15 @@ def main():
         raise SystemExit(f"Kani {VERSION} is needed, not {version.strip()}")
     chosen = native_harnesses(args.arch, args.long)
     names = args.harnesses or [f"{u}::{h}" for u, hs in chosen.items() for h in hs.split()]
+    if args.shard is not None:
+        from bounded_shards import catalog, partition, receipt
+
+        (out / "selection.json").unlink(missing_ok=True)
+        parts = partition(args.arch, catalog(sys.modules[__name__], args.arch))
+        if not 0 <= args.shard < len(parts):
+            cli.error(f"--shard must be in 0..{len(parts) - 1} for {args.arch}")
+        selected = set(parts[args.shard])
+        names = [n for n in names if n in selected]
     for name in names:
         unit, _, harness = name.partition("::")
         if not (enabled(args.arch, unit, harness, args.long) or args.harnesses and enabled(args.arch, unit, harness, True)):
@@ -1010,17 +1023,20 @@ def main():
                   and assertion_refused(log, expected))
         return row, None if code > 0 and failed else f"expected assertion {expected}: " + log[-1000:]
 
+    # With names, the wrong versions of these harnesses.
+    wrong_ids = [i for i, row in enumerate(controls) if not args.long and f"{row[0]}::{row[4]}" in names]
     bad = 0
     with futures.ThreadPoolExecutor(args.jobs) as pool:
         checks = [pool.submit(good, n) for n in names]
-        # With names, the wrong versions of these harnesses.
-        checks += [pool.submit(wrong, i) for i, row in enumerate(controls) if not args.long and f"{row[0]}::{row[4]}" in names]
+        checks += [pool.submit(wrong, i) for i in wrong_ids]
         for check in checks:
             what, problem = check.result()
             if problem is not None:
                 bad += 1
                 print(f"FAIL {what}: {problem}")
-    print(f"{len(names)} harnesses, {len(checks) - len(names)} wrong versions, {bad} failed")
+    print(f"{len(names)} harnesses, {len(wrong_ids)} wrong versions, {bad} failed")
+    if args.shard is not None and not bad:
+        (out / "selection.json").write_text(json.dumps(receipt(args.arch, args.shard, names, wrong_ids)) + "\n")
     return bool(bad)
 
 

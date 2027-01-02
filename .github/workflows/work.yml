@@ -137,6 +137,9 @@ jobs:
           NAMES: ${{ needs.request.outputs.names }}
         run: |
           read -r -a names <<<"$NAMES"
+          if [[ ${#names[@]} == 1 && ${names[0]} =~ ^shard-([0-9]+)$ ]]; then
+            names=(--shard "${BASH_REMATCH[1]}")
+          fi
           refs=$RUNNER_TEMP/bounded-refs
           time python3 verification/bounded.py --arch "$ARCH" --kani "$refs/kani" \
             --vstd "$refs/verus/source/vstd" --out "$RUNNER_TEMP/bounded" --jobs $(($(nproc) / 2 + 1)) "${names[@]}"
@@ -146,7 +149,9 @@ jobs:
           name: bounded-logs
           if-no-files-found: ignore
           retention-days: 3
-          path: ${{ runner.temp }}/bounded/*/log
+          path: |
+            ${{ runner.temp }}/bounded/*/log
+            ${{ runner.temp }}/bounded/selection.json
   aarch64:
     permissions:
       contents: read

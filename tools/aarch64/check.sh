@@ -114,7 +114,9 @@ for group in "${groups[@]}"; do
         suite shuttle python3 verification/orders.py --shuttle --verus "$verus" --out "$work/shuttle" --jobs 4 ;;
     mutants) suite mutants python3 verification/mutants.py --verus "$verus" --jobs "$jobs" ;; # MUTANTS=K/N for a part
     bounded)
-        suite bounded python3 verification/bounded.py --arch aarch64 --kani "$refs/kani" --vstd "$refs/verus/source/vstd" --out "$work/bounded" --jobs $((jobs / 2 + 1)) ;;
+        part=()
+        if [[ -n ${BOUNDED_SHARD:-} ]]; then part=(--shard "$BOUNDED_SHARD"); fi
+        suite bounded python3 verification/bounded.py --arch aarch64 --kani "$refs/kani" --vstd "$refs/verus/source/vstd" --out "$work/bounded" --jobs $((jobs / 2 + 1)) "${part[@]}" ;;
     contracts)
         suite contracts python3 tests/contracts/run.py --verus "$verus" --lib "$lib" --out "$work/contracts" --jobs "$jobs" ${CONTRACTS:-}
         suite contracts-wrong python3 tests/contracts/run.py --wrong --verus "$verus" --lib "$lib" --out "$work/contracts-wrong" --jobs "$jobs" ;;

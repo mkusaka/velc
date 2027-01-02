@@ -299,9 +299,13 @@ jobs:
   x86_64-bounded:
     permissions:
       contents: read
-    name: x86_64 / bounded
+    name: x86_64 / bounded-${{ matrix.part }}
     needs: tested
     if: needs.tested.outputs.run == '' && needs.tested.outputs.prose != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1]
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_X86_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 120
     steps:
@@ -314,19 +318,28 @@ jobs:
         run: |
           refs=$RUNNER_TEMP/bounded-refs
           time python3 verification/bounded.py --arch x86_64 --kani "$refs/kani" \
-            --vstd "$refs/verus/source/vstd" --out "$RUNNER_TEMP/bounded"
+            --vstd "$refs/verus/source/vstd" --out "$RUNNER_TEMP/bounded" --shard ${{ matrix.part }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: x86_64-bounded
+          name: x86_64-bounded-${{ matrix.part }}
           if-no-files-found: error
           path: ${{ runner.temp }}/bounded/*/log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bounded-selection-x86_64-${{ matrix.part }}
+          if-no-files-found: error
+          path: ${{ runner.temp }}/bounded/selection.json
   aarch64-bounded:
     permissions:
       contents: read
-    name: aarch64 / bounded
+    name: aarch64 / bounded-${{ matrix.part }}
     needs: tested
     if: needs.tested.outputs.run == '' && needs.tested.outputs.prose != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
     runs-on: ${{ github.event_name != 'pull_request' && vars.CI_ARM_RUNNER || 'ubuntu-24.04-arm' }}
     timeout-minutes: 350
     env:
@@ -342,13 +355,20 @@ jobs:
           run=$(mktemp -d "$WORK/run.XXXXXXXX")
           echo "RUN_DIR=$run" >>"$GITHUB_ENV"
       - name: Try the harnesses and wrong versions
-        run: tools/aarch64/check.sh "$RUN_DIR" "$WORK/refs" "$WORK/refs/verus" bounded
+        run: BOUNDED_SHARD=${{ matrix.part }} tools/aarch64/check.sh "$RUN_DIR" "$WORK/refs" "$WORK/refs/verus" bounded
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && env.RUN_DIR != ''
         with:
-          name: aarch64-bounded
+          name: aarch64-bounded-${{ matrix.part }}
           if-no-files-found: error
-          path: ${{ env.RUN_DIR }}/log/
+          path: |
+            ${{ env.RUN_DIR }}/log/
+            ${{ env.RUN_DIR }}/bounded/*/log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bounded-selection-aarch64-${{ matrix.part }}
+          if-no-files-found: error
+          path: ${{ env.RUN_DIR }}/bounded/selection.json
   aarch64-prepare:
     permissions:
       contents: read
@@ -580,3 +600,15 @@ jobs:
           for result in $TOOLS; do test "$result" = "$want"; done
           if [[ -n $TESTED ]]; then want=skipped; fi
           for result in $CHECKS; do test "$result" = "$want"; done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.tested.outputs.run == '' && needs.tested.outputs.prose != 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.tested.outputs.run == '' && needs.tested.outputs.prose != 'true'
+        with:
+          pattern: bounded-selection-*
+          path: ${{ runner.temp }}/bounded-selection
+      - name: Require complete native bounded coverage
+        if: needs.tested.outputs.run == '' && needs.tested.outputs.prose != 'true'
+        run: python3 verification/bounded_shards.py "$RUNNER_TEMP/bounded-selection"
