@@ -31,6 +31,7 @@ case "$arch" in
             time -p python3 -B verification/asm/jump_frame.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/sigjump.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/exec_variadic.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/cxa_finalize.py "$arch" "$out/libvelc.a" "$out/libc.so" --hosted "$out/libvelc.so"
             time -p python3 -B verification/asm/tlsdesc.py "$arch" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/strlen_x86.py "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so" --z3 "$z3"
             memset+=("$out/libvelc.a" "$out/libc.so" "$out/libvelc.so")
@@ -68,6 +69,7 @@ case "$arch" in
         time -p python3 -B verification/asm/tls_identity.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/process_exit.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/exit_thunk.py "$arch" "$lib/libc.a" "$lib/libc.so"
+        time -p python3 -B verification/asm/cxa_finalize.py "$arch" "$lib/libc.a" "$lib/libc.so"
         time -p python3 -B verification/asm/fenv.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/plain_io.py "$arch" "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/quad_forward.py "$lib/libc.a" "$lib/libc.so"

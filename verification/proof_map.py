@@ -945,6 +945,10 @@ class Everything:
                 raise SystemExit(f"{symbol} on {arch}: native return bound must disclose {premise}")
             ends = NATIVE
             used.add(premise)
+        if symbol == "__cxa_finalize":
+            if owner != "runtime" or entry["kind"] != "code" or entry["code names"] != "-" or "V13" not in used:
+                raise SystemExit(f"{symbol} on {arch}: native no-op entry or premise changed")
+            result = NATIVE
         if symbol in NATIVE_MEMORY:
             if owner != "core" or entry["kind"] != "code" or marks & {"!system-call", "!pointer-call"}:
                 raise SystemExit(f"{symbol} on {arch}: native proof entry or call scope changed")
@@ -1456,6 +1460,9 @@ def wrong():
             return
         raise SystemExit(f"--test: accepted {what}")
     for arch in ledger.ARCHES:
+        _, safety, result, termination, premises = right.verdicts("__cxa_finalize", arch)
+        if (safety, result, termination, premises) != (PROVEN, NATIVE, PROVEN, "V13"):
+            raise SystemExit(f"--test: __cxa_finalize on {arch} lost its native frame or verified return")
         for name in ("aio_error", "getpid", "thrd_yield"):
             if kind(right.verdicts(name, arch)[2]) != COMPLETE:
                 raise SystemExit(f"--test: {name} lost its bounded result on {arch}")

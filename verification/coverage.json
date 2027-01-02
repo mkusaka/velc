@@ -930,8 +930,8 @@
     "anchors": [
       "runtime::runtime::__cxa_finalize"
     ],
-    "property": "The no-op entry returns without unwinding or opening any invariant.",
-    "trust": "C ABI; callbacks drain separately at process exit.",
+    "property": "The no-op entry returns without unwinding, opening an invariant, changing memory or calling or consuming a registered callback.",
+    "trust": "V13 for the emitted native ABI return. The unrestricted DSO handle is unused; callbacks drain separately at process exit.",
     "remaining": "Relate the no-op to the lifetime of registered callbacks across DSO operations."
   },
   {
