@@ -271,8 +271,10 @@ POST_ONLY = [
     ("wctype", "standalone.rs", "__towlower_l", "towlower(c)", "towlower(c) ^ 1"),
     ("wctype", "standalone.rs", "__towupper_l", "towupper(c)", "towupper(c) ^ 1"),
     ("wctype", "standalone.rs", "__towctrans_l", "towctrans(c, t)", "towctrans(c, t) ^ 1"),
+    ("wctype", "standalone.rs", "iswspace", "| 0x85 |", "| 0x84 |"),
     *(("wctype", "standalone.rs", f"isw{kind}", f"iswctype(c, {tag})", f"iswctype(c, {tag}) ^ 1")
-      for tag, kind in enumerate("alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split(), 1)),
+      for tag, kind in enumerate("alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split(), 1)
+      if kind != "space"),
     *(("wctype", "standalone.rs", f"__isw{kind}_l", f"isw{kind}(c)", f"isw{kind}(c) ^ 1")
       for kind in "alnum alpha blank cntrl digit graph lower print punct space upper xdigit".split()),
     ("velc-os", "rng.rs", "srand", "store_seed(&STATE, initial(seed))", "store_seed(&STATE, 0)"),

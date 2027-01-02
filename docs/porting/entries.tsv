@@ -213,8 +213,8 @@ __iswprint_l	aarch64	wctype	code	iswprint_l	velc_wctype::lookup
 __iswprint_l	x86_64	wctype	code	iswprint_l	velc_wctype::lookup
 __iswpunct_l	aarch64	wctype	code	iswpunct_l	velc_wctype::lookup
 __iswpunct_l	x86_64	wctype	code	iswpunct_l	velc_wctype::lookup
-__iswspace_l	aarch64	wctype	code	iswspace_l	velc_wctype::lookup
-__iswspace_l	x86_64	wctype	code	iswspace_l	velc_wctype::lookup
+__iswspace_l	aarch64	wctype	code	iswspace_l	-
+__iswspace_l	x86_64	wctype	code	iswspace_l	-
 __iswupper_l	aarch64	wctype	code	iswupper_l	velc_wctype::lookup
 __iswupper_l	x86_64	wctype	code	iswupper_l	velc_wctype::lookup
 __iswxdigit_l	aarch64	wctype	code	iswxdigit_l	velc_wctype::lookup
@@ -710,7 +710,7 @@ __velc_scan_float	x86_64	strtod	code	-	velc_strtod::float_parse::conversion_rati
 __velc_scan_float80	aarch64	strtod	code	-	velc_strtod::floatscan::floatscan::<velc_strtod::numeral::Window>
 __velc_scan_float80	x86_64	strtod	code	-	__errno_location feraiseexcept velc_strtod::float_parse::binary80::ring::bounded::<[u8]> velc_strtod::float_parse::binary80::ring::compact velc_strtod::float_parse::hex::read::<[u8]>
 __velc_scan_limbs	aarch64	strtod	code	-	<velc_strtod::soft::Qascore::ops::arith::Mul>::mul __errno_location velc_strtod::floatscan::round
-__velc_scan_limbs	x86_64	strtod	code	-	__errno_location __velc_dec80_early_overflow __velc_dec80_short __velc_ring_round80 velc_strtod::limbs::words::align velc_strtod::limbs::words::prepacked_short80 velc_strtod::limbs::words::scale_down velc_strtod::limbs::words::scale_up
+__velc_scan_limbs	x86_64	strtod	code	-	__errno_location __velc_dec80_early_overflow __velc_dec80_short __velc_ring_round80 velc_strtod::limbs::words::prepacked_short80 velc_strtod::limbs::words::scale80
 __velc_scan_refill	aarch64	stdio	code	-	!pointer-call velc_stdio::streams::underflow
 __velc_scan_refill	x86_64	stdio	code	-	!pointer-call velc_stdio::streams::underflow
 __velc_scan_wide_number	aarch64	scan	code	-	<velc_scan::scanner::Reader>::refill __velc_wscan_lock __velc_wscan_start __velc_wscan_unlock velc_scan::scanner::number::<velc_scan::scanner::Reader>
@@ -2169,10 +2169,10 @@ iswpunct	aarch64	wctype	code	-	velc_wctype::lookup
 iswpunct	x86_64	wctype	code	-	velc_wctype::lookup
 iswpunct_l	aarch64	wctype	code	__iswpunct_l	velc_wctype::lookup
 iswpunct_l	x86_64	wctype	code	__iswpunct_l	velc_wctype::lookup
-iswspace	aarch64	wctype	code	-	velc_wctype::lookup
-iswspace	x86_64	wctype	code	-	velc_wctype::lookup
-iswspace_l	aarch64	wctype	code	__iswspace_l	velc_wctype::lookup
-iswspace_l	x86_64	wctype	code	__iswspace_l	velc_wctype::lookup
+iswspace	aarch64	wctype	code	-	-
+iswspace	x86_64	wctype	code	-	-
+iswspace_l	aarch64	wctype	code	__iswspace_l	-
+iswspace_l	x86_64	wctype	code	__iswspace_l	-
 iswupper	aarch64	wctype	code	-	velc_wctype::lookup
 iswupper	x86_64	wctype	code	-	velc_wctype::lookup
 iswupper_l	aarch64	wctype	code	__iswupper_l	velc_wctype::lookup

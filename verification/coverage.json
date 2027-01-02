@@ -5648,18 +5648,10 @@
       "__iswspace_l"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::bit",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::__iswspace_l", "wctype::iswspace", "wctype::space_projection"],
+    "property": "The locale forward returns the checked whitespace predicate. Its direct comparisons give the same result as the whitespace bit of the certified packed class table for every input, including rejection outside Unicode.",
+    "trust": "Pinned classification data and C ABI.",
+    "remaining": "The reference class values and linker alias selection are outside the proof."
   },
   {
     "symbols": [
@@ -6098,36 +6090,20 @@
       "iswspace"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::bit",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::iswspace", "wctype::space_projection", "wctype::covering_row"],
+    "property": "The executing direct comparisons give the same result as the whitespace bit of the certified packed class table for every input, including rejection outside Unicode. No runtime table search is needed.",
+    "trust": "Pinned classification data and C ABI.",
+    "remaining": "The reference class values are outside the proof."
   },
   {
     "symbols": [
       "iswspace_l"
     ],
     "classification": "checked-logic",
-    "anchors": [
-      "wctype::find",
-      "wctype::mid",
-      "wctype::route",
-      "wctype::bit",
-      "wctype::certificate_order",
-      "wctype::row_before",
-      "wctype::no_scalar_gap"
-    ],
-    "property": "Proved executable lookup over ordered non-overlapping intervals; case or classification arithmetic. Total coverage and both mapped ranges for every code point through 0x10ffff follow from certified adjacent ranges.",
-    "trust": "Pinned classification and case data values and C ABI; release compiler checks the concrete table is a contiguous ordered partition and both mappings remain in range.",
-    "remaining": "The class and mapping values of each code point are pinned reference data, not derived by a proof; what the linker does with the alias names is outside the proof."
+    "anchors": ["wctype::__iswspace_l", "wctype::iswspace", "wctype::space_projection"],
+    "property": "The locale forward returns the checked whitespace predicate. Its direct comparisons give the same result as the whitespace bit of the certified packed class table for every input, including rejection outside Unicode.",
+    "trust": "Pinned classification data and C ABI.",
+    "remaining": "The reference class values and linker alias selection are outside the proof."
   },
   {
     "symbols": [
