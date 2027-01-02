@@ -19,6 +19,12 @@ native Linux or request `suites static-survey` with `tools/lab/run.sh`.
 Compare the `file` column (allocated executable, read-only and initialized
 writable sections), not ELF file length. BSS and unwind are reported separately;
 unwind is already included in `file`. The ordinary archive size gate is unchanged.
+For attribution, add `--attribution` or request `suites static-attribution`.
+`input` attributes linker-map bytes to archive members and explicit fill;
+`symbol` gives sized symbols with equal-address aliases grouped. Symbol
+rows are not an accounting total: unnamed bytes and overlapping symbols
+are possible. `residual` is the difference between section bytes and the
+recognized input-map bytes.
 
 `wrong.py`, `hooks.py` and `needs.py` make their wrong archives with functions of the cutter.
 Only the checker, the linker and musl judge them.
