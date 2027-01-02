@@ -6,6 +6,7 @@
     "classification": "checked-logic",
     "anchors": [
       "cryptmd5::legacy::padding_position",
+      "cryptmd5::legacy::feed_span",
       "cryptmd5::legacy::step",
       "cryptmd5::legacy::formatted",
       "cryptmd5::legacy::crypt",
@@ -13,7 +14,7 @@
       "cryptmd5::common::Line::digits",
       "cryptmd5::common::Line::close"
     ],
-    "property": "Only the string of the setting and at most 30001 bytes of the key are read. For every setting the salt and the refusal are those of a specification of musl's rules. The result is the front with the salt, the digits and the zero, and nothing is written for a refused key or setting.",
+    "property": "Only the string of the setting and at most 30001 bytes of the key are read. For every setting the salt and the refusal are those of a specification of musl's rules. The feed span stops at the current block boundary and requests compression only when the block is full. The result is the front with the salt, the digits and the zero, and nothing is written for a refused key or setting.",
     "trust": "The strings of the C caller end and the result has room (I1). That the arithmetic is that of the hash is tested, not proved: by the self-test in each call and by a comparison with musl.",
     "remaining": "State the hash function itself."
   },
