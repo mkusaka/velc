@@ -28,6 +28,111 @@ unsafe fn kernel(n: usize, a: usize, b: usize, c: usize, d: usize, e: usize, f: 
 static mut OBJECT: [u64; 16] = [0; 16];
 static mut WRITTEN: [u64; 15] = [0; 15];
 
+unsafe fn vfs_kernel(
+    n: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    unsafe {
+        let p = core::ptr::with_exposed_provenance_mut::<[u64; 15]>(b);
+        let at = usize::from(kani::any::<u8>() % 15);
+        assert!(p.cast::<u64>().add(at).read() == 0);
+        p.write(WRITTEN);
+        calls::kernel(n, a, b, c, d, e, f)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn vfs_x86(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
+    unsafe { vfs_kernel(n, a, b, c, d, 0, 0) }
+}
+
+// musl src/stat/statvfs.c, on the LP64 layout from include/sys/stat{fs,vfs}.h.
+#[kani::proof]
+#[kani::unwind(17)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, vfs_kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(super::raw, vfs_x86))]
+#[kani::stub(crate::__errno_location, calls::errno)]
+fn filesystem_view() {
+    use calls::Argument;
+    let (by_fd, fd, before): (bool, i32, i32) = kani::any();
+    let path: *const c_char = Argument::free();
+    let input: [u64; 15] = kani::any();
+    let old: [u64; 16] = kani::any();
+    let mut room = old;
+    unsafe {
+        WRITTEN = input;
+        calls::ERRNO = before;
+    }
+    let out = unsafe { room.as_mut_ptr().add(1) }.cast::<Vfs>();
+    let result = unsafe {
+        if by_fd {
+            fstatvfs(fd, out)
+        } else {
+            statvfs(path, out)
+        }
+    };
+    let scratch = unsafe { calls::CALLS[0][2] };
+    assert!(scratch != 0 && scratch != out.addr());
+    let (number, first) = if by_fd {
+        (numbers::fstatfs, fd.register())
+    } else {
+        (numbers::statfs, path.addr())
+    };
+    let status = calls::one_call("status", number, &[first, scratch], before) as i32;
+    let [
+        kind,
+        bsize,
+        blocks,
+        free,
+        avail,
+        files,
+        ffree,
+        id,
+        name,
+        frsize,
+        flags,
+        _,
+        _,
+        _,
+        _,
+    ] = input;
+    let want = [
+        bsize,
+        if frsize == 0 { bsize } else { frsize },
+        blocks,
+        free,
+        avail,
+        files,
+        ffree,
+        ffree,
+        id as i32 as i64 as u64,
+        flags,
+        name,
+        kind as u32 as u64,
+        0,
+        0,
+    ];
+    let at = usize::from(kani::any::<u8>() & 15);
+    kani::assert(
+        result == status
+            && room[at]
+                == if status == 0 && (1..15).contains(&at) {
+                    want[at - 1]
+                } else {
+                    old[at]
+                },
+        "statvfs converts every native result word and preserves the caller frame",
+    );
+}
+
 #[kani::proof]
 #[kani::unwind(17)]
 #[cfg_attr(

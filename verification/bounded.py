@@ -38,7 +38,7 @@ HARNESSES = {
     "execpath": "all resource_limits",
     "filexfer": "all",
     "fsmeta": "all sync_all date_wrappers",
-    "fsstat": "native",
+    "fsstat": "native filesystem_view",
     "identity": "all",
     "inotify": "all",
     "linux": "linux::all linux::protect linux::unmap linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner locks::close_flags",
@@ -66,7 +66,7 @@ HARNESSES = {
     "strtod": "scaled::quarters",
     "sysadmin": "all secure time_setters",
     "temp": "random_bytes",
-    "tmpfile": "file_or_directory memory_descriptor",
+    "tmpfile": "file_or_directory memory_descriptor directory_descriptor",
     "termios": "all attributes speeds terminal_io",
     "thread_meta": "all constants thread_clock_id adjust_nice current_cpu",
     "thread_sync_extra": "spin",
@@ -90,7 +90,7 @@ X86 = {
     "execpath": HARNESSES["execpath"],
     "filexfer": "all",
     "fsmeta": HARNESSES["fsmeta"],
-    "fsstat": "native",
+    "fsstat": HARNESSES["fsstat"],
     "identity": "all",
     "inotify": "all fallbacks",
     "ipc": HARNESSES["ipc"],
@@ -145,7 +145,7 @@ COMPLETE = {
     "event": {"size": "epoll_create", "word_io": "eventfd_read eventfd_write"},
     "execpath": {"resource_limits": "getrlimit"},
     "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat"},
-    "fsstat": {"native": "stat_native fstat_native"},
+    "fsstat": {"native": "stat_native fstat_native", "filesystem_view": "statvfs fstatvfs"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
               "linux::polling": "poll", "locks::close_flags": "posix_close"},
     "netdb": {"empty_databases": "sethostent endhostent setservent endservent"},
@@ -184,6 +184,7 @@ COMPLETE = {
     "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
                 "terminal_io": "tcdrain tcsetpgrp unlockpt"},
     "temp": {"random_bytes": "getrandom"},
+    "tmpfile": {"directory_descriptor": "fchdir"},
     "thread_meta": {"thread_clock_id": "pthread_getcpuclockid", "adjust_nice": "nice", "current_cpu": "sched_getcpu",
                     "constants": "pthread_getconcurrency pthread_setconcurrency pthread_mutex_getprioceiling "
                                  "pthread_mutex_setprioceiling sched_getparam sched_getscheduler sched_setparam "
@@ -200,6 +201,8 @@ HARMLESS = {
     ("termios", "terminal_io"): "zero-or-error replies only for the two limited PID queries",
     ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
     ("posix", "link_target"): "a native readlink result is a Linux error or an int byte count bounded by the requested capacity",
+    ("fsstat", "filesystem_view"): "the native statfs status is zero or a negative errno",
+    ("tmpfile", "directory_descriptor"): "the acyclic native and procfd routes, with zero/error statuses and all nonnegative F_GETFD replies",
     ("thread_meta", "current_cpu"): "Linux getcpu returns zero or a negative errno",
     **{("stdio", f"streams::stdio_ext::{h}"): "well-formed native cursor address image; no buffer bytes are accessed"
        for h in ("unread_window", "discard_windows", "set_error_bit")},
@@ -465,6 +468,10 @@ ROWS = [
      "point(130, mask as usize, 7, 0, 0, 0, 0)", "signal::suspend", REGISTER),
     ("velc-c", "../../velc-thread/src/signal.rs", "let min = min_alt_stack(auxv::value(51));", "let min = 0;",
      "signal::alt_stack", ("native_signals", "sigaltstack validates the native minimum before calling Linux")),
+    ("fsstat", "standalone.rs", "favail:f.ffree,fsid", "favail:f.free,fsid", "filesystem_view",
+     ("fsstat", "statvfs converts every native result word and preserves the caller frame")),
+    ("tmpfile", "standalone.rs", "let r = raw(81, fd as usize, 0, 0);", "let r = raw(81, (fd ^ 1) as usize, 0, 0);",
+     "directory_descriptor", ("tmpfile", "fchdir sends the original descriptor first")),
 ]
 # Extra controls for the x86-64 rollout, without changing the AArch64 suite.
 X86_ROWS = [
