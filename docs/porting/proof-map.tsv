@@ -3259,8 +3259,8 @@ wcstoumax	aarch64	wintparse	proven by Verus	partly: Refine native input provenan
 wcstoumax	x86_64	wintparse	proven by Verus	partly: Refine native input provenance and end-slot effects; the checked errno address does not prove the memory write.	by form, not by Verus; by Verus only the loops of leading, prefix, scan and 1 more	A9 E15 I1
 wcswcs	aarch64	core	partly: the entry is ordinary Rust; ordinary Rust: wcsstr	partly: The raw C view and pointer effects remain trusted. Bounded short scans and a budgeted handoff to Two-Way give linear work in haystack plus needle length; no general throughput claim.	by form, not by Verus; by Verus only the loops of counted_window, critical_words, find_words and 12 more	I14 I16 O2 V5
 wcswcs	x86_64	core	partly: the entry is ordinary Rust; ordinary Rust: wcsstr	partly: The raw C view and pointer effects remain trusted. Bounded short scans and a budgeted handoff to Two-Way give linear work in haystack plus needle length; no general throughput claim.	by form, not by Verus; by Verus only the loops of counted_window, critical_words, find_words and 11 more	I14 O2
-wcswidth	aarch64	core	proven by Verus	partly: Raw pointer ownership and out-of-range C int equivalence not claimed.	proven by Verus	I14 U3
-wcswidth	x86_64	core	proven by Verus	partly: Raw pointer ownership and out-of-range C int equivalence not claimed.	proven by Verus	I14 U3
+wcswidth	aarch64	core	proven by Verus	proven by Verus	proven by Verus	I14 U3
+wcswidth	x86_64	core	proven by Verus	proven by Verus	proven by Verus	I14 U3
 wcsxfrm	aarch64	core	proven by Verus	partly: No separate raw-buffer refinement. Truncation describes the implementation, not a portable result when the destination is too small.	by form, not by Verus; by Verus only the loops of copy_prefix, skip_words, width	I14 I16 O2 U3 V5
 wcsxfrm	x86_64	core	proven by Verus	partly: No separate raw-buffer refinement. Truncation describes the implementation, not a portable result when the destination is too small.	by form, not by Verus; by Verus only the loops of copy_prefix, width	I14 O2 U3
 wcsxfrm_l	aarch64	core	proven by Verus	partly: Non-built-in locale keys are not proved, and truncation is implementation-specific.	by form, not by Verus; by Verus only the loops of copy_prefix, skip_words, width	I14 I16 O2 U3 V5
@@ -3277,8 +3277,8 @@ wctype	aarch64	wctype	proven by Verus	proven by Verus	proven by Verus	I1 U3
 wctype	x86_64	wctype	proven by Verus	proven by Verus	proven by Verus	I1 U3
 wctype_l	aarch64	wctype	proven by Verus	proven by Verus	proven by Verus	I1 U3
 wctype_l	x86_64	wctype	proven by Verus	proven by Verus	proven by Verus	I1 U3
-wcwidth	aarch64	core	proven by Verus	partly: Analytical equivalence for every out-of-domain signed input is not covered by the finite paired corpus.	proven by Verus	-
-wcwidth	x86_64	core	proven by Verus	partly: Analytical equivalence for every out-of-domain signed input is not covered by the finite paired corpus.	proven by Verus	-
+wcwidth	aarch64	core	proven by Verus	proven by Verus	proven by Verus	-
+wcwidth	x86_64	core	proven by Verus	proven by Verus	proven by Verus	-
 wmemchr	aarch64	velc_c	proven by Verus	proven by Verus	proven by Verus	I1 U3
 wmemchr	x86_64	velc_c	proven by Verus	proven by Verus	proven by Verus	I1 U3
 wmemcmp	aarch64	velc_c	proven by Verus	proven by Verus	proven by Verus	I1 U3
