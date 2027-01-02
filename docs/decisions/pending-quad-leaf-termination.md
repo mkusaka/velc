@@ -1,6 +1,6 @@
 # Bound the emitted AArch64 quad leaves
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 Step-127 `d3f17f36` has 516 partial-termination rows with Kani-checked
 results and none with results proved on emitted bytes. Reasons can share
@@ -30,5 +30,8 @@ lengths, alias obligations or data-dependent back edges; all argument bit
 patterns follow the same trace. It proves no numerical result or new
 source-safety verdict and says nothing about the forwarding callees or
 other quad entries. The instruction inventory was 53231368535; the prior
-empty dispatch 53229994128 supplied no evidence. Compare the entire
-product against `d3f17f36` on both CPUs and every x86-64 profile.
+empty dispatch 53229994128 supplied no evidence. Run 53232319606 matched
+the entire product against `d3f17f36` on both CPUs and every x86-64
+profile. The actual archive/DSO bounds and self-loop refusals, assembly,
+Arm math fixtures, map tests, Cargo and global negatives all passed.
+Only these six Arm termination verdicts and their V9 disclosures change.
