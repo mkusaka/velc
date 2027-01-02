@@ -714,40 +714,18 @@ pub unsafe extern "C" fn iconv(
         && !output.is_null()
         && !ol.is_null()
     {
-        let page = legacy_page(mode);
-        loop {
-            // Read only the byte being committed, including for overlapping buffers.
-            let p = unsafe { input.read() };
-            let a = unsafe { p.cast::<u8>().read() };
-            let Some(c) = single_byte(a, mode, page) else {
-                return errs(84);
-            };
-            let Some((b, n, left, room)) = direct(c, unsafe { il.read() }, unsafe { ol.read() })
-            else {
-                return errs(7);
-            };
-            let dst = unsafe { output.read() }.cast::<u8>();
-            if dst.is_null() {
-                return errs(7);
+        // Choose the lookup before entering the per-byte loop.
+        return unsafe {
+            match legacy_page(mode) {
+                Some(Page::Upper(upper)) => direct_utf8(input, il, output, ol, |a| {
+                    single_byte(a, mode, Some(Page::Upper(upper)))
+                }),
+                Some(Page::Full(full)) => direct_utf8(input, il, output, ol, |a| {
+                    single_byte(a, mode, Some(Page::Full(full)))
+                }),
+                None => direct_utf8(input, il, output, ol, |a| single_byte(a, mode, None)),
             }
-            // The complete character fits. Never write a partial sequence on E2BIG.
-            unsafe {
-                dst.write(b[0]);
-                if n >= 2 {
-                    dst.add(1).write(b[1]);
-                }
-                if n == 3 {
-                    dst.add(2).write(b[2]);
-                }
-                input.write(p.add(1));
-                il.write(left);
-                output.write(dst.add(n).cast());
-                ol.write(room);
-            }
-            if left == 0 {
-                return 0;
-            }
-        }
+        };
     }
     if cd.addr() & 1 != 0 && !output.is_null() && !ol.is_null() {
         let from = (cd.addr() >> 8) as u8;
@@ -760,6 +738,51 @@ pub unsafe extern "C" fn iconv(
         }
     }
     unsafe { convert(cd, input, il, output, ol) }
+}
+
+/// # Safety
+/// The same active buffers and cursor slots as `iconv`, with non-empty
+/// input and non-null output slots. The decoder supplies only scalars.
+#[inline(always)]
+unsafe fn direct_utf8(
+    input: *mut *mut c_char,
+    il: *mut usize,
+    output: *mut *mut c_char,
+    ol: *mut usize,
+    decode: impl Fn(u8) -> Option<u16>,
+) -> usize {
+    loop {
+        // Read only the byte being committed, including for overlapping buffers.
+        let p = unsafe { input.read() };
+        let a = unsafe { p.cast::<u8>().read() };
+        let Some(c) = decode(a) else {
+            return errs(84);
+        };
+        let Some((b, n, left, room)) = direct(c, unsafe { il.read() }, unsafe { ol.read() }) else {
+            return errs(7);
+        };
+        let dst = unsafe { output.read() }.cast::<u8>();
+        if dst.is_null() {
+            return errs(7);
+        }
+        // The complete character fits. Never write a partial sequence on E2BIG.
+        unsafe {
+            dst.write(b[0]);
+            if n >= 2 {
+                dst.add(1).write(b[1]);
+            }
+            if n == 3 {
+                dst.add(2).write(b[2]);
+            }
+            input.write(p.add(1));
+            il.write(left);
+            output.write(dst.add(n).cast());
+            ol.write(room);
+        }
+        if left == 0 {
+            return 0;
+        }
+    }
 }
 
 /// # Safety
