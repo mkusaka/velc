@@ -46,6 +46,11 @@ static int cat_spans(void){
         size_t n=input(a,id),m=input(b,id+7);
         wchar_t *s=srcend-n-1,*set=setend-m-1;
         memcpy(s,a,(n+1)*4);memcpy(set,b,(m+1)*4);
+        wchar_t key=id%3==0?0:id%3==1?a[n/2]:(wchar_t)0x51515151;
+        wchar_t *last=NULL;
+        for(size_t j=0;j<=n;j++)if(a[j]==key)last=s+j;
+        errno=79;
+        if(wcsrchr(s,key)!=last||errno!=79)return 22;
         for(unsigned k=0;k<2;k++){
             const wchar_t *p=k?s:set;
             errno=79;
