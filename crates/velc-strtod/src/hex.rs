@@ -1,6 +1,6 @@
 //! The `hexfloat` path of musl 1.2.6, with a bounded input in place of FILE.
 //! Copyright (c) 2005-2020 Rich Felker, et al. MIT; see crates/velc-quad/LICENSE-MUSL.
-use super::{CompactSource, Units, at, binary80::Result80, lc, real_start};
+use super::{CompactSource, End, Units, at, binary80::Result80, lc, real_start};
 use vstd::prelude::*;
 
 unsafe extern "C" {
@@ -11,6 +11,8 @@ unsafe extern "C" {
         mode: u32,
         scale: i32,
         negative: bool,
+        slot: *mut usize,
+        end: usize,
     ) -> Result80;
 }
 
@@ -282,12 +284,18 @@ pub(super) fn read(
     strict: bool,
     bits: u32,
     narrow: bool,
+    out: End,
 ) -> (Result80, usize) {
     let (a, p) = plan(s, p, strict);
     if let Some(a) = a {
         let mode = (bits << 8) | u32::from(a.sticky) | (u32::from(!narrow) << 16);
         // The first word is nonzero; only `count` nibbles and the suffix bit reach x87.
-        let r = unsafe { __velc_hexfloat(a.first, a.next, a.count, mode, a.scale, negative) };
+        let end = out.base.wrapping_add(p.wrapping_mul(out.unit));
+        let r = unsafe {
+            __velc_hexfloat(
+                a.first, a.next, a.count, mode, a.scale, negative, out.slot, end,
+            )
+        };
         (r, p)
     } else {
         let n = u64::from(negative);

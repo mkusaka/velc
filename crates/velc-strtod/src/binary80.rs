@@ -701,7 +701,7 @@ fn convert80(bytes: &[u8], strict: bool) -> (Result80, i32, usize, i32) {
     let (i, neg) = fast_start(bytes);
     #[cfg(not(velc_fp_exact_ieee))]
     if super::hex::prefixed(bytes, i) {
-        let (r, used) = super::hex::read(bytes, i + 2, neg, strict, 64, true);
+        let (r, used) = super::hex::read(bytes, i + 2, neg, strict, 64, true, super::End::NONE);
         return (r, 0, used, 0);
     }
     decimal_text80(bytes, strict, i, neg)
@@ -727,6 +727,7 @@ fn decimal_text80(bytes: &[u8], strict: bool, i: usize, neg: bool) -> (Result80,
 pub(super) fn convert_source80(
     bytes: &(impl Units + ?Sized),
     strict: bool,
+    #[cfg_attr(velc_fp_exact_ieee, allow(unused_variables))] out: super::End,
 ) -> (Result80, i32, usize, i32) {
     #[cfg(not(velc_fp_exact_ieee))]
     {
@@ -734,7 +735,7 @@ pub(super) fn convert_source80(
         if let Some(done) = ring::compact(bytes.compact_source(), strict) {
             return done;
         }
-        convert_source80_slow(bytes, strict)
+        convert_source80_slow(bytes, strict, out)
     }
     #[cfg(velc_fp_exact_ieee)]
     convert_nonhex80(bytes, strict)
@@ -745,9 +746,10 @@ pub(super) fn convert_source80(
 fn convert_source80_slow(
     bytes: &(impl Units + ?Sized),
     strict: bool,
+    out: super::End,
 ) -> (Result80, i32, usize, i32) {
     if let Some((p, negative)) = super::hex::start(bytes) {
-        let (r, used) = super::hex::read(bytes, p, negative, strict, 64, true);
+        let (r, used) = super::hex::read(bytes, p, negative, strict, 64, true, out);
         return (r, 0, used, 0);
     }
     ring::bounded(bytes, strict)
