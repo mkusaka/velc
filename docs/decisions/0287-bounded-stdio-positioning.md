@@ -1,4 +1,6 @@
-# Trial: native stdio position adapters
+# 0287: Native stdio position adapters
+
+**2027-01-02 · Adopted**
 
 Compare the Linux LP64 entries with musl 1.2.6
 `src/stdio/{fseek,ftell,fgetpos,fsetpos}.c`. Use the shipped entry until

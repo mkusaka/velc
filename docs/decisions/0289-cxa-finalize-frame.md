@@ -1,6 +1,6 @@
-# Pending: Check the no-op C++ finalizer entry
+# 0289: Check the no-op C++ finalizer entry
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 Pinned musl leaves `__cxa_finalize` inert; process exit drains callbacks separately. The existing verified empty body already checks no unwind or invariant opening. A vacuous return-value postcondition would not check the missing effect. Instead check the executing symbol in the archive and owned interpreter: its complete body must be the single native ABI return, with no relocations in its span. Under V13 this returns to the caller without reading the sole unrestricted `void *` argument, writing memory, or draining callbacks. There is no other pointer or alias precondition. Keep the existing verified termination verdict.
 

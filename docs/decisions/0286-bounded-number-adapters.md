@@ -1,4 +1,6 @@
-# Trial: native number adapters
+# 0286: Native number adapters
+
+**2027-01-02 · Adopted**
 
 Compare the native Linux LP64 entries with musl 1.2.6 in
 `src/time/difftime.c`, `src/misc/a64l.c`, and `src/malloc/reallocarray.c`.
