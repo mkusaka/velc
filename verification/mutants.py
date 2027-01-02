@@ -1724,7 +1724,7 @@ ROWS = [
     ("scan", "real.rs", "long", "let mut i=text.len-kept;", "let mut i=text.len-kept-1;"),
     ("scan", "real.rs", "lex", "keep_digit(kept,DIGITS)", "keep_digit(kept,DIGITS+4)"),
     ("scan", "real.rs", "lex", "while i<7&&digits[i]==48", "while digits[i]==48"),
-    ("scan", "real.rs", "spell", "if n<N {*b=c.get();}", "if n<=N {*b=c.get();n+=1;}"),
+    ("scan", "real.rs", "spell", "if n<len {*b=c.get();}", "if n<=len {*b=c.get();n+=1;}"),
     # The path of glob keeps its zero, and the pattern is read up to its end.
     # The path without room for the zero, a cut that stays, a frame that keeps its
     # old neighbour, is lost or freed twice, and a length of another frame.

@@ -30,4 +30,7 @@ Scope: keyword matching as used by the narrow scanf reader. The proof
 retains the checked length bound and caller item obligations; native
 comparison with pinned musl tests the actual token and lookahead behavior.
 The `lex` annotation is rekeyed to the edited body, with the same C2
-stream-input premise and no new proof allowance.
+stream-input premise and no new proof allowance. The inventory initially
+refused the stale `spell` mutant anchor. Its extra-read/increment control
+now targets the corresponding `len` boundary; the inventory self-test
+passes, and the separate executing wrong-shift control remains live.
