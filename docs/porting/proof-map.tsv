@@ -1929,10 +1929,10 @@ nl_langinfo_l	aarch64	mb	partly: the entry is ordinary Rust; ordinary Rust: <*co
 nl_langinfo_l	x86_64	mb	partly: the entry is ordinary Rust; ordinary Rust: <Records as Iterator>::next, Locale::map, Map::name and 12 more	partly: Verify complete table contents, references and lifetimes.	partly: a loop without a measure: Mo::translation, lookup	A9 I7 I11 M9
 nrand48	aarch64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: global48, step48	checked completely by Kani	by form, not by Verus	-
 nrand48	x86_64	velc_c	partly: the entry is ordinary Rust; ordinary Rust: global48, step48	checked completely by Kani	by form, not by Verus	-
-ns_get16	aarch64	net	partly: the entry is ordinary Rust; trusted without a named assumption: slice_of	partly: Nothing but the promise of the C caller.	by form, not by Verus	I1
-ns_get16	x86_64	net	partly: the entry is ordinary Rust; trusted without a named assumption: slice_of	partly: Nothing but the promise of the C caller.	by form, not by Verus	I1
-ns_get32	aarch64	net	partly: the entry is ordinary Rust; trusted without a named assumption: slice_of	partly: Nothing but the promise of the C caller.	by form, not by Verus	I1
-ns_get32	x86_64	net	partly: the entry is ordinary Rust; trusted without a named assumption: slice_of	partly: Nothing but the promise of the C caller.	by form, not by Verus	I1
+ns_get16	aarch64	net	proven by Verus	proven by Verus	proven by Verus	I1 U3
+ns_get16	x86_64	net	proven by Verus	proven by Verus	proven by Verus	I1 U3
+ns_get32	aarch64	net	proven by Verus	proven by Verus	proven by Verus	I1 U3
+ns_get32	x86_64	net	proven by Verus	proven by Verus	proven by Verus	I1 U3
 ns_initparse	aarch64	net	partly: the entry is ordinary Rust; ordinary Rust: errno, fail; trusted without a named assumption: slice_of	partly: Verify the entry pointer loans and the other stores into the C handle.	by form, not by Verus; by Verus only the loops of layout, publish_sections, skip	A9 E14 E16 I1
 ns_initparse	x86_64	net	partly: the entry is ordinary Rust; ordinary Rust: errno, fail; trusted without a named assumption: slice_of	partly: Verify the entry pointer loans and the other stores into the C handle.	by form, not by Verus; by Verus only the loops of layout, publish_sections, skip	A9 E15 I1
 ns_name_uncompress	aarch64	net	partly: the entry is ordinary Rust; ordinary Rust: __dn_expand, errno; trusted without a named assumption: slice_of	partly: Refine physical string contents/ownership and reference relation over arbitrary input.	by form, not by Verus; by Verus only the loops of expand, label	A9 E14 E16 I1
