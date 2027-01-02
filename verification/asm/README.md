@@ -250,6 +250,23 @@ Wrong SHRN/AND/OR and wrong branch, load address and cursor stride give
 SAT and fail the artifact hash. A wrong scalar sentinel gives SAT in its
 lemma. Separate metadata-only controls fail the public entry checks.
 
+## Emitted `bcmp`
+
+```sh
+python3 verification/asm/bcmp_forward.py x86_64 target/velc/{libvelc.a,libc.so,libvelc.so}
+python3 verification/asm/bcmp_forward.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so"
+```
+
+The one tail instruction preserves the original comparison arguments and
+return state. The split archive must relocate to the indexed `memcmp`;
+each DSO must actually branch to that owned export, through the checked
+relative GOT relocation on x86-64. The pinned musl `bcmp` likewise returns
+`memcmp`'s exact result. The byte comparison and its termination are
+those of the independently checked V3 callee. V16 adds only wrapper and
+binding assumptions, not a Rust pointer-safety or replacement-body proof.
+A linked call in place of the tail transfer, wrong destination, extra
+archive index and moved export all fail the check.
+
 ## Emitted x86-64 `memcpy`
 
 ```sh

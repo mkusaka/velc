@@ -946,6 +946,11 @@ class Everything:
                 raise SystemExit(f"{symbol} on {arch}: native return bound must disclose {premise}")
             ends = NATIVE
             used.add(premise)
+        if symbol == "bcmp":
+            if (owner != "core" or entry["kind"] != "code" or entry["code names"] != "memcmp"
+                    or "!system-call" in marks or not {"I15", "V3", "V16"} <= used):
+                raise SystemExit(f"{symbol} on {arch}: native comparison forwarding scope changed")
+            result, ends = NATIVE, NATIVE
         if symbol == "__cxa_finalize":
             if owner != "runtime" or entry["kind"] != "code" or entry["code names"] != "-" or "V13" not in used:
                 raise SystemExit(f"{symbol} on {arch}: native no-op entry or premise changed")
@@ -1231,6 +1236,10 @@ def check_result_slice_premises(right):
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):
                     raise SystemExit(f"--test: {name} on {arch} needs full result and premises {wanted}, got {safety}; {result}; {assumptions}")
     for arch in ledger.ARCHES:
+        _, safety, result, ends, assumptions = right.verdicts("bcmp", arch)
+        need = {"I15", "V3", "V16"} | ({"I17"} if arch == "x86_64" else set())
+        if kind(safety) != PARTLY or (result, ends) != (NATIVE, NATIVE) or not need <= set(assumptions.split()):
+            raise SystemExit(f"--test: bcmp on {arch} lost its native forwarding scope")
         for name, premise in (("wcwidth", "-"), ("wcswidth", "I14 U3")):
             wanted = ("core", PROVEN, PROVEN, PROVEN, premise)
             if (got := right.verdicts(name, arch)) != wanted:
