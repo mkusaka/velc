@@ -207,6 +207,8 @@ def differences(source, table):
             yield f"stale: {label}"
         elif row[5] != required[key]:
             yield f"wrong order: {label}: listed {row[5]}, source {required[key]}"
+        elif any(cell.startswith("results:bounded") for cell in row[:-1]):
+            yield f"wrong column: {label}: a result of Kani"
         seen.add(key)
     for key in sorted(required.keys() - seen):
         yield "missing: " + ": ".join(key)
@@ -263,7 +265,8 @@ def main():
                 raise SystemExit(f"wrapper control did not detect the changed site: {path}: {call}")
             print(f"refused: changed {op} in {path}")
         for wrong, why in ((table[1:], "missing"), ([row[:2] + ["no_such_word"] + row[3:], *table], "stale"),
-                           ([row[:5] + ["wrong order"] + row[6:], *table[1:]], "wrong order")):
+                           ([row[:5] + ["wrong order"] + row[6:], *table[1:]], "wrong order"),
+                           ([row[:-2] + ["results:bounded", "-"], *table[1:]], "wrong column")):
             errors = list(differences(source, wrong))
             if len(errors) != 1 or not errors[0].startswith(why + ":"):
                 raise SystemExit(f"control {why} was not rejected for its stated reason: {errors}")

@@ -1,4 +1,6 @@
-# Trial: native locale selection and release adapters
+# 0285: Native locale selection and release adapters
+
+**2027-01-02 · Adopted**
 
 Compare the Linux LP64 entries with musl 1.2.6
 `src/locale/{uselocale,freelocale,newlocale}.c`. The native thread slot is

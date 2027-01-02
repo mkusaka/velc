@@ -1,4 +1,6 @@
-# Trial: native legacy capacity and PTY names
+# 0284: Native legacy capacity and PTY names
+
+**2027-01-02 · Adopted**
 
 Compare Linux LP64 entry bodies with musl 1.2.6 `src/conf/legacy.c`
 and `src/misc/{pty,ptsname}.c`. The capacity wrappers must select the four

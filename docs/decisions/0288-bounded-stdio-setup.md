@@ -1,4 +1,6 @@
-# Trial: native setvbuf buffer setup
+# 0288: Native setvbuf buffer setup
+
+**2027-01-02 · Trial not adopted**
 
 Compare Linux LP64 setvbuf with musl 1.2.6 `src/stdio/setvbuf.c`.
 Use the shipped entry, arbitrary valid buffer extents, all mode words and
