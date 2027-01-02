@@ -19,6 +19,7 @@
 #   suites regex-pair BASE [wctype] compare regex and optionally the full Unicode oracle
 #   suites iconv-pair BASE        compare iconv behavior and speed with BASE
 #   suites timezone-pair BASE     compare timezone behavior and speed with BASE
+#   suites locale-pair BASE       compare locale behavior and speed with BASE
 #   suites resolver-pair BASE     compare resolver behavior and speed with BASE
 #   suites scan-real-pair BASE    compare floating-input behavior and speed with BASE
 #   script COMMAND     a command with the tools but without a library, such as tests/syncfs/negative.sh
@@ -54,6 +55,7 @@ if [[ $task == suites ]]; then
         regex-pair) exec bash tools/lab/regex-pair.sh "${@:2}" ;;
         iconv-pair) exec bash tools/lab/iconv-pair.sh "${@:2}" ;;
         timezone-pair) exec bash tools/lab/timezone-pair.sh "${@:2}" ;;
+        locale-pair) exec bash tools/lab/locale-pair.sh "${@:2}" ;;
         resolver-pair) exec bash tools/lab/resolver-pair.sh "${@:2}" ;;
         scan-real-pair) exec bash tools/lab/scan-real-pair.sh "${@:2}" ;;
     esac

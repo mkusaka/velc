@@ -19,3 +19,10 @@ X86-64 trial 53347357227 removed the large local body but retained the
 1,127 file-backed bytes. Test two fixed-size endpoint windows instead:
 for a length in `[width, 2*width)` they cover the complete name and
 write identical bytes where they overlap. Keep the zeroed suffix.
+
+X86-64 attribution 53348289401 saves 600 B per layout and retains no
+`memcpy` body. All 3,314 proof verdicts and premises are unchanged;
+six explanations differ. Add native pairs for C, a maximum-length
+name, a mixed category list and the matching query. Run the existing
+static and owned interpreter locale differential, including allocation
+failure and mapped file cleanup, before timing.
