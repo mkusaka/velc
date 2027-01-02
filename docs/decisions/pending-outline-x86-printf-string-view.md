@@ -15,6 +15,8 @@ behavior and the `word` precision mutant passed (`53239801740`,
 in `53239803098` lost 14.0% and 4.459 ns in the paired medians; A/A had
 an upper quartile of 1.008. Do not trade this path's speed for the
 small link saving or qualify the scoped trial from its size or proofs.
+The exact repeat (`53240376020`) passed the speed gate, but it does not
+explain the earlier loss outside A/A.
 
 Leave the body inline. Revisit only if a narrower sharing boundary can
 keep bounded `%s` fast in both layouts. No runtime change ships here.
