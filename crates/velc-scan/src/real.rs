@@ -131,17 +131,19 @@ impl<'a> Token<'a> {
 
 /// Take letters while they spell `word`, whatever their case. Returns their
 /// number. `b` is the next byte, or the last one after the whole word.
-fn spell<S:Source,const N:usize>(c:&mut Item<S>,b:&mut i32,word:[u8;N])->(r:usize)
-    ensures r<=N
+#[inline(always)]
+fn spell<S:Source>(c:&mut Item<S>,b:&mut i32,mut word:u64,len:usize)->(r:usize)
+    ensures r<=len
 {
     let mut n=0;
-    while n<N
-        invariant n<=N
-        decreases N-n
+    while n<len
+        invariant n<=len
+        decreases len-n
     {
-        if *b|32!=word[n] as i32 {break;}
+        if *b|32!=word as u8 as i32 {break;}
         n+=1;
-        if n<N {*b=c.get();}
+        word>>=8;
+        if n<len {*b=c.get();}
     }
     n
 }
@@ -348,36 +350,40 @@ fn lex<S:Source>(c:&mut Item<S>,extended:bool,out:&mut Token<'_>)->Result<Option
         if negative {out.push(45);}
         b=c.get();
     }
-    let n=spell(c,&mut b,[105,110,102,105,110,105,116,121]);
-    if n!=0 {
-        if n==3 {
-            c.unget();
-        } else if n!=8 {
-            return refuse(c);
-        }
-        out.push(105);
-        out.push(110);
-        out.push(102);
-        return Ok(None);
-    }
-    let n=spell(c,&mut b,[110,97,110]);
-    if n!=0 {
-        if n!=3 {return refuse(c);}
-        if c.get()!=40 {
-            c.unget();
+    let first=b|32;
+    if first==105 || first==110 {
+        let (word,len)=if first==105 {
+            (u64::from_le_bytes(*b"infinity"),8)
         } else {
-            loop
-                invariant out.wf(),out.len<=1
-            {
-                b=c.get();
-                if b==41 {break;}
-                if digit(b,36).is_none()&&b!=95 {return refuse(c);}
+            (u64::from_le_bytes(*b"nan\0\0\0\0\0"),3)
+        };
+        let n=spell(c,&mut b,word,len);
+        if n!=0 {
+            if first==105 {
+                if n==3 { c.unget(); }
+                else if n!=8 { return refuse(c); }
+                out.push(105);
+                out.push(110);
+                out.push(102);
+            } else {
+                if n!=3 {return refuse(c);}
+                if c.get()!=40 {
+                    c.unget();
+                } else {
+                    loop
+                        invariant out.wf(),out.len<=1
+                    {
+                        b=c.get();
+                        if b==41 {break;}
+                        if digit(b,36).is_none()&&b!=95 {return refuse(c);}
+                    }
+                }
+                out.push(110);
+                out.push(97);
+                out.push(110);
             }
+            return Ok(None);
         }
-        out.push(110);
-        out.push(97);
-        out.push(110);
-        return Ok(None);
     }
     let mut hex=false;
     let mut seen=false;
