@@ -32,5 +32,5 @@ bash "$root/tools/velc-cc" readptr.o -o p-velc
 bash "$root/tools/velc-cc" --velc-dynamic readptr.o -o p-owned
 for k in ref velc owned; do timeout 20 env -i LC_ALL=C "./p-$k" >"p-$k.out"; done
 for k in velc owned; do cmp p-ref.out "p-$k.out"; done
-test "$(wc -l <p-ref.out)" = 21
-echo 'PASS native stdio_ext: 19 FILE state, 28 direction, 21 borrowed window records and fpurge weak identity, static and owned'
+test "$(wc -l <p-ref.out)" = 22
+echo 'PASS native stdio_ext: 19 FILE state, 28 direction, 22 borrowed window records and fpurge weak identity, static and owned'

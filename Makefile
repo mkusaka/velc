@@ -134,6 +134,7 @@ static-tests: build fallback libc-test-source
 	bash tests/integer/scalar.sh target/velc
 	bash tests/wcsstr-single/check.sh target/velc
 	bash tests/byteorder/check.sh target/velc
+	source tools/env.sh; bash tests/frames.sh target/velc "$$MUSL_PREFIX"
 	bash tests/printf-errno/check.sh target/velc
 	bash tests/syslog-private/check.sh target/velc
 	bash tests/hex-tiny/check.sh target/velc
