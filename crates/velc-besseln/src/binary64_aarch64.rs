@@ -79,6 +79,12 @@ fn kernel_jn(n: i32, x: D) -> D {
     signed(b, negative)
 }
 
+// Doubling an i32 in i64 and converting to binary64 is exact in every rounding mode.
+#[inline(always)]
+fn twice_order(i: i32) -> D {
+    D((i64::from(i) * 2) as f64)
+}
+
 // J(n+1,x) = 2n/x*J(n,x) - J(n-1,x) is stable while n <= x.
 fn forward(nm1: i32, x: D, ix: u32) -> D {
     if ix >= 0x52d00000 {
@@ -99,7 +105,7 @@ fn forward(nm1: i32, x: D, ix: u32) -> D {
     while i < nm1 {
         i += 1;
         let t = b;
-        b = b * (TWO * D::int(i) / x) - a;
+        b = b * (twice_order(i) / x) - a;
         a = t;
     }
     b
@@ -151,7 +157,7 @@ fn backward(nm1: i32, x: D) -> D {
     let mut i = nm1;
     while i > 0 {
         let u = b;
-        b = b * (TWO * D::int(i)) / x - a;
+        b = b * twice_order(i) / x - a;
         a = u;
         if rescale && b.0 > f64::from_bits(0x5f30000000000000) {
             a = a / b;
@@ -209,7 +215,7 @@ fn kernel_yn(n: i32, x: D) -> D {
     while i < nm1 && (b.0.to_bits() >> 32) as u32 != 0xfff00000 {
         i += 1;
         let t = b;
-        b = TWO * D::int(i) / x * b - a;
+        b = twice_order(i) / x * b - a;
         a = t;
     }
     signed(b, negative)
