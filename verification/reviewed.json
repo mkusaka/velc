@@ -9342,7 +9342,7 @@
     "sha256": "eab08edfbd9176db0116f5e09369e17ba994e8aae8a7acc79fa41a464f0e73e0"
   },
   "tests/width/negative.sh": {
-    "sha256": "c9d129d346a8e1f75f7ce739157237c8035fa9b0f40972291d59734666c88e1a"
+    "sha256": "342615f20ecffc3af02401d54ca7eca7860ae9595e203050060f96c6db526853"
   },
   "tests/width/sdk.c": {
     "sha256": "f974213ec20cfeb9e4f1de0a79b8432e9cdfc5e4a72cbac1b25468a204522668"
