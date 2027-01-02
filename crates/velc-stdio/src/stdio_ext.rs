@@ -1,9 +1,9 @@
 //! Queries of a stream and direct access to its buffer. As in the reference
 //! only fgetln locks: the caller serializes the others.
 use super::*;
-use crate::buffer::{READ_END_OFFSET, READ_POS_OFFSET};
 #[cfg(verus_keep_ghost)]
 use crate::buffer::{Contents, there};
+use crate::buffer::{READ_END_OFFSET, READ_POS_OFFSET};
 #[cfg(verus_keep_ghost)]
 use velc_base::caller::in_allocation;
 use vstd::raw_ptr::{PointsTo, ptr_mut_ref, ptr_mut_write, ptr_ref};
@@ -35,7 +35,10 @@ const _: () = assert!(FLAG_OFFSET == core::mem::offset_of!(File, flags));
 const _: () = assert!(NO_READ == F_NORD && NO_WRITE == F_NOWR && ERROR_BIT == F_ERR);
 const _: () = assert!(LINE_OFFSET == core::mem::offset_of!(File, line_byte));
 const _: () = assert!(BUFFER_OFFSET == core::mem::offset_of!(File, buffer));
-const _: () = assert!(FRONT_OFFSET == BUFFER_OFFSET + READ_POS_OFFSET && END_OFFSET == BUFFER_OFFSET + READ_END_OFFSET);
+const _: () = assert!(
+    FRONT_OFFSET == BUFFER_OFFSET + READ_POS_OFFSET
+        && END_OFFSET == BUFFER_OFFSET + READ_END_OFFSET
+);
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<u32>>>() == 0);
 const _: () = assert!(core::mem::size_of::<Tracked<&PointsTo<i32>>>() == 0);
 

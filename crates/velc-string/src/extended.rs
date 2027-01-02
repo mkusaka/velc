@@ -1,4 +1,7 @@
 //! Additional allocation-free C string entry points.
+use super::verified_copy::token_slot;
+#[cfg(verus_keep_ghost)]
+use super::verified_copy::{slot_loan, token_frame};
 use super::verified_find;
 #[cfg(verus_keep_ghost)]
 use super::verified_scan;
@@ -132,56 +135,57 @@ unsafe fn shared_lcat_caller(p: *const u8, Tracked(m): Tracked<&Extent<u8>>)
 }
 }
 
-/// # Safety
-/// next points to a writable pointer slot. Its non-null value points to a
-/// writable nul-terminated string disjoint from the readable delimiter string.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strsep(next: *mut *mut c_char, delimiters: *const c_char) -> *mut c_char {
-    // SAFETY: Caller associates the initialized slot with an actual live string.
-    unsafe {
-        super::verified_copy::token_slot(
-            null_mut(),
-            next.cast(),
-            delimiters.cast(),
-            false,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .cast()
-    }
-}
-
-/// # Safety
-/// If s is null, the slot has a previously recorded continuation from this
-/// writable buffer. Otherwise s begins a writable nul-terminated string.
-/// The pointer slot, delimiter and accessed mutable buffer do not overlap.
-#[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn strtok_r(
-    s: *mut c_char,
-    delimiters: *const c_char,
-    next: *mut *mut c_char,
-) -> *mut c_char {
-    // SAFETY: Caller supplies the actual writable slot and chosen C buffer.
-    unsafe {
-        super::verified_copy::token_slot(
-            s.cast(),
-            next.cast(),
-            delimiters.cast(),
-            true,
-            Tracked::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-            Tracked::assume_new(),
-            Ghost::assume_new(),
-        )
-        .cast()
-    }
-}
-
 verus! {
+/// # Safety
+/// The initialized slot supplies the input. A null value needs no write right
+/// or delimiter access. Otherwise the slot and any replaced byte must be writable.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+unsafe extern "C" fn strsep(next: *mut *mut c_char, delimiters: *const c_char,
+    Tracked(slot): Tracked<&mut Option<Extent<*mut u8>>>, Tracked(read): Tracked<&Extent<*mut u8>>,
+    Tracked(md): Tracked<&mut Option<Extent<u8>>>, Tracked(rd): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>, Ghost(same): Ghost<bool>) -> (r: *mut c_char)
+    requires slot_loan(null_mut::<u8>(), next as *mut *mut u8, *old(slot), *read, delimiters as *const u8,
+        view, set, *old(md), *rd, *ms, same, false),
+    ensures token_frame(null_mut::<u8>(), false, view, set, *old(md), *final(md), *rd,
+        *old(slot), *final(slot), *read, r as *mut u8),
+{
+    let p = unsafe { token_slot(null_mut(), next as *mut *mut u8, delimiters as *const u8, false,
+        Tracked(slot), Tracked(read), Tracked(md), Tracked(rd), Ghost(view), Tracked(ms), Ghost(set), Ghost(same)) };
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        assert(p as *mut c_char as *mut u8 == p);
+    }
+    p as *mut c_char
+}
+
+/// # Safety
+/// A null initial argument takes the continuation from the initialized slot.
+/// Otherwise the slot need not be initialized. The loan covers only the actual stores.
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_cast))]
+#[allow(improper_ctypes_definitions)]
+#[verifier::assume_unsupported_attributes]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub(super) unsafe extern "C" fn strtok_r(s: *mut c_char, delimiters: *const c_char, next: *mut *mut c_char,
+    Tracked(slot): Tracked<&mut Option<Extent<*mut u8>>>, Tracked(read): Tracked<&Extent<*mut u8>>,
+    Tracked(md): Tracked<&mut Option<Extent<u8>>>, Tracked(rd): Tracked<&Extent<u8>>, Ghost(view): Ghost<Seq<u8>>,
+    Tracked(ms): Tracked<&Extent<u8>>, Ghost(set): Ghost<Seq<u8>>, Ghost(same): Ghost<bool>) -> (r: *mut c_char)
+    requires slot_loan(s as *mut u8, next as *mut *mut u8, *old(slot), *read, delimiters as *const u8,
+        view, set, *old(md), *rd, *ms, same, true),
+    ensures token_frame(s as *mut u8, true, view, set, *old(md), *final(md), *rd,
+        *old(slot), *final(slot), *read, r as *mut u8),
+{
+    let p = unsafe { token_slot(s as *mut u8, next as *mut *mut u8, delimiters as *const u8, true,
+        Tracked(slot), Tracked(read), Tracked(md), Tracked(rd), Ghost(view), Tracked(ms), Ghost(set), Ghost(same)) };
+    proof {
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        assert(p as *mut c_char as *mut u8 == p);
+    }
+    p as *mut c_char
+}
+
 spec fn substring(hay: *const u8, h: Seq<u8>, n: Seq<u8>, fold: bool, binary: bool, r: *mut u8) -> bool {
     exists |hit: Option<usize>| #[trigger] verified_find::answer(verified_find::text(h, fold),
         verified_find::text(verified_find::payload(n, binary), fold), hit) &&
