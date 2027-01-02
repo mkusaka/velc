@@ -133,7 +133,8 @@ const fn join(low: u64, high: u64) -> u128 {
     (high as u128) << 64 | low as u128
 }
 /// Product as low and high half.
-#[inline(always)]
+#[cfg_attr(target_arch = "x86_64", inline(never))]
+#[cfg_attr(target_arch = "aarch64", inline(always))]
 const fn wide(a: u128, b: u128) -> (u128, u128) {
     let ([a0, a1], [b0, b1]) = (split(a), split(b));
     let p00 = a0 as u128 * b0 as u128;
