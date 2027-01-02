@@ -9,7 +9,7 @@ mod calls;
 fn string_setting() {
     use core::mem::MaybeUninit;
     let (key, len, before): (i32, usize, i32) = kani::any();
-    let (initialized, real): (bool, bool) = kani::any();
+    let (initialized, use_buffer): (bool, bool) = kani::any();
     let at = usize::from(kani::any::<u8>() & 15);
     let old: u8 = kani::any();
     let mut bytes = [MaybeUninit::<u8>::uninit(); 16];
@@ -26,7 +26,7 @@ fn string_setting() {
     let count = want.len().min(len);
     unsafe {
         let first = bytes.as_mut_ptr().cast::<u8>();
-        let out = if count != 0 || real {
+        let out = if count != 0 || use_buffer {
             first.add(1)
         } else {
             calls::Argument::free()

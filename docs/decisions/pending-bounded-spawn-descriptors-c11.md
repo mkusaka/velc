@@ -43,3 +43,7 @@ descriptor. That same trial spent 826 seconds verifying fchown, primarily
 on the variable decimal power and division in the oracle. Compute the
 same digits by successive division by ten, as in the pinned C routine.
 Do not increase the depth, omit descriptor values or drop the controls.
+Trial 53244833471 passed the repaired fchmod paths and cut fchown to
+201 seconds on x86-64. The two configuration harnesses failed to compile
+because a local binding collided with Verus's `real` type. Rename it;
+those failures are not mutation refusals.
