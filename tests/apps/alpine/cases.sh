@@ -33,7 +33,7 @@ mkdir -p a/b/c; echo one >a/b/f; ln -s b/f a/l; chmod 640 a/b/f; touch -d '2020-
 busybox find a | busybox sort; busybox stat -c '%a %s %Y %n' a/b/f; cat a/l
 busybox tar -cf t.tar a && busybox tar -tf t.tar | busybox sort
 for z in gzip bzip2; do seq 1 5000 | busybox $z -c >z.$z && busybox $z -dc z.$z | busybox sha256sum; done
-seq 1 5000 | xz -c | busybox xz -dc | busybox sha256sum  # busybox only decompresses xz
+seq 1 5000 | xz -c | busybox unxz -c | busybox sha256sum  # this busybox has no xz compressor
 echo a/b/f | busybox cpio -o -H newc 2>/dev/null | busybox cpio -t 2>&1; busybox realpath a/l; busybox readlink a/l
 busybox xargs -n3 echo <<EOF
 1 2 3 4 5 6 7
