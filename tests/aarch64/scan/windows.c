@@ -55,9 +55,22 @@ static void decimals(void)
         c != ~0UL || m != sizeof text - 3) abort();
 }
 
+static void floating(size_t chunk, int unbuffered)
+{
+    struct input s = {" +12.5e-2!", chunk, 0};
+    FILE *f = fopencookie(&s, "r", (cookie_io_functions_t){.read = pull});
+    if (!f || (unbuffered && setvbuf(f, NULL, _IONBF, 0))) abort();
+    double x = 0;
+    int n = -1;
+    if (fscanf(f, "%lf%n", &x, &n) != 1 || x != 0.125 || n != 9 || fgetc(f) != '!' || fclose(f)) abort();
+}
+
 int main(void)
 {
     decimals();
+    for (int unbuffered = 0; unbuffered < 2; unbuffered++)
+        for (size_t chunk = 1; chunk <= 64; chunk *= 4)
+            floating(chunk, unbuffered);
     const char *cases[] = {"", "  ", "+", "-!", "0x", "0x!", "0b101!", "0Xf!", "-123", "1234567!",
                            "  -012:7 abc XYZ!", "7:+", "1:9 z AB", "\t+5:23 hello QRS."};
     for (int unbuffered = 0; unbuffered < 2; unbuffered++)

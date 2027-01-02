@@ -1643,7 +1643,7 @@ ROWS = [
     ("scan", "lib.rs", "consume", "self.used += n;", "self.used = n;"),
     ("scan", "lib.rs", "advance", "if self.used >= self.bytes.len()", "if self.used > self.bytes.len()"),
     ("scan", "lib.rs", "retreat", "self.used -= 1;", "self.used -= 0;"),
-    ("scan", "lib.rs", "read", "self.used == self.bytes.len()", "self.used <= self.bytes.len()"),
+    ("scan", "lib.rs", "read", "self.used >= self.bytes.len()", "self.used <= self.bytes.len()"),
     ("stdio", "reads.rs", "scan_refill", "self.buffer().skip(used);", "self.buffer().skip(0);"),
     ("scan", "lib.rs", "admits", "count<width}", "count<=width}"),
     ("scan", "lib.rs", "width_digit", "x as usize}", "(x+1) as usize}"),

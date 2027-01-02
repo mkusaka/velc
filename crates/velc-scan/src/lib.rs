@@ -756,6 +756,16 @@ impl Reader<'_> {
         b as i32
     }
 
+    // Share the refill and its second window check across the inlined read sites.
+    #[cold]
+    #[inline(never)]
+    fn refill_first(&mut self) -> i32
+        requires old(self).used == old(self).bytes@.len(),
+    {
+        self.refill();
+        self.advance()
+    }
+
     #[inline(always)]
     fn retreat(&mut self)
         ensures final(self).bytes == old(self).bytes,
@@ -792,8 +802,7 @@ impl Source for Reader<'_> {
     #[inline(always)]
     fn read(&mut self) -> i32 {
         proof { use_type_invariant(&*self); }
-        if self.used == self.bytes.len() { self.refill(); }
-        self.advance()
+        if self.used >= self.bytes.len() { self.refill_first() } else { self.advance() }
     }
     #[inline(always)]
     fn back(&mut self, _b: u8) { self.retreat(); }
