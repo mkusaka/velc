@@ -46,7 +46,7 @@ HARNESSES = {
     "intparse": "encode_l64",
     "linux": "linux::all linux::protect linux::unmap linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner linux::legacy_capacity locks::close_flags",
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16 "
-          "multibyte::initial_state multibyte::locale_ext::locale_answers multibyte::locale_ext::locale_lifetimes",
+          "multibyte::initial_state multibyte::locale_ext::locale_answers multibyte::locale_ext::locale_lifetimes multibyte::locale_ext::duplicate_locale",
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
     "netdb": "empty_databases",
@@ -641,6 +641,9 @@ X86_ROWS = [
      "multibyte::locale_ext::locale_answers", ("locale_ext", "locale width uses the selected character type")),
     ("mb", "locale_ext.rs", "LConv { decimal_point: &[b'.', 0],", "LConv { decimal_point: &[b',', 0],",
      "multibyte::locale_ext::locale_answers", ("locale_ext", "localeconv returns the musl decimal point")),
+    ("mb", "locale_ext.rs", "_ => unsafe { &*p },",
+     "_ => if core::ptr::eq(p, &DEFAULT_CTYPE) { &POSIX } else { unsafe { &*p } },",
+     "multibyte::locale_ext::duplicate_locale", ("locale_ext", "duplocale copies every selected category pointer")),
     ("mb", "locale_ext.rs", "let builtin = [&POSIX, &UTF8, &DEFAULT, &DEFAULT_CTYPE];",
      "let builtin = [&POSIX, &UTF8, &DEFAULT, &DEFAULT];",
      "multibyte::locale_ext::locale_lifetimes", ("locale_ext", "freelocale releases only allocated handles")),

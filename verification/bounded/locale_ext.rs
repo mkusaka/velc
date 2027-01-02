@@ -181,3 +181,116 @@ fn locale_lifetimes() {
             && DEFAULT.maps[at].load(Ordering::Relaxed) == second
     );
 }
+
+#[repr(C, align(16))]
+struct LocaleRoom {
+    front: [usize; 2],
+    image: core::mem::MaybeUninit<Locale>,
+    back: usize,
+}
+const _: () = assert!(core::mem::offset_of!(LocaleRoom, image) == 16);
+static mut DUP_ALLOC: (Option<usize>, *mut Locale, i32, i32) = (None, null_mut(), 0, 0);
+
+unsafe extern "C" fn alloc_locale(size: usize) -> *mut core::ffi::c_void {
+    unsafe {
+        let (last, out, before, after) = DUP_ALLOC;
+        kani::assert(
+            last.is_none() && calls::ERRNO == before,
+            "duplocale allocator sees caller errno exactly once",
+        );
+        DUP_ALLOC.0 = Some(size);
+        calls::ERRNO = after;
+        out.cast()
+    }
+}
+
+fn category_map(maps: &[Map; 18], choice: u8) -> *mut Map {
+    match usize::from(choice % 20) {
+        0 => null_mut(),
+        1 => (&raw const C_UTF8).cast_mut(),
+        i => (&raw const maps[i - 2]).cast_mut(),
+    }
+}
+
+// musl src/locale/duplocale.c: one allocation and an image of six category pointers.
+#[kani::proof]
+#[kani::unwind(20)]
+#[kani::stub(velc_alloc::private::malloc, alloc_locale)]
+#[kani::stub(velc_base::errno::__errno_location, calls::errno)]
+fn duplicate_locale() {
+    use core::mem::MaybeUninit;
+    let (choice, slot, before, after, fail): (u8, u8, i32, i32, bool) = kani::any();
+    let [live_codes, global_codes, default_codes]: [[u8; 6]; 3] = kani::any();
+    let (front, back): ([usize; 2], usize) = kani::any();
+    // Only the map addresses and their equality matter. Use enough live
+    // representatives for any aliasing pattern of the three six-slot images.
+    let maps: [Map; 18] = core::array::from_fn(|_| unsafe { core::ptr::read(&raw const C_UTF8) });
+    let live = Locale::first(null());
+    for i in 0..6 {
+        live.maps[i].store(category_map(&maps, live_codes[i]), Ordering::Relaxed);
+        GLOBAL.maps[i].store(category_map(&maps, global_codes[i]), Ordering::Relaxed);
+        DEFAULT.maps[i].store(category_map(&maps, default_codes[i]), Ordering::Relaxed);
+    }
+    DEFAULT_CTYPE.maps[0].store(category_map(&maps, default_codes[0]), Ordering::Relaxed);
+    let at = usize::from(slot) % CATEGORIES;
+    let (arg, want) = match choice % 6 {
+        0 => (global(), category_map(&maps, global_codes[at])),
+        1 => ((&raw const POSIX).cast_mut(), null_mut()),
+        2 => (
+            (&raw const UTF8).cast_mut(),
+            if at == 0 {
+                (&raw const C_UTF8).cast_mut()
+            } else {
+                null_mut()
+            },
+        ),
+        3 => (
+            (&raw const DEFAULT).cast_mut(),
+            category_map(&maps, default_codes[at]),
+        ),
+        4 => (
+            (&raw const DEFAULT_CTYPE).cast_mut(),
+            if at == 0 {
+                category_map(&maps, default_codes[0])
+            } else {
+                null_mut()
+            },
+        ),
+        _ => (
+            (&raw const live).cast_mut(),
+            category_map(&maps, live_codes[at]),
+        ),
+    };
+    let mut room = LocaleRoom {
+        front,
+        image: MaybeUninit::uninit(),
+        back,
+    };
+    let target = if fail {
+        null_mut()
+    } else {
+        room.image.as_mut_ptr()
+    };
+    unsafe {
+        calls::ERRNO = before;
+        DUP_ALLOC = (None, target, before, after);
+        let result = __duplocale(arg);
+        let allocation = DUP_ALLOC.0;
+        assert!(allocation == Some(6 * size_of::<usize>()) && result == target);
+        if !fail {
+            kani::assert(
+                room.image.assume_init_ref().maps[at].load(Ordering::Relaxed) == want,
+                "duplocale copies every selected category pointer",
+            );
+        }
+        assert!(
+            calls::ERRNO == after
+                && room.front[0] == front[0]
+                && room.front[1] == front[1]
+                && room.back == back
+        );
+        assert!(live.maps[at].load(Ordering::Relaxed) == category_map(&maps, live_codes[at]));
+        assert!(GLOBAL.maps[at].load(Ordering::Relaxed) == category_map(&maps, global_codes[at]));
+        assert!(DEFAULT.maps[at].load(Ordering::Relaxed) == category_map(&maps, default_codes[at]));
+    }
+}

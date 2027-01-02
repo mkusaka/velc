@@ -22,7 +22,7 @@ LEGACY = {
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
     'endnetent': 'endhostent', 'setnetent': 'sethostent', 'qsort_r': '__qsort_r',
     'gmtime_r': '__gmtime_r', 'fpurge': '__fpurge', 'fstat': '__fstat', 'fstatat': '__fstatat',
-    '__freelocale': 'freelocale', 'uselocale': '__uselocale', 'ptsname_r': '__ptsname_r',
+    '__freelocale': 'freelocale', 'uselocale': '__uselocale', 'duplocale': '__duplocale', 'ptsname_r': '__ptsname_r',
     **COLLATION, **HOSTED_STRINGS,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
     'pthread_self': '__velc_self', 'thrd_current': '__velc_self',

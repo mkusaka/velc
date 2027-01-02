@@ -10,6 +10,13 @@ other live handle addresses. Only allocated, unselected objects reach the
 private release delegate. A default-ctype-only wrong body distinguishes
 that built-in from an allocated handle. Check the installed and returned
 selectors, unchanged category probes, and errno at the release boundary.
+Duplication checks the real allocation and pointer-image write. Its valid
+inputs are the global handle or a live locale. Use every built-in source
+and enough distinct live maps to represent all category equality patterns;
+the entry copies addresses, not the contents of their referents. Check
+uninitialized allocated storage, the surrounding guards, a null allocation,
+allocator errno and a default-ctype-only copy substitution.
+
 No publication order or allocator lifetime proof is claimed. ELF checks
 keep the public and weak alias entries tied to the same bodies.
 
