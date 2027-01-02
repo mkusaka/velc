@@ -1,4 +1,4 @@
-use crate::extent::{Extent, load_at};
+use crate::extent::{load_at, Extent};
 #[cfg(verus_keep_ghost)]
 use velc_base::caller::place;
 use vstd::prelude::*;
