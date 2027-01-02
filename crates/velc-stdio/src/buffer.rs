@@ -115,6 +115,14 @@ pub struct Buffer {
     bytes: Tracked<Bytes>,
 }
 
+pub(super) const READ_POS_OFFSET: usize = 0;
+pub(super) const READ_END_OFFSET: usize = 8;
+#[cfg(not(verus_keep_ghost))] // rustc checks the actual layout of the compiled object.
+const _: () = assert!(
+    READ_POS_OFFSET == core::mem::offset_of!(Buffer, c) + core::mem::offset_of!(Cursors, rpos)
+        && READ_END_OFFSET == core::mem::offset_of!(Buffer, c) + core::mem::offset_of!(Cursors, rend)
+);
+
 /// What a stream sees of its buffer.
 #[cfg(verus_keep_ghost)]
 pub ghost struct Contents {
@@ -193,6 +201,16 @@ proof fn moved(c: Cursors, bytes: Bytes, rpos: *mut u8)
     ensures (Cursors { rpos, ..c }).valid(bytes),
 {
     broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+    let next = Cursors { rpos, ..c };
+    assert(c.read_window(bytes));
+    assert(bytes.holds(c.rpos, c.floor@.addr as int, c.rend@.addr as int));
+    assert forall |a: int| c.floor@.addr <= a < c.rend@.addr implies
+        #[trigger] bytes.at.dom().contains(a) && bytes.at[a].ptr() == there(rpos, a) by {
+        assert(bytes.at.dom().contains(a));
+        assert(bytes.at[a].ptr() == there(c.rpos, a));
+        assert(there(c.rpos, a) == there(rpos, a));
+    }
+    assert(next.read_window(bytes));
 }
 
 /// The write window may reach any byte that has a value.
@@ -728,6 +746,8 @@ impl Buffer {
         self.c.wend.addr() - self.c.wpos.addr()
     }
 
+    pub closed spec fn front_ptr(self) -> *mut u8 { self.c.rpos }
+
     /// Where the unread bytes start, for a C program that looks at them.
     pub fn front(&self) -> *mut u8 {
         self.c.rpos
@@ -757,6 +777,7 @@ impl Buffer {
     pub fn stop_reading(&mut self)
         ensures
             !final(self)@.reading,
+            final(self).front_ptr() == ptr::null_mut::<u8>(),
             final(self)@ == (Contents { reading: false, unread: Seq::empty(), spare: 0, ..old(self)@ }),
         no_unwind
     {
@@ -868,7 +889,8 @@ impl Buffer {
     pub fn skip(&mut self, n: usize)
         ensures ({
             let k = if n < old(self)@.unread.len() { n as int } else { old(self)@.unread.len() as int };
-            final(self)@ == (Contents { unread: old(self)@.unread.skip(k), spare: old(self)@.spare + k, ..old(self)@ })
+            &&& final(self)@ == (Contents { unread: old(self)@.unread.skip(k), spare: old(self)@.spare + k, ..old(self)@ })
+            &&& final(self).front_ptr() == there(old(self).front_ptr(), old(self).front_ptr()@.addr + k)
         }),
         no_unwind
     {

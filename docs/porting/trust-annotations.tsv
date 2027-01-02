@@ -2876,10 +2876,6 @@ crates/velc-stdio/src/stdio_ext.rs:__fpending:unchecked-attribute:c66409b104	c66
 crates/velc-stdio/src/stdio_ext.rs:__fpending:unsafe-fn:601a398c8f	c66409b104	D	boundary: C caller; I31 of docs/assumptions.md	C caller		high	reading	loans only the initialized buffer metadata of a live serialized stream
 crates/velc-stdio/src/stdio_ext.rs:__freadahead:unchecked-attribute:0679dab11a	0679dab11a	D	boundary: linker	none		high	reading	the attribute only names the entry
 crates/velc-stdio/src/stdio_ext.rs:__freadahead:unsafe-fn:5f2501f78e	0679dab11a	D	boundary: C caller; I31 of docs/assumptions.md	C caller		high	reading	loans only the initialized buffer metadata of a live serialized stream
-crates/velc-stdio/src/stdio_ext.rs:__freadptr:unsafe-block:6c5b7153c1	49b643d009	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
-crates/velc-stdio/src/stdio_ext.rs:__freadptrinc:unsafe-block:6c5b7153c1	5a34725fee	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
-crates/velc-stdio/src/stdio_ext.rs:__fseterr:unsafe-block:6c5b7153c1	8506a44943	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
-crates/velc-stdio/src/stdio_ext.rs:__fpurge:unsafe-block:6c5b7153c1	f17641ea41	D	boundary: C caller	C caller		high	reading	the FILE of the C caller, open during the call
 crates/velc-stdio/src/stdio_ext.rs:_flushlbf:unsafe-block:e425300751	af232f0043	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/stdio_ext.rs:setlinebuf:unsafe-block:5ca72c1b60	70193b112f	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
 crates/velc-stdio/src/stdio_ext.rs:setbuffer:unsafe-block:dbdab3a227	5558b314b5	D	boundary: C caller	C caller		high	reading	hands the contract of the C caller on to the function that it calls
@@ -4775,3 +4771,11 @@ crates/velc-string/src/verified_copy.rs:token_pointers:unsafe-fn:0afc1f0d3a	d462
 crates/velc-string/src/verified_copy.rs:token_pointers:unsafe-block:cb8b915b81	d462e83ab5	A	verus: selected byte and slot permissions; I36 of docs/assumptions.md	C caller		high	reading	uses the actual caller views and tracks both the stored delimiter and continuation
 crates/velc-string/src/verified_copy.rs:token_slot:unsafe-fn:bcb1dda93e	c362b01a8c	A	verus: selected byte and slot permissions; I36 of docs/assumptions.md	C caller		high	reading	uses the actual caller views and tracks both the stored delimiter and continuation
 crates/velc-string/src/verified_copy.rs:token_slot:unsafe-block:3c9aa1b75d	c362b01a8c	A	verus: selected byte and slot permissions; I36 of docs/assumptions.md	C caller		high	reading	uses the actual caller views and tracks both the stored delimiter and continuation
+crates/velc-stdio/src/stdio_ext.rs:__freadptr:unsafe-fn:27611fb336	2aa4d5cf84	A	verus: exact FILE field and conditional output; I37 of docs/assumptions.md	C caller		high	reading	binds the actual field and used size slot
+crates/velc-stdio/src/stdio_ext.rs:__freadptr:unchecked-attribute:2aa4d5cf84	2aa4d5cf84	D	boundary: linker	none		high	reading	the attribute only names the C entry
+crates/velc-stdio/src/stdio_ext.rs:__freadptrinc:unsafe-fn:dacbd2bdcb	75fbab92cd	A	verus: exact FILE field and conditional output; I37 of docs/assumptions.md	C caller		high	reading	binds the actual field and used size slot
+crates/velc-stdio/src/stdio_ext.rs:__freadptrinc:unchecked-attribute:75fbab92cd	75fbab92cd	D	boundary: linker	none		high	reading	the attribute only names the C entry
+crates/velc-stdio/src/stdio_ext.rs:__fseterr:unsafe-fn:1504f6f4b4	7f074893bc	A	verus: exact FILE field and conditional output; I37 of docs/assumptions.md	C caller		high	reading	binds the actual field and used size slot
+crates/velc-stdio/src/stdio_ext.rs:__fseterr:unchecked-attribute:7f074893bc	7f074893bc	D	boundary: linker	none		high	reading	the attribute only names the C entry
+crates/velc-stdio/src/stdio_ext.rs:__fpurge:unsafe-fn:354a889d1a	24fdd2b6fa	A	verus: exact FILE field and conditional output; I37 of docs/assumptions.md	C caller		high	reading	binds the actual field and used size slot
+crates/velc-stdio/src/stdio_ext.rs:__fpurge:unchecked-attribute:24fdd2b6fa	24fdd2b6fa	D	boundary: linker	none		high	reading	the attribute only names the C entry

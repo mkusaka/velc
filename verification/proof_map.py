@@ -93,6 +93,7 @@ htons ntohs htonl ntohl inet_lnaof inet_netof inet_makeaddr
 gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
 ether_line ether_hostton ether_ntohost
 __freadable __fwritable __flbf __fbufsize __fpending __freadahead __freading __fwriting __fsetlocking
+__freadptr __freadptrinc __fseterr __fpurge fpurge
 cfgetispeed cfgetospeed cfmakeraw grantpt
 wmemchr wmemcmp a64l
 strcmp strncmp strcoll strcoll_l __strcoll_l strverscmp
@@ -1218,6 +1219,7 @@ def check_result_slice_premises(right):
                               ("__freadable __fwritable __flbf".split(), "I29 U3"),
                               ("__fbufsize __fpending __freadahead".split(), "I31 U3"),
                               ("__freading __fwriting".split(), "I32 U3"),
+                              ("__freadptr __freadptrinc __fseterr __fpurge fpurge".split(), "I37 U3"),
                               (locale + "htonl htons ntohl ntohs inet_lnaof inet_netof inet_makeaddr __fsetlocking".split() + [spawn + "destroy"], "-")):
             for name in names:
                 _, safety, result, _, assumptions = right.verdicts(name, arch)
