@@ -3188,7 +3188,7 @@ setkey	x86_64	crypt	code	-	velc_crypt::des::BLOCK_KEY velc_crypt::des::schedule
 setlinebuf	aarch64	stdio	code	-	-
 setlinebuf	x86_64	stdio	code	-	-
 setlocale	aarch64	mb	code	-	!system-call strlen velc_lock::sleeping::wait velc_mb::multibyte::JOINED velc_mb::multibyte::locale_ext::DEFAULTS_READY velc_mb::multibyte::locale_ext::GLOBAL velc_mb::multibyte::locale_map::LOCK velc_mb::multibyte::locale_map::field velc_mb::multibyte::locale_map::find
-setlocale	x86_64	mb	code	-	!system-call strlen velc_lock::sleeping::wait velc_mb::multibyte::JOINED velc_mb::multibyte::locale_ext::GLOBAL velc_mb::multibyte::locale_map::LOCK velc_mb::multibyte::locale_map::field velc_mb::multibyte::locale_map::find
+setlocale	x86_64	mb	code	-	!system-call strlen velc_lock::sleeping::wait velc_mb::multibyte::JOINED velc_mb::multibyte::locale_ext::GLOBAL velc_mb::multibyte::locale_map::LOCK velc_mb::multibyte::locale_map::find
 setlogmask	aarch64	stdio	code	-	!system-call velc_stdio::syslog::LOCK velc_stdio::syslog::STATE
 setlogmask	x86_64	stdio	code	-	!system-call velc_stdio::syslog::LOCK velc_stdio::syslog::STATE
 setmntent	aarch64	mntent	code	-	fopen
