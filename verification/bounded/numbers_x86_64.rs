@@ -163,6 +163,7 @@ pub const utimes: usize = 235;
 pub const mq_timedsend: usize = 242;
 pub const mq_timedreceive: usize = 243;
 pub const mq_getsetattr: usize = 245;
+pub const mq_unlink: usize = 241;
 pub const waitid: usize = 247;
 pub const inotify_init: usize = 253;
 pub const inotify_add_watch: usize = 254;

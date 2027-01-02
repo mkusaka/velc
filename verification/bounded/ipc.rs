@@ -76,15 +76,21 @@ fn file_key() {
     }
 }
 
-flows! { [native = model, crate::__errno_location = calls::errno]
-    semaphores {
-        let (k, n, f): (i32, i32, i32) = (kani::any(), kani::any(), kani::any());
-        calls::same(semget(k, n, f) as isize, |m| {
-            if n > 0xffff {
-                return m.ret(-22);
-            }
-            let r = m.call(numbers::semget, &[k.register(), n.register(), f.register()]);
-            m.ret(r)
-        });
+// musl src/ipc/semget.c has one direct native request or rejects n early.
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::stub(native, model)]
+#[kani::stub(crate::__errno_location, calls::errno)]
+fn semaphores() {
+    use calls::Argument;
+    let (k, n, f, before): (i32, i32, i32, i32) = kani::any();
+    unsafe { calls::ERRNO = before };
+    let result = semget(k, n, f);
+    if n > 0xffff {
+        kani::assert(unsafe { calls::COUNT == 0 } && result == -1 && unsafe { calls::ERRNO == 22 },
+                     "semget rejects counts greater than USHRT_MAX");
+    } else {
+        let want = calls::one_call("call", numbers::semget, &[k.register(), n.register(), f.register()], before);
+        assert!(result == want as i32);
     }
 }

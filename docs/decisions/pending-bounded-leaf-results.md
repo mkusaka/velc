@@ -23,3 +23,19 @@ modes. The locale lookup supplies the width; locale installation and ABI
 are outside the proof. Each changed route, stored value or result must
 fail at its named source assertion. Do not count a compile error or an
 unwind failure as a refusal.
+
+The next adapters use musl `src/stat/lchmod.c`, `src/mq/mq_unlink.c`,
+`src/ipc/semget.c`, `src/misc/getpriority.c`, `src/termios/tcgetsid.c`,
+`src/unistd/tcgetpgrp.c`, `src/mman/posix_madvise.c`, `src/linux/mlock2.c`
+and `src/fcntl/posix_fadvise.c`. The lchmod delegate checks no-follow,
+flags, descriptor and path identity; it makes no claim about chmod effects.
+For mq_unlink, the first byte decides the name operand and EPERM becomes
+EACCES. The advisory status calls have only zero and negative errno replies;
+these statuses are the Linux boundary, not a claim about resource effects.
+
+The earlier semget test used the shared short-transcript model. Require
+exactly one full-register request or none when the count is too large.
+The earlier priority and terminal PID checks also restricted successful
+answers. The new tests include every nonnegative int and every Linux error.
+Only success allows the PID ioctl to write its private result word.
+Keep the narrower status and reply claims for unrelated entries unchanged.

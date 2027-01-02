@@ -45,6 +45,8 @@ calls! { all, native => model, crate::__errno_location, velc_thread::cancel::sys
     status remap_file_pages(p,n,r,o,f) => remap_file_pages [p,n,r,o,f];
 }
 
+// musl src/mman/posix_madvise.c and src/linux/mlock2.c. Linux supplies
+// zero or a negative errno for madvise, mlock and mlock2.
 #[kani::proof]
 #[kani::unwind(8)]
 #[kani::stub(native, model)]
@@ -77,13 +79,9 @@ fn advice() {
         } else {
             (numbers::mlock2, 3)
         };
-        assert!(
-            r == calls::one_call(
-                "status",
-                number,
-                &[p.register(), n, flags.register()][..words],
-                before
-            ) as i32
+        let want = calls::one_call(
+            "status", number, &[p.register(), n, flags.register()][..words], before,
         );
+        kani::assert(r == want as i32, "mlock2 uses the native status and errno convention");
     }
 }

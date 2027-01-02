@@ -102,6 +102,44 @@ fn legacy_device() {
     assert!(result == want as i32);
 }
 
+// musl src/stat/lchmod.c delegates to fchmodat with AT_SYMLINK_NOFOLLOW.
+static mut CHMOD_AT: Option<(i32, usize, u32, i32)> = None;
+static mut CHMOD_ERROR: Option<i32> = None;
+static mut CHMOD_BEFORE: i32 = 0;
+
+unsafe extern "C" fn chmod_at(fd: i32, path: *const c_char, mode: u32, flags: i32) -> i32 {
+    unsafe {
+        let previous = CHMOD_AT;
+        assert!(previous.is_none() && calls::ERRNO == CHMOD_BEFORE);
+        CHMOD_AT = Some((fd, path.addr(), mode, flags));
+        if let Some(error) = CHMOD_ERROR {
+            calls::ERRNO = error;
+            -1
+        } else {
+            0
+        }
+    }
+}
+
+#[kani::proof]
+#[kani::stub(super::fchmodat, chmod_at)]
+fn symbolic_link_mode() {
+    use calls::Argument;
+    let path: *const c_char = Argument::free();
+    let (mode, before): (u32, i32) = kani::any();
+    let error = calls::possible_errno();
+    unsafe {
+        calls::ERRNO = before;
+        CHMOD_BEFORE = before;
+        CHMOD_ERROR = error;
+        let result = lchmod(path, mode);
+        let request = CHMOD_AT;
+        kani::assert(request == Some((-100, path.addr(), mode, 0x100)), "lchmod preserves the symbolic link");
+        assert!(result == if error.is_some() { -1 } else { 0 });
+        assert!(calls::ERRNO == error.unwrap_or(before));
+    }
+}
+
 // musl src/dirent/posix_getdents.c rejects flags before the kernel request.
 #[kani::proof]
 #[kani::unwind(8)]

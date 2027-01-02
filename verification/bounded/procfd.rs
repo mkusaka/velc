@@ -68,9 +68,9 @@ fn wait_any() {
 flows! { [native = model, velc_base::errno::__errno_location = calls::errno]
     priority_from_kernel {
         let (which, who): (i32, u32) = (kani::any(), kani::any());
-        // The kernel gives 1 to 40.
+        // Linux gives 1 to 40 on success. The check also covers every
+        // nonnegative int reply, along with all Linux errors.
         let r = getpriority(which, who);
-        kani::assume(calls::failed(calls::ANSWERS[0]) || (1..=40).contains(&calls::ANSWERS[0]));
         calls::same(r as isize, |m| {
             let r = m.call(numbers::getpriority, &[which.register(), who.register()]);
             match m.ret(r) {

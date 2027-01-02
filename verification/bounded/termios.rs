@@ -45,7 +45,7 @@ unsafe fn terminal_kernel(
 ) -> usize {
     unsafe {
         let result = calls::kernel(n, fd, request, arg, d, e, f);
-        if (request == 0x540f || request == 0x5429) && result == 0 {
+        if (request == 0x540f || request == 0x5429) && result <= i32::MAX as usize {
             core::ptr::with_exposed_provenance_mut::<i32>(arg).write(PTY_VALUE);
         } else if request == 0x5410 || request == 0x4004_5431 {
             PTY_INPUT = Some(core::ptr::with_exposed_provenance::<i32>(arg).read());
@@ -97,9 +97,11 @@ fn terminal_io() {
         kani::assert(unsafe { PTY_INPUT } == input, "terminal ioctl input word");
         assert!(result == expect as i32);
     } else {
-        kani::assume(expect == 0 || expect == usize::MAX);
+        // The PID ioctls return zero or a Linux error. Also check every
+        // nonnegative C status with a fully written PID word.
+        kani::assume(expect <= i32::MAX as usize || expect == usize::MAX);
         kani::assert(
-            result == if expect == 0 { written } else { -1 },
+            result == if expect == usize::MAX { -1 } else { written },
             "terminal ioctl output or error",
         );
     }
