@@ -34,7 +34,7 @@ pub fn grown(cap: usize, need: usize, limit: usize) -> (r: Option<usize>)
 ///
 /// # Safety
 /// What `requires` says; the permissions show it.
-#[inline(always)]
+#[inline(never)]
 pub unsafe fn grow<T>(data: &mut NonNull<T>, cap: &mut usize, need: usize, Tracked(block): Tracked<&mut Block<T>>)
     -> (r: Result<(), i32>)
     requires old(block).owns(old(data).as_ptr(), *old(cap) as int), need > *old(cap),

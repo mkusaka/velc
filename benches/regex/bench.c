@@ -32,11 +32,13 @@ int main(int argc, char **argv)
 {
     size_t c = 0, count = sizeof cases / sizeof *cases;
     if (argc == 1) {
-        for (; c < count; c++) puts(cases[c].name);
+        for (; c < count; c++) printf("%s\ncompile/%s\n", cases[c].name, cases[c].name);
         return 0;
     }
     if (argc != 5 || !setlocale(LC_CTYPE, "C.UTF-8")) return 2;
-    while (c < count && strcmp(cases[c].name, argv[1])) c++;
+    int compile = strncmp(argv[1], "compile/", 8) == 0;
+    const char *name = argv[1] + (compile ? 8 : 0);
+    while (c < count && strcmp(cases[c].name, name)) c++;
     if (c == count) return 2;
     pthread_t thread;
     if (atoi(argv[2]) == 2 && pthread_create(&thread, NULL, sleeper, NULL)) return 2;
@@ -53,7 +55,15 @@ int main(int argc, char **argv)
         struct timespec a, b;
         long wrong = 0;
         if (clock_gettime(CLOCK_MONOTONIC, &a)) return 2;
-        for (long i = 0; i < n; i++) wrong += regexec(&re, cases[c].text, ntags, tags, 0) != expected;
+        if (compile) {
+            for (long i = 0; i < n; i++) {
+                regex_t item;
+                if (regcomp(&item, cases[c].pattern, cases[c].flags)) return 3;
+                regfree(&item);
+            }
+        } else {
+            for (long i = 0; i < n; i++) wrong += regexec(&re, cases[c].text, ntags, tags, 0) != expected;
+        }
         if (clock_gettime(CLOCK_MONOTONIC, &b)) return 2;
         if (wrong || (ntags && cases[c].matched &&
             (tags[0].rm_so != 0 || tags[0].rm_eo != (regoff_t)strlen(cases[c].text)))) return 3;
