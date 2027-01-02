@@ -12,7 +12,8 @@ if [[ ! -f $archive ]]; then archive=$lib/libc.a; fi
 out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
 cc=$musl/bin/musl-gcc
-for name in strings/token-frame strings/substring-guard strings/append-frame strings/copy-pad strings/key-mask civil/frame stdio-ext/config-frame stdio-ext/status-frame; do
+for name in strings/token-frame strings/substring-guard strings/append-frame strings/copy-pad strings/key-mask civil/frame stdio-ext/config-frame \
+    stdio-ext/status-frame math-edges/nan-frame; do
     d=$out/${name//\//-}
     mkdir "$d"
     "$cc" -std=gnu11 -O2 -fPIC -fno-builtin -Wall -Wextra -Werror -c "$here/$name.c" -o "$d/test.o"

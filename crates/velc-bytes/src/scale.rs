@@ -299,26 +299,21 @@ const fn quiet64()->(r:u64)
     r
 }
 
-// Verus supports floating division but not from_bits or NAN. Evaluate only
-// at compile time and reject any target that picks a different NaN payload.
-#[allow(clippy::zero_divided_by_zero, clippy::eq_op)]
-exec const QUIET64: f64 = 0.0f64 / 0.0f64;
-#[allow(clippy::zero_divided_by_zero, clippy::eq_op)]
-exec const QUIET32: f32 = 0.0f32 / 0.0f32;
-
-// Pinned musl ignores the tag and returns a positive quiet NaN.
+// Pinned musl ignores the tag. The C entries transport the checked words.
 #[inline]
-pub fn nan(_tag: *const core::ffi::c_char) -> f64 {
-    QUIET64
+pub fn nan(_tag: *const core::ffi::c_char) -> (r: u64)
+    ensures r == 0x7ff8_0000_0000_0000,
+{
+    quiet64()
 }
 
 #[inline]
-pub fn nanf(_tag: *const core::ffi::c_char) -> f32 {
-    QUIET32
+pub fn nanf(_tag: *const core::ffi::c_char) -> (r: u32)
+    ensures r == 0x7fc0_0000,
+{
+    quiet32()
 }
 }
-
-const _: () = assert!(QUIET64.to_bits() == quiet64() && QUIET32.to_bits() == quiet32());
 
 #[cfg(target_arch = "x86_64")]
 verus! {

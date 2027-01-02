@@ -16,7 +16,7 @@ REVIEWED = {
     'math/src/near.rs': 'abe2f01e568b1ea8714412913212e834eaaee933d4c945f9f27bfd25a92a2524',
     'math/src/trig.rs': '91f10acb4cbe1f11ecca30848456ad94a3c977a9c14f3f62a2bda5984c56346a',
     'base/src/arch/fp.rs': 'a1a1981331df852b244be2dd84dd78691d4cce76f727e1e1a53afcaab5f01ee4',
-    'c/src/math.rs': 'f67425dee0d9264c8caa4de4180ffa304c41209f3377070b32a5b666bdb35749',
+    'c/src/math.rs': '4d811196e19f4664fb2ae8e95d9932bd489a2deb90b6da1a7a07b13de77c1b03',
     'erf/src/standalone.rs': '50390a72ff94a81b888bcb35385cd312a949eae2bc2e435a43be1133afd24206',
     'gamma/src/standalone.rs': '3fb81264c4bf307cda94f11c15154e9ec091d7b9964e5d5ff88fa9d917222d64',
 }
