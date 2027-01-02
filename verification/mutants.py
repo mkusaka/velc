@@ -83,6 +83,7 @@ A64L_SIXTH = ("intparse", "standalone.rs", "a64l", "a64_join(q[0], q[1], q[2], q
 FRAME_BYPASS = ("confquery", "standalone.rs", "path_query", "Some(r) => r,",
                 "Some(r) => { set_errno(22); r },")
 ASSERT_ONLY = [SRAND_INPUT, L64A_TERMINATOR, L64A_STORE, CPU_COUNT_BYTE, A64L_SIXTH,
+                ("civil", "standalone.rs", "timegm", "let r = sec;", "let r = sec.wrapping_add(1);"),
                ("intparse", "standalone.rs", "convert", "store_end(s, end, r.end,", "store_end(s, end, r.end ^ 1,"),
                ("intparse", "standalone.rs", "convert", "report(r.err, r.value,", "report(r.err ^ 1, r.value,"),
                ("intparse", "standalone.rs", "convert", "    assert(*frame == *old(frame));",
@@ -130,6 +131,7 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # Expose the NUL to the scan without lending the writable append window.
 LCAT_WRITE_LOAN = ("core", STRING + "extended.rs", "shared_lcat_caller", "let cap = 2;", "let cap = 3;")
+GMTIME_ADDRESS = ("civil", "standalone.rs", "__gmtime_r", "ptr_mut_write(out,", "ptr_mut_write(out.with_addr(out.addr() ^ 8),")
 ARM_SUBSTRING_KEYS = ("core", STRING + "verified_find.rs", "both_marks", "both_key_mask(p,q,first,last,", "both_key_mask(p,q,last,last,")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
@@ -316,6 +318,11 @@ ROWS = [
     ("core", "velc-sort/src/lib.rs", "qsort", "let ctx=cmp as P;", "let ctx=null_mut::<c_void>();"),
     FRAME_BYPASS,
     LCAT_WRITE_LOAN,
+    GMTIME_ADDRESS,
+    ("civil", "standalone.rs", "__velc_tm_seconds", "field::<5>(tm, Tracked(c))", "field::<4>(tm, Tracked(c))"),
+    ("civil", "standalone.rs", "__gmtime_r", "\n    out\n}", "\n    out.with_addr(out.addr() ^ 8)\n}"),
+    ("civil", "standalone.rs", "__gmtime_r", "set_framed(75,", "set_framed(22,"),
+    ("civil", "standalone.rs", "timegm", "set_framed(75,", "set_framed(22,"),
     ("velc-boot", "lib.rs", "relocate_value", "base.wrapping_add(entry)", "base.wrapping_add(0)"),
     *ENTRY_OBLIGATIONS,
     ("velc-alloc", "block.rs", "give", "room.split(start, size)", "room.split(start, size + 1)"),
@@ -4204,8 +4211,8 @@ def check(row, command, below, run_wrong=subprocess.run):
             return label, "expected the FILE ticket admission assertion to fail: " + run.stderr[:300]
         if row == FRAME_BYPASS and not failed_post(run, path, first, last, scratch, "callee may open invariants"):
             return label, "expected the unframed call to violate the invariant mask: " + run.stderr[:300]
-        if row == LCAT_WRITE_LOAN and not failed_post(run, path, first, last, scratch, "precondition"):
-            return label, "expected only the missing append loan precondition to fail: " + run.stderr[:300]
+        if row in (LCAT_WRITE_LOAN, GMTIME_ADDRESS) and not failed_post(run, path, first, last, scratch, "precondition"):
+            return label, "expected only the missing loan precondition to fail: " + run.stderr[:300]
         if row in POST_ONLY and not failed_post(run, path, first, last, scratch):
             return label, "expected only a postcondition failure: " + run.stderr[:300]
         if row in ASSERT_ONLY and not failed_post(run, path, first, last, scratch, "assertion"):

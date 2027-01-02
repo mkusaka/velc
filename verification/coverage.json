@@ -2795,12 +2795,10 @@
     "remaining": "No proof of kernel timestamp changes."
   },
   {
-    "symbols": [
-      "gmtime_r",
-      "gmtime"
-    ],
+    "symbols": ["gmtime_r"],
     "classification": "checked-logic",
     "anchors": [
+      "civil::__gmtime_r", "civil::tm_at",
       "civil::decompose",
       "civil::date_at",
       "civil::split_day",
@@ -2808,8 +2806,8 @@
       "civil::weekday"
     ],
     "property": "Exact supported UTC half-open interval for i32 tm_year (both success and refusal), Euclidean day split, Gregorian containing January interval with leap-sensitive day count, and derived weekday and yday.",
-    "trust": "C record layout, errno and static result storage for gmtime.",
-    "remaining": "Refine C raw record and errno effects; an independent uniqueness proof for arbitrary date triples is not claimed."
+    "trust": "I35 lends the input and the conditional output; U3 erases the loans. A9 identifies the thread-local errno history and O12 names the UTC literal. ELF binds gmtime_r to the private checked entry.",
+    "remaining": "No independent uniqueness theorem for arbitrary date triples or specified padding value. The static gmtime wrapper is not promoted."
   },
   {
     "symbols": [
@@ -2817,14 +2815,15 @@
     ],
     "classification": "checked-logic",
     "anchors": [
+      "civil::timegm", "civil::__velc_tm_seconds", "civil::output_tm",
       "civil::encode_fields",
       "civil::normalized_secs",
       "civil::epoch_day",
       "civil::month_parts"
     ],
-    "property": "Gregorian conversion and signed normalization of calendar fields to seconds.",
-    "trust": "Writable struct tm and ABI-level conversion effects.",
-    "remaining": "Prove complete composition with the inverse calendar transformation and in-place updates."
+    "property": "Reads the six calendar fields, normalizes them in place and returns the encoded seconds. Overflow leaves the record unchanged and writes EOVERFLOW; a representable -1 preserves errno.",
+    "trust": "I35 lends the six initialized fields and conditional write storage, not initialized derived members. U3 erases the loans, A9 identifies the errno history, and O12 names the UTC literal.",
+    "remaining": "No specified padding value."
   },
   {
     "symbols": [
