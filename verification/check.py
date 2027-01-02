@@ -12,8 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # A review tripwire, not a proof that unannotated code is verified. In
 # particular the raw instruction wrappers (except the proved mask composers) and C adapters are outside the verus! regions.
 TRUST = {
+    "length": {"block_rewind"},
     "lanes_x86_64": {"borrowed_key_mask"},
-    "block_aarch64": {"stop_mask", "zero_words"},
+    "block_aarch64": {"stop_mask", "quiet_mask", "zero_words"},
     "block_x86_64": {"stop_mask"},
     "verified_find": {"observe"},
     "sort": {"Answers", "answers", "raw_search_compare", "raw_compare", "swap_bytes"},
@@ -30,7 +31,6 @@ TRUST = {
 }
 # Bodies that only the AArch64 build compiles.
 AARCH64 = {
-    "length": {"quiet_marks"},
     "mem": {"unlikely"},
     "compare": {"odd16", "read_mask64", "group_absent"},
     "verified_copy": {"put_windows"},
@@ -118,7 +118,7 @@ for module, items in {
     "strings::compatibility": "index rindex strcoll strcoll_l strxfrm strxfrm_l",
     "strings::extended": "memmem strcasestr strstr",
     "memory::extra": "memchr",
-    "strings::length": "observe length probe within skip_quiet quiet16 quiet_in_block quiet_marked block_in_page",
+    "strings::length": "observe length probe within skip_quiet quiet16 quiet_in_block quiet_marks quiet_marked block_in_page",
     "lanes": "first_byte first_byte_from",
     "memory::compare": "skip_absent absent16 absent_in_block absent_marks",
     "strings::verified_scan": "stop_marks skip_equal equal16 equal_marked",

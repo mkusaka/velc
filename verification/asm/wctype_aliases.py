@@ -11,8 +11,8 @@ import time
 from elf import defined_export, refuse
 
 COLLATION = {'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l'}
-COPY = {'stpcpy': '__stpcpy', 'stpncpy': '__stpncpy'}
-PRIVATE = {'__velc_equal', *COPY.values()}
+HOSTED_STRINGS = {'stpcpy': '__stpcpy', 'stpncpy': '__stpncpy', 'strchrnul': '__strchrnul'}
+PRIVATE = {'__velc_equal', *HOSTED_STRINGS.values()}
 WIDE = {'wctype_l': '__wctype_l', 'wctrans_l': '__wctrans_l'}
 WIDE.update({f'isw{kind}_l': f'__isw{kind}_l' for kind in
              'alnum alpha blank cntrl ctype digit graph lower print punct space upper xdigit'.split()})
@@ -21,7 +21,7 @@ LEGACY = {
     'endutent': 'endutxent', 'setutent': 'setutxent', 'getutent': 'getutxent', 'getutid': 'getutxid',
     'getutline': 'getutxline', 'pututline': 'pututxline', 'updwtmp': 'updwtmpx',
     'endnetent': 'endhostent', 'setnetent': 'sethostent',
-    **COLLATION, **COPY,
+    **COLLATION, **HOSTED_STRINGS,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
 }
 LEGACY.update({f'__{name}_internal': name for name in 'strtol strtoll strtoimax strtoul strtoull strtoumax'.split()})
@@ -74,8 +74,8 @@ def check(path, dynamic, pairs):
         if dynamic and body in PRIVATE and dyn[body]:
             raise ValueError(f'private owner {body} has a dynamic entry')
     wrong = (('wctype_l', '__wctrans_l'), ('iswalpha_l', '__iswdigit_l'), ('towlower_l', '__towupper_l'))
-    if pairs is COPY:
-        wrong = (('stpncpy', '__stpcpy'),)
+    if pairs is HOSTED_STRINGS:
+        wrong = (('stpncpy', '__stpcpy'), ('strchrnul', '__stpcpy'))
     elif pairs is COLLATION:
         wrong = (('strcoll_l', '__wcscoll_l'),)
     elif pairs is LEGACY:
@@ -103,14 +103,14 @@ def retargeted_collation(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument('--legacy', action='store_true', help='check the legacy database, integer and thread aliases')
-    group.add_argument('--collation', action='store_true', help='check just the two collation pairs in a hosted DSO')
-    group.add_argument('--copy', action='store_true', help='check the public byte-copy aliases of private owners')
+    group.add_argument('--legacy', action='store_true', help='check the legacy database, collation, string, integer and thread aliases')
+    group.add_argument('--collation', action='store_true', help='check just the two collation pairs')
+    group.add_argument('--hosted-strings', action='store_true', help='check the other hosted string aliases')
     parser.add_argument('archive', type=Path)
     parser.add_argument('dsos', type=Path, nargs='+')
     args = parser.parse_args()
     start = time.monotonic()
-    pairs = LEGACY if args.legacy else COLLATION if args.collation else COPY if args.copy else WIDE
+    pairs = LEGACY if args.legacy else COLLATION if args.collation else HOSTED_STRINGS if args.hosted_strings else WIDE
     check(args.archive, False, pairs)
     for dso in args.dsos:
         check(dso, True, pairs)

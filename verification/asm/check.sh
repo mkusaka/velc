@@ -12,14 +12,14 @@ case "$arch" in
         archive=$lib/velc/libvelc.a
         dsos=("$lib/velc/libc.so" "$lib/velc/libvelc.so")
         time -p python3 -B verification/asm/ctype_aliases.py "$arch" "$archive" "${dsos[@]}"
-        # Hosted omits the wide descriptors and database providers, but exports collation.
         time -p python3 -B verification/asm/wctype_aliases.py "$archive" "${dsos[0]}"
         time -p python3 -B verification/asm/wctype_aliases.py --legacy "$archive" "${dsos[0]}"
-        time -p python3 -B verification/asm/wctype_aliases.py --collation "$archive" "${dsos[1]}"
-        time -p python3 -B verification/asm/wctype_aliases.py --copy "$archive" "${dsos[1]}"
         memset=() stdio=()
         for profile in velc sse2 avx2 direct; do
             out=$lib/$profile
+            # Hosted omits the wide descriptors and database providers, but exports collation.
+            time -p python3 -B verification/asm/wctype_aliases.py --collation "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so"
+            time -p python3 -B verification/asm/wctype_aliases.py --hosted-strings "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so"
             time -p python3 -B verification/asm/startup.py "$arch" "$out" --z3 "$z3"
             time -p python3 -B verification/asm/ld_start.py "$arch" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/sigreturn.py "$arch" "$out/libvelc.a" "$out/libc.so" --z3 "$z3"

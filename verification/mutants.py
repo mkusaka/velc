@@ -130,6 +130,11 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", STRING + "length.rs", "quiet_marks", "let key = c;", "let key = c ^ 1;"),
+    ("core", STRING + "lib.rs", "strchr", "find(s, c, false,", "find(s, c, true,"),
+    ("core", STRING + "lib.rs", "strchrnul", "find(s, c, true,", "find(s, c, false,"),
+    ("core", STRING + "compatibility.rs", "index", "strchr(s, c,", "strchr(s, c ^ 1,"),
+    ("core", STRING + "compatibility.rs", "rindex", "strrchr(s, c,", "strrchr(s, c ^ 1,"),
     ("core", STRING + "lib.rs", "strncpy", "n, true, false,", "n, false, false,"),
     ("core", STRING + "lib.rs", "stpncpy", "n, true, true,", "n, true, false,"),
     ("core", STRING + "verified_copy.rs", "put", "put_at(at, b,", "put_at(at, b ^ 1,"),
@@ -3506,8 +3511,8 @@ ROWS += [
     ("core", STRING + "length.rs", "skip_quiet", "if first < whole { return from + first; }", ""),
 ]
 X86_64_ROWS = [
-    ("core", STRING + "length.rs", "quiet_marks/2", "at.with_addr(at.addr().wrapping_sub(left))",
-     "at.with_addr(at.addr().wrapping_sub(left) | 1)"),
+    ("core", STRING + "length.rs", "quiet_marks", "let mask = {\n        proof {",
+     "let mask = {\n        let block = block.with_addr(block.addr() | 1);\n        proof {"),
     X86_RECORD_HEAD,
     ("strtod", "hex.rs", "head_digit", "{ x*16+d }", "{ x*15+d }"),
     ("strtod", "hex.rs", "push_exp", "{ 10*e+d as i64 }", "{ 9*e+d as i64 }"),

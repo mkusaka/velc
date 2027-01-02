@@ -77,55 +77,57 @@ pub(crate) open spec fn stop_bits(mask: u64, i: int, a: Seq<u8>, b: Seq<u8>) -> 
         #[trigger] byte_mark(mask, j) == (a[i + j] != b[i + j] || a[i + j] == 0)
 }
 
-/// Which of the 16 bytes that start `left` bytes before byte i are zero, or c if it is
-/// looked for.
-///
-/// Trusted: the mask of the machine. The group may reach over both ends of the view.
-/// Nothing is said of the bytes outside, which may belong to anybody.
-#[cfg(target_arch = "aarch64")]
-#[verifier::external_body]
-#[inline(always)]
-pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, c: u8, Ghost(s): Ghost<*const u8>,
-    Ghost(i): Ghost<usize>, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (mask: u64)
-    requires scan_right(*mv, s, view), at == place(s as *mut u8, i as int) as *const u8,
-        loadable(at@.addr - left, s, i - left, view)
-    ensures forall |j: int| 0 <= j < 16 && 0 <= i - left + j < view.len() ==>
-        #[trigger] byte_mark(mask, j) == (view[i - left + j] == 0 || (KEYED && view[i - left + j] == c))
-{
-    // SAFETY: the precondition. A wrapping offset is used since the block may start
-    // before the object.
-    unsafe {
-        let block = at.wrapping_sub(left);
-        if KEYED { super::block::zero_or_key_mask(block, c) } else { super::block::zero_mask(block) }
-    }
+/// Only the initialized in-view lanes have a checked value.
+pub(crate) open spec fn quiet_bits(mask: u64, first: int, view: Seq<u8>, c: u8, keyed: bool) -> bool {
+    forall |j: int| 0 <= j < 16 && 0 <= first + j < view.len() ==>
+        #[trigger] byte_mark(mask, j) == (view[first + j] == 0 || (keyed && view[first + j] == c))
 }
 
-#[cfg(target_arch = "x86_64")]
+/// Preserve the native wrapping pointer subtraction when the block starts before the view.
+#[verifier::external_body]
+#[inline(always)]
+pub(super) fn block_rewind(at: *const u8, left: usize) -> (p: *const u8)
+    requires left <= at@.addr,
+    ensures p@.addr == at@.addr - left, p@.provenance == at@.provenance,
+{
+    at.wrapping_sub(left)
+}
+
+/// Transport the checked page-local operand to the native byte mask.
 #[inline(always)]
 pub(super) unsafe fn quiet_marks<const KEYED: bool>(at: *const u8, left: usize, c: u8, Ghost(s): Ghost<*const u8>,
     Ghost(i): Ghost<usize>, Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (mask: u64)
     requires scan_right(*mv, s, view), at == place(s as *mut u8, i as int) as *const u8,
-        loadable(at@.addr - left, s, i - left, view)
-    ensures forall |j: int| 0 <= j < 16 && 0 <= i - left + j < view.len() ==>
-        #[trigger] byte_mark(mask, j) == (view[i - left + j] == 0 || (KEYED && view[i - left + j] == c))
+        loadable(at@.addr - left, s, i - left, view),
+        cfg!(target_arch = "x86_64") ==> (at@.addr - left) % 16 == 0,
+    ensures quiet_bits(mask, i - left, view, c, KEYED),
 {
-    let block = at.with_addr(at.addr().wrapping_sub(left));
-    proof {
-        crate::caller::layouts();
-        assert forall |k: int| 0 <= k < view.len() implies #[trigger] mv.dom().contains(k) &&
-            mv[k].ptr()@.addr == s@.addr + k && mv[k].ptr()@.provenance == s@.provenance &&
-            mv[k].is_init() && mv[k].value() == #[trigger] view[k] by {
-            assert(mv.dom().contains(k));
+    // The block may start before the object, but not before its mapped page.
+    let block = block_rewind(at, left);
+    let key = c;
+    #[cfg(target_arch = "aarch64")]
+    // SAFETY: the load covers the named page-local block.
+    let mask = unsafe { super::block::quiet_mask::<KEYED>(block, key, Ghost(s), Ghost(i as int - left as int), Tracked(mv), Ghost(view)) };
+    #[cfg(target_arch = "x86_64")]
+    let mask = {
+        proof {
+            crate::caller::layouts();
+            assert forall |k: int| 0 <= k < view.len() implies #[trigger] mv.dom().contains(k) &&
+                mv[k].ptr()@.addr == s@.addr + k && mv[k].ptr()@.provenance == s@.provenance &&
+                mv[k].is_init() && mv[k].value() == #[trigger] view[k] by {
+                assert(mv.dom().contains(k));
+            }
         }
-    }
-    // SAFETY: the aligned load includes a byte of this borrowed view.
-    unsafe {
-        if KEYED {
-            crate::lanes::borrowed_key_mask::<true>(block, c, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
-        } else {
-            crate::lanes::borrowed_key_mask::<false>(block, 0, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
+        // SAFETY: the aligned load includes a byte of the borrowed view.
+        unsafe {
+            if KEYED {
+                crate::lanes::borrowed_key_mask::<true>(block, key, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
+            } else {
+                crate::lanes::borrowed_key_mask::<false>(block, 0, Ghost(s), Ghost(i - left), Tracked(mv), Ghost(view))
+            }
         }
-    }
+    };
+    mask
 }
 
 /// Marks of bytes outside the view do not matter: if the view does not reach to the
@@ -180,6 +182,7 @@ pub(super) unsafe fn quiet16<const KEYED: bool>(s: *const u8, i: usize, _n: usiz
     Tracked(mv): Tracked<&Rights>, Ghost(view): Ghost<Seq<u8>>) -> (r: usize)
     requires scan_right(*mv, s, view), i + 16 <= _n, i < view.len(), covers(view, _n), nonnul_prefix(view, i as int), KEYED || c == 0,
         in_page((s as usize).wrapping_add(i)),
+        cfg!(target_arch = "x86_64") ==> (s@.addr + i) % 16 == 0,
     ensures r <= 16, i + r <= view.len(), quiet(view, c, i as int, i + r),
         r < 16 ==> i + r < view.len() && (view[i + r] == 0 || view[i + r] == c),
 {
