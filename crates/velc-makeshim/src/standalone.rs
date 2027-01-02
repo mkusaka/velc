@@ -114,7 +114,9 @@ pub extern "C" fn ttyname(fd: i32) -> *mut c_char {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn getlogin() -> *mut c_char {
-    unsafe { getenv(b"LOGNAME\0".as_ptr().cast()) }
+    // Kani does not read C string literals.
+    static NAME: [u8; 8] = *b"LOGNAME\0";
+    unsafe { getenv(NAME.as_ptr().cast()) }
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn strsignal(n: i32) -> *mut c_char {

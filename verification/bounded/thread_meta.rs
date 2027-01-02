@@ -143,6 +143,56 @@ use {super::raw as native, calls::array6 as model};
 #[cfg(target_arch = "aarch64")]
 use {crate::arch::native_syscall as native, calls::kernel as model};
 
+// musl src/sched/sched_getcpu.c, after the optional vDSO path.
+static mut CPU_REPLY: u32 = 0;
+unsafe fn cpu_kernel(
+    n: usize,
+    out: usize,
+    node: usize,
+    cache: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    unsafe {
+        let r = calls::kernel(n, out, node, cache, d, e, f);
+        if r == 0 {
+            core::ptr::with_exposed_provenance_mut::<u32>(out).write(CPU_REPLY);
+        }
+        r
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn cpu_native(n: usize, [a, b, c, d, e, f]: [usize; 6]) -> usize {
+    unsafe { cpu_kernel(n, a, b, c, d, e, f) }
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, cpu_kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(super::raw, cpu_native))]
+#[kani::stub(crate::__errno_location, calls::errno)]
+fn current_cpu() {
+    let (cpu, before): (u32, i32) = kani::any();
+    unsafe {
+        CPU_REPLY = cpu;
+        calls::ERRNO = before;
+    }
+    let result = sched_getcpu();
+    let [number, out, node, cache, _, _, _] = unsafe { calls::CALLS[0] };
+    kani::assert(
+        number == numbers::getcpu && node == 0 && cache == 0,
+        "getcpu requests only the CPU index",
+    );
+    assert!(out != 0);
+    let status = calls::one_call("status", numbers::getcpu, &[out, 0, 0], before);
+    assert!(result == if status == 0 { cpu as i32 } else { -1 });
+}
+
 calls! { all, native => model, crate::__errno_location:
     call sched_yield() => sched_yield [];
     call sched_get_priority_min(p) => sched_get_priority_min [p];

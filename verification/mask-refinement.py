@@ -16,7 +16,7 @@ SOURCES = {
     "crates/velc-mem/src/raw_aarch64.rs": "ed0606b354de791ad152be2ce2919931a862c9420e39d4355211cd3e72e1987d",
     "crates/velc-string/src/block_aarch64.rs": "4266a68965d7cb018d4b5ecd9ad94c9ce33df9e7e8339cf4479122c1b54001fb",
     "crates/velc-string/src/block_x86_64.rs": "e5f5e6ab0df39ff1769c9f7712df2cd172aefe2430d290f56248b8cb2d6e0cb3",
-    "crates/velc-ffi/src/lanes_x86_64.rs": "d4f10fd7d7c84a39fbcfd5b0c65cc1586714eca673d61c02df804032f21ce177",
+    "crates/velc-ffi/src/lanes_x86_64.rs": "a6a74d880dd5756cd13e91cd6c58eff8d7a38f713a3ad725402f5633329cf2bf",
     "crates/velc-ffi/src/lanes.rs": "6310a5249380ca1ccd6913ad25e42f7513488bde01655554ec3d3397e323ca15",
 }
 SUBSTRING = "crates/velc-string/src/verified_find.rs"
