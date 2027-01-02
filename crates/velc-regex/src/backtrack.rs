@@ -70,7 +70,7 @@ struct Choices {
 
 impl Choices {
     /// Saves a choice and returns its tags.
-    #[inline(always)]
+    #[cfg_attr(target_arch = "x86_64", inline(always))]
     fn push(&mut self, state: u32, search: &mut Search<'_, '_>) -> Result<&mut [isize], i32> {
         let Cursor {
             pos, after, next, ..
