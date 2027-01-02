@@ -41,7 +41,7 @@ alternate 7.5% slower, a row outside this matcher; cause not settled.
 
 **Refused: one record for each choice.** One growing vector held the tags
 and five words, so a pop had one check and one length update. Pushing the
-tags one by one or by `extend` was 9 to 14% slower than the adopted code on
+tags one by one or by `extend` was 7 to 14% slower than the adopted code on
 x86-64 on the table's patterns; on AArch64 it was 1 to 6% slower (runs
 above). Text was within 64 bytes of the adopted code.
 
