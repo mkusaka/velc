@@ -1,4 +1,4 @@
-//! Native clock queries against musl 1.2.6 src/time/{clock_getcpuclockid,clock}.c.
+//! Native clock entries against musl 1.2.6 src/time/.
 use super::*;
 #[path = "calls.rs"]
 mod calls;
@@ -97,4 +97,39 @@ fn cpu_queries() {
         assert!(result == want);
         assert!(unsafe { calls::ERRNO } == if error == 0 { before } else { error });
     }
+}
+
+static mut ELAPSED: Option<i64> = None;
+static mut REAL: u64 = 0;
+static mut BEFORE: i32 = 0;
+
+fn signed_convert(seconds: i64) -> f64 {
+    unsafe {
+        let prior = ELAPSED;
+        assert!(prior.is_none() && calls::ERRNO == BEFORE);
+        ELAPSED = Some(seconds);
+        f64::from_bits(REAL)
+    }
+}
+
+// musl difftime converts the signed difference, with subtraction defined in i64.
+#[kani::proof]
+#[kani::stub(super::convert_elapsed, signed_convert)]
+#[kani::stub(super::__errno_location, calls::errno)]
+fn elapsed_seconds() {
+    let (t, base, bits, before): (i64, i64, u64, i32) = kani::any();
+    let diff = i128::from(t) - i128::from(base);
+    kani::assume(i128::from(i64::MIN) <= diff && diff <= i128::from(i64::MAX));
+    unsafe {
+        BEFORE = before;
+        calls::ERRNO = before;
+        REAL = bits;
+    }
+    let result = difftime(t, base);
+    let observed = unsafe { ELAPSED };
+    kani::assert(
+        observed == Some(diff as i64),
+        "difftime sends the signed difference to the native conversion",
+    );
+    assert!(result.to_bits() == bits && unsafe { calls::ERRNO } == before);
 }
