@@ -9251,7 +9251,7 @@
     "symbols": ["getw", "putw"],
     "classification": "unverified",
     "anchors": [],
-    "property": "The native harnesses compare the exact one-int transfer.",
+    "property": "The native harness compares the exact one-int transfer, including EOF for a short getw read and errno preservation except for a delegated transfer effect.",
     "trust": "A live stream and valid C objects; underlying fread and fwrite effects are modeled.",
     "remaining": "No end-to-end FILE or kernel I/O refinement."
   },

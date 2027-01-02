@@ -267,3 +267,4 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0251 Check native stdio adapter results](0251-bounded-stdio-results.md) | Adopted | Ten small stdio names are checked completely by Kani. |
 | 2027-01-02 | [0252 Check native signal mask and single-call adapters](0252-bounded-signal-adapters.md) | Adopted | Seven signal and mask adapters are checked completely by Kani. |
 | 2027-01-02 | [0253 Check native filesystem view and directory-descriptor results](0253-bounded-filesystem-views.md) | Adopted | Three filesystem and descriptor wrappers are checked completely by Kani. |
+| 2027-01-02 | [0254 Check partial-item reads and untouched native outputs](0254-bounded-frames.md) | Adopted | Kani compares short reads of `getw`, every live stream member and uninitialized results. |

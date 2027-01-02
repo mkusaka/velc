@@ -6,6 +6,7 @@ mod calls;
 static mut WORD_CALL: Option<(usize, usize, usize, Option<i32>)> = None;
 static mut WORD: i32 = 0;
 static mut ITEMS: usize = 0;
+static mut PREFIX: usize = 0;
 static mut BEFORE: i32 = 0;
 static mut ERRNO_EFFECT: Option<i32> = None;
 
@@ -29,11 +30,14 @@ unsafe extern "C" fn read_word(
         let old = WORD_CALL;
         assert!(old.is_none());
         WORD_CALL = Some((file.addr(), size, n, None));
-        if ITEMS != 0 {
-            p.cast::<i32>().write(WORD);
+        // musl fread divides the bytes transferred by the item size, even at EOF.
+        let copied = if n == 0 { 0 } else { PREFIX.min(size) };
+        if copied != 0 {
+            let bytes = WORD.to_ne_bytes();
+            ptr::copy_nonoverlapping(bytes.as_ptr(), p.cast(), copied);
         }
         stream_errno();
-        ITEMS
+        usize::from(size != 0 && copied == size)
     }
 }
 
@@ -59,9 +63,12 @@ unsafe extern "C" fn write_word(
 fn native_words() {
     use calls::Argument;
     let file: *const c_void = Argument::free();
-    let (write, ok, word, before, effect): (bool, bool, i32, i32, Option<i32>) = kani::any();
+    let (write, ok, count, word, before, effect): (bool, bool, u8, i32, i32, Option<i32>) =
+        kani::any();
+    let prefix = usize::from(count % 5);
     unsafe {
         ITEMS = usize::from(ok);
+        PREFIX = prefix;
         WORD = word;
         calls::ERRNO = before;
         BEFORE = before;
@@ -72,16 +79,14 @@ fn native_words() {
             called == Some((file.addr(), 4, 1, write.then_some(word))),
             "stdio native words forward one int and the stream",
         );
-        assert!(
-            result
-                == if !ok {
-                    -1
-                } else if write {
-                    0
-                } else {
-                    word
-                }
-        );
+        if write {
+            assert!(result == if ok { 0 } else { -1 });
+        } else {
+            kani::assert(
+                result == if prefix == 4 { word } else { -1 },
+                "getw returns EOF for a short item",
+            );
+        }
         assert!(calls::ERRNO == effect.unwrap_or(before));
     }
 }
@@ -166,8 +171,19 @@ fn buffer_config() {
     }
 }
 
+struct Metadata {
+    lock: (u32, u64),
+    cells: [i32; 4],
+    encoding: Encoding,
+    backend: &'static Backend,
+    cookie: *mut c_void,
+    next: *mut File,
+    next_held: *const File,
+    line: *mut u8,
+}
+
 // Model the addresses of all live cursors, without allocating a fixed byte window.
-fn symbolic_file() -> (File, [usize; 8], u32, [i32; 4]) {
+fn symbolic_file() -> (File, [usize; 8], u32, Metadata) {
     use crate::buffer::bounded_image::window;
     let words: [usize; 8] = kani::any();
     let [rpos, rend, floor, wpos, wbase, wend, buf, cap] = words;
@@ -182,24 +198,68 @@ fn symbolic_file() -> (File, [usize; 8], u32, [i32; 4]) {
         wbase <= wpos && wpos <= wend
     });
     kani::assume((rpos == 0 || wbase == 0) && buf > 8 && buf.checked_add(cap).is_some());
-    let (flags, cells): (u32, [i32; 4]) = kani::any();
-    let f = File::new(cells[0], flags, &DESCRIPTOR, window(words));
+    use calls::Argument;
+    let (flags, cells, lock): (u32, [i32; 4], (u32, u64)) = kani::any();
+    let encoding = match kani::any::<u8>() {
+        0 => Encoding::Undecided,
+        1 => Encoding::Bytes,
+        _ => Encoding::Utf8,
+    };
+    let backend = if kani::any() {
+        &DESCRIPTOR
+    } else {
+        &FIRST_WRITE
+    };
+    let expected = Metadata {
+        lock,
+        cells,
+        encoding,
+        backend,
+        cookie: Argument::free(),
+        next: Argument::free(),
+        next_held: Argument::free(),
+        line: Argument::free(),
+    };
+    let f = File::new(cells[0], flags, backend, window(words));
+    crate::stream_lock::bounded_frame::seed(&f.lock, lock);
     f.pipe_pid.set(cells[1]);
     f.mode.set(cells[2]);
     f.line_byte.set(cells[3]);
-    (f, words, flags, cells)
+    f.encoding.set(encoding);
+    f.cookie.set(expected.cookie);
+    f.next.set(expected.next);
+    f.next_held.set(expected.next_held);
+    f.line.set(expected.line);
+    (f, words, flags, expected)
 }
 
-fn frame(f: &File, cells: [i32; 4], before: i32) {
-    let at = usize::from(kani::any::<u8>() & 3);
-    assert!(
-        [
-            f.fd.get(),
-            f.pipe_pid.get(),
-            f.mode.get(),
-            f.line_byte.get()
-        ][at]
-            == cells[at]
+fn frame(f: &File, expected: Metadata, before: i32) {
+    // Flags and every buffer word are checked separately by each operation.
+    let File {
+        lock,
+        flags: _,
+        fd,
+        pipe_pid,
+        mode,
+        encoding,
+        line_byte,
+        buffer: _,
+        backend,
+        cookie,
+        next,
+        next_held,
+        line,
+    } = f;
+    kani::assert(
+        crate::stream_lock::bounded_frame::image(lock) == expected.lock
+            && [fd.get(), pipe_pid.get(), mode.get(), line_byte.get()] == expected.cells
+            && encoding.get() == expected.encoding
+            && ptr::eq(backend.get(), expected.backend)
+            && cookie.get() == expected.cookie
+            && next.get() == expected.next
+            && next_held.get() == expected.next_held
+            && line.get() == expected.line,
+        "stdio metadata frame keeps every live FILE member",
     );
     assert!(unsafe { calls::ERRNO } == before);
 }
@@ -209,11 +269,11 @@ fn frame(f: &File, cells: [i32; 4], before: i32) {
 fn unread_window() {
     use core::mem::MaybeUninit;
     let (f, words, flags, cells) = symbolic_file();
-    let (before, a, b, old): (i32, usize, usize, usize) = kani::any();
+    let (before, a, b, old, initialized): (i32, usize, usize, usize, bool) = kani::any();
     let unread = words[1] - words[0];
     let mut out = [
         MaybeUninit::new(a),
-        if unread == 0 {
+        if unread == 0 && initialized {
             MaybeUninit::new(old)
         } else {
             MaybeUninit::uninit()
@@ -236,7 +296,10 @@ fn unread_window() {
             Tracked::assume_new(),
         );
         if unread == 0 {
-            assert!(p.is_null() && out[1].assume_init() == old);
+            assert!(p.is_null());
+            if initialized {
+                assert!(out[1].assume_init() == old);
+            }
         } else {
             kani::assert(
                 p.addr() == words[0] && out[1].assume_init() == unread,
