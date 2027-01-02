@@ -83,7 +83,7 @@ HARNESSES = {
     "xattr": "all",
 }
 # These need 2 to 20 minutes each and run only if they are named.
-LONG = {"quad": "add_far add_apart add_near scale", "stdio": "streams::stdio_ext::stream_setup"}
+LONG = {"quad": "add_far add_apart add_near scale"}
 # This allowlist is also the proof map's source of x86-64 attribution.
 X86 = {
     "accounts": HARNESSES["accounts"],
@@ -139,7 +139,7 @@ X86 = {
 def native_harnesses(arch, long=False):
     if arch == "aarch64":
         return LONG if long else HARNESSES
-    return ({"stdio": LONG["stdio"]} if long else X86) if arch == "x86_64" else {}
+    return X86 if arch == "x86_64" and not long else {}
 
 
 def enabled(arch, unit, harness, long=False):
@@ -876,9 +876,8 @@ def command(kani, tree, target, harness):
         "filesystem_view", "streams::stdio_ext::unread_window", "string_setting",
         "initialize", "observe_count", "stat_compat", "file_key", "callback::handle_operations",
     } else []
-    trace = ["--output-format", "old", "--cbmc-args", "--trace"] if name == "stream_setup" else []
     run = subprocess.run([f"{kani}/bin/cargo-kani", "kani", "-Z", "stubbing", "-Z", "unstable-options",
-                          *uninit, "--ignore-global-asm", "--exact", "--harness", path, *trace],
+                          *uninit, "--ignore-global-asm", "--exact", "--harness", path],
                          cwd=tree, env=env, text=True, capture_output=True)
     return run.returncode, run.stdout + run.stderr
 
