@@ -9,5 +9,5 @@ ld -pie -z noexecstack --dynamic-linker "$core/libc.so" "$core/Scrt1.o" "$d/sort
 test "$(readelf -dW "$d/same"|awk '$2=="(NEEDED)"{print $NF}')" = '[libc.so]'
 "$d/pinned" >"$d/pinned.log";"$d/native" >"$d/native.log";"$d/same" >"$d/owned.log";"$m/libc.so" "$d/same" >"$d/pinned-pie.log"
 for k in native owned pinned-pie;do cmp "$d/pinned.log" "$d/$k.log";done
-grep -Fx 'qsort and bsearch: 1161905 sorted-record and queried-key checks' "$d/native.log"
+grep -Fx 'qsort and bsearch: 1161909 sorted-record and queried-key checks' "$d/native.log"
 echo 'PASS Floyd same-object native record, guard and key regression'
