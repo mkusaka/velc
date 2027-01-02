@@ -21,10 +21,12 @@ struct ends { char *narrow; wchar_t *wide; int returned; };
 /* Note that a long double entry came back before anything waits for a pending x87 exception. */
 static long double marked(void *entry, const void *text, void *end, int *returned) {
     long double value;
+    register int *mark __asm__("r13")=returned;
+    register long double *result __asm__("r14")=&value;
     __asm__ volatile("mov %%rsp,%%r12\n\tsub $128,%%rsp\n\tand $-16,%%rsp\n\tcall *%%rbx\n\t"
-        "mov %%r12,%%rsp\n\tmovl $1,%[mark]\n\tfstpt %[value]"
-        : [value]"=m"(value), [mark]"=m"(*returned), "+D"(text), "+S"(end)
-        : "b"(entry)
+        "mov %%r12,%%rsp\n\tmovl $1,(%%r13)\n\tfstpt (%%r14)"
+        : "+D"(text), "+S"(end)
+        : "b"(entry), "r"(mark), "r"(result)
         : "rax","rcx","rdx","r8","r9","r10","r11","r12","xmm0","xmm1","xmm2","xmm3","xmm4","xmm5","xmm6","xmm7",
           "xmm8","xmm9","xmm10","xmm11","xmm12","xmm13","xmm14","xmm15",
           "st","st(1)","st(2)","st(3)","st(4)","st(5)","st(6)","st(7)","memory","cc");
