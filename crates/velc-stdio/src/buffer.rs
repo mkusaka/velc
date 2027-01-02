@@ -84,6 +84,10 @@ impl Bytes {
 }
 
 /// The cursors. A window that is not in use is null.
+#[cfg(kani)]
+#[path = "../../../verification/bounded/stdio_image.rs"]
+pub(crate) mod bounded_image;
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Cursors {

@@ -1168,7 +1168,7 @@
       "thread::signal::legacy_bit",
       "thread::signal::mask_operation"
     ],
-    "property": "Valid signal number to exact single-bit mask, with internal 32..34 excluded, and block/unblock operation.",
+    "property": "Both native entries check signal validation, the exact one-bit mask, block or unblock, mask extent, result and errno; internal signals 32..34 are excluded.",
     "trust": "Native sigaction/mask transport, Linux delivery and previous-state effects; caller-supplied C handler validity.",
     "remaining": "Process-wide action changes and thread-local mask are distinct operations, not an atomic transaction."
   },
@@ -1235,7 +1235,7 @@
       "thread::signal::stack_error",
       "thread::signal::errno"
     ],
-    "property": "Minimum size, flag and error-order checks.",
+    "property": "Both native entries check the auxv-derived minimum size, flag and error order, Linux syscall operands, status and errno.",
     "trust": "Kernel stack frame size, caller-supplied storage, activation and delivery.",
     "remaining": "Prove stack replacement and actual signal-frame bounds."
   },
@@ -2675,9 +2675,9 @@
       "thread::mask::status_code",
       "thread::mask::errno_code"
     ],
-    "property": "Filtering, how classification and status conventions.",
+    "property": "Filtering, operation classification and status conventions. Both native mask setters check the syscall arguments, low-word sanitization, caller tail frame and the difference between direct error and errno return.",
     "trust": "Signal ABI, pointer lifetimes, kernel masks and actual delivery; no multi-thread or cancellation proof.",
-    "remaining": "Prove exact C word/frame and kernel effect composition."
+    "remaining": "The kernel's process state and signal effects are modeled, not proved."
   },
   {
     "symbols": [
@@ -3601,7 +3601,7 @@
       "thread::sigwait::errno_code",
       "thread::sigwait::wait_result"
     ],
-    "property": "Decode native interruption and error results.",
+    "property": "Both native checks cover the cancellation-point route, mask address and size, and native interruption results and errno.",
     "trust": "Kernel temporary signal mask, delivery and progress.",
     "remaining": "Model signal-mask restoration on return."
   },
@@ -5381,9 +5381,9 @@
       "tmpfile::proc_retry",
       "procfd::proc_path"
     ],
-    "property": "O_PATH procfs fallback classification and shared bounded full descriptor path.",
-    "trust": "Raw C resources, syscalls, pathname ownership, errno, kernel and stdio ownership effects.",
-    "remaining": "Machine-check full path and descriptor lifetime composition."
+    "property": "Both native checks compare the direct request, EBADF-only descriptor probe, procfd builder arguments, unchanged fallback path and result and errno.",
+    "trust": "Linux descriptor and procfs effects and the shared procfd path builder.",
+    "remaining": "No claim about the live filesystem or descriptor lifetime."
   },
   {
     "symbols": [
@@ -6913,9 +6913,9 @@
       "fsstat::convert",
       "fsstat::error"
     ],
-    "property": "Complete native scalar field mapping plus reserved zeroes, size fallback and signed fsid.",
-    "trust": "Native C buffers, reads/writes, filesystem stats and kernel effect; live counters can change.",
-    "remaining": "Connect raw pointers and syscall effects to a kernel/FFI model; no historical divergent-ID emulation."
+    "property": "Both native checks compare the exact descriptor and zeroed scratch operand, full scalar conversion, reserved zeroes, size fallback, signed fsid, errno and the caller frame.",
+    "trust": "Native C buffers and modeled Linux filesystem statistics; live counters can change.",
+    "remaining": "No proof of the filesystem or historical divergent-ID emulation."
   },
   {
     "symbols": [
@@ -6938,9 +6938,9 @@
       "fsstat::convert",
       "fsstat::error"
     ],
-    "property": "Complete native scalar field mapping plus reserved zeroes, size fallback and signed fsid.",
-    "trust": "Native C buffers, reads/writes, filesystem stats and kernel effect; live counters can change.",
-    "remaining": "Connect raw pointers and syscall effects to a kernel/FFI model; no historical divergent-ID emulation."
+    "property": "Both native checks compare the exact path and zeroed scratch operand, full scalar conversion, reserved zeroes, size fallback, signed fsid, errno and the caller frame.",
+    "trust": "Native C buffers and modeled Linux filesystem statistics; live counters can change.",
+    "remaining": "No proof of the filesystem or historical divergent-ID emulation."
   },
   {
     "symbols": [
@@ -9203,9 +9203,17 @@
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Native buffer/status query, reset or dispatch.",
-    "trust": "Caller supplies a live FILE and valid custom buffer when applicable; FILE locking, raw storage and native I/O.",
-    "remaining": "No proof of end-to-end FILE refinement. Buffer wrappers are supported for initial configuration, not arbitrary replacement after I/O."
+    "property": "Both native checks cover the stream error bit and both purge cursor windows. The flush and line-buffer adapters pass the same operands as musl to fflush and setvbuf. The native ELF gate checks fpurge identity.",
+    "trust": "Caller supplies a live FILE; delegated stream effects are modeled.",
+    "remaining": "No end-to-end FILE or I/O refinement."
+  },
+  {
+    "symbols": ["getw", "putw", "setbuf", "setbuffer", "__freadptr"],
+    "classification": "unverified",
+    "anchors": [],
+    "property": "Both native harnesses compare the exact one-int transfer, buffer setup operands, and unread pointer/count, including the empty case and caller frame.",
+    "trust": "A live stream and valid C objects; underlying fread, fwrite and setvbuf effects are modeled.",
+    "remaining": "No end-to-end FILE or kernel I/O refinement."
   },
   {
     "symbols": ["__freadable"],
@@ -11161,9 +11169,9 @@
     "anchors": [
       "thread::mask::group_target"
     ],
-    "property": "Only nonnegative group arguments are converted to their negation, including zero, and negative inputs are rejected before native kill.",
+    "property": "Both native entries reject negative groups without a call and compare the negated group, unchanged signal, kill result and errno for every other input.",
     "trust": "Existing kill syscall ABI, kernel ownership and errno effects.",
-    "remaining": "Only sig=0 and the disposable fixture’s private group were tested; no signal delivery or other-target behavior claim."
+    "remaining": "No signal delivery or other-target behavior claim."
   },
   {
     "symbols": [
@@ -11410,7 +11418,6 @@
       "_IO_putc_unlocked",
       "__fgetwc_unlocked",
       "__fputwc_unlocked",
-      "__freadptr",
       "clearerr",
       "clearerr_unlocked",
       "dprintf",
@@ -11446,7 +11453,6 @@
       "putchar",
       "putchar_unlocked",
       "puts",
-      "putw",
       "putwc",
       "putwc_unlocked",
       "putwchar",
@@ -11866,8 +11872,7 @@
     "symbols": [
       "__freadptrinc",
       "fread",
-      "fread_unlocked",
-      "getw"
+      "fread_unlocked"
     ],
     "classification": "checked-logic",
     "anchors": [
@@ -12484,8 +12489,6 @@
   },
   {
     "symbols": [
-      "setbuf",
-      "setbuffer",
       "setvbuf"
     ],
     "classification": "checked-logic",

@@ -16,6 +16,92 @@ calls! { memory_descriptor, native => model, crate::__errno_location:
     call memfd_create(p, flags) => memfd_create [p, flags];
 }
 
+static mut PROC_NAME: Option<(usize, u32)> = None;
+static mut NAME_IMAGE: [u8; 25] = [0; 25];
+
+unsafe extern "C" fn proc_name(out: *mut c_char, fd: u32) {
+    unsafe {
+        let previous = PROC_NAME;
+        assert!(previous.is_none());
+        PROC_NAME = Some((out.addr(), fd));
+        out.cast::<[u8; 25]>().write(NAME_IMAGE);
+    }
+}
+
+unsafe fn chdir_kernel(
+    n: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+    e: usize,
+    f: usize,
+) -> usize {
+    unsafe {
+        if n == numbers::chdir {
+            let at = usize::from(kani::any::<u8>() % 25);
+            let name = core::ptr::with_exposed_provenance::<u8>(a);
+            let (built, _) = PROC_NAME.unwrap();
+            kani::assert(
+                a == built && name.add(at).read() == NAME_IMAGE[at],
+                "fchdir forwards the procfd path unchanged",
+            );
+        }
+        calls::kernel(n, a, b, c, d, e, f)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn chdir_x86(n: usize, a: usize, b: usize, c: usize) -> usize {
+    unsafe { chdir_kernel(n, a, b, c, 0, 0, 0) }
+}
+
+// musl src/unistd/fchdir.c. The procfd builder is the shared C boundary.
+#[kani::proof]
+#[kani::unwind(8)]
+#[cfg_attr(
+    target_arch = "aarch64",
+    kani::stub(crate::arch::native_syscall, chdir_kernel)
+)]
+#[cfg_attr(target_arch = "x86_64", kani::stub(super::raw, chdir_x86))]
+#[kani::stub(crate::__procfdname, proc_name)]
+#[kani::stub(crate::__errno_location, calls::errno)]
+fn directory_descriptor() {
+    use calls::Argument;
+    let (fd, errno): (i32, i32) = kani::any();
+    unsafe {
+        calls::BEFORE = errno;
+        calls::ERRNO = errno;
+        NAME_IMAGE = kani::any();
+    }
+    let result = fchdir(fd);
+    let [number, first, ..] = unsafe { calls::CALLS[0] };
+    kani::assert(
+        number == numbers::fchdir && first == fd.register(),
+        "fchdir sends the original descriptor first",
+    );
+    let proc = unsafe { PROC_NAME };
+    calls::same(result as isize, |m| {
+        let status = m.call(numbers::fchdir, &[fd.register()]);
+        kani::assume(status == 0 || (-4095..0).contains(&status));
+        if status != -9 {
+            assert!(proc.is_none());
+            return m.ret(status);
+        }
+        let probe = m.call(numbers::fcntl, &[fd.register(), 1]);
+        kani::assume(probe >= 0 || (-4095..0).contains(&probe));
+        if probe < 0 {
+            assert!(proc.is_none());
+            return m.ret(status);
+        }
+        let (name, slot) = proc.unwrap();
+        assert!(slot == fd as u32);
+        let status = m.call(numbers::chdir, &[name]);
+        kani::assume(status == 0 || (-4095..0).contains(&status));
+        m.ret(status)
+    });
+}
+
 flows! { [native = model, crate::__errno_location = calls::errno]
     file_or_directory {
         let path: *const c_char = Argument::free();
