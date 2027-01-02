@@ -154,9 +154,8 @@ pub(super) fn join(out: &mut [u8; JOINED], names: &[[u8; NAME_ROOM]; CATEGORIES]
 /// Copy at most 23 name bytes into a zeroed, hence terminated, field.
 pub(super) fn field(name: &[u8]) -> [u8; NAME_ROOM] {
     let mut out = [0; NAME_ROOM];
-    for (to, from) in out.iter_mut().take(NAME_ROOM - 1).zip(name) {
-        *to = *from;
-    }
+    let len = name.len().min(NAME_ROOM - 1);
+    out[..len].copy_from_slice(&name[..len]);
     out
 }
 

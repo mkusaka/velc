@@ -1,0 +1,15 @@
+# Try a bounded copy for locale name fields
+
+**2027-01-02 · Trial in progress**
+
+After packing iconv aliases, `locale` entered the ten largest gaps.
+X86-64 attribution 53345319211 finds 1,095 text bytes in
+`locale_map::field`. It copies at most 23 bytes into a zeroed 24-byte
+field using two iterators. Try a copy of two equal prefixes with the
+same bound, retaining every byte and the final NUL.
+
+Measure the linked root, not the local body alone: a variable-sized
+copy can pull in the full public `memcpy` closure. Keep locale lookup,
+publication, the caller's ownership contract and the allocator unchanged.
+Check native setlocale behavior and name bounds before paired timing.
+No new trust or public ABI change is intended.
