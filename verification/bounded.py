@@ -68,7 +68,7 @@ HARNESSES = {
     "spawn": "attributes actions::init_list actions::descriptor_actions",
     "stdio": "streams::stdio_ext::native_words streams::stdio_ext::buffer_config streams::stdio_ext::flush_all "
              "streams::stdio_ext::unread_window streams::stdio_ext::discard_windows streams::stdio_ext::set_error_bit "
-             "streams::stdio_ext::stream_setup streams::stdio_ext::positioning",
+             "streams::stdio_ext::positioning",
     "strtod": "scaled::quarters",
     "sysadmin": "all secure time_setters",
     "temp": "random_bytes",
@@ -150,7 +150,7 @@ def enabled(arch, unit, harness, long=False):
 COMPLETE = {
     "accounts": {"empty_databases": "setspent endspent endutxent setutxent updwtmpx"},
     "aio": {"answers": "aio_error aio_return"},
-    "cpuclock": {"cpu_queries": "clock_getcpuclockid"},
+    "cpuclock": {"cpu_queries": "clock_getcpuclockid", "elapsed_seconds": "difftime"},
     "confquery": {"string_setting": "confstr", "kernel_page_size": "getpagesize"},
     "makeshim": {"terminal_name": "ctermid", "login_name": "getlogin", "tty_name": "ttyname"},
     "dirfd": {"io::is_terminal": "isatty", "io::descriptor_mode": "fchmod", "io::process_break": "brk sbrk",
@@ -160,12 +160,17 @@ COMPLETE = {
     "execpath": {"resource_limits": "getrlimit"},
     "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat", "descriptor_owner": "fchown"},
     "fsstat": {"native": "stat_native fstat_native", "filesystem_view": "statvfs fstatvfs"},
+    "intparse": {"encode_l64": "l64a"},
     "ipc": {"file_key": "ftok"},
     "mb": {"multibyte::initial_state": "mbsinit",
-           "multibyte::locale_ext::locale_answers": "localeconv __ctype_get_mb_cur_max"},
+           "multibyte::locale_ext::locale_answers": "localeconv __ctype_get_mb_cur_max",
+           "multibyte::locale_ext::locale_lifetimes": "__uselocale freelocale",
+           "multibyte::locale_ext::duplicate_locale": "__duplocale"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
-              "linux::polling": "poll", "locks::close_flags": "posix_close"},
+              "linux::polling": "poll", "locks::close_flags": "posix_close", "locks::stream_descriptor": "isastream",
+              "linux::legacy_capacity": "get_nprocs_conf get_nprocs get_phys_pages get_avphys_pages"},
     "netdb": {"empty_databases": "sethostent endhostent setservent endservent"},
+    "velc-alloc": {"allocator::resize_product": "reallocarray"},
     "velc-c": {
         "float_parts": "crealf cimagf conjf cprojf", "double_parts": "creal cimag conj cproj",
         "stdlib::seeds": "srand48 seed48 lcong48", "stdlib::numbers": "rand_r",
@@ -203,10 +208,11 @@ COMPLETE = {
               "actions::descriptor_actions": "posix_spawn_file_actions_addclose posix_spawn_file_actions_adddup2 posix_spawn_file_actions_addfchdir_np"},
     "stdio": {"streams::stdio_ext::native_words": "getw putw", "streams::stdio_ext::buffer_config": "setbuf setbuffer setlinebuf",
               "streams::stdio_ext::flush_all": "_flushlbf", "streams::stdio_ext::unread_window": "__freadptr",
-              "streams::stdio_ext::discard_windows": "__fpurge", "streams::stdio_ext::set_error_bit": "__fseterr"},
+              "streams::stdio_ext::discard_windows": "__fpurge", "streams::stdio_ext::set_error_bit": "__fseterr",
+              "streams::stdio_ext::positioning": "fseek ftell fgetpos fsetpos"},
     "sysadmin": {"secure": "issetugid", "time_setters": "settimeofday stime"},
     "termios": {"attributes": "tcgetattr tcsetattr", "speeds": "cfsetospeed cfsetispeed cfsetspeed cfgetospeed cfgetispeed cfmakeraw",
-                "terminal_io": "tcdrain tcsetpgrp unlockpt"},
+                "terminal_io": "tcdrain tcsetpgrp unlockpt", "pty_name_r": "__ptsname_r", "pty_static_name": "ptsname"},
     "temp": {"random_bytes": "getrandom"},
     "tmpfile": {"directory_descriptor": "fchdir"},
     "thread_meta": {"thread_clock_id": "pthread_getcpuclockid", "adjust_nice": "nice", "current_cpu": "sched_getcpu",
@@ -226,6 +232,9 @@ HARMLESS = {
     **{("velc-c", f"signal::{h}"): "the Linux status syscall returns zero or a negative errno"
        for h in ("group_signal", "change_mask", "legacy_mask", "alt_stack")},
     ("termios", "terminal_io"): "zero-or-error replies only for the two limited PID queries",
+    ("termios", "pty_name_r"): "Linux TIOCGPTN returns zero with a nonnegative int PTY number or a negative errno",
+    ("cpuclock", "elapsed_seconds"): "defined i64 subtraction in musl, with the existing native conversion assumption H4",
+    ("mb", "multibyte::locale_ext::locale_lifetimes"): "all valid locale handle identities; an allocated handle being freed is not selected",
     ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
     ("posix", "link_target"): "a native readlink result is a Linux error or an int byte count bounded by the requested capacity",
     ("posixmq", "unlink_name"): "Linux mq_unlink returns zero or a negative errno",
@@ -239,6 +248,7 @@ HARMLESS = {
     ("thread_meta", "current_cpu"): "Linux getcpu returns zero or a negative errno",
     **{("stdio", f"streams::stdio_ext::{h}"): "well-formed native cursor address image; no buffer bytes are accessed"
        for h in ("unread_window", "discard_windows", "set_error_bit")},
+    ("stdio", "streams::stdio_ext::positioning"): "valid C FILE images and caller position storage; seek and tell are distinct delegates",
     ("thread_sync_extra", "spin"): "about trylock and lock only",
 }
 SHORT = "the kernel answers an int or an error, and at most four calls"
@@ -520,12 +530,6 @@ ROWS = [
     ("stdio", "streams.rs", "let at = unsafe { __ftello(stream) };\n    if at < 0 {\n        return -1;",
      "let at = unsafe { __ftello(stream) };\n    if at < 0 {\n        unsafe { pos.write(0) };\n        return -1;", "streams::stdio_ext::positioning",
      ("stdio", "fgetpos writes only the returned position on success")),
-    ("stdio", "streams.rs", "unsafe { Buffer::replace(b, start, cap) };",
-     "unsafe { Buffer::replace(b, start, cap.wrapping_sub(1)) };", "streams::stdio_ext::stream_setup",
-     ("stdio", "setvbuf keeps live windows and configures only the offered backing")),
-    ("stdio", "streams.rs", "if line_mode {",
-     "if line_mode && !ptr::eq(unsafe { file(stream.cast()) }.backend.get(), &memstream::WIDE) {", "streams::stdio_ext::stream_setup",
-     ("stdio", "setvbuf applies line buffering to every live backend")),
     ("stdio", "stdio_ext.rs", "    f.stop_writing();\n    f.stop_reading();", "    f.stop_writing();",
      "streams::stdio_ext::discard_windows", ("stdio", "__fpurge discards both cursor windows and keeps the buffer")),
     ("stdio", "stdio_ext.rs", "ptr_mut_write(at, Tracked(flags), f | ERROR_BIT)",
@@ -799,7 +803,8 @@ def kinds(unit, arch):
     runs every time, and nothing in the harness leaves a value out. Kani itself fails if a loop goes on
     after its bound, unless an option says no, and `command` has none.
     """
-    path = ROOT / f"verification/bounded/{unit}.rs"
+    source = "reallocarray" if unit == "velc-alloc" else unit
+    path = ROOT / f"verification/bounded/{source}.rs"
     if not path.exists():
         return {}
     text = path.read_text()

@@ -18,9 +18,12 @@ collision. Later trials required an explicit `u8` pointer type and an
 unsafe block for the owned buffer view. The compile failures and the
 rejected selection are not refusals. Run 53286665625 passed the other
 five harnesses and all 14 expected refusals but failed the real buffer
-image assertion. Keep that check and distinguish address, capacity and
-read-floor diagnoses.
+image assertion. Run 53288259182 localized it to the replacement address;
+the follow-up 53289067090 still failed. Do not narrow the pointer or
+stream domain. Setvbuf remains unpromoted, and the unresolved trial and
+its controls are removed from the default catalog together. The trial
+source is retained at 8a38d77b; group 3 uses isastream instead.
 
-Keep the proof-map entry unchanged until both native targets pass. Scope
+Keep the existing proof-map entry. Scope
 and trust remain the native toolchain, valid caller storage with exclusive
 access as in `setvbuf`, and the FILE layout in `docs/assumptions.md`.

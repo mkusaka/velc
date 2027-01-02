@@ -12,7 +12,8 @@ from elf import defined_export, refuse
 
 COLLATION = {'strcoll_l': '__strcoll_l', 'wcscoll_l': '__wcscoll_l'}
 HOSTED_STRINGS = {'stpcpy': '__stpcpy', 'stpncpy': '__stpncpy', 'strchrnul': '__strchrnul', 'memrchr': '__memrchr'}
-PRIVATE = {'__velc_equal', '__velc_self', '__qsort_r', '__gmtime_r', '__fstat', '__fstatat', '__ptsname_r', *HOSTED_STRINGS.values()}
+PRIVATE = {'__velc_equal', '__velc_self', '__qsort_r', '__gmtime_r', '__fstat', '__fstatat', '__ptsname_r',
+           '__velc_reallocarray', *HOSTED_STRINGS.values()}
 WIDE = {'wctype_l': '__wctype_l', 'wctrans_l': '__wctrans_l'}
 WIDE.update({f'isw{kind}_l': f'__isw{kind}_l' for kind in
              'alnum alpha blank cntrl ctype digit graph lower print punct space upper xdigit'.split()})
@@ -23,6 +24,7 @@ LEGACY = {
     'endnetent': 'endhostent', 'setnetent': 'sethostent', 'qsort_r': '__qsort_r',
     'gmtime_r': '__gmtime_r', 'fpurge': '__fpurge', 'fstat': '__fstat', 'fstatat': '__fstatat',
     '__freelocale': 'freelocale', 'uselocale': '__uselocale', 'duplocale': '__duplocale', 'ptsname_r': '__ptsname_r',
+    'reallocarray': '__velc_reallocarray',
     **COLLATION, **HOSTED_STRINGS,
     'pthread_equal': '__velc_equal', 'thrd_equal': '__velc_equal',
     'pthread_self': '__velc_self', 'thrd_current': '__velc_self',
@@ -52,7 +54,7 @@ def entry(symbols, name, pairs):
         raise ValueError(f'expected one definition of {name}, found {len(symbols[name])}')
     (location, (kind, binding, visible)), = symbols[name]
     if (location[-1] <= 0 or kind != 'FUNC' or (visible != 'DEFAULT' and name not in PRIVATE)
-            or (name in pairs and binding != 'WEAK')):
+            or (name in pairs and binding != ('GLOBAL' if name == 'reallocarray' else 'WEAK'))):
         raise ValueError(f'unexpected symbol type or binding: {name}')
     return location
 
