@@ -94,6 +94,7 @@ impl<T> Extent<T> {
     pub(crate) proof fn read_window(tracked &self, p: *const T, view: Seq<T>)
         requires self.shows_read(p, view),
         ensures p@.addr + view.len() * width_of::<T>() <= usize::MAX,
+            view.len() > 0 ==> 0 <= self.read_origin(p) && self.read_origin(p) + view.len() <= self.image().len(),
             in_allocation(p as *mut T, view.len() * width_of::<T>()),
             forall |i: int| 0 <= i < view.len() ==>
                 #[trigger] place(p as *mut T, i) == place(self.start(), self.read_origin(p) + i),

@@ -841,6 +841,7 @@ unsafe fn mark_token(buf: *mut u8, delimiters: *const u8, skip_empty: bool,
         crate::caller::layouts();
         broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
         writer.read_window(buf as *const u8, view);
+        assert(0 <= at && at + end < writer.image().len());
         assert(crate::extent::place(writer.start(), at) == buf);
     }
     let tracked mut tail = writer.split_off(at);
