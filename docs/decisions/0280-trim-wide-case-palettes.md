@@ -1,4 +1,4 @@
-# Drop unused wide-character palette entries
+# 0280: Drop unused wide-character palette entries
 
 **2027-01-02 · Adopted**
 

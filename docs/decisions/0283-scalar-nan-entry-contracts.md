@@ -1,6 +1,6 @@
-# Pending: Verify the binary32 and binary64 NaN entries
+# 0283: Verify the binary32 and binary64 NaN entries
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 `nan` and `nanf` have one unrestricted `const char *` each and no second pointer. Pinned musl ignores the tag entirely. Leave the pointer unused and require no readable tag, disjointness, or pointer loan. Return the exact positive quiet words `0x7ff8000000000000` and `0x7fc00000` through the existing H1 scalar representation transport. This replaces the constant-division encoding check; it does not add a trusted body or change `nanl`.
 

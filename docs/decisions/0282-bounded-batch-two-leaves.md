@@ -1,4 +1,6 @@
-# Check native leaf adapters and timer handles
+# 0282: Check native leaf adapters and timer handles
+
+**2027-01-02 · Adopted**
 
 Scope: Linux LP64, x86-64 and AArch64 separately. Compare the shipped
 entries with the musl 1.2.6 stat, IPC, locale, semaphore and timer sources.

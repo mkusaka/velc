@@ -1,6 +1,6 @@
-# Pending: Check the native FILE status entries and their frames
+# 0281: Check the native FILE status entries and their frames
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 Check the actual `feof`, `ferror`, `clearerr`, and `fileno` routes. A native Kani harness uses all seven live backend tags and the full FILE metadata and cursor image. It covers serialized raw calls and the public elided, initially free, and recursively owned lock routes with a modeled current thread ID. It observes the real errno lookup as well as the value, so a redundant write of the expected value cannot stand in for preservation. No backend transfer is invoked, and no other thread participates. Contended admission, lifetime, and termination stay outside this claim.
 
