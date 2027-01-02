@@ -287,7 +287,7 @@ fn read_key(p:*const i32,i:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghos
     ensures r==a[i as int],
 {
     proof { ma.place_of(); inside_array(p,i,ma.image().len() as int); }
-    let q=(p as *mut i32).with_addr(p.addr()+4*i);
+    let q=ptr(p,i);
     proof {
         broadcast use vstd::layout::layout_of_primitives;
         broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
@@ -344,7 +344,7 @@ unsafe fn search<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&E
         decreases a.len()-i
     {
         proof{if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
-        let c=read_key(p,i,Tracked(ma),Ghost(a));
+        let c=read(p,i,Tracked(ma),Ghost(a));
         if c==key{
             if !REVERSE||c==0{
                 proof{
@@ -368,15 +368,54 @@ unsafe fn search<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&E
         i+=1;
     }
 }
+// Keep the substring route on its existing read kernel.
+#[inline(always)]
+fn search_last(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:Option<usize>)
+    requires ma.shows(p,a),z(a,usize::MAX)
+    ensures searched(a,key,true,r)
+{
+    let mut i=0usize;
+    let mut last=None::<usize>;
+    loop
+        invariant ma.shows(p,a),z(a,usize::MAX),i<=a.len(),prefix(a,i as int),
+            match last {
+                Some(j)=>j<i&&a[j as int]==key&&prefix(a,j as int)
+                    && forall|k:int| j<k<i ==> #[trigger] a[k]!=key,
+                None=>forall|k:int|0<=k<i ==> #[trigger] a[k]!=key,
+            }
+        decreases a.len()-i
+    {
+        proof{if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
+        let c=read_key(p,i,Tracked(ma),Ghost(a));
+        if c==key{
+            if c==0{return Some(i);}
+            last=Some(i);
+        }
+        if c==0{
+            proof{
+                if let Some(j)=last {assert(forall|k:int| j<k<=i ==> #[trigger] a[k]!=key);}
+                else {assert(forall|k:int| 0<=k<=i ==> #[trigger] a[k]!=key);}
+            }
+            return last;
+        }
+        proof{
+            if let Some(j)=last {assert(forall|k:int| j<k<i+1 ==> #[trigger] a[k]!=key);}
+            assert(prefix(a,i+1));
+        }
+        i+=1;
+    }
+}
 #[inline(always)]
 unsafe fn find<const REVERSE:bool>(p:*const i32,key:i32,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:*mut i32)
     requires ma.shows(p,a),z(a,usize::MAX)
     ensures exists|found:Option<usize>| #[trigger] placed_at(p,r,found)&&searched(a,key,REVERSE,found)
 {
     proof{ma.place_of();}
-    let found=if cfg!(target_arch="x86_64") && !REVERSE {
+    let found=if REVERSE {
+        search_last(p,key,Tracked(ma),Ghost(a))
+    }else if cfg!(target_arch="x86_64"){
         forward::<3>(p,key,Tracked(ma),Ghost(a))
-    }else{unsafe{search::<REVERSE>(p,key,Tracked(ma),Ghost(a))}};
+    }else{forward::<1>(p,key,Tracked(ma),Ghost(a))};
     match found{
         Some(i)=>{
             proof{inside_array(p,i,ma.image().len() as int);}

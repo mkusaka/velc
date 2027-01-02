@@ -1277,8 +1277,7 @@ crates/velc-string/src/wide.rs:copying:unsafe-block:9a073721eb	6041011bdc	A	veru
 crates/velc-string/src/wide.rs:copying:unsafe-fn:63ea0c9d3f	6041011bdc	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:copying_end:unsafe-block:40a25a6ede	7eeb39832f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:copying_end:unsafe-fn:29ba35a150	7eeb39832f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:find:unsafe-block:26abf5a25d	ccb36f40e1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
-crates/velc-string/src/wide.rs:find:unsafe-fn:c5f351b000	ccb36f40e1	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:find:unsafe-fn:c5f351b000	eeb8b6ed27	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_short:unsafe-block:3a7a00cf38	58797b7f3f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_short:unsafe-fn:10d5160adb	58797b7f3f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:first_tail:unsafe-block:35ea7b03a5	74e5d029e3	A	verus: proven here			high	reading	the next candidate lies at or before the first NUL
@@ -1292,7 +1291,7 @@ crates/velc-string/src/wide.rs:length:unsafe-fn:9d69f6ad98	e56ccfa6bb	A	verus: p
 crates/velc-string/src/wide.rs:move4:external-body:8486b4005e	8486b4005e	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/wide.rs:move4:unsafe-block:21e88b5d92	8486b4005e	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
 crates/velc-string/src/wide.rs:move4:unsafe-fn:f58b3e47da	8486b4005e	D	boundary: the processor	C caller		high	reading	loads or stores of the machine, only within a right that the contract demands; what follows from the result is proven
-crates/velc-string/src/wide.rs:search:unsafe-fn:30300de45a	fc579287ed	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
+crates/velc-string/src/wide.rs:search:unsafe-fn:30300de45a	8d73e26e69	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:skip_move:unsafe-block:d73049031c	70ee4a795c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:skip_move:unsafe-fn:d924e180aa	70793ec33f	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names
 crates/velc-string/src/wide.rs:skip_move:unsafe-fn:d924e180aa~2	70ee4a795c	A	verus: proven here			high	reading	indexes and lengths within the extent that the right of the caller names

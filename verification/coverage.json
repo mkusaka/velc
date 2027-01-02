@@ -3930,7 +3930,7 @@
       "strings::wide::wcschr",
       "strings::wide::wcsrchr",
       "strings::wide::forward",
-      "strings::wide::search",
+      "strings::wide::search_last",
       "strings::wide::find",
       "strings::wide::ptr",
       "strings::wide::read_key",
@@ -3964,6 +3964,7 @@
     "classification": "checked-logic",
     "anchors": [
       "strings::wide::window",
+      "strings::wide::search",
       "strings::wide::counted_window",
       "strings::wide::debit",
       "strings::wide::resume_words",
