@@ -1362,8 +1362,8 @@ unsafe fn sort_array(base:*mut Raw,n:usize,size:usize,cmp:*const u8,ctx:*mut u8,
         proof { *output.borrow_mut()=None; }
         return;
     }
-    let (result,_answers)=unsafe {sort_cells(base,n,size,cmp,ctx,cells,answers)};
-    proof { *output.borrow_mut()=Some(result.get()); }
+    let (_result,_answers)=unsafe {sort_cells(base,n,size,cmp,ctx,cells,answers)};
+    proof { *output.borrow_mut()=Some(_result.get()); }
 }
 
 #[inline(always)]

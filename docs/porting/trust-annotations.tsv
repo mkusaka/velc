@@ -2643,8 +2643,8 @@ crates/velc-sort/src/lib.rs:swap_bytes:external-body:602d89c998	602d89c998	A	ver
 crates/velc-sort/src/lib.rs:swap_bytes:unsafe-block:c1790da150	602d89c998	A	verus: rights to both ranges are requires clauses, proven at each call; what memcpy does is trusted	C caller		high	reading	vstd cannot read cells of a byte as a word and keep their values; a proved loop over bytes gives longer code
 crates/velc-sort/src/lib.rs:sort_cells:unsafe-fn:0475b99bdf	1a6aec10d5	A	verus: checked array and comparator loans	C caller		high	reading	distributes the original array rights to the record windows
 crates/velc-sort/src/lib.rs:sort_cells:unsafe-block:7e17e0924a	1a6aec10d5	A	verus: checked array and comparator loans	C caller		high	reading	reorders the actual record windows
-crates/velc-sort/src/lib.rs:sort_array:unsafe-fn:268518a81e	289ed92863	A	verus: checked array and comparator loans	C caller		high	reading	the original rights pass through the size check
-crates/velc-sort/src/lib.rs:sort_array:unsafe-block:5ebd6f735e	289ed92863	A	verus: checked array and comparator loans	C caller		high	reading	sorts the supplied array and returns its updated record rights
+crates/velc-sort/src/lib.rs:sort_array:unsafe-fn:268518a81e	79a250e85b	A	verus: checked array and comparator loans	C caller		high	reading	the original rights pass through the size check
+crates/velc-sort/src/lib.rs:sort_array:unsafe-block:5ebd6f735e	79a250e85b	A	verus: checked array and comparator loans	C caller		high	reading	sorts the supplied array and returns its updated record rights
 crates/velc-sort/src/lib.rs:search_array:unsafe-fn:3e3dc8740d	27a936ff04	A	verus: checked array and comparator loans	C caller		high	reading	the original rights pass through the size check
 crates/velc-sort/src/lib.rs:search_array:unsafe-block:46d44baada	27a936ff04	A	verus: checked array and comparator loans	C caller		high	reading	searches the actual array
 crates/velc-sort/src/lib.rs:__qsort_r:unchecked-attribute:fb56010540	fb56010540	D	boundary: linker	none		high	reading	the attribute keeps the hidden sort implementation name

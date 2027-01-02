@@ -21,5 +21,6 @@ adapter. The verifier must also reject a changed context or return address.
 This does not prove termination or side effects of arbitrary callbacks.
 The initial trial could not prove the raw pointer aliases in the adapter and
 could not assign to an unwrapped optional output in proof mode. Use explicit
-`c_void` pointer types and a tracked output slot. Compare all importer
-objects before accepting the proof-only entry change.
+`c_void` pointer types and a tracked output slot. The Arm Rust build also
+identified an unused binding: the result is consumed only in proof mode.
+Compare all importer objects before accepting the proof-only entry change.
