@@ -130,7 +130,8 @@ COMPLETE = {
               "linux::polling": "poll"},
     "velc-c": {
         "float_parts": "crealf cimagf conjf cprojf", "double_parts": "creal cimag conj cproj",
-        "stdlib::seeds": "srand48 lcong48", "stdlib::numbers": "rand_r",
+        "stdlib::seeds": "srand48 seed48 lcong48", "stdlib::numbers": "rand_r",
+        "stdlib::numbers48": "erand48 drand48 nrand48 lrand48 jrand48 mrand48",
         "thread_setters": "pthread_attr_setdetachstate pthread_attr_setinheritsched pthread_attr_setschedpolicy "
                           "pthread_attr_setschedparam pthread_attr_setscope pthread_attr_setguardsize "
                           "pthread_attr_setstacksize pthread_attr_setstack",
@@ -160,6 +161,7 @@ COMPLETE = {
 # Assumptions of these harnesses that leave out nothing for the functions of COMPLETE.
 HARMLESS = {
     ("velc-c", "word_attributes"): "about the answer of the kernel, which only setrobust and setprotocol ask for",
+    ("velc-c", "stdlib::numbers48"): "what Verus proves of `advance48`",
     ("thread_sync_extra", "spin"): "about trylock and lock only",
 }
 SHORT = "the kernel answers an int or an error, and at most four calls"
@@ -176,8 +178,6 @@ LIMITED = {
     "net_unit": {n: SHORT for n in ("socket", "accept4")},
     "velc-c": {"rand": "serial draws after reseeding, with at most one transition to threaded mode",
                "srand": "one reseed from the initial state before thread creation",
-               **dict.fromkeys("seed48 erand48 drand48 nrand48 lrand48 jrand48 mrand48".split(),
-                               "any state set by an earlier call; the initial state of a process is not checked"),
                **dict.fromkeys(("pthread_mutexattr_setrobust", "pthread_mutexattr_setprotocol"),
                                "the kernel answers zero or an error; one call in one thread")},
     "posix": {n: SHORT for n in ("__clock_nanosleep", "nanosleep", "utimensat")},

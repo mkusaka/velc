@@ -130,6 +130,10 @@ X86_SELECTION = [("core", "velc-math/src/selection.rs", f"bits{width}",
                  for width in (32, 64)]
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", STRING + "lib.rs", "strcat", "\n    d\n}", "\n    s as *mut c_char\n}"),
+    ("core", STRING + "lib.rs", "strncat", "\n    d\n}", "\n    s as *mut c_char\n}"),
+    ("core", STRING + "extended.rs", "strlcpy", "Ghost(src)) }", "Ghost(src)) ^ 1 }"),
+    ("core", STRING + "extended.rs", "strlcat", "\n    r.len\n}", "\n    r.len ^ 1\n}"),
     ("core", STRING + "length.rs", "quiet_marks", "let key = c;", "let key = c ^ 1;"),
     ("core", STRING + "lib.rs", "strchr", "find(s, c, false,", "find(s, c, true,"),
     ("core", STRING + "lib.rs", "strchrnul", "find(s, c, true,", "find(s, c, false,"),
@@ -3688,6 +3692,7 @@ X86_64_ROWS = [
 ]
 # Code that only exists on AArch64.
 AARCH64_ROWS = [
+    ("core", STRING + "verified_copy.rs", "put16", "if k == 16 { 16 }", "if k == 16 { 4 }"),
     ("core", STRING + "wide.rs", "zero_marks", "zero_words(block, Ghost(p)",
      "zero_words(block.with_addr(block.addr() | 4), Ghost(p)"),
     ARM_RECORD_HEAD,

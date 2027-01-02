@@ -1,4 +1,6 @@
-# Keep the binary80 tangent scale in a register
+# 0206: Keep the binary80 tangent scale in a register
+
+**2027-01-01 · Adopted**
 
 On Linux x86-64, keep the already rounded fourth power under the active
 Horner accumulator instead of spilling it and loading it for thirteen

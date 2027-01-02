@@ -1,6 +1,6 @@
-# Pending: Compose the bounded byte copies with exact padding
+# 0211: Compose the bounded byte copies with exact padding
 
-**2027-01-01 · Trial**
+**2027-01-01 · Adopted**
 
 Pinned musl 1.2.6 copies the bounded prefix and zero-pads any remainder
 of `n`. `strncpy` returns the destination; `stpncpy` returns its first

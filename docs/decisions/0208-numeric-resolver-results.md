@@ -1,4 +1,6 @@
-# Publish one address for a specified numeric host
+# 0208: Publish one address for a specified numeric host
+
+**2027-01-01 · Adopted**
 
 Step 122's invalid numeric host spent time setting up the 48-address
 resolver work array before either literal parser had accepted the string.

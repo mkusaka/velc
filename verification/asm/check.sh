@@ -48,6 +48,7 @@ case "$arch" in
         time -p python3 -B verification/asm/memcpy_x86.py "$lib" --z3 "$z3" ;;
     aarch64)
         time -p python3 -B verification/mask-refinement.py --z3 "$z3"
+        time -p python3 -B verification/asm/string_windows.py --z3 "$z3"
         time -p python3 -B verification/asm/ctype_aliases.py "$arch" "$lib/libc.a" "$lib/libc.so"
         time -p python3 -B verification/asm/wctype_aliases.py "$lib/libc.a" "$lib/libc.so"
         time -p python3 -B verification/asm/wctype_aliases.py --legacy "$lib/libc.a" "$lib/libc.so"
