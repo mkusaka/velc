@@ -1,6 +1,6 @@
-# Check more native scheduling and file results
+# 0222: Check more native scheduling and file results
 
-**2027-01-02 · Result checks**
+**2027-01-02 · Adopted**
 
 Use musl 1.2.6 sources for the native requests and result rules. The
 `getgroups` x86-64 assembly moves into the same inline instruction leaf

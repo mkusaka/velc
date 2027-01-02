@@ -1,6 +1,6 @@
-# Pending: Carry comparator and array loans through the C sort entries
+# 0228: Carry comparator and array loans through the C sort entries
 
-**2027-01-02 · Trial**
+**2027-01-02 · Adopted**
 
 The old engines checked sorted ranks and record permutations, but the
 entries did not attach those results to the actual borrowed array and
