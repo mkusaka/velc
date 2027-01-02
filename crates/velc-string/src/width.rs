@@ -1,5 +1,6 @@
-use super::read;
-use crate::extent::Extent;
+use crate::extent::{load_at, Extent};
+#[cfg(verus_keep_ghost)]
+use velc_base::caller::place;
 use vstd::prelude::*;
 #[path = "width_cells.rs"]
 mod width_cells;
@@ -87,7 +88,7 @@ fn classify(x:i32)->(r:i32)
 }
 spec fn ok_record(a:Seq<i32>,b:Seq<i32>)->bool {
     b.len()<=a.len() && forall|j:int|0<=j<b.len() ==> #[trigger] a[j]!=0
-       && 0<=b[j]<=2 && classification(a[j],b[j])
+       && 0<=b[j]<=2 && musl_width(a[j] as u32,b[j])
 }
 spec fn sum(b:Seq<i32>)->int decreases b.len() {
     if b.len()==0 {0}else{sum(b.drop_last())+b.last()}
@@ -101,9 +102,23 @@ spec fn columns_of(a:Seq<i32>,n:usize,r:i32)->bool {
         (b.len()==n && r==total_result(sum(b)) ||
          b.len()<n && b.len()<a.len() &&
             (a[b.len() as int]==0 && r==total_result(sum(b)) ||
-             a[b.len() as int]!=0 && classification(a[b.len() as int],-1i32) && r == -1))
+             a[b.len() as int]!=0 && musl_width(a[b.len() as int] as u32,-1i32) && r == -1))
 }
-unsafe fn span(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:i32)
+#[inline(always)]
+fn read_column(p:*const i32,i:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:i32)
+    requires ma.shows(p,a),i<a.len(),
+    ensures r==a[i as int],
+{
+    proof { ma.place_of(); super::inside_array(p,i,ma.image().len() as int); }
+    let q=super::ptr(p,i);
+    proof {
+        broadcast use vstd::layout::layout_of_primitives;
+        broadcast use vstd::raw_ptr::group_raw_ptr_axioms;
+        assert(q == place(p as *mut i32,i as int));
+    }
+    load_at(q,Ghost(p),Ghost(i as int),Tracked(ma),Ghost(a))
+}
+fn span(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:i32)
     requires ma.shows(p,a), super::z(a,n),
     ensures columns_of(a,n,r),
 {
@@ -116,12 +131,16 @@ unsafe fn span(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):G
         decreases n-i
     {
         proof {if i==a.len(){assert(a[a.len()-1]!=0);assert(false);}}
-        let c=read(p,i,Tracked(ma),Ghost(a));
+        let c=read_column(p,i,Tracked(ma),Ghost(a));
         if c==0{
             proof {assert(ok_record(a,b));}
             return narrowing(total);
         }
         let k=classify(c);
+        proof {
+            assert((c as u32) as i32==c) by(bit_vector);
+            matches_musl(c as u32,k);
+        }
         if k<0 {
             proof {assert(ok_record(a,b));}
             return -1;
@@ -155,7 +174,7 @@ pub extern "C" fn wcwidth(c:i32)->(r:i32)
     r
 }
 #[inline(always)]
-unsafe fn columns(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:i32)
+fn columns(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a):Ghost<Seq<i32>>)->(r:i32)
     requires ma.shows(p,a), super::z(a,n),
     ensures columns_of(a,n,r), n==0 ==> r==0,
 {
@@ -163,7 +182,7 @@ unsafe fn columns(p:*const i32,n:usize,Tracked(ma):Tracked<&Extent<i32>>,Ghost(a
         proof {assert(ok_record(a,Seq::empty()));assert(sum(Seq::empty())==0);}
         return 0;
     }
-    unsafe{span(p,n,Tracked(ma),Ghost(a))}
+    span(p,n,Tracked(ma),Ghost(a))
 }
 
 /// # Safety
@@ -178,7 +197,7 @@ unsafe extern "C" fn wcswidth(p: *const i32, n: usize,
     ensures n != 0 ==> columns_of(a,n,r), n == 0 ==> r == 0,
 {
     if n == 0 { return 0; }
-    unsafe { columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a)) }
+    columns(p, n, Tracked(ma.tracked_unwrap()), Ghost(a))
 }
 }
 

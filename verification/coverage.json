@@ -8901,15 +8901,17 @@
     ],
     "anchors": [
       "strings::wide::column_width::classify",
+      "strings::wide::column_width::matches_musl",
+      "strings::wide::column_width::read_column",
       "strings::wide::column_width::span",
       "strings::wide::column_width::narrowing",
       "strings::wide::column_width::columns",
       "strings::wide::column_width::wcswidth"
     ],
     "classification": "checked-logic",
-    "property": "Exact maximal width sum or first negative width, NUL and n stop, no n=0 pointer access or arithmetic wrap.",
-    "trust": "For positive n the C caller lends the initialized wide prefix through zero or n; zero needs no extent. Native wchar representation and observed width table.",
-    "remaining": "Raw pointer ownership and out-of-range C int equivalence not claimed."
+    "property": "Exact sum of pinned-musl column widths up to the first NUL or bound, or -1 at the first negative width. The scan is measured; the zero bound reads no memory and the checked word read preserves the caller's extent.",
+    "trust": "I14 supplies the initialized wide prefix through the first NUL or bound for positive n; U3 erases its proof arguments. Both CPUs use the same checked 32-bit width table and scalar cases.",
+    "remaining": "M64: -1 for an unrepresentable int sum rather than musl's undefined signed overflow."
   },
   {
     "symbols": [
