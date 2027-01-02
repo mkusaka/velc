@@ -1,4 +1,6 @@
-# Pending: Check the emitted bcopy and mempcpy forwarding
+# 0307: Check the emitted bcopy and mempcpy forwarding
+
+**2027-01-03 · Adopted**
 
 Musl 1.2.6 forwards `bcopy(s,d,n)` to `memmove(d,s,n)` and returns
 `memcpy(d,s,n) + n` from `mempcpy`. Reuse the existing emitted callee proofs,
