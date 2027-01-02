@@ -9519,7 +9519,7 @@
     "sha256": "eda38fc07f9a5f8b70e22e436bfca68577a6cb5baa93751973ab2cc30f4392d8"
   },
   "tools/get-bzip2.sh": {
-    "sha256": "116ee42198cb2724ea52ed165895ae9368c6d82643d275dfd4b4acd9fa603221"
+    "sha256": "a686e315739950436645f763daf70593bd019ee97208aa914d349e62676d78d9"
   },
   "tools/get-gnu-make.sh": {
     "sha256": "ddc9dcfbe2f5d2deb172ae22372ddb9cf1d0528af32af8b492a3da226f1ccd01"
