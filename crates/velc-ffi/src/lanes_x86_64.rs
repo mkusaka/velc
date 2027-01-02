@@ -86,13 +86,8 @@ macro_rules! key_mask_body {
     }};
 }
 
-/// Mark a key, optionally also marking zero bytes. With key zero one comparison suffices.
-#[inline(always)]
-pub(crate) unsafe fn key_mask<const ZERO: bool>(p: *const u8, key: u8) -> u64 {
-    key_mask_body!(p, key, ZERO)
-}
-
 verus! {
+/// Mark a key, optionally also marking zero bytes. With key zero one comparison suffices.
 #[verifier::external_body]
 #[inline(always)]
 pub(crate) unsafe fn borrowed_key_mask<const ZERO: bool>(p: *const u8, key: u8,

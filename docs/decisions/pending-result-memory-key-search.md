@@ -32,3 +32,5 @@ x86 run verified the core but refused the unassigned shared file. The first Arm 
 mapping the zero mask back to the indices of the borrowed window. ELF identity is required for `memrchr` in the archive, owned DSO,
 and hosted x86-64 DSO. Do not promote the entries until the exact native
 runs pass, including whole-object comparisons with the validated base.
+
+The legacy `key_mask` wrapper of 0214 has no caller left and is removed.
