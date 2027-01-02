@@ -20,6 +20,9 @@ static const struct {
     CASE("replacement", "IBM1047", "UTF-8", "A\xf0\x9f\x98\x80" "BCD", 5, 1),
     CASE("ibm1047", "UTF-8", "IBM1047", "\xc1\xc2\xc3\xc4\xc5\xc6\xc7\xc8", 8, 0),
     CASE("utf16-control", "UTF-16LE", "UTF-8", "Header: abcdefgh", 32, 0),
+    {"open-first", "UTF-8", "char", NULL, 0, 0, 0},
+    {"open-legacy", "UTF-8", "WiNdOwS_1252", NULL, 0, 0, 0},
+    {"open-last", "UTF-8", "CP-1047", NULL, 0, 0, 0},
 };
 
 static void *sleeper(void *unused)
@@ -43,20 +46,30 @@ int main(int argc, char **argv)
     long n = atol(argv[3]);
     int samples = atoi(argv[4]);
     if (n <= 0 || samples <= 0) return 2;
-    iconv_t cd = iconv_open(cases[c].to, cases[c].from);
-    if (cd == (iconv_t)-1) return 2;
+    iconv_t cd = (iconv_t)-1;
+    if (cases[c].input) {
+        cd = iconv_open(cases[c].to, cases[c].from);
+        if (cd == (iconv_t)-1) return 2;
+    }
     while (samples--) {
         struct timespec a, b;
         long wrong = 0;
         if (clock_gettime(CLOCK_MONOTONIC, &a)) return 2;
-        for (long i = 0; i < n; i++) {
-            char buffer[64], *out = buffer, *in = (char *)cases[c].input;
-            size_t left = cases[c].in, room = sizeof buffer;
-            size_t r = iconv(cd, &in, &left, &out, &room);
-            wrong += r != cases[c].replaced || left != 0 || sizeof buffer - room != cases[c].out;
+        if (cases[c].input) {
+            for (long i = 0; i < n; i++) {
+                char buffer[64], *out = buffer, *in = (char *)cases[c].input;
+                size_t left = cases[c].in, room = sizeof buffer;
+                size_t r = iconv(cd, &in, &left, &out, &room);
+                wrong += r != cases[c].replaced || left != 0 || sizeof buffer - room != cases[c].out;
+            }
+        } else {
+            for (long i = 0; i < n; i++) {
+                iconv_t descriptor = iconv_open(cases[c].to, cases[c].from);
+                if (descriptor == (iconv_t)-1 || iconv_close(descriptor)) return 3;
+            }
         }
         if (clock_gettime(CLOCK_MONOTONIC, &b) || wrong) return 3;
         printf("%.3f\n", ((b.tv_sec - a.tv_sec) * 1e9 + (b.tv_nsec - a.tv_nsec)) / n);
     }
-    return iconv_close(cd) != 0;
+    return cases[c].input && iconv_close(cd) != 0;
 }
