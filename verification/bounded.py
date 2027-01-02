@@ -26,13 +26,13 @@ import crates  # noqa: E402
 from mutation_anchor import unique_anchor  # noqa: E402
 VERSION = "0.69.0"
 HARNESSES = {
-    "accounts": "group_list",
+    "accounts": "group_list empty_databases",
     "aio": "answers",
     "velc-alloc": "pool::keeps_blocks_apart pool::trims_only_an_idle_slab pool::production_row pool::drawer_limits",
     "avl": "repair_any_node insert_into_any_tree delete_from_any_tree",
     "cpuclock": "cpu_queries",
     "makeshim": "terminal_name login_name tty_name",
-    "dirfd": "io::all io::third_descriptor io::is_terminal",
+    "dirfd": "io::all io::third_descriptor io::is_terminal directory::metadata directory::closes_handle directory::sets_position",
     "ipc": "all semaphores",
     "event": "all size word_io",
     "execpath": "all resource_limits",
@@ -41,10 +41,11 @@ HARNESSES = {
     "fsstat": "native",
     "identity": "all",
     "inotify": "all",
-    "linux": "linux::all linux::protect linux::unmap linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner",
+    "linux": "linux::all linux::protect linux::unmap linux::mappings linux::control linux::polling linux::duplicate_closed_on_exec linux::owner locks::close_flags",
     "mb": "multibyte::read_character multibyte::write_character multibyte::read_utf16 multibyte::write_utf16",
     "memadvice": "all advice",
     "net_unit": "all new_socket accept_with_flags",
+    "netdb": "empty_databases",
     "velc-c": "thread_setters thread_getters word_attributes word_getters all signal_sets float_parts double_parts stdlib::seeds stdlib::numbers48 stdlib::numbers",
     "posix": "all rename_with_flags adjusted_clock waiting delays alarms file_times link_target utc_base",
     "posixmq": "all",
@@ -94,6 +95,7 @@ X86 = {
     "mb": HARNESSES["mb"],
     "memadvice": HARNESSES["memadvice"],
     "net_unit": HARNESSES["net_unit"],
+    "netdb": HARNESSES["netdb"],
     "posix": HARNESSES["posix"],
     "posixmq": "all",
     "postimer": "all",
@@ -131,16 +133,18 @@ def enabled(arch, unit, harness, long=False):
 # read, and with every answer of the kernel: no assumption, size or loop leaves a value out. A row
 # of `calls!` is one too. That there are no other cases is not taken from here: see `kinds`.
 COMPLETE = {
+    "accounts": {"empty_databases": "setspent endspent endutxent setutxent updwtmpx"},
     "aio": {"answers": "aio_error aio_return"},
     "cpuclock": {"cpu_queries": "clock_getcpuclockid"},
     "makeshim": {"terminal_name": "ctermid", "login_name": "getlogin", "tty_name": "ttyname"},
-    "dirfd": {"io::is_terminal": "isatty"},
+    "dirfd": {"io::is_terminal": "isatty", "directory::metadata": "dirfd telldir", "directory::closes_handle": "closedir"},
     "event": {"size": "epoll_create", "word_io": "eventfd_read eventfd_write"},
     "execpath": {"resource_limits": "getrlimit"},
     "fsmeta": {"sync_all": "sync", "date_wrappers": "futimens futimes lutimes utime utimes __futimesat"},
     "fsstat": {"native": "stat_native fstat_native"},
     "linux": {"linux::unmap": "__munmap", "linux::protect": "__mprotect", "linux::mappings": "__mmap __velc_mremap",
-              "linux::polling": "poll"},
+              "linux::polling": "poll", "locks::close_flags": "posix_close"},
+    "netdb": {"empty_databases": "sethostent endhostent setservent endservent"},
     "velc-c": {
         "float_parts": "crealf cimagf conjf cprojf", "double_parts": "creal cimag conj cproj",
         "stdlib::seeds": "srand48 seed48 lcong48", "stdlib::numbers": "rand_r",
@@ -192,7 +196,8 @@ SHORT = "the kernel answers an int or an error, and at most four calls"
 BEHIND = "the function behind the entry, not the entry itself"
 # Exported functions that harnesses check with a limit, and the limit.
 LIMITED = {
-    "dirfd": {"__dup3": f"different descriptors; {SHORT}"},
+    "dirfd": {"__dup3": f"different descriptors; {SHORT}",
+              **dict.fromkeys(("rewinddir", "seekdir"), "one repositioning call with an uncontended directory lock")},
     "cpuclock": {"clock": "direct Linux process CPU clock syscall with normalized time; no vDSO route"},
     "execpath": {"setrlimit": "single thread; no process-wide coordination on legacy fallback"},
     "ipc": {"semget": SHORT},
@@ -468,6 +473,12 @@ X86_ROWS = [
     ("posix", "posix.rs", "unsafe { __clock_gettime(checks::CLOCK_REALTIME, out) }", "unsafe { __clock_gettime(1, out) }", "utc_base", ("posix", "timespec_get requests realtime only for TIME_UTC")),
     ("thread_meta", "standalone.rs", "[(&raw mut cpu).expose_provenance(), 0, 0, 0, 0, 0]", "[(&raw mut cpu).expose_provenance(), 1, 0, 0, 0, 0]", "current_cpu", ("thread_meta", "getcpu requests only the CPU index")),
     ("vector", "checks.rs", "pub const KERNEL_SIGSET_SIZE:usize=8;", "pub const KERNEL_SIGSET_SIZE:usize=16;", "timed_waits", ("vector", "timed wait passes the native signal mask and size")),
+    ("dirfd", "directory.rs", "    state::descriptor(d)\n", "    d.tell as c_int\n", "directory::metadata", ("directory", "directory accessors return the cached descriptor and position")),
+    ("dirfd", "directory.rs", "Some(fd) => unsafe { close(fd.fd) },", "Some(fd) => unsafe { close(fd.fd ^ 1) },", "directory::closes_handle", ("directory", "closedir closes the descriptor and frees the handle")),
+    ("dirfd", "directory.rs", "state::descriptor(meta), plan.offset, plan.whence", "state::descriptor(meta), plan.offset, plan.whence + 1", "directory::sets_position", ("directory", "directory repositioning uses SEEK_SET")),
+    ("accounts", "utmp.rs", "fn endutxent() {}", "fn endutxent() { crate::set_errno(7); }", "empty_databases", ("accounts", "empty account database entries preserve errno")),
+    ("netdb", "reference_empty.rs", "fn sethostent(_stay: i32) {}", "fn sethostent(_stay: i32) { crate::set_errno(7); }", "empty_databases", ("netdb", "empty network database entries preserve errno")),
+    ("linux", "locks.rs", "    unsafe { close(fd) }\n}", "    unsafe { close(fd ^ 1) }\n}", "locks::close_flags", ("locks", "posix_close forwards only the descriptor to close")),
 ]
 
 
@@ -525,8 +536,8 @@ def kinds(unit, arch):
     if not path.exists():
         return {}
     text = path.read_text()
-    if unit == "velc-c":
-        text += path.with_name("rng.rs").read_text()
+    if extra := {"dirfd": "directory.rs", "linux": "locks.rs", "velc-c": "rng.rs"}.get(unit):
+        text += path.with_name(extra).read_text()
     text = re.sub(r"//.*", "", text)
     found = {}
     for harness, rows in re.findall(r"^calls! \{ (\w+),[^\n]*\n(.*?)^\}", text, re.M | re.S):

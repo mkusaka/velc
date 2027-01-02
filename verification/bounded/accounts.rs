@@ -20,3 +20,22 @@ use {crate::arch::native_syscall as native, calls::kernel as model};
 calls! { group_list, native => model, crate::__errno_location:
     call getgroups(n, out) => getgroups [n, out];
 }
+
+// Empty dispositions in musl src/passwd/getspent.c and src/legacy/utmpx.c.
+#[kani::proof]
+#[kani::stub(crate::__errno_location, calls::errno)]
+fn empty_databases() {
+    let before: i32 = kani::any();
+    unsafe { calls::ERRNO = before };
+    match kani::any::<u8>() {
+        0 => crate::reference_empty::setspent(),
+        1 => crate::reference_empty::endspent(),
+        2 => crate::utmp::endutxent(),
+        3 => crate::utmp::setutxent(),
+        _ => crate::utmp::updwtmpx(calls::Argument::free(), calls::Argument::free()),
+    }
+    kani::assert(
+        unsafe { calls::ERRNO } == before,
+        "empty account database entries preserve errno",
+    );
+}

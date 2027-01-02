@@ -1029,9 +1029,9 @@
       "posix::checks::readlink_len",
       "posix::checks::readlink_result"
     ],
-    "property": "Length adaptation and result for zero-length link reads.",
+    "property": "Both native results check the number, path, descriptor where applicable, and output address and length. A zero-length read uses a private byte and suppresses a positive count.",
     "trust": "Kernel link bytes, destination ownership and raw pointer mapping.",
-    "remaining": "Prove the temporary-buffer branch and result-write frame."
+    "remaining": "The kernel's actual writes to the supplied buffer are not modeled."
   },
   {
     "symbols": [
@@ -2401,9 +2401,9 @@
     "anchors": [
       "posix::checks::utc_result"
     ],
-    "property": "Time base and return status policy.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno.",
-    "remaining": "Prove conditional syscall and timestamp write effects."
+    "property": "Both native harnesses check the supported time base, exact realtime request, return status and caller frame.",
+    "trust": "The clock_gettime boundary supplies the native timestamp and status.",
+    "remaining": "No clock accuracy or dispatch claim for the underlying service."
   },
   {
     "symbols": [
@@ -2480,9 +2480,9 @@
       "dirfd::directory::dirfd",
       "dirfd::lifecycle::descriptor"
     ],
-    "property": "Return current descriptor from live directory state.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno. External directory lifecycle and fd syscalls.",
-    "remaining": "Compose the checked state decisions with raw descriptor ownership and kernel cursor effects."
+    "property": "Both native entry checks return the cached descriptor from live directory state without changing errno.",
+    "trust": "The C caller holds the live directory handle.",
+    "remaining": "Descriptor ownership and the validity of the handle are not checked by this accessor."
   },
   {
     "symbols": [
@@ -2493,9 +2493,9 @@
       "dirfd::directory::telldir",
       "dirfd::lifecycle::position"
     ],
-    "property": "Current logical position, including seek failures.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno. External directory lifecycle and fd syscalls.",
-    "remaining": "Compose the checked state decisions with raw descriptor ownership and kernel cursor effects."
+    "property": "Both native entry checks return the cached logical position, including seek failures, without changing errno.",
+    "trust": "The C caller holds the live directory handle.",
+    "remaining": "The accessor does not inspect the kernel cursor."
   },
   {
     "symbols": [
@@ -2505,9 +2505,9 @@
     "anchors": [
       "dirfd::lifecycle::take_close"
     ],
-    "property": "Logical close consumes one live file descriptor and resets the local cursor.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno. External directory lifecycle and fd syscalls.",
-    "remaining": "Compose the checked state decisions with raw descriptor ownership and kernel cursor effects."
+    "property": "Both native harnesses check that a live handle's descriptor is closed and then that same handle is freed, on both success and error.",
+    "trust": "The close and free effects are modeled; the caller owns the live handle.",
+    "remaining": "No kernel close, cancellation or allocator behavior is proved."
   },
   {
     "symbols": [
@@ -2519,9 +2519,9 @@
       "dirfd::lifecycle::seek_call",
       "dirfd::lifecycle::seek_complete"
     ],
-    "property": "Seek versus rewind cursor reset and failed lseek return policy.",
-    "trust": "Linux syscall effects, mapping user storage to C objects and thread-local errno. External directory lifecycle and fd syscalls.",
-    "remaining": "Compose the checked state decisions with raw descriptor ownership and kernel cursor effects."
+    "property": "Both native harnesses check SEEK_SET operands, cursor reset, cached position and errno for one call with an uncontended directory lock.",
+    "trust": "The lseek C boundary supplies the result; the caller owns the live handle.",
+    "remaining": "Contention, lock ordering and kernel position changes are outside this check."
   },
   {
     "symbols": [
@@ -2924,9 +2924,9 @@
       "vector::checks::copy_timespec",
       "vector::checks::kernel_mask"
     ],
-    "property": "Local timeout and mask argument formation.",
+    "property": "Both native harnesses compare cancellation routing, every live operand, the mask package and the copied timeout, which a kernel write must not change in the caller's storage.",
     "trust": "Kernel signal mask, timeout and readiness effects; raw caller memory.",
-    "remaining": "Prove the raw call isolation and result status for interrupted waits."
+    "remaining": "No proof of scheduler, signal delivery or cancellation effects."
   },
   {
     "symbols": [
@@ -3345,9 +3345,9 @@
     "anchors": [
       "temp::checks::raw_errno"
     ],
-    "property": "Native error-word interpretation for raw randomness requests.",
+    "property": "Both native checks compare the syscall number, buffer, length, flags, cancellation route and full result including short counts and errno.",
     "trust": "Linux source quality and transfer semantics, syscall, requested flags and user memory.",
-    "remaining": "Prove full adapter association and the short-count return against a kernel contract."
+    "remaining": "No proof of entropy quality or kernel writes."
   },
   {
     "symbols": [
@@ -4958,9 +4958,9 @@
     "anchors": [
       "accounts::err"
     ],
-    "property": "Recognizes Linux kernel errno range.",
+    "property": "Both native entry checks compare the syscall number, count, output pointer, result and errno.",
     "trust": "Kernel, gid buffer and syscall binding.",
-    "remaining": "Refine syscall argument and output buffer contract."
+    "remaining": "The kernel's writes to the group list are not modeled."
   },
   {
     "symbols": [
@@ -5387,9 +5387,9 @@
     "anchors": [
       "tmpfile::error"
     ],
-    "property": "Linux result decoding and errno distinction.",
-    "trust": "Raw C resources, syscalls, pathname ownership, errno, kernel and stdio ownership effects.",
-    "remaining": "Machine-check full path and descriptor lifetime composition."
+    "property": "Both native entry checks compare memfd_create routing, name address, flags, result and errno.",
+    "trust": "The caller owns the name; Linux owns descriptor creation and validates both operands.",
+    "remaining": "No proof of kernel resource creation or descriptor lifetime."
   },
   {
     "symbols": [
@@ -6573,9 +6573,9 @@
     "symbols": ["endutent", "endutxent", "setutent", "setutxent", "updwtmp", "updwtmpx"],
     "classification": "checked-logic",
     "anchors": ["accounts::utmp::endutxent", "accounts::utmp::setutxent", "accounts::utmp::updwtmpx"],
-    "property": "The no-op bodies do not access their arguments.",
-    "trust": "The native C ABI and weak entries.",
-    "remaining": "No whole-effect contract for the no-op entries."
+    "property": "The native harness executes each no-op body and checks errno preservation; ELF identity checks associate the weak entries with the same bodies.",
+    "trust": "Native C ABI.",
+    "remaining": "No record database is implemented or claimed."
   },
   {
     "symbols": ["utmpname", "utmpxname"],
@@ -9801,9 +9801,9 @@
       "thread_meta::sched_word",
       "thread_meta::error"
     ],
-    "property": "Linux syscall routes, signed input and errno decisions.",
+    "property": "Linux syscall routes, signed input and errno decisions. The getcpu check compares the native request and private CPU reply on both CPUs; x86-64 is limited to the direct syscall route.",
     "trust": "Kernel scheduler/CPU/interval observations, C buffer validity and raw syscall ABI.",
-    "remaining": "No vDSO getcpu optimization, migration/affinity promises, privileged setters or ENOSYS-only exported placeholder functions."
+    "remaining": "No x86-64 vDSO getcpu comparison, migration/affinity promises, or scheduler effects."
   },
   {
     "symbols": [
@@ -10393,7 +10393,7 @@
     ],
     "classification": "unverified",
     "anchors": [],
-    "property": "Delegates unchanged descriptor to ordinary native close and ignores all flags as pinned musl does.",
+    "property": "Both native harnesses check that posix_close delegates the unchanged descriptor, ignores all flags and propagates close's result and errno.",
     "trust": "Linux close behavior, C caller ownership and interaction with descriptor lifetime, and errno/cancellation effects.",
     "remaining": "Mechanize native descriptor ownership and kernel close effects; no cancellation equivalence is asserted."
   },
@@ -10744,9 +10744,9 @@
     "symbols": ["endhostent", "endnetent", "endservent", "sethostent", "setnetent", "setservent"],
     "classification": "checked-logic",
     "anchors": ["netdb::reference_empty::sethostent", "netdb::reference_empty::endhostent", "netdb::reference_empty::setservent", "netdb::reference_empty::endservent"],
-    "property": "The empty bodies do not access a database or the input.",
-    "trust": "The C ABI, weak aliases and pointer identities are checked by native tests.",
-    "remaining": "No whole-effect contract for the void entries."
+    "property": "Both native harnesses execute the empty bodies and check unchanged errno; ELF identity checks associate the weak entries with the same bodies.",
+    "trust": "Native C ABI.",
+    "remaining": "No database is enumerated."
   },
   {
     "symbols": [
@@ -11046,9 +11046,9 @@
     "symbols": ["endspent", "setspent"],
     "classification": "checked-logic",
     "anchors": ["accounts::reference_empty::setspent", "accounts::reference_empty::endspent"],
-    "property": "The pinned void bodies do not access a database.",
+    "property": "Both native harnesses execute the pinned void bodies and check unchanged errno.",
     "trust": "Native C ABI and symbol identity.",
-    "remaining": "No whole-effect contract for the void entries."
+    "remaining": "No database is enumerated."
   },
   {
     "symbols": [

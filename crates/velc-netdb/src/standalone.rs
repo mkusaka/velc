@@ -18,6 +18,9 @@ use velc_base::heap;
 mod hostent;
 mod local;
 mod reference_empty;
+#[cfg(kani)]
+#[path = "../../../verification/bounded/netdb.rs"]
+mod bounded;
 mod res_state;
 mod service;
 use velc_base::translate;

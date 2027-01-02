@@ -21,3 +21,12 @@ caller's input frame. On Arm, velc passes a null mask-package pointer for
 private one-byte request and zero result when the caller capacity is zero.
 `getrandom` checks syscall and cancellation routing, not entropy quality.
 Kernel I/O, signal delivery, and cancellation effects remain external.
+
+Directory metadata checks use the cached values. `closedir` binds close
+and free order, identity and result for a live handle. `seekdir` and
+`rewinddir` execute the uncontended lock path only; the atomic ledger
+records result coverage without an ordering claim. `posix_close` compares
+the delegated close, independent of flags. Check the actual no-op entry
+bodies for legacy account and host/service databases. Attribute an alias
+only after the native assembly gate confirms its ELF entry is exactly the
+checked body, in the archive and DSO.
