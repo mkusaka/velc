@@ -113,6 +113,7 @@ pub struct Buffer {
 
 pub(super) const READ_POS_OFFSET: usize = 0;
 pub(super) const READ_END_OFFSET: usize = 8;
+#[cfg(not(verus_keep_ghost))] // rustc checks the actual layout of the compiled object.
 const _: () = assert!(
     READ_POS_OFFSET == core::mem::offset_of!(Buffer, c) + core::mem::offset_of!(Cursors, rpos)
         && READ_END_OFFSET == core::mem::offset_of!(Buffer, c) + core::mem::offset_of!(Cursors, rend)
