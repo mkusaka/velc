@@ -135,6 +135,7 @@ GMTIME_ADDRESS = ("civil", "standalone.rs", "__gmtime_r", "ptr_mut_write(out,", 
 ARM_SUBSTRING_KEYS = ("core", STRING + "verified_find.rs", "both_marks", "both_key_mask(p,q,first,last,", "both_key_mask(p,q,last,last,")
 # These calls meet the callee's preconditions. Only the result promise should fail.
 POST_ONLY = [
+    ("core", STRING + "width.rs", "wcwidth", "}\n    r\n}", "}\n    r ^ 1\n}"),
     ("core", "velc-sort/src/lib.rs", "bsearch",
      "unsafe {search_array(key as *const u8,base as *const Raw,n,size,cmp,cells,answers) as P}",
      "let hit = unsafe {search_array(key as *const u8,base as *const Raw,n,size,cmp,cells,answers) as P}; hit.with_addr(hit.addr() ^ 1)"),
