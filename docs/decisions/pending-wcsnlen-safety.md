@@ -30,4 +30,8 @@ operand passed. The later boundary gate refused the unlisted linker
 exemption: register `wcsnlen` for the same reviewed `no_mangle` scope
 as `wcslen`, without exempting its body. On Arm the musl link needed
 its compiler's binary128 helpers; link the oracle with libgcc as the
-existing Arm memory/string harness does.
+existing Arm memory/string harness does. With that link both CPUs
+matched the static and owned PIE matrix (53219663400), and x86-64
+passed the full focused run, including Cargo and global negatives.
+Arm stopped at control selection, not proof: the wrong operand was
+listed under x86-64. Use the common mutation list for this entry.
