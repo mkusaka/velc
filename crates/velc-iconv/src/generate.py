@@ -93,8 +93,13 @@ def main():
            "/// Names of the sets with tables. The pages start at 32.",
            f"pub(super) static NAMES: [(&[u8], u8); {len(names)}] = ["]
     out += [f'    (b"{x}", {k}),' for x, k in names]
-    out += ["];", "/// The character of each byte, or zero."]
-    out += table("PAGES", [x for p in pages for x in p], 256)
+    # The IBM1047 page is the only page that does not preserve ASCII.
+    assert ("ibm1047", str(FIRST + len(pages) - 1)) in names
+    assert all(p[:128] == list(range(128)) for p in pages[:-1])
+    out += ["];", "/// The high half of each page that preserves ASCII."]
+    out += table("PAGES", [x for p in pages[:-1] for x in p[128:]], 128)
+    out += ["#[rustfmt::skip]", "pub(super) static IBM1047: [u16; 256] = [",
+            *rows(pages[-1], 4), "];"]
     out += table("JIS0208", jis, 94)
     out += table("GB18030", gb, 190)
     out += table("BIG5", big5, 157)

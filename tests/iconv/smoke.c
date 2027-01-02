@@ -17,7 +17,12 @@ static size_t one(iconv_t cd,const void *p,size_t n,void *q,size_t m,size_t *use
  return r;
 }
 int main(void){
- const unsigned encodings[]={2,4,5,9,10,13,14,15,16};
+ const char *encodings[]={
+  "iso88592","iso88593","iso88594","iso88595","iso88596","iso88597","iso88598",
+  "iso88599","iso885910","iso885911","iso885913","iso885914","iso885915","iso885916",
+  "cp1250","cp1251","cp1252","cp1253","cp1254","cp1255","cp1256","cp1257","cp1258",
+  "koi8r","koi8u","cp437","cp850","cp858","cp866","ibm1047"
+ };
  char area[64],dst[64];size_t used,written,r;
  C(open_("UTF-8//TRANSLIT","UTF-8")== (iconv_t)-1 && errno==EINVAL,101);
  C(open_("bad-codeset","ASCII")== (iconv_t)-1 && errno==EINVAL,102);
@@ -69,17 +74,24 @@ int main(void){
   C(iconv_close(a)==0,122);
  }
  for(unsigned j=0;j<sizeof(encodings)/sizeof(*encodings);j++){
-  char page[20];snprintf(page,sizeof page,"ISO-8859-%u",encodings[j]);
-  a=open_("UTF-32LE",page);b=open_(page,"UTF-32LE");C(a!=(iconv_t)-1&&b!=(iconv_t)-1,123);
+  const char *page=encodings[j];
+  a=open_("UTF-32LE",page);b=open_(page,"UTF-32LE");
+  iconv_t fast=open_("UTF-8",page);C(a!=(iconv_t)-1&&b!=(iconv_t)-1&&fast!=(iconv_t)-1,123);
   for(unsigned v=0;v<256;v++){
    unsigned char byte=v,out=0;uint32_t c=0;
+   for(size_t room=0;room<=3;room++){
+    memset(dst,0xa7,4);errno=177;
+    r=one(fast,&byte,1,dst,room,&used,&written);
+    put(r);put(errno);put(used);put(written);
+    for(size_t i=0;i<4;i++)put((unsigned char)dst[i]);
+   }
    r=one(a,&byte,1,&c,4,&used,&written);
    if(r==(size_t)-1){C(errno==EILSEQ&&!used&&!written,124);put(0xffffffff);continue;}
    C(r==0&&used==1&&written==4,125);
    r=one(b,&c,4,&out,1,&used,&written);
    C(r==0&&used==4&&written==1,126);put(c);put(out);
   }
-  C(iconv_close(a)==0&&iconv_close(b)==0,127);
+  C(iconv_close(a)==0&&iconv_close(b)==0&&iconv_close(fast)==0,127);
  }
  const char *single[]={"ISO-8859-1","ISO-8859-15","ASCII"};
  for(unsigned j=0;j<3;j++){
@@ -98,6 +110,11 @@ int main(void){
      C(!r&&used==1&&written==need-1&&!memcmp(area,expected,need)&&area[need]==0x63,134);
     }
    }else C(!r&&used==2&&written==need&&!memcmp(area,expected,need),132);
+  }
+  if(j==0){
+   memcpy(area+1,"\xe9X!",4);
+   r=one(a,area+1,2,area,3,&used,&written);
+   C(!r&&used==2&&written==3&&!memcmp(area,"\xc3\xa9X!",4),138);
   }
   C(iconv_close(a)==0,133);
  }

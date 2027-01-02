@@ -15,7 +15,9 @@
 #   suites core-object-pair BASE  compare core objects at BASE and HEAD on the native CPU
 #   suites static-fixtures NAME...  x86-64: run named groups of tests/static.sh
 #   suites static-survey           report native file-backed bytes in two static layouts
+#   suites static-attribution     add input-member and symbol attribution to the survey
 #   suites regex-pair BASE         compare regex behavior and speed with BASE
+#   suites iconv-pair BASE        compare iconv behavior and speed with BASE
 #   script COMMAND     a command with the tools but without a library, such as tests/syncfs/negative.sh
 #   command COMMAND    a command after a build, with MUSL and SDK set
 #
@@ -35,10 +37,19 @@ assembly_ledger() {
     python3 tools/ledger/ledger.py
 }
 
+static_survey() {
+    local kind=$1 musl=$2 lib=$3
+    local -a flags=()
+    shift 3
+    if [[ $kind == static-attribution ]]; then flags+=(--attribution); fi
+    exec python3 tests/archive/survey.py "${flags[@]}" "$musl" "$lib" "$@"
+}
+
 if [[ $task == suites ]]; then
     case ${1:-} in
         core-object-pair) exec bash tools/lab/core-object-pair.sh "${@:2}" ;;
         regex-pair) exec bash tools/lab/regex-pair.sh "${@:2}" ;;
+        iconv-pair) exec bash tools/lab/iconv-pair.sh "${@:2}" ;;
     esac
 fi
 
@@ -87,9 +98,9 @@ P
         assembly_ledger
         time -p bash verification/asm/check.sh aarch64 "$SDK/lib" "$VERUS_Z3_PATH" ;;
     suites)
-        if [[ ${1:-} == static-survey ]]; then
+        if [[ ${1:-} == static-survey || ${1:-} == static-attribution ]]; then
             tools/aarch64/check.sh "$out" "$REFS" "$verus" library
-            exec python3 tests/archive/survey.py "$MUSL" "$SDK/lib" "${@:2}"
+            static_survey "$1" "$MUSL" "$SDK/lib" "${@:2}"
         fi
         code=0
         build "$@" || code=$?
@@ -140,9 +151,9 @@ asm)
     assembly_ledger
     time -p bash verification/asm/check.sh x86_64 target "$VERUS_DIR/z3" ;;
 suites)
-    if [[ ${1:-} == static-survey ]]; then
+    if [[ ${1:-} == static-survey || ${1:-} == static-attribution ]]; then
         MODE=default build
-        exec python3 tests/archive/survey.py "$MUSL_PREFIX" target/velc "${@:2}"
+        static_survey "$1" "$MUSL_PREFIX" target/velc "${@:2}"
     fi
     build
     if [[ ${1:-} == static-fixtures ]]; then
