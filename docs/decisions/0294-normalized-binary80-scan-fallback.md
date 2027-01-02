@@ -1,6 +1,6 @@
-# Keep the binary80 scanner's bounded text fallback
+# 0294: Keep the binary80 scanner's bounded text fallback
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 X86-64 `fscanf` retains a 1,355-byte bounded binary80 text parser even
 though its lexer has already consumed the item and rewritten its

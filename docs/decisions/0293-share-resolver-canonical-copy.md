@@ -1,6 +1,6 @@
-# Keep the resolver's existing canonical and domain copies
+# 0293: Keep the resolver's existing canonical and domain copies
 
-**2027-01-02 · Trial, not adopted**
+**2027-01-02 · Trial not adopted**
 
 The `getaddrinfo` attribution (53268130481 and 53271794568) showed
 five sites for the same canonical-name copy but no standalone
