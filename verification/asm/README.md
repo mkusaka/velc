@@ -520,6 +520,24 @@ a changed artifact must also fail SHA-256. No claims are made about device
 memory, asynchronous observation of the buffer, or instruction execution
 when ZVA is architecturally unavailable.
 
+## Emitted `bzero` and `explicit_bzero`
+
+```sh
+python3 verification/asm/zero_forward.py x86_64 target/velc/{libvelc.a,libc.so,libvelc.so}
+python3 verification/asm/zero_forward.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so"
+```
+
+The checker binds the actual tail branch from `bzero` and retained call from
+`explicit_bzero` to the owned `memset`. It follows the original address and
+count and the decoded zero fill argument; the explicit call restores the
+incoming return state and saved registers. The V3 fill and termination
+proofs apply at that binding. V15 names the decoder, loader and private
+frame assumptions. This is a property of the shipped wrappers, not of
+caller LTO, other copies of the data, or different compiler output.
+
+The assembly job checks all x86-64 profiles. Wrong fill, count, frame,
+relocation, linked target and archive or dynamic owner are refused.
+
 ## `vfork` on x86-64 and AArch64
 
 ```sh

@@ -290,9 +290,9 @@
     "symbols": ["bzero", "explicit_bzero"],
     "classification": "checked-logic",
     "anchors": ["memory::fill::set_bytes"],
-    "property": "Low-byte fill and surrounding frame; explicit wipe issues the barrier.",
-    "trust": "Writable span, stores, byte representation, barrier effects and compiler lowering.",
-    "remaining": "Verify wrapper forwarding and barrier refinement; prove no dead-store elimination for each supported compiler profile."
+    "property": "The emitted wrappers pass the original destination and count with a zero fill value to the checked memset. The shipped explicit_bzero retains its call and restores its ABI frame. Exact zero fill, unchanged bytes outside the range and finite progress compose with the callee proof.",
+    "trust": "I15 and V3 cover the writable span and emitted memset. V15 covers the wrapper instructions, owned relocation binding and private call frame.",
+    "remaining": "No Rust pointer-safety promotion or guarantee about caller LTO, other copies of the data, or future compiler output."
   },
   {
     "symbols": ["memcmp"],

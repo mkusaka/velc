@@ -75,6 +75,7 @@ NATIVE = "proven on emitted bytes"
 VERDICTS = (PROVEN, NATIVE, COMPLETE, FORM, LIMITS, PARTLY, NOT, NONE)
 # Only entries with a full emitted-route result and a checked measure in the
 # assembly gate. These independent proofs do not promote the Rust safety verdict.
+NATIVE_ZERO_FORWARD = {"bzero", "explicit_bzero"}
 NATIVE_MEMORY = {"strlen", "memcmp", "memcpy", "memmove", "memset"}
 NATIVE_COPY_FORWARD = {"bcopy": "memmove", "mempcpy": "memcpy"}
 ENTRY, OTHER, TRUST, CODE = "the entry is ordinary Rust", "ordinary Rust:", "trusted without a named assumption", "assembly of"
@@ -951,6 +952,11 @@ class Everything:
             if owner != "runtime" or entry["kind"] != "code" or entry["code names"] != "-" or "V13" not in used:
                 raise SystemExit(f"{symbol} on {arch}: native no-op entry or premise changed")
             result = NATIVE
+        if symbol in NATIVE_ZERO_FORWARD:
+            if (owner != "core" or entry["kind"] != "code" or entry["code names"] != "memset"
+                    or "!system-call" in marks or not {"I15", "V3", "V15"} <= used):
+                raise SystemExit(f"{symbol} on {arch}: native zero forwarding scope changed")
+            result, ends = NATIVE, NATIVE
         if symbol in NATIVE_MEMORY:
             if owner != "core" or entry["kind"] != "code" or marks & {"!system-call", "!pointer-call"}:
                 raise SystemExit(f"{symbol} on {arch}: native proof entry or call scope changed")
@@ -1249,6 +1255,10 @@ def check_result_slice_premises(right):
             _, safety, result, _, assumptions = right.verdicts(name, arch)
             if (safety, result, assumptions) != (PROVEN, PROVEN, expected):
                 raise SystemExit(f"--test: {name} on {arch} lacks its checked result or exact view premises")
+        for name in NATIVE_ZERO_FORWARD:
+            _, safety, result, ends, assumptions = right.verdicts(name, arch)
+            if kind(safety) != PARTLY or (result, ends) != (NATIVE, NATIVE) or not {"I15", "V3", "V15"} <= set(assumptions.split()):
+                raise SystemExit(f"--test: {name} on {arch} lost its native zeroing scope")
         for name in NATIVE_MEMORY:
             need = {"V3", "I14", "I16"} if name == "strlen" else {"V3", "I15"}
             if arch == "x86_64" and name in {"memcmp", "memcpy", "memmove"}:
