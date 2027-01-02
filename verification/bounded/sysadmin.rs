@@ -42,16 +42,21 @@ calls! { all, native => model, velc_base::errno::__errno_location:
 }
 
 static mut SET_CLOCK: Option<(i32, i64, i64)> = None;
-static mut CLOCK_REPLY: (i32, i32) = (0, 0);
+static mut CLOCK_REPLY: Option<i32> = None;
+static mut CLOCK_BEFORE: i32 = 0;
 
 unsafe extern "C" fn set_clock(clock: i32, time: *const Pair) -> i32 {
     unsafe {
         let previous = SET_CLOCK;
         kani::assert(previous.is_none(), "time setter calls clock_settime once");
         SET_CLOCK = Some((clock, (*time).sec, (*time).sub));
-        let (result, errno) = CLOCK_REPLY;
-        calls::ERRNO = errno;
-        result
+        assert!(calls::ERRNO == CLOCK_BEFORE);
+        if let Some(errno) = CLOCK_REPLY {
+            calls::ERRNO = errno;
+            -1
+        } else {
+            0
+        }
     }
 }
 
@@ -60,12 +65,19 @@ unsafe extern "C" fn set_clock(clock: i32, time: *const Pair) -> i32 {
 #[kani::stub(velc_base::errno::__errno_location, calls::errno)]
 fn time_setters() {
     use calls::Argument;
-    let (sec, us, before, errno, result): (i64, i64, i32, i32, i32) = kani::any();
+    let (sec, us, before): (i64, i64, i32) = kani::any();
+    let reply = calls::possible_errno();
+    let (result, errno) = if let Some(error) = reply {
+        (-1, error)
+    } else {
+        (0, before)
+    };
     let value = Pair { sec, sub: us };
     let zone: *const c_void = Argument::free();
     unsafe {
         calls::ERRNO = before;
-        CLOCK_REPLY = (result, errno);
+        CLOCK_REPLY = reply;
+        CLOCK_BEFORE = before;
         let (r, expected, allow, error) = match kani::any::<u8>() {
             0 => (settimeofday(core::ptr::null(), zone), None, 0, before),
             1 => (stime(&sec), Some((0, sec, 0)), result, errno),

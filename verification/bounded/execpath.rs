@@ -46,8 +46,7 @@ unsafe fn limit_kernel(
                 core::ptr::with_exposed_provenance_mut::<[u64; 2]>(d).write(LIMIT_OUTPUT[at]);
             }
         }
-        if n == numbers::getrlimit {
-            // Even a write on failure stays in the caller's private scratch slot.
+        if n == numbers::getrlimit && error == 0 {
             core::ptr::with_exposed_provenance_mut::<[u64; 2]>(b).write(LIMIT_OUTPUT[at]);
         }
         if n == numbers::setrlimit {

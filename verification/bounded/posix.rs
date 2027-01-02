@@ -72,14 +72,15 @@ unsafe fn link_kernel(
     f: usize,
 ) -> usize {
     unsafe {
-        if LINK_PROBE {
+        let raw = calls::kernel(n, a, b, c, d, e, f);
+        if LINK_PROBE && raw == 1 {
             #[cfg(target_arch = "aarch64")]
             let out = c;
             #[cfg(target_arch = "x86_64")]
             let out = if n == numbers::readlink { b } else { c };
             core::ptr::with_exposed_provenance_mut::<u8>(out).write(kani::any());
         }
-        calls::kernel(n, a, b, c, d, e, f)
+        raw
     }
 }
 
@@ -178,27 +179,34 @@ fn link_target() {
 }
 
 static mut UTC_CALL: Option<(i32, usize)> = None;
-static mut UTC_REPLY: (i32, i32) = (0, 0);
+static mut UTC_REPLY: Option<i32> = None;
 static mut UTC_TIME: (i64, i64) = (0, 0);
+static mut UTC_BEFORE: i32 = 0;
 
 unsafe extern "C" fn utc_clock(clock: i32, out: *mut Timespec) -> i32 {
     unsafe {
         let previous = UTC_CALL;
         assert!(previous.is_none());
         UTC_CALL = Some((clock, out.addr()));
-        let (result, errno) = UTC_REPLY;
-        let (sec, nsec) = UTC_TIME;
-        out.write(Timespec { sec, nsec });
-        calls::ERRNO = errno;
-        result
+        assert!(calls::ERRNO == UTC_BEFORE);
+        if let Some(errno) = UTC_REPLY {
+            calls::ERRNO = errno;
+            -1
+        } else {
+            let (sec, nsec) = UTC_TIME;
+            out.write(Timespec { sec, nsec });
+            0
+        }
     }
 }
 
 #[kani::proof]
 #[kani::stub(crate::posix::__clock_gettime, utc_clock)]
+#[kani::stub(crate::posix::__errno_location, calls::errno)]
 fn utc_base() {
-    let (base, success, before, after): (i32, bool, i32, i32) = kani::any();
-    let status = if success { 0 } else { -1 };
+    let (base, before): (i32, i32) = kani::any();
+    let reply = calls::possible_errno();
+    let writes = base == 1 && reply.is_none();
     let (old, sample, guard): ((i64, i64), (i64, i64), (i64, i64)) = kani::any();
     let mut ts = [
         Timespec {
@@ -216,8 +224,9 @@ fn utc_base() {
         core::ptr::without_provenance_mut(kani::any())
     };
     unsafe {
-        UTC_REPLY = (status, after);
+        UTC_REPLY = reply;
         UTC_TIME = sample;
+        UTC_BEFORE = before;
         calls::ERRNO = before;
         let result = timespec_get(out, base);
         let called = UTC_CALL;
@@ -225,10 +234,17 @@ fn utc_base() {
             called == (base == 1).then_some((0, out.addr())),
             "timespec_get requests realtime only for TIME_UTC",
         );
-        assert!(result == i32::from(base == 1 && status >= 0));
-        assert!((ts[0].sec, ts[0].nsec) == if base == 1 { sample } else { old });
+        assert!(result == i32::from(writes));
+        assert!((ts[0].sec, ts[0].nsec) == if writes { sample } else { old });
         assert!((ts[1].sec, ts[1].nsec) == guard);
-        assert!(calls::ERRNO == if base == 1 { after } else { before });
+        assert!(
+            calls::ERRNO
+                == if base == 1 {
+                    reply.unwrap_or(before)
+                } else {
+                    before
+                }
+        );
     }
 }
 
@@ -424,10 +440,13 @@ unsafe fn interval_kernel(
     c: usize,
 ) -> usize {
     unsafe {
-        let res = calls::kernel(n, which, new, old, a, b, c);
+        let at = calls::COUNT;
+        calls::kernel(n, which, new, old, a, b, c);
+        let res = (calls::possible_errno().unwrap_or(0) as usize).wrapping_neg();
+        calls::ANSWERS[at] = res;
         kani::assert(new != old, "alarm input and output are disjoint");
         TIMER_INPUT = Some(core::ptr::with_exposed_provenance::<[i64; 4]>(new).read());
-        if !calls::failed(res) && res as i32 == 0 {
+        if res == 0 {
             core::ptr::with_exposed_provenance_mut::<[i64; 4]>(old).write(TIMER_OLD);
         }
         res
@@ -457,7 +476,12 @@ fn alarms() {
     let old_us = i64::from(kani::any::<u32>() % 1_000_000);
     unsafe {
         calls::ERRNO = before;
-        TIMER_OLD = [0, 0, old_sec, old_us];
+        TIMER_OLD = [
+            (kani::any::<u64>() >> 1) as i64,
+            i64::from(kani::any::<u32>() % 1_000_000),
+            old_sec,
+            old_us,
+        ];
     }
     let result = if fine { ualarm(n, interval) } else { alarm(n) };
     let expected = if fine {

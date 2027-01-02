@@ -48,8 +48,11 @@ unsafe fn terminal_window(
     f: usize,
 ) -> usize {
     unsafe {
-        core::ptr::with_exposed_provenance_mut::<[u16; 4]>(out).write(kani::any());
-        calls::kernel(n, fd, request, out, d, e, f)
+        let raw = calls::kernel(n, fd, request, out, d, e, f);
+        if raw == 0 {
+            core::ptr::with_exposed_provenance_mut::<[u16; 4]>(out).write(kani::any());
+        }
+        raw
     }
 }
 

@@ -45,13 +45,17 @@ unsafe fn timed_kernel(
     };
     unsafe {
         POLL_MASK = mask;
+        let raw = calls::kernel(n, a, b, c, d, e, f);
         if time != 0 {
             let p = core::ptr::with_exposed_provenance_mut::<[i64; 2]>(time);
             let [sec, nsec] = p.read();
             POLL_TIME = Some((sec, nsec));
-            p.write(kani::any());
+            // Some Linux returns leave the timeout unchanged.
+            if kani::any() {
+                p.write(kani::any());
+            }
         }
-        calls::kernel(n, a, b, c, d, e, f)
+        raw
     }
 }
 
