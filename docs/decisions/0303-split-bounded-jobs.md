@@ -23,7 +23,7 @@ Splitting is what helps. One harness is too long for any division with CaDiCaL:
 29 minutes on AArch64, nearly all of it in one call over the digit divisions.
 Run 53309665537 divided the jobs with CaDiCaL: the AArch64 part with this
 harness still took 29.5 minutes. Kani bundles Kissat. Its answer
-was already trusted for two `quad` harnesses on AArch64; on x86-64 it is new.
+was already trusted for the `quad` harnesses on AArch64; on x86-64 it is new.
 
 ## Results
 
