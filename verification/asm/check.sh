@@ -34,8 +34,10 @@ case "$arch" in
             time -p python3 -B verification/asm/cxa_finalize.py "$arch" "$out/libvelc.a" "$out/libc.so" --hosted "$out/libvelc.so"
             time -p python3 -B verification/asm/tlsdesc.py "$arch" "$out/libc.so" --z3 "$z3"
             time -p python3 -B verification/asm/strlen_x86.py "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so" --z3 "$z3"
+            time -p python3 -B verification/asm/copy_forward.py "$arch" "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so"
             memset+=("$out/libvelc.a" "$out/libc.so" "$out/libvelc.so")
             stdio+=("$out/libvelc.a" "$out/libc.so")
+            time -p python3 -B verification/asm/zero_forward.py "$arch" "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so"
         done
         time -p python3 -B verification/asm/stdio_variadic.py "$arch" "${stdio[@]}" --z3 "$z3"
         time -p python3 -B verification/asm/timer_context.py "$arch" "${stdio[@]}" --z3 "$z3"
@@ -46,6 +48,10 @@ case "$arch" in
         time -p python3 -B verification/asm/plain_io.py "$arch" "${stdio[@]}" --z3 "$z3"
         time -p python3 -B verification/asm/memset_x86.py "${memset[@]}" --z3 "$z3"
         time -p python3 -B verification/asm/memcmp_x86.py "$lib" --z3 "$z3"
+        for profile in velc sse2 avx2 direct; do
+            out=$lib/$profile
+            time -p python3 -B verification/asm/bcmp_forward.py "$arch" "$out/libvelc.a" "$out/libc.so" "$out/libvelc.so"
+        done
         time -p python3 -B verification/asm/memcpy_x86.py "$lib" --z3 "$z3" ;;
     aarch64)
         time -p python3 -B verification/mask-refinement.py --z3 "$z3"
@@ -77,8 +83,11 @@ case "$arch" in
         time -p python3 -B verification/asm/tlsdesc.py "$arch" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/strlen_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/memset_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/zero_forward.py "$arch" "$lib/libc.a" "$lib/libc.so"
         time -p python3 -B verification/asm/memcpy_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
         time -p python3 -B verification/asm/memmove_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
-        time -p python3 -B verification/asm/memcmp_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3" ;;
+        time -p python3 -B verification/asm/copy_forward.py "$arch" "$lib/libc.a" "$lib/libc.so"
+        time -p python3 -B verification/asm/memcmp_arm.py "$lib/libc.a" "$lib/libc.so" --z3 "$z3"
+        time -p python3 -B verification/asm/bcmp_forward.py "$arch" "$lib/libc.a" "$lib/libc.so" ;;
     *) exit 2 ;;
 esac

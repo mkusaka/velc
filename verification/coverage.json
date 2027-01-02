@@ -274,9 +274,9 @@
     "symbols": ["bcopy", "mempcpy"],
     "classification": "checked-logic",
     "anchors": ["memory::transfer::move_bytes", "memory::transfer::forward", "memory::transfer::backward", "memory::extra::byte_position"],
-    "property": "Checked snapshot/frame core and numeric offset/provenance of the materialized pointer.",
-    "trust": "Valid ranges, disjointness except bcopy, mapping C memory to ghost cells, machine block effects and compiler pointer lowering.",
-    "remaining": "Check the wrapper entry, forwarding and return against the native copy proof."
+    "property": "The emitted bcopy entry permutes the original operands into the checked overlap-safe memmove. The emitted mempcpy calls the checked disjoint memcpy with the original operands and returns the incoming destination address plus the count, with the ABI frame restored. Each wrapper has a fixed instruction count around the checked copy.",
+    "trust": "I15/V3 cover the actual copy, with I17 on x86-64. V14 covers the fixed wrapper instructions, native ABI frame and owned relocation binding.",
+    "remaining": "The wrapper proof composes with the owned copy proofs; it does not model Rust provenance, replacement bodies, or arbitrary bindings in another image."
   },
   {
     "symbols": ["memset"],
@@ -290,9 +290,9 @@
     "symbols": ["bzero", "explicit_bzero"],
     "classification": "checked-logic",
     "anchors": ["memory::fill::set_bytes"],
-    "property": "Low-byte fill and surrounding frame; explicit wipe issues the barrier.",
-    "trust": "Writable span, stores, byte representation, barrier effects and compiler lowering.",
-    "remaining": "Verify wrapper forwarding and barrier refinement; prove no dead-store elimination for each supported compiler profile."
+    "property": "The emitted wrappers pass the original destination and count with a zero fill value to the checked memset. The shipped explicit_bzero retains its call and restores its ABI frame. Exact zero fill, unchanged bytes outside the range and finite progress compose with the callee proof.",
+    "trust": "I15 and V3 cover the writable span and emitted memset. V15 covers the wrapper instructions, owned relocation binding and private call frame.",
+    "remaining": "No Rust pointer-safety promotion or guarantee about caller LTO, other copies of the data, or future compiler output."
   },
   {
     "symbols": ["memcmp"],
@@ -311,9 +311,9 @@
       "memory::compare::scan64",
       "memory::compare::decoded"
     ],
-    "property": "First unequal unsigned byte subtraction, with equality exactly zero under modeled observations. The actual four SSE2 mismatch quarters and two inverted AVX2 equality halves occupy their corresponding low-to-high bit positions. The verified 64-byte scan derives its first differing byte or the all-equal sentinel from the observed lane bits; the bcmp wrapper uses the comparison core.",
-    "trust": "Readable stable storage, raw SIMD and scalar loads/comparisons, the relationship between one hardware mismatch bit and the corresponding modeled byte equality, ISA dispatch/CPU support and the pinned compiler/vstd primitive contracts.",
-    "remaining": "Raw machine observation and smaller scalar/16-byte offset adapters are not formally refined to a CPU semantics; the 64-byte trailing-zero-to-first-index control itself is now proved."
+    "property": "The emitted bcmp entry is one tail transfer with unchanged arguments to the checked memcmp. It has the same first unequal unsigned byte difference or zero for equality as pinned musl, with the checked callee's termination. The existing 64-byte lane-order and first-index proofs are retained.",
+    "trust": "I15/V3 cover the emitted comparison, with I17 on x86-64. V16 covers the fixed tail instruction, native return state and owned binding.",
+    "remaining": "No Rust pointer-safety promotion, no claim about indeterminate values beyond observed representations, and no proof of application replacement bodies."
   },
   {
     "symbols": [
@@ -8991,12 +8991,13 @@
     ],
     "anchors": [
       "net_unit::wire::decode16",
-      "net_unit::wire::load16"
+      "net_unit::wire::load16",
+      "net_unit::wire::ns_get16"
     ],
     "classification": "checked-logic",
-    "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "The C caller's 2 or 4 bytes.",
-    "remaining": "Nothing but the promise of the C caller."
+    "property": "The C entry reads exactly two octets from the original pointer and returns their unsigned big-endian value with no stores.",
+    "trust": "I1 lends just the two initialized bytes, without word alignment or exclusive access; U3 erases the shared loan.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [
@@ -9004,12 +9005,13 @@
     ],
     "anchors": [
       "net_unit::wire::decode32",
-      "net_unit::wire::load32"
+      "net_unit::wire::load32",
+      "net_unit::wire::ns_get32"
     ],
     "classification": "checked-logic",
-    "property": "Exact big-endian integer reconstruction or serialization of the low wire-width bits.",
-    "trust": "The C caller's 2 or 4 bytes.",
-    "remaining": "Nothing but the promise of the C caller."
+    "property": "The C entry reads exactly four octets from the original pointer and returns their unsigned big-endian value in an LP64 unsigned long with no stores.",
+    "trust": "I1 lends just the four initialized bytes, without word alignment or exclusive access; U3 erases the shared loan.",
+    "remaining": "None for the C result on the supported targets."
   },
   {
     "symbols": [

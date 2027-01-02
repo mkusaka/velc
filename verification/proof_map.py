@@ -75,7 +75,9 @@ NATIVE = "proven on emitted bytes"
 VERDICTS = (PROVEN, NATIVE, COMPLETE, FORM, LIMITS, PARTLY, NOT, NONE)
 # Only entries with a full emitted-route result and a checked measure in the
 # assembly gate. These independent proofs do not promote the Rust safety verdict.
+NATIVE_ZERO_FORWARD = {"bzero", "explicit_bzero"}
 NATIVE_MEMORY = {"strlen", "memcmp", "memcpy", "memmove", "memset"}
+NATIVE_COPY_FORWARD = {"bcopy": "memmove", "mempcpy": "memcpy"}
 ENTRY, OTHER, TRUST, CODE = "the entry is ordinary Rust", "ordinary Rust:", "trusted without a named assumption", "assembly of"
 # Functions whose contract was read and found to state everything that C says of the
 # result. The script only checks that the function is verified and has an `ensures`.
@@ -87,7 +89,7 @@ __isspace_l __isupper_l __isxdigit_l __tolower_l __toupper_l
 isalnum_l isalpha_l isblank_l iscntrl_l isdigit_l isgraph_l islower_l isprint_l ispunct_l isspace_l isupper_l isxdigit_l tolower_l toupper_l
 abs labs llabs imaxabs div ldiv lldiv imaxdiv ffs ffsl ffsll
 __signbit __signbitf finite finitef
-ns_put16 ns_put32
+ns_get16 ns_get32 ns_put16 ns_put32
 __sched_cpucount
 htons ntohs htonl ntohl inet_lnaof inet_netof inet_makeaddr
 gethostent getnetent getnetbyaddr getnetbyname getservent gethostid getspent lckpwdf ulckpwdf
@@ -946,15 +948,30 @@ class Everything:
                 raise SystemExit(f"{symbol} on {arch}: native return bound must disclose {premise}")
             ends = NATIVE
             used.add(premise)
+        if symbol == "bcmp":
+            if (owner != "core" or entry["kind"] != "code" or entry["code names"] != "memcmp"
+                    or "!system-call" in marks or not {"I15", "V3", "V16"} <= used):
+                raise SystemExit(f"{symbol} on {arch}: native comparison forwarding scope changed")
+            result, ends = NATIVE, NATIVE
         if symbol == "__cxa_finalize":
             if owner != "runtime" or entry["kind"] != "code" or entry["code names"] != "-" or "V13" not in used:
                 raise SystemExit(f"{symbol} on {arch}: native no-op entry or premise changed")
             result = NATIVE
+        if symbol in NATIVE_ZERO_FORWARD:
+            if (owner != "core" or entry["kind"] != "code" or entry["code names"] != "memset"
+                    or "!system-call" in marks or not {"I15", "V3", "V15"} <= used):
+                raise SystemExit(f"{symbol} on {arch}: native zero forwarding scope changed")
+            result, ends = NATIVE, NATIVE
         if symbol in NATIVE_MEMORY:
             if owner != "core" or entry["kind"] != "code" or marks & {"!system-call", "!pointer-call"}:
                 raise SystemExit(f"{symbol} on {arch}: native proof entry or call scope changed")
             if "V3" not in used:
                 raise SystemExit(f"{symbol} on {arch}: native proof must disclose V3")
+            result, ends = NATIVE, NATIVE
+        if symbol in NATIVE_COPY_FORWARD:
+            if (owner != "core" or entry["kind"] != "code" or entry["code names"] != NATIVE_COPY_FORWARD[symbol]
+                    or "!system-call" in marks or not {"I15", "V3", "V14"} <= used):
+                raise SystemExit(f"{symbol} on {arch}: native copy forwarding scope changed")
             result, ends = NATIVE, NATIVE
         return entry["unit"], safety, result, ends, " ".join(sorted(used, key=lambda n: (n[0], int(n[1:])))) or "-"
 
@@ -1199,7 +1216,7 @@ def wrong_decomposition(right):
 
 
 def check_result_slice_premises(right):
-    borrowed = "a64l ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp cfgetispeed cfgetospeed cfmakeraw __fmodeflags".split()
+    borrowed = "a64l ns_get16 ns_get32 ns_put16 ns_put32 __sched_cpucount wmemchr wmemcmp cfgetispeed cfgetospeed cfmakeraw __fmodeflags".split()
     descriptors = [f"{prefix}{stem}{suffix}" for stem in ("wctype", "wctrans")
                    for prefix, suffix in (("", ""), ("", "_l"), ("__", "_l"))]
     case = [f"{prefix}{stem}{suffix}" for stem in ("towlower", "towupper", "towctrans")
@@ -1231,6 +1248,10 @@ def check_result_slice_premises(right):
                 if (safety, result, assumptions) != (PROVEN, PROVEN, wanted):
                     raise SystemExit(f"--test: {name} on {arch} needs full result and premises {wanted}, got {safety}; {result}; {assumptions}")
     for arch in ledger.ARCHES:
+        _, safety, result, ends, assumptions = right.verdicts("bcmp", arch)
+        need = {"I15", "V3", "V16"} | ({"I17"} if arch == "x86_64" else set())
+        if kind(safety) != PARTLY or (result, ends) != (NATIVE, NATIVE) or not need <= set(assumptions.split()):
+            raise SystemExit(f"--test: bcmp on {arch} lost its native forwarding scope")
         for name, premise in (("wcwidth", "-"), ("wcswidth", "I14 U3")):
             wanted = ("core", PROVEN, PROVEN, PROVEN, premise)
             if (got := right.verdicts(name, arch)) != wanted:
@@ -1243,6 +1264,10 @@ def check_result_slice_premises(right):
             _, safety, result, _, assumptions = right.verdicts(name, arch)
             if (safety, result, assumptions) != (PROVEN, PROVEN, expected):
                 raise SystemExit(f"--test: {name} on {arch} lacks its checked result or exact view premises")
+        for name in NATIVE_ZERO_FORWARD:
+            _, safety, result, ends, assumptions = right.verdicts(name, arch)
+            if kind(safety) != PARTLY or (result, ends) != (NATIVE, NATIVE) or not {"I15", "V3", "V15"} <= set(assumptions.split()):
+                raise SystemExit(f"--test: {name} on {arch} lost its native zeroing scope")
         for name in NATIVE_MEMORY:
             need = {"V3", "I14", "I16"} if name == "strlen" else {"V3", "I15"}
             if arch == "x86_64" and name in {"memcmp", "memcpy", "memmove"}:
@@ -1250,6 +1275,12 @@ def check_result_slice_premises(right):
             _, safety, result, ends, assumptions = right.verdicts(name, arch)
             if (result, ends) != (NATIVE, NATIVE) or safety == NATIVE or not need <= set(assumptions.split()):
                 raise SystemExit(f"--test: {name} on {arch} lacks its scoped native verdict or premises")
+    for arch in ledger.ARCHES:
+        for name in NATIVE_COPY_FORWARD:
+            _, safety, result, ends, assumptions = right.verdicts(name, arch)
+            need = {"I15", "V3", "V14"} | ({"I17"} if arch == "x86_64" else set())
+            if kind(safety) != PARTLY or (result, ends) != (NATIVE, NATIVE) or not need <= set(assumptions.split()):
+                raise SystemExit(f"--test: {name} on {arch} lost its native forwarding scope")
     for name, premise in quad_leaf_termination.PREMISES.items():
         _, safety, result, ends, assumptions = right.verdicts(name, "aarch64")
         if safety == NATIVE or kind(result) not in (COMPLETE, LIMITS) or ends != NATIVE or premise not in assumptions.split():

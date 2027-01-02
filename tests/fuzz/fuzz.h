@@ -38,6 +38,8 @@ void put_at(const char *label, const void *p, const void *base);  /* an offset, 
 
 /* Run work in a process of its own. The result is the signal that ended it, or 0. */
 int in_child(void (*work)(void), unsigned long *pc, unsigned long *address);
+/* x86-64: whether the work, done again, runs an instruction for which own is false. */
+int leaves(void (*work)(void), int (*own)(unsigned long));
 
 /* Exclusions; exclusions.tsv has the reason of each name.
  * uncompared: only velc runs the call, and nothing of the input is compared.

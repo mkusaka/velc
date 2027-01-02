@@ -206,6 +206,44 @@ static void child_crashed(int number, siginfo_t *info, void *context)
 #endif
 	leave(98);
 }
+static void limits(void)
+{
+	setrlimit(RLIMIT_CPU, &(struct rlimit){2, 4});
+	setrlimit(RLIMIT_AS, &(struct rlimit){1ul << 32, 1ul << 32});
+}
+#ifdef __x86_64__
+#include <sys/ptrace.h>
+#include <sys/user.h>
+/* The work again in a traced child, one instruction at a time: does it ever run
+ * one that is not the worker's own? */
+int leaves(void (*work)(void), int (*own)(unsigned long))
+{
+	int status, left = 0;
+	struct user_regs_struct r;
+	pid_t p = fork();
+	if (p < 0) die("fuzz: fork\n");
+	if (!p) {
+		limits();
+		if (ptrace(PTRACE_TRACEME, 0, 0, 0) || raise(SIGSTOP)) die("fuzz: ptrace\n");
+		work();
+		leave(0);
+	}
+	while (waitpid(p, &status, 0) != p);
+	if (!WIFSTOPPED(status)) die("fuzz: ptrace\n");
+	for (long n = 0; !left && n < 1 << 22 && WIFSTOPPED(status) && (WSTOPSIG(status) == SIGSTOP || WSTOPSIG(status) == SIGTRAP); n++) {
+		if (ptrace(PTRACE_GETREGS, p, 0, &r)) die("fuzz: ptrace\n");
+		/* A jump to 0 runs nothing there. */
+		left = r.rip && !own(r.rip);
+		if (ptrace(PTRACE_SINGLESTEP, p, 0, 0)) die("fuzz: ptrace\n");
+		while (waitpid(p, &status, 0) != p);
+	}
+	if (WIFSTOPPED(status)) {
+		kill(p, SIGKILL);
+		while (waitpid(p, &status, 0) != p);
+	}
+	return left;
+}
+#endif
 int in_child(void (*work)(void), unsigned long *pc, unsigned long *address)
 {
 	size_t size = sizeof *report + edges + region_bytes;
@@ -218,8 +256,7 @@ int in_child(void (*work)(void), unsigned long *pc, unsigned long *address)
 		static const int fatal[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP, SIGXCPU, SIGSYS};
 		struct sigaction act = {.sa_sigaction = child_crashed, .sa_flags = SA_SIGINFO | SA_ONSTACK};
 		for (unsigned i = 0; i < sizeof fatal / sizeof *fatal; i++) sigaction(fatal[i], &act, 0);
-		setrlimit(RLIMIT_CPU, &(struct rlimit){2, 4});
-		setrlimit(RLIMIT_AS, &(struct rlimit){1ul << 32, 1ul << 32});
+		limits();
 		work();
 		leave(0);
 	}

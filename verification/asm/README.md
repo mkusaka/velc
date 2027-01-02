@@ -250,6 +250,23 @@ Wrong SHRN/AND/OR and wrong branch, load address and cursor stride give
 SAT and fail the artifact hash. A wrong scalar sentinel gives SAT in its
 lemma. Separate metadata-only controls fail the public entry checks.
 
+## Emitted `bcmp`
+
+```sh
+python3 verification/asm/bcmp_forward.py x86_64 target/velc/{libvelc.a,libc.so,libvelc.so}
+python3 verification/asm/bcmp_forward.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so"
+```
+
+The one tail instruction preserves the original comparison arguments and
+return state. The split archive must relocate to the indexed `memcmp`;
+each DSO must actually branch to that owned export, through the checked
+relative GOT relocation on x86-64. The pinned musl `bcmp` likewise returns
+`memcmp`'s exact result. The byte comparison and its termination are
+those of the independently checked V3 callee. V16 adds only wrapper and
+binding assumptions, not a Rust pointer-safety or replacement-body proof.
+A linked call in place of the tail transfer, wrong destination, extra
+archive index and moved export all fail the check.
+
 ## Emitted x86-64 `memcpy`
 
 ```sh
@@ -424,6 +441,31 @@ source 96 bytes higher on the forward path (wrong byte 0). These concrete
 witnesses are not bounds on the positive queries. A change of the bytes of the function
 fails the hash, and the moved export and extra index are refused.
 
+## Emitted `bcopy` and `mempcpy` forwarding
+
+```sh
+python3 verification/asm/copy_forward.py x86_64 target/velc/{libvelc.a,libc.so,libvelc.so}
+python3 verification/asm/copy_forward.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so"
+```
+
+The checker decodes the actual wrappers. `bcopy` permutes the three incoming
+arguments, preserves the return state and tail-branches to `memmove`.
+`mempcpy` passes the arguments unchanged to `memcpy` and adds the original
+count to the saved destination, not to an arbitrary caller-saved register.
+The fixed stack sequences reserve an aligned call frame and restore the
+saved registers and return state; only that private frame is touched by the
+wrapper. The copy effects and loop bounds come from the separate V3 callee
+checks, including overlapping `bcopy` ranges. V14 names the wrapper ABI and
+binding assumptions. This is not a Rust provenance claim or a theorem about
+replacement bodies.
+
+The split archives must name the exact relocation targets and their indexed
+members. In each DSO the Arm branch reaches the owned definition, and the
+x86-64 RIP-relative indirection selects the loader's relative relocation to
+the owned definition. The assembly job checks every x86-64 profile. Altered
+arguments, a wrong address sum, a redirected slot or branch, and wrong
+archive and dynamic owners must fail their respective checks.
+
 ## Emitted x86-64 `memset`
 
 ```sh
@@ -494,6 +536,24 @@ loop stride, and ZVA address each produce SAT in their respective fragment;
 a changed artifact must also fail SHA-256. No claims are made about device
 memory, asynchronous observation of the buffer, or instruction execution
 when ZVA is architecturally unavailable.
+
+## Emitted `bzero` and `explicit_bzero`
+
+```sh
+python3 verification/asm/zero_forward.py x86_64 target/velc/{libvelc.a,libc.so,libvelc.so}
+python3 verification/asm/zero_forward.py aarch64 "$SDK/lib/libc.a" "$SDK/lib/libc.so"
+```
+
+The checker binds the actual tail branch from `bzero` and retained call from
+`explicit_bzero` to the owned `memset`. It follows the original address and
+count and the decoded zero fill argument; the explicit call restores the
+incoming return state and saved registers. The V3 fill and termination
+proofs apply at that binding. V15 names the decoder, loader and private
+frame assumptions. This is a property of the shipped wrappers, not of
+caller LTO, other copies of the data, or different compiler output.
+
+The assembly job checks all x86-64 profiles. Wrong fill, count, frame,
+relocation, linked target and archive or dynamic owner are refused.
 
 ## `vfork` on x86-64 and AArch64
 

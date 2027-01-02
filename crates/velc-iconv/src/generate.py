@@ -10,6 +10,14 @@ here = pathlib.Path(__file__).resolve().parent
 FIRST = 32
 MULTI = {"shiftjis": "SJIS", "eucjp": "EUCJP", "iso2022jp": "ISO2022JP", "gb18030": "GB18030",
          "gbk": "GBK", "gb2312": "GB2312", "big5": "BIG5", "euckr": "EUCKR"}
+BUILTIN = [
+    ("utf8", "UTF8"), ("char", "UTF8"), ("wchart", "WCHAR"), ("ucs2be", "UCSBE"),
+    ("ucs2le", "UCSLE"), ("ucs2", "UCS"), ("utf16be", "U16BE"), ("utf16le", "U16LE"),
+    ("utf16", "U16"), ("utf32be", "U32BE"), ("ucs4be", "U32BE"), ("utf32le", "U32LE"),
+    ("ucs4le", "U32LE"), ("utf32", "U32"), ("ucs4", "U32"), ("ascii", "ASCII"),
+    ("usascii", "ASCII"), ("iso646", "ASCII"), ("iso646us", "ASCII"),
+    ("iso88591", "LATIN1"), ("latin1", "LATIN1"),
+]
 
 
 def numbers(path):
@@ -89,13 +97,17 @@ def main():
     cells = 31 * 157
     assert len(hkscs) == cells + (cells + 15) // 16
     assert {x for x in hkscs[:cells] if 0xD800 <= x < 0xE000} == {0xDC00, 0xDC04, 0xDC08, 0xDC0C}
-    out = ["//! The character sets of musl v1.2.6; written by generate.py.",
-           "/// Names of the sets with tables. The pages start at 32.",
-           f"pub(super) static NAMES: [(&[u8], u8); {len(names)}] = ["]
-    out += [f'    (b"{x}", {k}),' for x, k in names]
     # The IBM1047 page is the only page that does not preserve ASCII.
     assert ("ibm1047", str(FIRST + len(pages) - 1)) in names
     assert all(p[:128] == list(range(128)) for p in pages[:-1])
+    names = [(name, f"super::{kind}") for name, kind in BUILTIN] + names
+    out = ["//! The character sets of musl v1.2.6; written by generate.py.",
+           "/// Canonical spellings in lookup order: inline bytes, length, set.",
+           f"pub(super) static NAMES: [super::name_proof::Alias; {len(names)}] = ["]
+    for name, kind in names:
+        assert 0 < len(name) <= 11 and name.isascii() and name.isalnum()
+        padded = name + "\\0" * (11 - len(name))
+        out.append(f'    (*b"{padded}", {len(name)}, {kind}),')
     out += ["];", "/// The high half of each page that preserves ASCII."]
     out += table("PAGES", [x for p in pages[:-1] for x in p[128:]], 128)
     out += ["#[rustfmt::skip]", "pub(super) static IBM1047: [u16; 256] = [",

@@ -50,23 +50,23 @@ def check_ref(obj, sym, code, rows, arch):
     pin(arch, code)
 
 
-def archive_entry(image, arch):
+def archive_entry(image, arch, name=NAME):
     lane = MACHINE[arch]
     rows, index = members(image)
     entries = []
     for label, blob in rows:
-        if NAME.encode()+b'\0' not in blob:
+        if name.encode()+b'\0' not in blob:
             continue
         obj = Elf(blob, label)
-        entries += [(obj, sym) for sym in obj.symbols if sym.shndx and sym.name == NAME]
+        entries += [(obj, sym) for sym in obj.symbols if sym.shndx and sym.name == name]
     (obj, sym), = entries
     sec = obj.sections[sym.shndx]
-    require_index(index, NAME, obj.label)
+    require_index(index, name, obj.label)
     if (obj.machine != lane or (sym.type, sym.bind, sym.visibility) != (2, 1, 0)
             or sec.type != 1 or sec.flags & 6 != 6 or not 0 <= sym.value < sym.value+sym.size <= sec.size
             or arch == 'aarch64' and (sec.align < 4 or (sym.value | sym.size) & 3)
             or sum(label == obj.label for label, _ in rows) != 1):
-        raise ValueError('expected one executable _exit archive entry')
+        raise ValueError(f'expected one executable {name} archive entry')
     code = sec.data[sym.value:sym.value+sym.size]
     relocs = [r for r in obj.relocations[sym.shndx]
               if relocation_overlaps(lane, sym.value, sym.value+sym.size, r[0], r[2])]
@@ -85,7 +85,7 @@ def archive(image, arch):
     refuse(lambda: check_ref(obj, sym, code, wrong, arch), '_exit archive call does not reference _Exit')
 
 
-def relative_slot(image, slot, target):
+def relative_slot(image, slot, target, entry=NAME, callee=EXIT):
     h = struct.unpack_from(HEADER, image)
     loads = [struct.unpack_from(SEGMENT, image, h[5]+i*h[9]) for i in range(h[10])]
 
@@ -94,33 +94,33 @@ def relative_slot(image, slot, target):
         at = seg[2]+va-seg[3]
         if (not seg[3] <= va < va+size <= seg[3]+seg[5] <= seg[3]+seg[6] <= 1 << 64
                 or not 0 <= at < at+size <= len(image) or writable and not seg[1] & 2):
-            raise ValueError('_exit GOT binding is not in a file-backed load')
+            raise ValueError(f'{entry} GOT binding is not in a file-backed load')
         return at
 
     (_, _, d, va, _, n, _, _), = [l for l in loads if l[0] == 2]
     if mapped(va, n) != d:
-        raise ValueError('_exit PT_DYNAMIC offset disagrees with its mapping')
+        raise ValueError(f'{entry} PT_DYNAMIC offset disagrees with its mapping')
     tags = {}
     for tag, value in struct.iter_unpack('<QQ', image[d:d+n]):
         if tag == 0:
             break
         if tag in (17, 18, 19, 23, 35, 36, 37):
-            raise ValueError('unsupported dynamic relocation stream in _exit interpreter')
+            raise ValueError(f'unsupported dynamic relocation stream in {entry} interpreter')
         if tag in (7, 8, 9):
             if tag in tags:
-                raise ValueError('duplicate _exit RELA tag')
+                raise ValueError(f'duplicate {entry} RELA tag')
             tags[tag] = value
     else:
-        raise ValueError('unterminated _exit dynamic table')
+        raise ValueError(f'unterminated {entry} dynamic table')
     if tags.keys() != {7, 8, 9} or tags[9] != 24 or slot & 7:
-        raise ValueError('invalid _exit GOT slot or RELA table')
+        raise ValueError(f'invalid {entry} GOT slot or RELA table')
     mapped(slot, 8, True)
     start = mapped(tags[7], tags[8])
     rows = [(start+i*24, at, info, addend) for i, (at, info, addend) in enumerate(
             struct.iter_unpack('<QQq', image[start:start+tags[8]]))
             if relocation_overlaps(MACHINE['x86_64'], slot, slot+8, at, info & 0xffffffff)]
     if len(rows) != 1 or rows[0][1:] != (slot, 8, target):
-        raise ValueError('_exit GOT slot does not resolve to _Exit')
+        raise ValueError(f'{entry} GOT slot does not resolve to {callee}')
     return rows[0][0]
 
 
@@ -137,7 +137,7 @@ def target(arch, image, code, va, dest):
 def linked(image, arch, name):
     (_, code, va, _), = function(image, MACHINE[arch], name.encode(), public=True)
     if defined_export(image, name.encode())[:2] != (va, len(code)):
-        raise ValueError('dynamic export does not point to checked _exit span')
+        raise ValueError(f'dynamic export does not point to checked {name} span')
     return va, code
 
 
