@@ -129,6 +129,29 @@ fn encode_u8(c:u32)->(r:([u8;4],usize))
  else if c<65536 {([224+h as u8,128+b1,128+b0,0],3)}
  else {([240+top as u8,128+b2,128+b1,128+b0],4)}
 }
+#[derive(Clone, Copy)]
+enum Page<'a> {
+    Upper(&'a [u16;128]),
+    Full(&'a [u16;256]),
+}
+spec fn page_value(t:Page<'_>,a:u8)->u16 {
+    match t {
+        Page::Upper(upper)=>if a<128 {a as u16} else {upper@[a as int-128]},
+        Page::Full(full)=>full@[a as int],
+    }
+}
+#[inline(always)]
+fn page_char(t:Page<'_>,a:u8)->(r:u16)
+    ensures r==page_value(t,a),
+{
+    match t {
+        Page::Upper(upper)=>if a<128 {a as u16} else {
+            assert(a&127 == sub(a,128u8) && (a&127)<128) by(bit_vector) requires a>=128;
+            upper[(a&127) as usize]
+        },
+        Page::Full(full)=>full[a as usize],
+    }
+}
 #[allow(clippy::question_mark)]
 fn first_byte(t:&[u16],c:u32)->(r:Option<u8>)
  requires t.len()<=256
@@ -185,18 +208,18 @@ fn direct_source(code:usize)->(r:Option<u8>)
  if code as u8==3 && (from==LATIN1 || from==ASCII || from>=32) {Some(from)} else {None}
 }
 #[inline(always)]
-fn single_byte(a:u8,mode:u8,page:Option<&[u16;256]>)->(r:Option<u16>)
+fn single_byte(a:u8,mode:u8,page:Option<Page<'_>>)->(r:Option<u16>)
  ensures r.is_some() ==> scalar_spec(r.unwrap() as u32),
          match page {
              Some(t) => {
-                 let c=t@[a as int];
+                 let c=page_value(t,a);
                  r==if (c!=0 || a==0) && scalar_spec(c as u32) {Some(c)} else {None}
              },
              None => r==if mode==LATIN1 || (mode==ASCII && a<128) || a==0 {Some(a as u16)} else {None},
          }
 {
  let c=match page {
-     Some(table)=>table[a as usize],
+     Some(table)=>page_char(table,a),
      None=>if mode==LATIN1 || (mode==ASCII && a<128) {a as u16} else {0},
  };
  if (c==0 && a!=0) || !scalar(c as u32) {None} else {Some(c)}
@@ -240,6 +263,23 @@ fn bom32(c:u32)->(r:(u8,usize))
  ensures r.0==if c==0xfffe0000 {7u8}else{6u8},
  r.1==if c==0xfffe0000||c==0xfeff{4usize}else{0usize}
 {(if c==0xfffe0000{7}else{6},if c==0xfffe0000||c==0xfeff{4}else{0})}
+}
+
+fn legacy_page(id: u8) -> Option<Page<'static>> {
+    let p = page_slot(id)?;
+    if p == PAGES.len() {
+        Some(Page::Full(&pages::IBM1047))
+    } else {
+        PAGES.get(p).map(Page::Upper)
+    }
+}
+
+fn find_byte(t: Page<'_>, c: u32) -> Option<u8> {
+    match t {
+        Page::Upper(_) if c < 128 => Some(c as u8),
+        Page::Upper(upper) => first_byte(upper, c).map(|b| b | 128),
+        Page::Full(full) => first_byte(full, c),
+    }
 }
 
 fn errs(e: i32) -> usize {
@@ -458,8 +498,8 @@ fn decode(bytes: [u8; 4], avail: usize, from: u8) -> Result<(u32, usize), i32> {
     if from == ASCII {
         return if a < 128 { Ok((a as u32, 1)) } else { Err(84) };
     }
-    if let Some(p) = page_slot(from) {
-        let c = PAGES.get(p).map_or(0, |page| page[usize::from(a)].into());
+    if from >= 32 {
+        let c = legacy_page(from).map_or(0, |page| page_char(page, a).into());
         return if c != 0 || a == 0 {
             Ok((c, 1))
         } else {
@@ -603,14 +643,14 @@ fn encode_short(c: u32, to: u8) -> ([u8; 4], usize, bool) {
         }
         _ => {
             // Not every page has the ASCII characters in their places.
-            if let Some(page) = page_slot(to).and_then(|p| PAGES.get(p)) {
-                if page.get(c as usize).is_some_and(|&v| u32::from(v) == c) {
+            if let Some(page) = legacy_page(to) {
+                if c <= 255 && u32::from(page_char(page, c as u8)) == c {
                     return ([c as u8, 0, 0, 0], 1, false);
                 }
-                if let Some(pos) = first_byte(page, c) {
+                if let Some(pos) = find_byte(page, c) {
                     return ([pos, 0, 0, 0], 1, false);
                 }
-                return ([first_byte(page, 42).unwrap_or(42), 0, 0, 0], 1, true);
+                return ([find_byte(page, 42).unwrap_or(42), 0, 0, 0], 1, true);
             }
             ([42, 0, 0, 0], 1, true)
         }
@@ -674,7 +714,7 @@ pub unsafe extern "C" fn iconv(
         && !output.is_null()
         && !ol.is_null()
     {
-        let page = page_slot(mode).and_then(|p| PAGES.get(p));
+        let page = legacy_page(mode);
         loop {
             // Read only the byte being committed, including for overlapping buffers.
             let p = unsafe { input.read() };
