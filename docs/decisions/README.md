@@ -263,7 +263,7 @@ one row per assigned record; do not reserve numbers or index pending files.
 | 2027-01-02 | [0247 Share wide case deltas without changing the interval search](0247-pack-wide-case-deltas.md) | Adopted | The wide case table shares its deltas and keeps the early hit. |
 | 2027-01-02 | [0248 Check the loads in bounded and terminated substring search](0248-substring-search-results.md) | Adopted | `strstr` and `strcasestr` have full results; `memmem` stays partial. |
 | 2027-01-02 | [0249 Carry UTC conversion and errno effects through the C entries](0249-utc-calendar-results.md) | Adopted | `gmtime_r` and `timegm` have full results with their errno effects. |
-| 2027-01-02 | [0250 Check the continuation cell at the tokenizer entries](0250-tokenizer-results.md) | Adopted | `strsep` and `strtok_r` have full results with the continuation cell. |
+| 2027-01-02 | [0250 Check the continuation cell at the tokenizer entries](0250-tokenizer-results.md) | Adopted | `strtok_r` has a full result with the continuation cell; `strsep` stays partial. |
 | 2027-01-02 | [0251 Check native stdio adapter results](0251-bounded-stdio-results.md) | Adopted | Ten small stdio names are checked completely by Kani. |
 | 2027-01-02 | [0252 Check native signal mask and single-call adapters](0252-bounded-signal-adapters.md) | Adopted | Seven signal and mask adapters are checked completely by Kani. |
 | 2027-01-02 | [0253 Check native filesystem view and directory-descriptor results](0253-bounded-filesystem-views.md) | Adopted | Three filesystem and descriptor wrappers are checked completely by Kani. |

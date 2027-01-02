@@ -132,6 +132,7 @@ for group in "${groups[@]}"; do
         suite musl-bugs bash tests/musl-bugs/check.sh "$work/sdk/bin/velc-cc" "$musl"
         background suite paths python3 $t/paths/run.py --musl "$musl" --velc "$lib"
         background suite pie python3 tests/pie/tags.py --musl "$musl" --velc "$lib"
+        background suite frames bash tests/frames.sh "$lib" "$musl"
         for name in gaps timezone locale process regex memstr; do background paired "$name"; done
         paired dns ;;
     threads)
