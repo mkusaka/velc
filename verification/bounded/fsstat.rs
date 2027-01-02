@@ -65,11 +65,14 @@ fn vfs_x86(n: usize, a: usize, b: usize, c: usize, d: usize) -> usize {
 #[kani::stub(crate::__errno_location, calls::errno)]
 fn filesystem_view() {
     use calls::Argument;
-    let (by_fd, fd, before): (bool, i32, i32) = kani::any();
+    use core::mem::MaybeUninit;
+    let (by_fd, fd, before, initialized): (bool, i32, i32, bool) = kani::any();
     let path: *const c_char = Argument::free();
     let input: [u64; 15] = kani::any();
     let old: [u64; 16] = kani::any();
-    let mut room = old;
+    let mut room = if initialized { old.map(MaybeUninit::new) } else { [MaybeUninit::uninit(); 16] };
+    room[0].write(old[0]);
+    room[15].write(old[15]);
     unsafe {
         WRITTEN = input;
         calls::ERRNO = before;
@@ -124,16 +127,17 @@ fn filesystem_view() {
         0,
     ];
     let at = usize::from(kani::any::<u8>() & 15);
-    kani::assert(
-        result == status
-            && room[at]
-                == if status == 0 && (1..15).contains(&at) {
-                    want[at - 1]
-                } else {
-                    old[at]
-                },
-        "statvfs converts every native result word and preserves the caller frame",
-    );
+    let output_word = (1..15).contains(&at);
+    let preserved = if status == 0 && output_word {
+        unsafe { room[at].assume_init() == want[at - 1] }
+    } else if !output_word || initialized {
+        unsafe { room[at].assume_init() == old[at] }
+    } else {
+        // On failure the uninitialized destination must never be read.
+        true
+    };
+    kani::assert(result == status && preserved,
+                 "statvfs converts every native result word and preserves the caller frame");
 }
 
 #[kani::proof]

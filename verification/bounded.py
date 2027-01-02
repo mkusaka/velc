@@ -451,6 +451,9 @@ ROWS = [
     ("linux", "locks.rs", "    unsafe { close(fd) }\n}", "    unsafe { close(fd ^ 1) }\n}", "locks::close_flags", ("locks", "posix_close forwards only the descriptor to close")),
     ("stdio", "streams.rs", "fread((&raw mut value).cast(), size_of::<c_int>(), 1, stream)",
      "fread((&raw mut value).cast(), 1, 1, stream)", "streams::stdio_ext::native_words", ("stdio", "stdio native words forward one int and the stream")),
+    ("stdio", "streams.rs", "fread((&raw mut value).cast(), size_of::<c_int>(), 1, stream) } != 0 {",
+     "fread((&raw mut value).cast(), size_of::<c_int>(), 1, stream) } != 0 || value != 0 {",
+     "streams::stdio_ext::native_words", ("stdio", "getw returns EOF for a short item")),
     ("stdio", "streams.rs", "fwrite((&raw const value).cast(), size_of::<c_int>(), 1, stream)",
      "fwrite((&raw const value).cast(), 1, 1, stream)", "streams::stdio_ext::native_words", ("stdio", "stdio native words forward one int and the stream")),
     ("stdio", "stdio_ext.rs", "setvbuf(p, ptr::null_mut(), 1, 0)", "setvbuf(p, ptr::null_mut(), 0, 0)",
@@ -466,6 +469,9 @@ ROWS = [
      "streams::stdio_ext::discard_windows", ("stdio", "__fpurge discards both cursor windows and keeps the buffer")),
     ("stdio", "stdio_ext.rs", "unsafe { file(p) }.raise(F_ERR);", "unsafe { file(p) }.raise(F_EOF);",
      "streams::stdio_ext::set_error_bit", ("stdio", "__fseterr changes only the error bit")),
+    ("stdio", "stdio_ext.rs", "unsafe { file(p) }.raise(F_ERR);",
+     "let f = unsafe { file(p) };\n    f.raise(F_ERR);\n    f.cookie.set(ptr::null_mut());",
+     "streams::stdio_ext::set_error_bit", ("stdio", "stdio metadata frame keeps every live FILE member")),
     ("velc-c", "../../velc-thread/src/mask.rs", "Some(pid) => kill(pid, sig),", "Some(_pid) => kill(pgrp, sig),",
      "signal::group_signal", ("native_signals", "killpg selects the negated group and preserves the signal")),
     ("velc-c", "../../velc-thread/src/mask.rs", "write_word(old, public_word(word(old)))", "write_word(old, word(old))",
@@ -477,6 +483,9 @@ ROWS = [
      "point(130, mask as usize, 7, 0, 0, 0, 0)", "signal::suspend", REGISTER),
     ("velc-c", "../../velc-thread/src/signal.rs", "let min = min_alt_stack(auxv::value(51));", "let min = 0;",
      "signal::alt_stack", ("native_signals", "sigaltstack validates the native minimum before calling Linux")),
+    ("fsstat", "standalone.rs", "if unsafe { fstat_native(fd, &raw mut fs) } < 0 {\n        return -1;",
+     "if unsafe { fstat_native(fd, &raw mut fs) } < 0 {\n        unsafe { out.cast::<u64>().write(0) };\n        return -1;",
+     "filesystem_view", ("fsstat", "statvfs converts every native result word and preserves the caller frame")),
     ("fsstat", "standalone.rs", "favail:f.ffree,fsid", "favail:f.free,fsid", "filesystem_view",
      ("fsstat", "statvfs converts every native result word and preserves the caller frame")),
     ("tmpfile", "standalone.rs", "let r = raw(81, fd as usize, 0, 0);", "let r = raw(81, (fd ^ 1) as usize, 0, 0);",
@@ -634,8 +643,12 @@ def command(kani, tree, target, harness):
     env = {**os.environ, "PATH": f"{kani}/bin:{os.environ['PATH']}", "CARGO_TARGET_DIR": str(target)}
     module, _, name = harness.rpartition("::")
     path = "::".join(filter(None, (module, "bounded", name)))
+    # Values in these frames may be legally uninitialized on a non-writing route.
+    uninit = ["-Z", "uninit-checks"] if harness in {
+        "filesystem_view", "streams::stdio_ext::unread_window", "signal::change_mask", "signal::alt_stack",
+    } else []
     run = subprocess.run([f"{kani}/bin/cargo-kani", "kani", "-Z", "stubbing", "-Z", "unstable-options",
-                          "--ignore-global-asm", "--exact", "--harness", path],
+                          *uninit, "--ignore-global-asm", "--exact", "--harness", path],
                          cwd=tree, env=env, text=True, capture_output=True)
     return run.returncode, run.stdout + run.stderr
 
