@@ -1657,7 +1657,7 @@ ROWS = [
     ("scan", "text.rs", "parse", "self.inside=[invert;256];", "self.inside=[false;256];"),
     ("scan", "real.rs", "keep_digit", "used<cap{Some", "used<=cap{Some"),
     ("scan", "real.rs", "scale", "exponent as i128+shift*unit", "exponent as i128+shift"),
-    ("scan", "real.rs", "scale_text", "48+(v%10) as u8", "48+(a%10) as u8"),
+    ("scan", "real.rs", "scale_text", "let d=v%10;", "let d=v%9;"),
     ("scan", "lib.rs", "at", "if k<s.len() {s[k]}", "if k<=s.len() {s[k]}"),
     ("scan", "lib.rs", "store", "Room::new(d as *mut u16,1)};\n            to.set(0,", "Room::new(d as *mut u16,1)};\n            to.set(1,"),
     ("scan", "lib.rs", "write_fp", "Size::Extended=>unsafe", "Size::Byte=>unsafe"),

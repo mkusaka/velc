@@ -71,6 +71,10 @@ fn scale(point:i64,exponent:i64,kept:usize,hex:bool)->(r:i32)
     else if e< -(SCALE_LIMIT as i128){-SCALE_LIMIT}
     else{e as i32}
 }
+spec fn scale_value(d:Seq<u8>)->int {
+    (d[0]-48)*1000000+(d[1]-48)*100000+(d[2]-48)*10000+(d[3]-48)*1000
+        +(d[4]-48)*100+(d[5]-48)*10+(d[6]-48)
+}
 fn scale_text(e:i32)->(r:(u8,[u8;7]))
     requires -SCALE_LIMIT<=e<=SCALE_LIMIT
     ensures r.0==if e<0{45u8}else{43u8},
@@ -78,10 +82,40 @@ fn scale_text(e:i32)->(r:(u8,[u8;7]))
         (if e<0{-e}else{e as int})==(r.1@[0]-48)*1000000+(r.1@[1]-48)*100000+(r.1@[2]-48)*10000
             +(r.1@[3]-48)*1000+(r.1@[4]-48)*100+(r.1@[5]-48)*10+(r.1@[6]-48)
 {
-    let v=(if e<0{-e}else{e}) as u32;
-    let a=v/10;let b=a/10;let c=b/10;let d=c/10;let f=d/10;let g=f/10;
-    (if e<0{45}else{43},[48+g as u8,48+(f%10) as u8,48+(d%10) as u8,48+(c%10) as u8,
-        48+(b%10) as u8,48+(a%10) as u8,48+(v%10) as u8])
+    let mut v=(if e<0{-e}else{e}) as u32;
+    let ghost magnitude=v as int;
+    let mut digits=[48u8;7];
+    let mut p=7usize;
+    while v!=0&&p>0
+        invariant p<=7,0<=magnitude<=SCALE_LIMIT,
+            forall|i:int| 0<=i<7 ==> 48<=#[trigger] digits@[i]<=57,
+            forall|i:int| 0<=i<p ==> #[trigger] digits@[i]==48,
+            magnitude==v*ten(7-p as int)+scale_value(digits@),
+        decreases p,
+    {
+        let ghost prior=v as int;
+        let ghost before=digits@;
+        p-=1;
+        let d=v%10;
+        digits[p]=48+d as u8;
+        v/=10;
+        assert(prior==10*v+d);
+        assert(scale_value(digits@)==scale_value(before)+d*ten(6-p as int)) by {
+            reveal_with_fuel(ten,8);
+            assert(p==0||p==1||p==2||p==3||p==4||p==5||p==6);
+        }
+        assert(ten(7-p as int)==10*ten(6-p as int)) by { reveal_with_fuel(ten,2); }
+        assert(prior*ten(6-p as int)==v*ten(7-p as int)+d*ten(6-p as int)) by(nonlinear_arith)
+            requires prior==10*v+d,ten(7-p as int)==10*ten(6-p as int);
+    }
+    proof {
+        if p==0 {
+            assert(ten(7)==10000000) by { reveal_with_fuel(ten,8); }
+            assert(0<=scale_value(digits@));
+            assert(v==0);
+        }
+    }
+    (if e<0{45}else{43},digits)
 }
 
 spec fn ten(n:int)->int
