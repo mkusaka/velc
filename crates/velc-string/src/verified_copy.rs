@@ -583,13 +583,24 @@ pub(super) unsafe fn copy_fit(d: *mut u8, s: *const u8, size: usize, Tracked(md)
     if end < cap { end } else { unsafe { finish_length(s, end, Tracked(ms), Ghost(source)) } }
 }
 
-pub(super) open spec fn lcat_case(dst: Seq<u8>, source: Seq<u8>, old: Image, new: Image,
+pub(super) open spec fn lcat_loan(d: *mut u8, s: *const u8, size: usize, dst: Seq<u8>, src: Seq<u8>,
+    writer: Option<Extent<u8>>, reader: Extent<u8>, source: Extent<u8>) -> bool {
+    &&& covers(dst, size) && terminated(src) && source.shows_read(s, src)
+    &&& match writer {
+        Some(w) => w.shows(d as *const u8, dst) && size <= w.image().len() && source.shows(s, src) &&
+            (d@.addr + size <= s@.addr || s@.addr + src.len() <= d@.addr),
+        None => reader.shows_read(d as *const u8, dst) && size <= dst.len() && prefix(dst, size as int),
+    }
+}
+
+pub(super) open spec fn lcat_case(dst: Seq<u8>, source: Seq<u8>, old: Option<Extent<u8>>, new: Option<Extent<u8>>,
     size: usize, len: usize, dlen: usize, slen: usize) -> bool {
     dlen <= size && dlen <= dst.len() && prefix(dst, dlen as int) &&
-        (dlen < size ==> is_length(dst, dlen)) &&
         is_length(source, slen) && len == dlen + slen &&
-        (dlen == size ==> new == old) &&
-        (dlen < size ==> placed(old, new, source, dlen as int, clipped(slen, (size-dlen) as usize)))
+        (if dlen == size { new == old } else {
+            is_length(dst, dlen) && old is Some && new is Some && new->0.start() == old->0.start() &&
+            placed(old->0.image(), new->0.image(), source, dlen as int, clipped(slen, (size-dlen) as usize))
+        })
 }
 
 #[allow(dead_code)] // Ghost fields are consumed by the verifier only.
@@ -602,7 +613,7 @@ pub(super) struct CatPlaced {
 /// The first NUL from an index on, or the bound. One copy serves both strings of cat_fit.
 #[inline(never)]
 unsafe fn quiet_end(s: *const u8, from: usize, n: usize, Tracked(ms): Tracked<&Extent<u8>>, Ghost(src): Ghost<Seq<u8>>) -> (r: usize)
-    requires ms.shows(s, src), covers(src, n), from <= n, from <= src.len(), prefix(src, from as int)
+    requires ms.shows_read(s, src), covers(src, n), from <= n, from <= src.len(), prefix(src, from as int)
     ensures from <= r <= n, r <= src.len(), prefix(src, r as int),
         r < n ==> is_length(src, r)
 {
@@ -611,30 +622,38 @@ unsafe fn quiet_end(s: *const u8, from: usize, n: usize, Tracked(ms): Tracked<&E
 }
 
 #[inline(always)]
-pub(super) unsafe fn cat_fit(d: *mut u8, s: *const u8, size: usize, Tracked(md): Tracked<&mut Extent<u8>>,
-    Ghost(dst): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>, Ghost(source): Ghost<Seq<u8>>) -> (r: CatPlaced)
-    requires old(md).shows(d as *const u8, dst), ms.shows(s, source),
-        covers(dst, size), size <= old(md).image().len() <= isize::MAX, terminated(source)
-    ensures final(md).start() == d,
-        lcat_case(dst, source, old(md).image(), final(md).image(), size, r.len, r.dlen@, r.slen@)
+pub(super) unsafe fn cat_fit(d: *mut u8, s: *const u8, size: usize, Tracked(md): Tracked<&mut Option<Extent<u8>>>,
+    Tracked(mr): Tracked<&Extent<u8>>, Ghost(dst): Ghost<Seq<u8>>, Tracked(ms): Tracked<&Extent<u8>>,
+    Ghost(source): Ghost<Seq<u8>>) -> (r: CatPlaced)
+    requires lcat_loan(d, s, size, dst, source, *old(md), *mr, *ms),
+    ensures lcat_case(dst, source, *old(md), *final(md), size, r.len, r.dlen@, r.slen@),
 {
-    let ghost old = md.image();
-    let dlen = unsafe { quiet_end(d as *const u8, 0, size, Tracked(&*md), Ghost(dst)) };
+    let ghost before = *md;
+    let tracked input = match &*md { Some(w) => w, None => mr };
+    proof {
+        crate::caller::layouts();
+        input.read_window(d as *const u8, dst);
+        ms.read_window(s, source);
+    }
+    let dlen = unsafe { quiet_end(d as *const u8, 0, size, Tracked(input), Ghost(dst)) };
     let mut from = 0;
     if dlen < size {
+        proof { assert(dst[dlen as int] == 0); }
+        let tracked writer = md.tracked_borrow_mut();
+        let ghost old = writer.image();
         let cap = size-dlen-1;
         proof { cap_fits_terminated(source, old.subrange(dlen as int, old.len() as int), cap); }
-        let end = unsafe { fit_prefix(d, s, dlen, cap, Tracked(&mut *md), Tracked(ms), Ghost(source)) };
+        let end = unsafe { fit_prefix(d, s, dlen, cap, Tracked(writer), Tracked(ms), Ghost(source)) };
         if end < cap {
             let len = dlen + end;
-            proof { assert(lcat_case(dst, source, old, md.image(), size, len, dlen, end)); }
+            proof { assert(lcat_case(dst, source, before, *md, size, len, dlen, end)); }
             return CatPlaced { len, dlen: Ghost(dlen), slen: Ghost(end) };
         }
         from = end;
     }
     let slen = unsafe { quiet_end(s, from, usize::MAX, Tracked(ms), Ghost(source)) };
     let len = dlen + slen;
-    proof { assert(lcat_case(dst, source, old, md.image(), size, len, dlen, slen)); }
+    proof { assert(lcat_case(dst, source, before, *md, size, len, dlen, slen)); }
     CatPlaced { len, dlen: Ghost(dlen), slen: Ghost(slen) }
 }
 

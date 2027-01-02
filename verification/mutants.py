@@ -134,6 +134,7 @@ POST_ONLY = [
     ("core", STRING + "lib.rs", "strncat", "\n    d\n}", "\n    s as *mut c_char\n}"),
     ("core", STRING + "extended.rs", "strlcpy", "Ghost(src)) }", "Ghost(src)) ^ 1 }"),
     ("core", STRING + "extended.rs", "strlcat", "\n    r.len\n}", "\n    r.len ^ 1\n}"),
+    ("core", STRING + "extended.rs", "shared_lcat_caller", "strlcat(q as *mut c_char, p as *const c_char, 2,", "strlcat(q as *mut c_char, p as *const c_char, 3,"),
     ("core", STRING + "length.rs", "quiet_marks", "let key = c;", "let key = c ^ 1;"),
     ("core", STRING + "lib.rs", "strchr", "find(s, c, false,", "find(s, c, true,"),
     ("core", STRING + "lib.rs", "strchrnul", "find(s, c, true,", "find(s, c, false,"),
